@@ -1,5 +1,7 @@
 using Open.Database.Extensions.Synchronous;
 
+using System.Data.Common;
+
 namespace Open.Database.Extensions.Tests;
 
 #nullable enable
@@ -18,11 +20,16 @@ public static class CancelAbandonedReaderTests
 
 	static CancellationToken Ct => TestContext.Current.CancellationToken;
 
+	// The read pauses at the 100th row: a producer that runs ahead of its consumer (ToPooledStream) is still in the middle of the result when the consumer stops.
 	static DbTally Tally(int rows, Exception? cancelFailure = null)
 		=> new(new DbScript
 		{
 			Rows = [.. Enumerable.Range(1, rows).Select(i => new object?[] { i, "n" + i })],
 			CancelFailure = cancelFailure,
+			OnRead = n =>
+			{
+				if (n == 100) Thread.Sleep(150);
+			},
 		});
 
 	static MappedQuery<Row> Query(DbTally tally)
@@ -34,6 +41,13 @@ public static class CancelAbandonedReaderTests
 			await Task.Delay(10, Ct);
 
 		Assert.True(condition(), "The condition did not become true in time.");
+	}
+
+	// The producer of a stream that reads ahead cleans up on its own thread: wait for the reader to be closed, then check.
+	static async Task AssertCancelledOnceAsync(DbTally tally)
+	{
+		await WaitUntil(() => tally.Readers.Count > 0 && tally.Readers[0].Disposes > 0);
+		AssertCancelledOnce(tally);
 	}
 
 	static void AssertCancelledOnce(DbTally tally)
@@ -68,7 +82,7 @@ public static class CancelAbandonedReaderTests
 			if (row.Id == 2) break;
 		}
 
-		AssertCancelledOnce(tally);
+		await AssertCancelledOnceAsync(tally);
 	}
 
 	[Theory]
@@ -81,12 +95,13 @@ public static class CancelAbandonedReaderTests
 		Assert.True(await rows.MoveNextAsync());
 		await rows.DisposeAsync();
 
-		AssertCancelledOnce(tally);
+		await AssertCancelledOnceAsync(tally);
 	}
 
 	[Theory]
 	[InlineData("Stream")]
 	[InlineData("StreamBuffered(1)")]
+	[InlineData("StreamBuffered(1024)")]
 	public static async Task AStall_CancelsTheCommand(string stream)
 	{
 		DbTally tally = Tally(3000);
@@ -96,7 +111,7 @@ public static class CancelAbandonedReaderTests
 		await WaitUntil(() => tally.Connections[0].ClosedAfterOpen);
 
 		await Assert.ThrowsAsync<TimeoutException>(async () => await rows.MoveNextAsync());
-		AssertCancelledOnce(tally);
+		await AssertCancelledOnceAsync(tally);
 	}
 
 	[Theory]
@@ -116,7 +131,7 @@ public static class CancelAbandonedReaderTests
 		});
 		await rows.DisposeAsync();
 
-		AssertCancelledOnce(tally);
+		await AssertCancelledOnceAsync(tally);
 	}
 
 	[Fact]
@@ -130,7 +145,7 @@ public static class CancelAbandonedReaderTests
 				throw new ArgumentException("consumer");
 		});
 
-		AssertCancelledOnce(tally);
+		await AssertCancelledOnceAsync(tally);
 	}
 
 	[Fact]
@@ -142,9 +157,39 @@ public static class CancelAbandonedReaderTests
 			Rows = [.. Enumerable.Range(1, 3000).Select(i => new object?[] { i, i == 2 ? null : "n" + i })],
 		});
 
-		Assert.ThrowsAny<Exception>(() => Query(tally).ToList());
+		Assert.Throws<ValueMappingException>(() => Query(tally).ToList());
 
 		AssertCancelledOnce(tally);
+	}
+
+	[Fact]
+	public static void ACommandViewOverARawCommand_StopsTheRead_OnARowThatCannotBeMapped()
+	{
+		DbTally tally = new(new DbScript
+		{
+			Rows = [.. Enumerable.Range(1, 3000).Select(i => new object?[] { i, i == 2 ? null : "n" + i })],
+		});
+		using DbCommand command = tally.NewOpenConnection().CreateCommand();
+		command.CommandText = "select";
+
+		Assert.Throws<ValueMappingException>(() => command.Map<Row>().ToList());
+
+		AssertCancelledOnce(tally);
+	}
+
+	[Fact]
+	public static async Task ACommandViewOverARawCommand_CancelsTheCommand_WhenAStreamIsBroken()
+	{
+		DbTally tally = Tally(3000);
+		using DbCommand command = tally.NewOpenConnection().CreateCommand();
+		command.CommandText = "select";
+
+		await foreach (Row row in command.Map<Row>().Stream(Long, Ct))
+		{
+			if (row.Id == 2) break;
+		}
+
+		await AssertCancelledOnceAsync(tally);
 	}
 
 	[Fact]
@@ -159,7 +204,7 @@ public static class CancelAbandonedReaderTests
 				throw new ArgumentException("consumer");
 		});
 
-		AssertCancelledOnce(tally);
+		await AssertCancelledOnceAsync(tally);
 	}
 
 	[Fact]
@@ -191,12 +236,15 @@ public static class CancelAbandonedReaderTests
 		Assert.All(tally.Commands, command => Assert.Equal(0, command.Cancels));
 	}
 
-	[Fact]
-	public static async Task ACommandWithAnOutputParameter_IsNotCancelled_SoItsOutputStillArrives()
+	[Theory]
+	[InlineData(ParameterDirection.Output)]
+	[InlineData(ParameterDirection.InputOutput)]
+	[InlineData(ParameterDirection.ReturnValue)]
+	public static async Task ACommandWithAnOutputOrReturnParameter_IsNotCancelled(ParameterDirection direction)
 	{
 		DbTally tally = Tally(3000);
 		MappedQuery<Row> query = tally.Factory.Command("select")
-			.AddParam("o", (object?)null, ParameterDirection.Output)
+			.AddParam("o", (object?)null, direction)
 			.Map<Row>();
 
 		await foreach (Row row in query.Stream(Long, Ct))
@@ -230,6 +278,10 @@ public static class CancelAbandonedReaderTests
 
 		Assert.Equal(1, tally.Readers[0].Disposes);
 		Assert.Equal(1, second.Readers[0].Disposes);
+
+		// Cancel was attempted, and its failure went nowhere.
+		Assert.Equal(1, Assert.Single(tally.Commands).Cancels);
+		Assert.Equal(1, Assert.Single(second.Commands).Cancels);
 		Assert.Equal(ConnectionState.Closed, second.Connections[0].State);
 	}
 }

@@ -509,7 +509,8 @@ sealed class CommandExecutor(IDbCommand command) : ViewExecutor
 		// provider throws InvalidOperationException), as it always has.
 		using var scope = command.EnsureOpenScope();
 		using IDataReader reader = command.ExecuteReader(scope.ReaderBehavior(behavior));
-		return transform(reader, state);
+		try { return transform(reader, state); }
+		catch { ReaderAbandon.Cancel(command); throw; }
 	}
 
 	public override async ValueTask<TResult> ExecuteReaderAsync<TState, TResult>(
