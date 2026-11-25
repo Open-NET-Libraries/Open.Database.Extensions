@@ -292,11 +292,32 @@ public readonly struct DbQueryCall
 			transform,
 			behavior);
 
-	/// <summary>Runs the query with the given state.</summary>
-	// Called without the interface, so a holder of this value does not box it.
+	// The reader functions of the IExecuteReader members do not take the command.
 	internal TResult Run<TState, TResult>(
 		TState state,
 		Func<IDataReader, TState, TResult> transform,
+		CommandBehavior behavior)
+		=> Run(
+			(state, transform),
+			static (reader, _, s) => s.transform(reader, s.state),
+			behavior);
+
+	internal ValueTask<TResult> RunAsync<TState, TResult>(
+		TState state,
+		Func<IDataReader, TState, ValueTask<TResult>> transform,
+		CommandBehavior behavior,
+		CancellationToken cancellationToken)
+		=> RunAsync(
+			(state, transform),
+			static (reader, _, s) => s.transform(reader, s.state),
+			behavior,
+			cancellationToken);
+
+	/// <summary>Runs the query with the given state, and hands the function the command too.</summary>
+	// Called without the interface, so a holder of this value does not box it.
+	internal TResult Run<TState, TResult>(
+		TState state,
+		Func<IDataReader, IDbCommand?, TState, TResult> transform,
 		CommandBehavior behavior)
 		=> DbQueryRunner.Run(
 			Definition,
@@ -306,10 +327,10 @@ public readonly struct DbQueryCall
 			transform,
 			behavior);
 
-	/// <inheritdoc cref="Run{TState, TResult}(TState, Func{IDataReader, TState, TResult}, CommandBehavior)"/>
+	/// <summary>The asynchronous form.</summary>
 	internal ValueTask<TResult> RunAsync<TState, TResult>(
 		TState state,
-		Func<IDataReader, TState, ValueTask<TResult>> transform,
+		Func<IDataReader, IDbCommand?, TState, ValueTask<TResult>> transform,
 		CommandBehavior behavior,
 		CancellationToken cancellationToken)
 		=> DbQueryRunner.RunAsync(

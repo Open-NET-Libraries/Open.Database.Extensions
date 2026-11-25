@@ -443,7 +443,7 @@ static class DbQueryRunner
 		object source,
 		ParamList call,
 		TState state,
-		Func<IDataReader, TState, TResult> transform,
+		Func<IDataReader, IDbCommand?, TState, TResult> transform,
 		CommandBehavior behavior)
 	{
 		if (transform is null) throw new ArgumentNullException(nameof(transform));
@@ -461,7 +461,7 @@ static class DbQueryRunner
 			names);
 		using DbDataReader reader = command.ExecuteReader(
 			lease.Behavior(behavior));
-		try { return transform(reader, state); }
+		try { return transform(reader, command, state); }
 		catch { ReaderAbandon.Cancel(command); throw; }
 	}
 
@@ -485,7 +485,7 @@ static class DbQueryRunner
 		object source,
 		ParamList call,
 		TState state,
-		Func<IDataReader, TState, ValueTask<TResult>> transform,
+		Func<IDataReader, IDbCommand?, TState, ValueTask<TResult>> transform,
 		CommandBehavior behavior,
 		CancellationToken cancellationToken)
 	{
@@ -535,7 +535,7 @@ static class DbQueryRunner
 			.ConfigureAwait(false);
 		await using var readerDisposal = reader.ConfigureAwait(false);
 #endif
-		try { return await transform(reader, state).ConfigureAwait(false); }
+		try { return await transform(reader, command, state).ConfigureAwait(false); }
 		catch { ReaderAbandon.Cancel(command); throw; }
 	}
 	// The members of IExecuteReader that need no state, made from the two above.
@@ -555,7 +555,7 @@ static class DbQueryRunner
 			source,
 			call,
 			handler,
-			static (reader, h) =>
+			static (reader, _, h) =>
 			{
 				h(reader);
 				return false;
@@ -578,7 +578,7 @@ static class DbQueryRunner
 			source,
 			call,
 			transform,
-			static (reader, f) => f(reader),
+			static (reader, _, f) => f(reader),
 			behavior);
 	}
 
@@ -597,7 +597,7 @@ static class DbQueryRunner
 			source,
 			call,
 			handler,
-			static async (reader, h) =>
+			static async (reader, _, h) =>
 			{
 				await h(reader).ConfigureAwait(false);
 				return false;
@@ -621,7 +621,7 @@ static class DbQueryRunner
 			source,
 			call,
 			transform,
-			static (reader, f) => f(reader),
+			static (reader, _, f) => f(reader),
 			behavior,
 			default);
 	}

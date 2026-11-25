@@ -325,13 +325,30 @@ internal sealed class TrackedReader(DbTally tally, TrackedConnection connection,
 		return Read();
 	}
 
+	/// <summary>How often <c>NextResult()</c> was called (the async form calls it too).</summary>
+	public int NextResults { get; private set; }
+
+	public override bool NextResult()
+	{
+		NextResults++;
+		return base.NextResult();
+	}
+
+	// As a provider's: closing is enough to release the connection, and a disposal after it does nothing more.
+	public override void Close()
+	{
+		if (_closed) return;
+
+		_closed = true;
+		if ((behavior & CommandBehavior.CloseConnection) != 0) connection.Close();
+	}
+
 	protected override void Dispose(bool disposing)
 	{
 		if (disposing)
 		{
 			Disposes++;
-			_closed = true;
-			if ((behavior & CommandBehavior.CloseConnection) != 0) connection.Close();
+			Close();
 		}
 
 		base.Dispose(disposing);

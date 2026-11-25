@@ -7,6 +7,7 @@ namespace Open.Database.Extensions.Tests;
 #nullable enable
 
 // A reader that is closed with rows still unread makes some providers read the rest off the wire and throw it away (SQL Server's does).
+// Only a command the library made is cancelled; a command of the caller's never is.
 // When a read is abandoned (a stream is stopped by a break, a dispose, a stall or a cancel; the code reading the rows throws), the library cancels the
 // command before it closes the reader, so the provider discards the rest. A read that goes to its end cancels nothing; a command with an output parameter
 // is left to drain, because its output arrives when the result is read to the end.
@@ -60,12 +61,13 @@ public static class CancelAbandonedReaderTests
 		Assert.Equal(1, tally.Readers[0].Disposes);
 	}
 
-	public static TheoryData<string> Streams => ["Stream", "StreamBuffered(1)", "StreamBuffered(1024)", "ToPooledStream"];
+	public static TheoryData<string> Streams => ["Stream", "StreamBuffered(0)", "StreamBuffered(1)", "StreamBuffered(1024)", "ToPooledStream"];
 
 	static IAsyncEnumerable<Row> Open(MappedQuery<Row> query, string stream, TimeSpan stall, CancellationToken ct = default)
 		=> stream switch
 		{
 			"Stream" => query.Stream(stall, ct),
+			"StreamBuffered(0)" => query.StreamBuffered(stall, 0, ct),
 			"StreamBuffered(1)" => query.StreamBuffered(stall, 1, ct),
 			"StreamBuffered(1024)" => query.StreamBuffered(stall, 1024, ct),
 			_ => query.ToPooledStream(ct),
@@ -163,7 +165,7 @@ public static class CancelAbandonedReaderTests
 	}
 
 	[Fact]
-	public static void ACommandViewOverARawCommand_StopsTheRead_OnARowThatCannotBeMapped()
+	public static void ACommandViewOverARawCommand_NeverCancelsTheCallersCommand_OnARowThatCannotBeMapped()
 	{
 		DbTally tally = new(new DbScript
 		{
@@ -174,11 +176,12 @@ public static class CancelAbandonedReaderTests
 
 		Assert.Throws<ValueMappingException>(() => command.Map<Row>().ToList());
 
-		AssertCancelledOnce(tally);
+		Assert.Equal(0, Assert.Single(tally.Commands).Cancels);
+		Assert.Equal(1, tally.Readers[0].Disposes);
 	}
 
 	[Fact]
-	public static async Task ACommandViewOverARawCommand_CancelsTheCommand_WhenAStreamIsBroken()
+	public static async Task ACommandViewOverARawCommand_NeverCancelsTheCallersCommand_WhenAStreamIsBroken()
 	{
 		DbTally tally = Tally(3000);
 		using DbCommand command = tally.NewOpenConnection().CreateCommand();
@@ -189,9 +192,9 @@ public static class CancelAbandonedReaderTests
 			if (row.Id == 2) break;
 		}
 
-		await AssertCancelledOnceAsync(tally);
+		await WaitUntil(() => tally.Readers.Count > 0 && tally.Readers[0].Disposes > 0);
+		Assert.Equal(0, Assert.Single(tally.Commands).Cancels);
 	}
-
 	[Fact]
 	public static async Task AHandlerThatThrows_CancelsTheCommand_OnTheDbQueryPath()
 	{
@@ -335,5 +338,62 @@ public static class CancelAbandonedReaderTests
 
 		Assert.All(tally.Commands, command => Assert.Equal(0, command.Cancels));
 		Assert.Equal(1, Assert.Single(tally.Readers).Disposes);
+	}
+
+	// The direct stream (Stream, and StreamBuffered with a size of 0) reads on the consumer's thread: every way of stopping it
+	// unwinds the read, which cancels a command the library made and never one of the caller's.
+	public static TheoryData<string, string, bool> DirectStops
+	{
+		get
+		{
+			TheoryData<string, string, bool> data = [];
+			foreach (string stream in new[] { "Stream", "StreamBuffered(0)" })
+			{
+				foreach (string stop in new[] { "break", "dispose", "stall", "cancel" })
+				{
+					data.Add(stream, stop, true);
+					data.Add(stream, stop, false);
+				}
+			}
+
+			return data;
+		}
+	}
+
+	[Theory]
+	[MemberData(nameof(DirectStops))]
+	public static async Task AStoppedDirectStream_CancelsOnlyACommandTheLibraryMade(string stream, string stop, bool libraryCommand)
+	{
+		DbTally tally = Tally(3000);
+		using DbCommand raw = tally.NewOpenConnection().CreateCommand();
+		raw.CommandText = "select";
+		IMappedQuery<Row> query = libraryCommand ? Query(tally) : raw.Map<Row>();
+		using CancellationTokenSource cts = new();
+		TimeSpan stall = stop == "stall" ? Short : Long;
+		IAsyncEnumerable<Row> source = stream == "Stream" ? query.Stream(stall, cts.Token) : query.StreamBuffered(stall, 0, cts.Token);
+		IAsyncEnumerator<Row> rows = source.GetAsyncEnumerator(Ct);
+
+		Assert.True(await rows.MoveNextAsync());
+		switch (stop)
+		{
+			case "break":
+				Assert.True(await rows.MoveNextAsync());
+				break;
+			case "stall":
+				await WaitUntil(() => tally.Readers[0].Disposes > 0);
+				await Assert.ThrowsAsync<TimeoutException>(async () => await rows.MoveNextAsync());
+				break;
+			case "cancel":
+				await cts.CancelAsync();
+				await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await rows.MoveNextAsync());
+				break;
+		}
+
+		await rows.DisposeAsync();
+
+		await WaitUntil(() => tally.Readers[0].Disposes > 0);
+		TrackedCommand command = tally.Commands[^1]; // the one that ran: the unused raw command comes first
+		Assert.Equal(libraryCommand ? 1 : 0, command.Cancels);
+		Assert.Equal(libraryCommand, command.CancelledWithReaderOpen);
 	}
 }

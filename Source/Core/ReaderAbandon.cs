@@ -2,12 +2,18 @@ namespace Open.Database.Extensions.Core;
 
 // A reader that is closed before its rows were read makes some providers read the rest of them off the wire and throw them away
 // (SQL Server's does: a close with unread rows costs about the time it takes to send them). Cancelling the command first makes the provider discard them instead.
+//
+// THE RULE is ownership. A command the library made (a DbQuery, an expressive command) is cancelled at once by any early stop:
+// First after one row, Single after at most two, a take at its limit, a stream that is broken, disposed, stalled or canceled,
+// and a read that fails. A command or a reader of the caller's is never canceled.
+// Only the executors that make their command hand it out (ILibraryCommandExecutor) or cancel it when their transform throws.
 internal static class ReaderAbandon
 {
 	/// <summary>
-	/// Cancels the command of a reader the caller walked away from: the transform that was reading it threw, because a stream was stopped (a break, a dispose, a stall, a cancel) or a row could not be mapped.
+	/// Cancels a command the library made, whose reader is being left before its end.
 	/// </summary>
-	/// <param name="command">The command the reader was made by.</param>
+	/// <param name="command">The library's command, or <see langword="null"/> when there is none to cancel.</param>
+	/// <returns><see langword="true"/> if the command was cancelled; otherwise, <see langword="false"/>.</returns>
 	/// <remarks>
 	/// <para>
 	/// A command inside a transaction is left alone: the caller goes on to use the transaction, and a cancel can end it
@@ -18,23 +24,63 @@ internal static class ReaderAbandon
 	/// Nothing is thrown from here: a provider that cannot cancel, or a command that is already finished, closes the reader the usual way.
 	/// </para>
 	/// </remarks>
-	public static void Cancel(IDbCommand command)
+	public static bool Cancel(IDbCommand? command)
 	{
+		if (command is null) return false;
+
 		try
 		{
-			if (command.Transaction is not null) return;
+			if (command.Transaction is not null) return false;
 
 			IDataParameterCollection parameters = command.Parameters;
 			for (int i = 0; i < parameters.Count; i++)
 			{
-				if (parameters[i] is IDataParameter { Direction: not ParameterDirection.Input }) return;
+				if (parameters[i] is IDataParameter { Direction: not ParameterDirection.Input }) return false;
 			}
 
 			command.Cancel();
+			return true;
 		}
 		catch (Exception)
 		{
 			// The reader is closed the usual way.
+			return false;
 		}
 	}
+
+	/// <summary>
+	/// Cancels the command and closes its reader, for a loop that reached its take limit.
+	/// </summary>
+	/// <param name="command">The library's command, or <see langword="null"/>.</param>
+	/// <param name="reader">The reader.</param>
+	// The closed reader is how the read-through learns that there is nothing to read through: NextResult on a cancelled command would fail.
+	// A command that was not cancelled leaves its reader open, and it is read through as before.
+	public static void CancelAndClose(IDbCommand? command, IDataReader reader)
+	{
+		if (Cancel(command)) reader.Close();
+	}
+}
+
+/// <summary>
+/// An executor that makes the command it runs, and hands it to the reader function,
+/// so that a terminal that stops early can cancel it.
+/// </summary>
+/// <remarks>
+/// A view over a caller's command, reader or table does not implement it, nor does a caller's own
+/// <see cref="IExecuteReader"/>: nothing of the caller's is canceled.
+/// </remarks>
+internal interface ILibraryCommandExecutor
+{
+	/// <summary>Executes the command and passes the reader and the command to <paramref name="transform"/>.</summary>
+	TResult ExecuteReader<TState, TResult>(
+		TState state,
+		Func<IDataReader, IDbCommand?, TState, TResult> transform,
+		CommandBehavior behavior);
+
+	/// <summary>The asynchronous form; <paramref name="cancellationToken"/> governs the whole call.</summary>
+	ValueTask<TResult> ExecuteReaderAsync<TState, TResult>(
+		TState state,
+		Func<IDataReader, IDbCommand?, TState, ValueTask<TResult>> transform,
+		CommandBehavior behavior,
+		CancellationToken cancellationToken);
 }

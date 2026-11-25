@@ -28,10 +28,10 @@ public static class MappedQueryReadThroughTests
 	// ---- every terminal ----
 
 	public static TheoryData<string> Terminals
-		=> ["ToList", "ToArray", "ToImmutableArray", "FirstOrDefault", "SingleOrDefault", "First", "Single", "ToDictionary", "ToDictionaryValues", "ToHashSet"];
+		=> ["ToList", "ToArray", "ToImmutableArray", "ToDictionary", "ToDictionaryValues", "ToHashSet"];
 
 	public static TheoryData<string> AsyncTerminals
-		=> ["ToList", "ToArray", "ToImmutableArray", "FirstOrDefault", "SingleOrDefault", "First", "Single", "ToDictionary", "ToDictionaryValues", "ToHashSet", "Stream", "StreamBuffered"];
+		=> ["ToList", "ToArray", "ToImmutableArray", "ToDictionary", "ToDictionaryValues", "ToHashSet", "Stream", "StreamBuffered"];
 
 	static void RunSync(MappedQuery<int> query, string terminal)
 	{
@@ -123,27 +123,27 @@ public static class MappedQueryReadThroughTests
 	[Theory]
 	[InlineData(0)]
 	[InlineData(1)]
-	public static void FirstOrDefault_AndSingleOrDefault_WithNoRowOrOne_ReadThrough(int rows)
+	public static void FirstOrDefault_AndSingleOrDefault_WithNoRowOrOne_ReadNothingThrough(int rows)
 	{
 		int expected = rows == 0 ? 0 : 1;
 
 		FakeExecuteReader first = Command(rows, out Func<MultiSetReader> firstReader);
 		Assert.Equal(expected, Query(first).FirstOrDefault());
-		Assert.Equal(LaterSets + 1, firstReader().NextResultCalls);
+		Assert.Equal(0, firstReader().NextResultCalls);
 
 		FakeExecuteReader single = Command(rows, out Func<MultiSetReader> singleReader);
 		Assert.Equal(expected, Query(single).SingleOrDefault());
-		Assert.Equal(LaterSets + 1, singleReader().NextResultCalls);
+		Assert.Equal(0, singleReader().NextResultCalls);
 	}
 
 	[Fact]
-	public static void FirstOrDefault_WithTwoRows_ReturnsTheFirst_AndReadsThrough()
+	public static void FirstOrDefault_WithTwoRows_ReturnsTheFirst_AndReadsNothingThrough()
 	{
 		FakeExecuteReader command = Command(2, out Func<MultiSetReader> reader);
 
 		Assert.Equal(1, Query(command).FirstOrDefault());
 
-		Assert.Equal(LaterSets + 1, reader().NextResultCalls);
+		Assert.Equal(0, reader().NextResultCalls);
 	}
 
 	[Fact]
@@ -273,7 +273,7 @@ public static class MappedQueryReadThroughTests
 		Query(command).Take(1).FirstOrDefault();
 		command.Map<IdRow>().ToList();
 
-		Assert.Equal([CommandBehavior.Default, CommandBehavior.Default, CommandBehavior.SequentialAccess], command.Behaviors);
+		Assert.Equal([CommandBehavior.Default, CommandBehavior.SingleResult | CommandBehavior.SingleRow, CommandBehavior.SequentialAccess], command.Behaviors);
 	}
 
 	[Fact]

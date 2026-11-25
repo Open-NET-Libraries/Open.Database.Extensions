@@ -48,7 +48,7 @@ public static class MappedQueryEdgeTests
 	[InlineData("single result, take 2", 1, true)]
 	[InlineData("single result, skip 1", 2, false)]
 	[InlineData("single result", 1, true)]
-	public static void FirstOrDefault_MapsOnlyTheFirstRowItNeeds_AsksForSingleRowOnlyWithSingleResultAndNothingSkipped(string stage, int expectedId, bool singleRow)
+	public static void FirstOrDefault_MapsOnlyTheFirstRowItNeeds_AsksForSingleRowWhenNothingIsSkipped(string stage, int expectedId, bool singleRow)
 	{
 		int calls = 0;
 		FakeExecuteReader command = Command(5, out Func<int> rowsRead);
@@ -71,7 +71,9 @@ public static class MappedQueryEdgeTests
 		Assert.Equal(expectedId, id);
 		Assert.Equal(1, calls);
 		Assert.Equal(expectedId, rowsRead()); // the skipped row (it has to be read) and the one returned: nothing beyond that
-		Assert.Equal(singleRow, Assert.Single(command.Behaviors).HasFlag(CommandBehavior.SingleRow)); // SingleRow only with .SingleResult(), and then only when no row is skipped first
+		_ = singleRow;
+		// First asks for one row, unless a row is skipped first.
+		Assert.Equal(!stage.Contains("skip"), Assert.Single(command.Behaviors).HasFlag(CommandBehavior.SingleRow));
 	}
 
 	[Fact]

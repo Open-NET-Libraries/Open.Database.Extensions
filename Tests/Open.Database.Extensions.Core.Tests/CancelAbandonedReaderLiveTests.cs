@@ -37,6 +37,98 @@ public static class CancelAbandonedReaderLiveTests
 		Assert.Equal(2, LocalDbFixture.Count(table.Name));
 	}
 
+	// A result read to its end throws a later failure; a take that reaches its limit, First and Single do not look for one.
+	[Fact]
+	public static async Task ALaterFailure_IsThrownByWhatReadsToTheEnd_NotByAnEarlyStop()
+	{
+		LocalDbFixture.SkipUnlessAvailable();
+		await using SqlConnection connection = LocalDbFixture.Create();
+		MappedQuery<int> query = DbQuery.Text("select 1; raiserror('late', 16, 1);").Using(connection).Map<int>();
+
+		await Assert.ThrowsAsync<SqlException>(async () => await query.ToListAsync(Ct));
+		await Assert.ThrowsAsync<SqlException>(async () => await query.Take(5).ToListAsync(Ct));
+
+		Assert.Equal([1], await query.Take(1).ToListAsync(Ct));
+		Assert.Equal(1, await query.FirstOrDefaultAsync(Ct));
+		Assert.Equal(1, await query.FirstAsync(Ct));
+		Assert.Equal(1, await query.SingleAsync(Ct));
+		Assert.Equal(1, await query.SingleOrDefaultAsync(Ct));
+	}
+
+	[Fact]
+	public static async Task ATakeThatLeavesRows_DoesNotSeeALaterFailure()
+	{
+		LocalDbFixture.SkipUnlessAvailable();
+		await using SqlConnection connection = LocalDbFixture.Create();
+		MappedQuery<int> query = DbQuery
+			.Text("select 1 union all select 2 union all select 3; raiserror('late', 16, 1);")
+			.Using(connection)
+			.Map<int>();
+
+		Assert.Equal([1, 2], await query.Take(2).ToListAsync(Ct));
+		await Assert.ThrowsAsync<SqlException>(async () => await query.ToListAsync(Ct));
+	}
+
+	[Fact]
+	public static async Task AnEarlyExit_LeavesTheConnectionUsable()
+	{
+		LocalDbFixture.SkipUnlessAvailable();
+		await using SqlConnection connection = LocalDbFixture.Create();
+		await connection.OpenAsync(Ct);
+		MappedQuery<int> query = DbQuery.Text(ManyRows).Using(connection).Map<int>();
+
+		for (int i = 0; i < 20; i++)
+		{
+			await query.FirstAsync(Ct);
+			Assert.Equal(10, (await query.Take(10).ToListAsync(Ct)).Count);
+			Assert.Equal(10, (await query.AsyncReads().Take(10).ToArrayAsync(Ct)).Length);
+			await Assert.ThrowsAsync<InvalidOperationException>(async () => await query.SingleAsync(Ct));
+			await Execute(connection, null, "declare @one int = 1");
+		}
+	}
+
+	[Theory]
+	[InlineData("off")]
+	[InlineData("on")]
+	public static async Task AnEarlyExitInATransaction_LeavesTheTransactionUsable(string xactAbort)
+	{
+		LocalDbFixture.SkipUnlessAvailable();
+		using LocalDbFixture.Scratch table = LocalDbFixture.CreateTable();
+		await using SqlConnection connection = LocalDbFixture.Create();
+		await connection.OpenAsync(Ct);
+		await Execute(connection, null, $"set xact_abort {xactAbort}");
+		await using SqlTransaction transaction = connection.BeginTransaction();
+		await Execute(connection, transaction, $"insert into dbo.[{table.Name}] values (1)");
+		MappedQuery<int> query = DbQuery.Text(ManyRows).Using(transaction).Map<int>();
+
+		await query.FirstAsync(Ct);
+		await query.Take(10).ToListAsync(Ct);
+
+		await Execute(connection, transaction, $"insert into dbo.[{table.Name}] values (2)");
+		await transaction.CommitAsync(Ct);
+
+		Assert.Equal(2, LocalDbFixture.Count(table.Name));
+	}
+
+	// The command is the caller's: it is not cancelled, so a take still reads through, and the value the batch sets arrives.
+	[Fact]
+	public static async Task ACommandOfTheCallers_IsDrained_SoItsOutputArrives()
+	{
+		LocalDbFixture.SkipUnlessAvailable();
+		await using SqlConnection connection = LocalDbFixture.Create();
+		await connection.OpenAsync(Ct);
+		await using SqlCommand command = new("set @total = 7; select 1 union all select 2 union all select 3;", connection);
+		SqlParameter total = command.Parameters.Add("@total", System.Data.SqlDbType.Int);
+		total.Direction = System.Data.ParameterDirection.Output;
+
+		Assert.Equal(1, await command.Map<int>().FirstAsync(Ct));
+		Assert.Equal(7, total.Value);
+
+		total.Value = null;
+		Assert.Single(await command.Map<int>().Take(1).ToListAsync(Ct));
+		Assert.Equal(7, total.Value);
+	}
+
 	static async Task Execute(SqlConnection connection, SqlTransaction? transaction, string sql)
 	{
 		await using SqlCommand command = new(sql, connection, transaction);

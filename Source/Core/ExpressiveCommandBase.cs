@@ -17,7 +17,7 @@ namespace Open.Database.Extensions;
 /// <typeparam name="TDbType">The DB type enum to use for parameters.</typeparam>
 /// <typeparam name="TThis">The type of the derived class, so that the chaining methods return it.</typeparam>
 public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TReader, TDbType, TThis>
-		: IExecuteCommandSync<TCommand>, IExecuteReaderSync<TReader>
+		: IExecuteCommandSync<TCommand>, IExecuteReaderSync<TReader>, ILibraryCommandExecutor
 		where TConnection : class, IDbConnection
 		where TCommand : class, IDbCommand
 		where TReader : class, IDataReader
@@ -1436,14 +1436,23 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		if (transform is null) throw new ArgumentNullException(nameof(transform));
 		Contract.EndContractBlock();
 
-		return ExecuteCore((state, transform, behavior), static (cmd, prior, s) =>
+		return ((ILibraryCommandExecutor)this).ExecuteReader(
+			(state, transform),
+			static (reader, _, s) => s.transform(reader, s.state),
+			behavior);
+	}
+
+	TResult ILibraryCommandExecutor.ExecuteReader<TState, TResult>(TState state, Func<IDataReader, IDbCommand?, TState, TResult> transform, CommandBehavior behavior)
+		=> ExecuteCore((state, transform, behavior), static (cmd, prior, s) =>
 		{
 			CommandBehavior b = ConnectionExtensions.ReaderBehavior(prior, s.behavior);
 			using IDataReader reader = cmd.ExecuteReader(b);
-			try { return s.transform(reader, s.state); }
+			try { return s.transform(reader, cmd, s.state); }
 			catch { ReaderAbandon.Cancel(cmd); throw; }
 		});
-	}
+
+	ValueTask<TResult> ILibraryCommandExecutor.ExecuteReaderAsync<TState, TResult>(TState state, Func<IDataReader, IDbCommand?, TState, ValueTask<TResult>> transform, CommandBehavior behavior, CancellationToken cancellationToken)
+		=> ExecuteReaderCoreAsync(state, transform, behavior, cancellationToken);
 
 	/// <inheritdoc cref="ExecuteReaderAsync{TState, TResult}(TState, Func{IDataReader, TState, ValueTask{TResult}}, CommandBehavior, CancellationToken)" path="/*[not(self::param[@name='behavior'])]"/>
 	public ValueTask<TResult> ExecuteReaderAsync<TState, TResult>(
@@ -1539,6 +1548,13 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		=> ExecuteReaderAsync(handler, behavior, default);
 
 	ValueTask<TResult> ExecuteReaderCoreAsync<TState, TResult>(TState state, Func<IDataReader, TState, ValueTask<TResult>> transform, CommandBehavior behavior, CancellationToken cancellationToken)
+		=> ExecuteReaderCoreAsync(
+			(state, transform),
+			static (reader, _, s) => s.transform(reader, s.state),
+			behavior,
+			cancellationToken);
+
+	ValueTask<TResult> ExecuteReaderCoreAsync<TState, TResult>(TState state, Func<IDataReader, IDbCommand?, TState, ValueTask<TResult>> transform, CommandBehavior behavior, CancellationToken cancellationToken)
 		=> ExecuteCoreAsync((state, transform, behavior, cancellationToken), static async (cmd, prior, s) =>
 		{
 			CommandBehavior b = ConnectionExtensions.ReaderBehavior(prior, s.behavior);
@@ -1550,12 +1566,12 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 				DbDataReader dbReader = await dbCommand.ExecuteReaderAsync(b, s.cancellationToken).ConfigureAwait(false);
 				await using var dbReaderDisposal = dbReader.ConfigureAwait(false);
 #endif
-				try { return await s.transform(dbReader, s.state).ConfigureAwait(false); }
+				try { return await s.transform(dbReader, dbCommand, s.state).ConfigureAwait(false); }
 				catch { ReaderAbandon.Cancel(dbCommand); throw; }
 			}
 
 			using IDataReader reader = cmd.ExecuteReader(b);
-			try { return await s.transform(reader, s.state).ConfigureAwait(false); }
+			try { return await s.transform(reader, cmd, s.state).ConfigureAwait(false); }
 			catch { ReaderAbandon.Cancel(cmd); throw; }
 		}, cancellationToken);
 

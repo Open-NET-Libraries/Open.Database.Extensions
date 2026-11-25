@@ -498,6 +498,7 @@ sealed class ReaderExecutor(IDataReader reader) : ViewExecutor
 /// The command is never disposed.
 /// </remarks>
 /// <param name="command">The caller's command.</param>
+// The command is the caller's, so it is never cancelled (see ReaderAbandon): this is not an ILibraryCommandExecutor.
 sealed class CommandExecutor(IDbCommand command) : ViewExecutor
 {
 	public override TResult ExecuteReader<TState, TResult>(
@@ -509,8 +510,7 @@ sealed class CommandExecutor(IDbCommand command) : ViewExecutor
 		// provider throws InvalidOperationException), as it always has.
 		using var scope = command.EnsureOpenScope();
 		using IDataReader reader = command.ExecuteReader(scope.ReaderBehavior(behavior));
-		try { return transform(reader, state); }
-		catch { ReaderAbandon.Cancel(command); throw; }
+		return transform(reader, state);
 	}
 
 	public override async ValueTask<TResult> ExecuteReaderAsync<TState, TResult>(
@@ -542,13 +542,11 @@ sealed class CommandExecutor(IDbCommand command) : ViewExecutor
 				.ConfigureAwait(false);
 			await using var dbReaderDisposal = dbReader.ConfigureAwait(false);
 #endif
-			try { return await transform(dbReader, state).ConfigureAwait(false); }
-			catch { ReaderAbandon.Cancel(dbCommand); throw; }
+			return await transform(dbReader, state).ConfigureAwait(false);
 		}
 
 		using IDataReader reader = command.ExecuteReader(b);
-		try { return await transform(reader, state).ConfigureAwait(false); }
-		catch { ReaderAbandon.Cancel(command); throw; }
+		return await transform(reader, state).ConfigureAwait(false);
 	}
 }
 

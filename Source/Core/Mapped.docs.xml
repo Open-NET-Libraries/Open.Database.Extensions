@@ -104,11 +104,8 @@
 
   <members name="no-rows">
     <para>
-      The no-rows error is thrown after the command has been cleaned up:
-      the connection is released and, unless
-      <see cref="MappedQuery{T}.SingleResult"/> was called, the later result
-      sets have been read through, so a failure in one of them is thrown
-      instead.
+      The no-rows error is thrown after the command has been cleaned up and
+      the connection released. The later result sets are not read.
     </para>
   </members>
 

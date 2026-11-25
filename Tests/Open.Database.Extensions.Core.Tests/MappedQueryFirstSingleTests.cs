@@ -325,72 +325,71 @@ public static class MappedQueryFirstSingleTests
 	[Theory]
 	[InlineData("First")]
 	[InlineData("Single")]
-	public static async Task ARow_ReadsThroughTheLaterSets_ThenIsReturned(
+	public static async Task ARow_IsReturned_AndNothingIsReadThrough(
 		string terminal)
 	{
 		FakeExecuteReader sync = Sets(1, out Func<MultiSetReader> syncReader);
 		Assert.Equal(1, Run(Query(sync), terminal));
-		Assert.Equal(LaterSets + 1, syncReader().NextResultCalls);
+		Assert.Equal(0, syncReader().NextResultCalls);
 		Assert.Equal(0, syncReader().ReadsAfterNextResult);
 
 		FakeExecuteReader viaAsync = Sets(1, out Func<MultiSetReader> asyncReader);
 		Assert.Equal(1, await RunAsync(Query(viaAsync), terminal, Ct));
-		Assert.Equal(LaterSets + 1, asyncReader().NextResultCalls);
-		Assert.Equal(LaterSets + 1, asyncReader().AsyncCalls);
+		Assert.Equal(0, asyncReader().NextResultCalls);
+		Assert.Equal(0, asyncReader().AsyncCalls);
 		Assert.Equal(0, asyncReader().ReadsAfterNextResult);
 	}
 
 	[Theory]
 	[InlineData("First")]
 	[InlineData("Single")]
-	public static async Task ALaterFailure_AfterARow_IsThrown(string terminal)
+	public static async Task ALaterFailure_AfterARow_IsNotLookedFor(string terminal)
 	{
 		FakeExecuteReader sync = Sets(
 			1, out Func<MultiSetReader> syncReader, failAt: 2);
-		Assert.Throws<LaterSetFailure>(() => Run(Query(sync), terminal));
-		Assert.Equal(2, syncReader().NextResultCalls);
+		Assert.Equal(1, Run(Query(sync), terminal));
+		Assert.Equal(0, syncReader().NextResultCalls);
 
 		FakeExecuteReader viaAsync = Sets(
 			1, out Func<MultiSetReader> asyncReader, failAt: 1);
-		await Assert.ThrowsAsync<LaterSetFailure>(
-			async () => await RunAsync(Query(viaAsync), terminal, Ct));
-		Assert.Equal(1, asyncReader().NextResultCalls);
+		Assert.Equal(1, await RunAsync(Query(viaAsync), terminal, Ct));
+		Assert.Equal(0, asyncReader().NextResultCalls);
 	}
 
 	[Theory]
 	[InlineData("First")]
 	[InlineData("Single")]
-	public static async Task NoRows_ReadsThrough_ThenThrowsNoRows(
+	public static async Task NoRows_ThrowsNoRows_AndReadsNothingThrough(
 		string terminal)
 	{
 		FakeExecuteReader sync = Sets(0, out Func<MultiSetReader> syncReader);
 		Assert.Throws<InvalidOperationException>(
 			() => Run(Query(sync), terminal));
-		Assert.Equal(LaterSets + 1, syncReader().NextResultCalls);
+		Assert.Equal(0, syncReader().NextResultCalls);
 
 		FakeExecuteReader viaAsync = Sets(0, out Func<MultiSetReader> asyncReader);
 		await Assert.ThrowsAsync<InvalidOperationException>(
 			async () => await RunAsync(Query(viaAsync), terminal, Ct));
-		Assert.Equal(LaterSets + 1, asyncReader().NextResultCalls);
+		Assert.Equal(0, asyncReader().NextResultCalls);
 	}
 
-	// The no-rows error waits for the cleanup, so a later failure comes first.
+	// The later sets are not looked at, so a failure in one does not replace the no-rows error.
 	[Theory]
 	[InlineData("First")]
 	[InlineData("Single")]
-	public static async Task NoRows_WithALaterFailure_ThrowsTheLaterFailure(
+	public static async Task NoRows_WithALaterFailure_ThrowsNoRows(
 		string terminal)
 	{
 		FakeExecuteReader sync = Sets(
 			0, out Func<MultiSetReader> syncReader, failAt: 2);
-		Assert.Throws<LaterSetFailure>(() => Run(Query(sync), terminal));
-		Assert.Equal(2, syncReader().NextResultCalls);
+		Assert.Throws<InvalidOperationException>(() => Run(Query(sync), terminal));
+		Assert.Equal(0, syncReader().NextResultCalls);
 
 		FakeExecuteReader viaAsync = Sets(
 			0, out Func<MultiSetReader> asyncReader, failAt: 1);
-		await Assert.ThrowsAsync<LaterSetFailure>(
+		await Assert.ThrowsAsync<InvalidOperationException>(
 			async () => await RunAsync(Query(viaAsync), terminal, Ct));
-		Assert.Equal(1, asyncReader().NextResultCalls);
+		Assert.Equal(0, asyncReader().NextResultCalls);
 	}
 
 	// Single's own error is thrown at the second row, before any read-through.
@@ -437,14 +436,14 @@ public static class MappedQueryFirstSingleTests
 	}
 
 	[Fact]
-	public static async Task OnlyFirst_AsksTheProviderForOneRow_AndOnlyAfterSingleResult()
+	public static async Task OnlyFirst_AsksTheProviderForOneRow_WhenNothingIsSkipped()
 	{
 		const CommandBehavior Result = CommandBehavior.SingleResult;
 		const CommandBehavior ResultAndRow
 			= CommandBehavior.SingleResult | CommandBehavior.SingleRow;
 		FakeExecuteReader command = Command(3);
 
-		Query(command).First(); // nothing says one result set
+		Query(command).First(); // First is about one result set
 		Query(command).Skip(2).Single();
 		Query(command).Take(1).Single();
 		Query(command).SingleResult().First(); // nothing skipped: SingleRow
@@ -454,16 +453,7 @@ public static class MappedQueryFirstSingleTests
 		await Query(command).SingleResult().Take(1).SingleAsync(Ct);
 
 		Assert.Equal(
-			[
-				CommandBehavior.Default,
-				CommandBehavior.Default,
-				CommandBehavior.Default,
-				ResultAndRow,
-				Result,
-				Result,
-				ResultAndRow,
-				Result,
-			],
+			[ResultAndRow, Result, Result, ResultAndRow, Result, Result, ResultAndRow, Result],
 			command.Behaviors);
 	}
 
@@ -560,14 +550,14 @@ public static class MappedQueryFirstSingleTests
 	}
 
 	[Fact]
-	public static void APlainIDataReader_NoRow_ReadsThroughBeforeItThrows()
+	public static void APlainIDataReader_NoRow_ReadsNothingThrough()
 	{
 		IDataReader reader = Plain(false);
 
 		Assert.Throws<InvalidOperationException>(
 			() => new PlainReaderCommand(() => reader).Map(_ => 7).First());
 
-		reader.Received(3).NextResult();
+		reader.DidNotReceive().NextResult();
 	}
 
 	// ---- the command shortcuts ----

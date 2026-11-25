@@ -27,7 +27,7 @@ public interface IMappedQuery<T>
 	/// To read the rows as a list or an array, use <see cref="MappedQuery{T}.ToListAsync(CancellationToken)"/>
 	/// or <see cref="MappedQuery{T}.ToArrayAsync(CancellationToken)"/>: they release the connection before the task completes.
 	/// To read while the query runs, use <see cref="ToPooledBufferStream(CancellationToken)"/>, which releases it when the read ends.
-	/// If you go <paramref name="stallTimeout"/> without pulling the next row, the read stops, the command is cancelled,
+	/// If you go <paramref name="stallTimeout"/> without pulling the next row, the read stops, a command the library made is cancelled,
 	/// the connection this library opened is closed, and your next pull throws <see cref="TimeoutException"/>.
 	/// Dispose the enumeration (<c>await foreach</c> does).
 	/// The rows are read with <c>Read()</c> on your thread unless the query asked for <c>AsyncReads()</c>, so a slow database read blocks your thread for its wait; a cancel cannot interrupt a read the provider is blocked in, so the command's <c>CommandTimeout</c> bounds it, and a cancel while you hold a row is seen at your next pull.
@@ -52,7 +52,7 @@ public interface IMappedQuery<T>
 	/// A consumer that keeps up leaves it nearly empty; a larger buffer lets the read ride out a slow consumer instead of waiting on every row.
 	/// A result that fits is read whole, the later result sets included, and the connection released before you have pulled every row.
 	/// Breaking out early never throws for rows or result sets you did not reach.
-	/// If the buffer is full and you go <paramref name="stallTimeout"/> without pulling the next row, the read stops, the command is cancelled,
+	/// If the buffer is full and you go <paramref name="stallTimeout"/> without pulling the next row, the read stops, a command the library made is cancelled,
 	/// the connection this library opened is closed, and your next pull throws <see cref="TimeoutException"/>.
 	/// Rows still waiting in the buffer when the stall trips are discarded, not delivered.
 	/// Dispose the enumeration (<c>await foreach</c> does).
