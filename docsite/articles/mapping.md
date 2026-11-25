@@ -134,7 +134,7 @@ The rules:
 - **The first column, whatever its name.** The other columns are ignored, so select only the one you need.
 - **Converted like a property of that type.** When the column type matches, or is an integer that fits (a `long` into an `int` is range-checked; a `short` widens), the value is read with the typed getter and nothing is boxed. Otherwise it is converted: a `decimal` into an `int` rounds, text into a `Guid`, an enum from its name (ignoring case) or its number, a `DateTime` into a `DateTimeOffset`. A value that cannot be converted throws `ValueMappingException`. The reader is chosen once per result set, from the type the first row reports.
 - **NULL.** Follows [the NULL rules](#null-in-a-non-nullable-column): `Map<int>()` over a NULL throws `ValueMappingException` naming `Int32` and the row, and `Map<int?>()` gives `null`.
-- **Read through.** As every `Map` terminal: all but `First` and `Single` read through the later result sets; `command.SingleResult().Map<T>()` stops after the first.
+- **Read through.** As every `Map` terminal, they read through the later result sets unless [the command is canceled](#stopping-early-cancels-the-command); `command.SingleResult().Map<T>()` stops after the first.
 
 It differs from `ExecuteScalarAsync<T>()`, which returns one value, converted the same way as the column of `Map<T>()` (see [which scalar form](expressive-commands.md#which-scalar-form)).
 
@@ -307,7 +307,7 @@ Some columns are not the type the model wants: a number the model keeps as text,
 
 [!code-csharp[](../samples/Mapping.cs#map_first_single)]
 
-An insert that returns its new id is one `SingleAsync`: no handler, and no check for the row you expect, because it throws unless there is exactly one. The failure is thrown after the connection is released and the later result sets are read, so a failure in one of them comes first.
+An insert that returns its new id is one `SingleAsync`: no handler, and no check for the row you expect, because it throws unless there is exactly one. The failure is thrown after the connection is released. Where the command is not [canceled](#stopping-early-cancels-the-command), the later result sets are read first, so a failure in one of them comes first.
 
 [!code-csharp[](../samples/Mapping.cs#map_single_insert)]
 
@@ -390,20 +390,27 @@ A *result* here is one whole result set: what `NextResult` moves between. It is 
 
 These do not read through, so a later failure goes unseen:
 
-- `First`, `FirstOrDefault`, `Single` and `SingleOrDefault`: they are about one row of the first result set.
 - `.SingleResult()` (before `Map`, or after it).
-- A `Take` that reaches its limit on a command ODX made.
 - An enumeration you stopped early (a `break` out of the rows, `First()` on them) or that ended in an exception of yours (the mapping, your selector, `Single` finding two rows, your handler). Your own exception is never replaced by a later one.
+- A terminal that [cancels the command](#stopping-early-cancels-the-command): `First`, `Single`, their `OrDefault` forms, and a `Take` that reaches its limit.
 
 ### Stopping early cancels the command
 
 On a command ODX made (a `DbQuery`, an expressive command), an early stop cancels the command at once, before the reader is closed, so the provider discards the rows nobody asked for instead of sending them all: `First` after one row, `Single` after at most two, `Take(n)` after `n`, and a stream that is broken, disposed, stalled or canceled, or a read that fails.
 
-After an early stop, do not expect a later statement of the same batch to run, and no error says that it did not. A procedure that commits its own transaction after its `SELECT` can be left with that transaction open. Put writes before the `SELECT`, or read every row.
+After an early stop, a later statement of the same batch may not run, and no error says that it did not. Put writes before the `SELECT`, or read every row.
 
-ODX never cancels a command or a reader of yours (`Map` on an `IDbCommand`, a `DbCommand` or a reader): its unread rows are drained as the reader closes. Nothing is canceled either when the command runs inside a transaction (`command.Transaction` is set) or has an output, input-output or return parameter. A `TransactionScope`, or a `BEGIN TRAN` you sent yourself, is not detected.
+Nothing is canceled when:
 
-`.SingleResult()` goes before `Map`, on an expressive command and on a raw `IDbCommand` or `DbCommand`: `command.SingleResult().Map<T>()`. It reads as behavior first, then shape. `command.Map<T>().SingleResult()` is the same, on the result of `Skip` and `Take` too. It asserts nothing: it does not check that there is only one result set. It stops after the first, so a later failure is not seen, and the reader is asked for `SingleResult`, which lets the provider stop early. `First` and `Single` ask for that without it (`SingleRow` too for `First` and `FirstOrDefault` when nothing is skipped):
+- The command or reader is yours (`Map` on an `IDbCommand`, a `DbCommand` or a reader).
+- The command runs inside a transaction (`command.Transaction` is set).
+- The command has an output, input-output or return parameter.
+
+The unread rows are then drained as the reader closes, and `First`, `Single` and `Take` read through like every other terminal, so a later statement's failure is thrown before you commit.
+
+A `TransactionScope`, or a `BEGIN TRAN` you sent yourself, is not detected. A `Read` or `ReadAsync` handler that stops enumerating and returns does not cancel.
+
+`.SingleResult()` goes before `Map`, on an expressive command and on a raw `IDbCommand` or `DbCommand`: `command.SingleResult().Map<T>()`. It reads as behavior first, then shape. `command.Map<T>().SingleResult()` is the same, on the result of `Skip` and `Take` too. It asserts nothing: it does not check that there is only one result set. It stops after the first, so a later failure is not seen, and the reader is asked for `SingleResult` (`SingleRow` too for `First` and `FirstOrDefault` when nothing is skipped), which lets the provider stop early:
 
 ```csharp
 var ids = await command

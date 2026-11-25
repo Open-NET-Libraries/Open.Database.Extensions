@@ -7,6 +7,8 @@ namespace Open.Database.Extensions.Core;
 // First after one row, Single after at most two, a take at its limit, a stream that is broken, disposed, stalled or canceled,
 // and a read that fails. A command or a reader of the caller's is never canceled.
 // Only the executors that make their command hand it out (ILibraryCommandExecutor) or cancel it when their transform throws.
+//
+// Reading through the later result sets is skipped only where the command was cancelled. Otherwise a later statement's failure still surfaces.
 internal static class ReaderAbandon
 {
 	/// <summary>
@@ -49,7 +51,7 @@ internal static class ReaderAbandon
 	}
 
 	/// <summary>
-	/// Cancels the command and closes its reader, for a loop that reached its take limit.
+	/// Cancels the command and closes its reader, for a read that has what it asked for.
 	/// </summary>
 	/// <param name="command">The library's command, or <see langword="null"/>.</param>
 	/// <param name="reader">The reader.</param>

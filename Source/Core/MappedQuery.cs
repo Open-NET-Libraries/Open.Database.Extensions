@@ -56,15 +56,17 @@ public static partial class CoreExtensions
 	/// and never maps a later set.
 	/// It then reads through the later sets without reading their rows, so a
 	/// failure in a later statement is thrown as the provider raised it.
-	/// That is not done by <c>First</c>, <c>FirstOrDefault</c>, <c>Single</c> and <c>SingleOrDefault</c>, which are about one row of the first set,
-	/// nor with <c>SingleResult()</c>, written before or after <c>Map</c>, nor when the read stops early or something of the caller's throws.
+	/// That is not done with <c>SingleResult()</c>, written before or after <c>Map</c>,
+	/// when the command is cancelled (below), when the caller stops reading early,
+	/// or when the mapping, a selector or the caller's handler throws.
 	/// A later failure can follow a write that already committed, so a caller
 	/// that retries can repeat it, and the rows read are lost when it throws.
 	/// </para>
 	/// <para>
-	/// On a command the library made, an early stop (<c>First</c>, <c>Single</c>, a take at its limit, a stream that is stopped, a failed read)
-	/// cancels the command at once. After it, do not expect a later statement of the same batch to run.
-	/// It is not cancelled inside a transaction or with an output or return parameter, and a command or reader of the caller's never is.
+	/// On a command the library made, <c>First</c>, <c>Single</c>, a take at its limit, a stream that is stopped and a failed read
+	/// cancel the command at once. After it, a later statement of the same batch may not run, and its failure is not thrown.
+	/// A command is not cancelled inside a transaction (its <c>Transaction</c> is set) or with an output or return parameter,
+	/// and a command or reader of the caller's never is.
 	/// </para>
 	/// </remarks>
 	/// <param name="command">The command to read from.</param>
@@ -269,13 +271,8 @@ readonly struct MappedQueryCore<T>(
 	/// </summary>
 	// Without SingleResult() the reader is asked for every result set, because a terminal reads through the later ones to report their failures.
 	CommandBehavior Behavior => _singleResult
-		? OneResultBehavior
+		? (_source is SelectorSource<T> ? CommandBehavior.SingleResult : GeneratedMapping)
 		: (_source is SelectorSource<T> ? CommandBehavior.Default : CommandBehavior.SequentialAccess);
-
-	/// <summary>
-	/// Gets the behavior that asks for the first result set only: after <c>SingleResult()</c>, and always for <c>First</c> and <c>Single</c>.
-	/// </summary>
-	CommandBehavior OneResultBehavior => _source is SelectorSource<T> ? CommandBehavior.SingleResult : GeneratedMapping;
 
 	public MappedQueryCore<T> WithSingleResult() => Checked(new(_command, _call, _source, _skip, _take, true, _asyncReads, Config));
 
@@ -410,8 +407,9 @@ readonly struct MappedQueryCore<T>(
 	/// the later sets are read through.
 	/// </summary>
 	/// <remarks>
-	/// The later sets are read through unless <c>SingleResult()</c> was called,
-	/// so a failure in one is thrown.
+	/// The later sets are read through unless <c>SingleResult()</c> was called
+	/// or the transform cancelled the command and closed the reader, so a
+	/// failure in one is thrown.
 	/// Nothing is read through when the transform throws, so the caller's own
 	/// exception is never replaced.
 	/// </remarks>
@@ -528,7 +526,7 @@ readonly struct MappedQueryCore<T>(
 		=> reader is DbDataReader db
 			? RowReader.StreamAsync(source, db, skip, take, useAsync, !singleResult, command, token)
 			: RowReader
-				.Stream(source, reader, skip, take, !singleResult, token, command)
+				.Stream(source, reader, skip, take, !singleResult, command, token)
 				.ToAsyncEnumerable();
 
 	#endregion
@@ -543,11 +541,12 @@ readonly struct MappedQueryCore<T>(
 		=> Run((_source, _skip, _take, Config), static (reader, cancel, s)
 			=> RowReader.ToArray(s._source, reader, s._skip, s._take, s.Config, cancel: cancel), Behavior);
 
-	// First, FirstOrDefault, Single and SingleOrDefault are about the first result set only, whether SingleResult() was called or not:
-	// nothing is read through, and the command is cancelled as soon as the answer is known (see ReaderAbandon).
+	// First and Single cancel as soon as the answer is known and close the reader, so nothing is read through.
+	// Where there is no cancel (see ReaderAbandon) the reader stays open and is read through as for the other terminals,
+	// which is also why the behavior asks for one result or row only after SingleResult().
 
 	public T? FirstOrDefault()
-		=> ExecuteReader((_source, _skip, _take), static (reader, cancel, s)
+		=> Run((_source, _skip, _take), static (reader, cancel, s)
 			=> RowReader.TryFirst(s._source, reader, s._skip, s._take, out T? item, cancel: cancel) ? item : default, FirstBehavior);
 
 	/// <summary>
@@ -556,13 +555,14 @@ readonly struct MappedQueryCore<T>(
 	/// <remarks>
 	/// <see cref="CommandBehavior.SingleRow"/> tells the provider that only one
 	/// row is needed.
-	/// It is added only when nothing is skipped.
+	/// It is added only when nothing is skipped and <c>SingleResult()</c> was
+	/// called.
 	/// </remarks>
-	CommandBehavior FirstBehavior => _skip == 0 ? OneResultBehavior | CommandBehavior.SingleRow : OneResultBehavior;
+	CommandBehavior FirstBehavior => _skip == 0 && _singleResult ? Behavior | CommandBehavior.SingleRow : Behavior;
 
 	public T? SingleOrDefault()
-		=> ExecuteReader((_source, _skip, _take), static (reader, cancel, s)
-			=> RowReader.TrySingle(s._source, reader, s._skip, s._take, out T? item, cancel: cancel) ? item : default, OneResultBehavior);
+		=> Run((_source, _skip, _take), static (reader, cancel, s)
+			=> RowReader.TrySingle(s._source, reader, s._skip, s._take, out T? item, cancel: cancel) ? item : default, Behavior);
 
 	/// <summary>
 	/// Reads the first row; throws if there is none.
@@ -571,12 +571,13 @@ readonly struct MappedQueryCore<T>(
 	/// The throwing twins (<see cref="First"/>, <see cref="Single"/>) read
 	/// exactly as the <c>OrDefault</c> forms do.
 	/// They throw for no rows only after the call has cleaned up (the
-	/// connection closed if this call opened it).
+	/// connection closed if this call opened it, and the later result sets
+	/// read through when the command was not cancelled).
 	/// </remarks>
 	/// <returns>The first row.</returns>
 	public T First()
 	{
-		(bool found, T? row) = ExecuteReader(
+		(bool found, T? row) = Run(
 			(_source, _skip, _take),
 			static (reader, cancel, s) => RowReader.TryFirst(
 				s._source, reader, s._skip, s._take, out T? item, cancel: cancel)
@@ -589,16 +590,17 @@ readonly struct MappedQueryCore<T>(
 
 	public T Single()
 	{
-		(bool found, T? row) = ExecuteReader(
+		(bool found, T? row) = Run(
 			(_source, _skip, _take),
 			static (reader, cancel, s) => RowReader.TrySingle(
 				s._source, reader, s._skip, s._take, out T? item, cancel: cancel)
 				? (true, item)
 				: (false, default),
-			OneResultBehavior);
+			Behavior);
 
 		return found ? row! : throw RowReader.NoRows(nameof(Single));
 	}
+
 	/// <summary>
 	/// Reads the rows into a chain of pooled arrays and builds the result from
 	/// it, asynchronously.
@@ -631,7 +633,7 @@ readonly struct MappedQueryCore<T>(
 					s.build, s.Config, s.token, cancel)
 				: new ValueTask<TResult>(RowReader.Collect<T, TBuild, TResult>(
 					s._source, reader, s._skip, s._take, s.build,
-					s.Config, s.token, cancel)),
+					s.Config, cancel, s.token)),
 			Behavior, linked, token);
 	}
 
@@ -653,7 +655,7 @@ readonly struct MappedQueryCore<T>(
 	public ValueTask<T?> FirstOrDefaultAsync(CancellationToken cancellationToken)
 	{
 		CancellationToken token = Combine(cancellationToken, out CancellationTokenSource? linked);
-		return ExecuteAsync((_source, _skip, _take, _asyncReads, token), static async (reader, cancel, s) =>
+		return RunAsync((_source, _skip, _take, _asyncReads, token), static async (reader, cancel, s) =>
 		{
 			if (reader is DbDataReader db)
 			{
@@ -661,14 +663,14 @@ readonly struct MappedQueryCore<T>(
 				return found ? item : default;
 			}
 
-			return RowReader.TryFirst(s._source, reader, s._skip, s._take, out T? i, s.token, cancel) ? i : default;
+			return RowReader.TryFirst(s._source, reader, s._skip, s._take, out T? i, cancel, s.token) ? i : default;
 		}, FirstBehavior, linked, token);
 	}
 
 	public ValueTask<T?> SingleOrDefaultAsync(CancellationToken cancellationToken)
 	{
 		CancellationToken token = Combine(cancellationToken, out CancellationTokenSource? linked);
-		return ExecuteAsync((_source, _skip, _take, _asyncReads, token), static async (reader, cancel, s) =>
+		return RunAsync((_source, _skip, _take, _asyncReads, token), static async (reader, cancel, s) =>
 		{
 			if (reader is DbDataReader db)
 			{
@@ -676,8 +678,8 @@ readonly struct MappedQueryCore<T>(
 				return found ? item : default;
 			}
 
-			return RowReader.TrySingle(s._source, reader, s._skip, s._take, out T? i, s.token, cancel) ? i : default;
-		}, OneResultBehavior, linked, token);
+			return RowReader.TrySingle(s._source, reader, s._skip, s._take, out T? i, cancel, s.token) ? i : default;
+		}, Behavior, linked, token);
 	}
 
 	public async ValueTask<T> FirstAsync(CancellationToken cancellationToken)
@@ -685,7 +687,7 @@ readonly struct MappedQueryCore<T>(
 		CancellationToken token = Combine(
 			cancellationToken, out CancellationTokenSource? linked);
 
-		(bool found, T? row) = await ExecuteAsync(
+		(bool found, T? row) = await RunAsync(
 			(_source, _skip, _take, _asyncReads, token),
 			static async (reader, cancel, s) =>
 			{
@@ -697,7 +699,7 @@ readonly struct MappedQueryCore<T>(
 				}
 
 				bool has = RowReader.TryFirst(
-					s._source, reader, s._skip, s._take, out T? item, s.token, cancel);
+					s._source, reader, s._skip, s._take, out T? item, cancel, s.token);
 				return (has, item);
 			},
 			FirstBehavior, linked, token).ConfigureAwait(false);
@@ -710,7 +712,7 @@ readonly struct MappedQueryCore<T>(
 		CancellationToken token = Combine(
 			cancellationToken, out CancellationTokenSource? linked);
 
-		(bool found, T? row) = await ExecuteAsync(
+		(bool found, T? row) = await RunAsync(
 			(_source, _skip, _take, _asyncReads, token),
 			static async (reader, cancel, s) =>
 			{
@@ -722,13 +724,14 @@ readonly struct MappedQueryCore<T>(
 				}
 
 				bool has = RowReader.TrySingle(
-					s._source, reader, s._skip, s._take, out T? item, s.token, cancel);
+					s._source, reader, s._skip, s._take, out T? item, cancel, s.token);
 				return (has, item);
 			},
-			OneResultBehavior, linked, token).ConfigureAwait(false);
+			Behavior, linked, token).ConfigureAwait(false);
 
 		return found ? row! : throw RowReader.NoRows(nameof(SingleAsync));
 	}
+
 	public ImmutableArray<T> ToImmutableArray()
 	{
 		T[] array = ToArray();
@@ -868,7 +871,7 @@ readonly struct MappedQueryCore<T>(
 					TSink copy = s.sink;
 					RowReader.Fill(
 						s._source, reader, s._skip, s._take,
-						ref copy, s.token, cancel);
+						ref copy, cancel, s.token);
 				}
 
 				return true;
@@ -1039,7 +1042,7 @@ public readonly record struct MappedQuery<T>
 	/// A later failure can follow a write that already committed, so a caller that retries can repeat it, and the rows read are lost when it throws.
 	/// This call asserts nothing: it does not check that there is only one result set. It stops after the first, and a later failure goes unseen.
 	/// A read-through also does not happen when the caller stops reading early or the mapping, the selector or the caller's handler throws.
-	/// <c>First</c> and <c>Single</c> read nothing through without it; <c>First</c> with nothing skipped also asks the provider for a single row.
+	/// Without it, nothing is read through either where the command is cancelled: <c>First</c>, <c>Single</c> and a take at its limit, on a command the library made (see <c>Map</c>).
 	/// <c>command.SingleResult().Map&lt;T&gt;()</c> (see <see cref="CoreExtensions.SingleResult(IExecuteReader)"/>) is the same as <c>command.Map&lt;T&gt;().SingleResult()</c>.
 	/// </remarks>
 	/// <returns>The same query, without the read-through.</returns>

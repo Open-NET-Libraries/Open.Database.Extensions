@@ -55,6 +55,34 @@ public static class CancelAbandonedReaderLiveTests
 		Assert.Equal(1, await query.SingleOrDefaultAsync(Ct));
 	}
 
+	// Where nothing is canceled (the caller's transaction, the caller's command), a later failure surfaces before the caller commits.
+	[Fact]
+	public static async Task ALaterFailureWhereNothingIsCanceled_IsThrownByAnEarlyStop()
+	{
+		const string Batch = "select 1; raiserror('late', 16, 1);";
+		LocalDbFixture.SkipUnlessAvailable();
+		await using SqlConnection connection = LocalDbFixture.Create();
+		await connection.OpenAsync(Ct);
+		await using (SqlCommand own = new(Batch, connection))
+		{
+			await Throws(() => own.Map<int>().FirstOrDefaultAsync(Ct));
+			await Throws(() => own.Map<int>().SingleAsync(Ct));
+			await Throws(() => own.Map<int>().Take(1).ToListAsync(Ct));
+		}
+
+		await using SqlTransaction transaction = connection.BeginTransaction();
+		MappedQuery<int> query = DbQuery.Text(Batch).Using(transaction).Map<int>();
+
+		await Throws(() => query.FirstAsync(Ct));
+		await Throws(() => query.FirstOrDefaultAsync(Ct));
+		await Throws(() => query.SingleAsync(Ct));
+		await Throws(() => query.SingleOrDefaultAsync(Ct));
+		await Throws(() => query.Take(1).ToListAsync(Ct));
+
+		static async Task Throws<T>(Func<ValueTask<T>> read)
+			=> await Assert.ThrowsAsync<SqlException>(async () => await read());
+	}
+
 	[Fact]
 	public static async Task ATakeThatLeavesRows_DoesNotSeeALaterFailure()
 	{

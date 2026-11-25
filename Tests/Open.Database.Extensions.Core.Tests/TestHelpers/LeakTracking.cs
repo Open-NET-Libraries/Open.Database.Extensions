@@ -36,6 +36,9 @@ internal sealed class DbScript
 	/// <summary>Thrown by <c>Cancel()</c> (a provider that cannot cancel).</summary>
 	public Exception? CancelFailure { get; init; }
 
+	/// <summary>Thrown by <c>NextResult()</c> (a later statement of the batch that failed).</summary>
+	public Exception? LaterResultFailure { get; init; }
+
 	/// <summary>When set, <c>CreateParameter</c> throws (a provider rejecting a parameter).</summary>
 	public bool FailCreateParameter { get; init; }
 }
@@ -331,6 +334,7 @@ internal sealed class TrackedReader(DbTally tally, TrackedConnection connection,
 	public override bool NextResult()
 	{
 		NextResults++;
+		if (tally.Script.LaterResultFailure is { } failure) throw failure;
 		return base.NextResult();
 	}
 

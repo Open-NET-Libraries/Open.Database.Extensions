@@ -6,7 +6,7 @@ Every command-level terminal and mapped view reads its rows with `Read()`, and t
 
 This covers every terminal on a command (`cmd.Map<T>().ToListAsync(token)`, `FirstOrDefaultAsync`, `ToArrayAsync` and the others), and every mapped view: `Map<T>()` and `Map(Func)`, on an expressive command and on a plain `IDbCommand`. The command still executes, and the connection still opens, asynchronously. Only the rows are read with `Read()`.
 
-`AsyncReads()` opts one call in to `ReadAsync(token)`, with synchronous getters. It changes only the row read: every async terminal reads through the later result sets with `NextResultAsync(token)`, with or without it.
+`AsyncReads()` opts one call in to `ReadAsync(token)`, with synchronous getters. It changes only the row read: an async terminal that reads through the later result sets does so with `NextResultAsync(token)`, with or without it.
 
 The raw reader extensions stay raw. The async members you call on a reader you opened (`AsAsyncEnumerable`, `SelectAsync`, `ForEachAsync` and `IterateWhileAsync`) read with `ReadAsync`: there you opened the reader and asked to iterate it asynchronously. `ForEachAsync` and `IterateWhileAsync` also have a form with a `useReadAsync` flag; pass `false` to read with `Read`.
 

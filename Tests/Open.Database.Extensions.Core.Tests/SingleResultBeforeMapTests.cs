@@ -74,10 +74,6 @@ public static class SingleResultBeforeMapTests
 			"ToDictionary", "ToHashSet", "Stream",
 			"Skip", "Take", "SkipTake", "TakeFirst"];
 
-	// First and Single are about one row of the first result set: they read nothing through, with or without the opt-out.
-	static bool OfOneRow(string terminal)
-		=> terminal is "FirstOrDefault" or "SingleOrDefault" or "TakeFirst";
-
 	// SingleOrDefault throws on a second row, so it reads a one-row set.
 	static int RowCount(string terminal)
 		=> terminal == "SingleOrDefault" ? 1 : 3;
@@ -206,9 +202,8 @@ public static class SingleResultBeforeMapTests
 		FakeExecuteReader plain = Expressive(RowCount(terminal), out Func<MultiSetReader> plainReader, failAt: 1);
 		FakeExecuteReader single = Expressive(RowCount(terminal), out Func<MultiSetReader> singleReader, failAt: 1);
 
-		if (OfOneRow(terminal)) RunSync(plain.Map<int>(), terminal);
-		else Assert.Throws<LaterSetFailure>(() => RunSync(plain.Map<int>(), terminal));
-		Assert.Equal(OfOneRow(terminal) ? 0 : 1, plainReader().NextResultCalls);
+		Assert.Throws<LaterSetFailure>(() => RunSync(plain.Map<int>(), terminal));
+		Assert.Equal(1, plainReader().NextResultCalls);
 
 		RunSync(single.SingleResult().Map<int>(), terminal);
 		Assert.Equal(0, singleReader().NextResultCalls);
@@ -220,10 +215,8 @@ public static class SingleResultBeforeMapTests
 		FakeExecuteReader plain = Expressive(RowCount(terminal), out Func<MultiSetReader> plainReader, failAt: 1);
 		FakeExecuteReader single = Expressive(RowCount(terminal), out Func<MultiSetReader> singleReader, failAt: 1);
 
-		if (OfOneRow(terminal)) await RunAsync(plain.Map<int>(), terminal);
-		else await Assert.ThrowsAsync<LaterSetFailure>(() => RunAsync(plain.Map<int>(), terminal));
-
-		Assert.Equal(OfOneRow(terminal) ? 0 : 1, plainReader().NextResultCalls);
+		await Assert.ThrowsAsync<LaterSetFailure>(() => RunAsync(plain.Map<int>(), terminal));
+		Assert.Equal(1, plainReader().NextResultCalls);
 
 		await RunAsync(single.SingleResult().Map<int>(), terminal);
 		Assert.Equal(0, singleReader().NextResultCalls);
@@ -273,9 +266,8 @@ public static class SingleResultBeforeMapTests
 		(_, FakeDbCommand plain) = Raw(RowCount(terminal), out Func<MultiSetReader> plainReader, failAt: 1);
 		(FakeDbConnection connection, FakeDbCommand single) = Raw(RowCount(terminal), out Func<MultiSetReader> singleReader, failAt: 1);
 
-		if (OfOneRow(terminal)) RunSync(plain.Map<int>(), terminal);
-		else Assert.Throws<LaterSetFailure>(() => RunSync(plain.Map<int>(), terminal));
-		Assert.Equal(OfOneRow(terminal) ? 0 : 1, plainReader().NextResultCalls);
+		Assert.Throws<LaterSetFailure>(() => RunSync(plain.Map<int>(), terminal));
+		Assert.Equal(1, plainReader().NextResultCalls);
 
 		RunSync(single.SingleResult().Map<int>(), terminal);
 		Assert.Equal(0, singleReader().NextResultCalls);
@@ -288,10 +280,8 @@ public static class SingleResultBeforeMapTests
 		(_, FakeDbCommand plain) = Raw(RowCount(terminal), out Func<MultiSetReader> plainReader, failAt: 1);
 		(FakeDbConnection connection, FakeDbCommand single) = Raw(RowCount(terminal), out Func<MultiSetReader> singleReader, failAt: 1);
 
-		if (OfOneRow(terminal)) await RunAsync(plain.Map<int>(), terminal);
-		else await Assert.ThrowsAsync<LaterSetFailure>(() => RunAsync(plain.Map<int>(), terminal));
-
-		Assert.Equal(OfOneRow(terminal) ? 0 : 1, plainReader().NextResultCalls);
+		await Assert.ThrowsAsync<LaterSetFailure>(() => RunAsync(plain.Map<int>(), terminal));
+		Assert.Equal(1, plainReader().NextResultCalls);
 
 		await RunAsync(single.SingleResult().Map<int>(), terminal);
 		Assert.Equal(0, singleReader().NextResultCalls);
@@ -349,7 +339,7 @@ public static class SingleResultBeforeMapTests
 
 		Assert.Throws<LaterSetFailure>(
 			() => new ExpressiveCommand(connection, type, "dbo.p").Map<int>().ToList());
-		Assert.Equal(OfOneRow(terminal) ? 0 : 1, reader().NextResultCalls);
+		Assert.Equal(1, reader().NextResultCalls);
 
 		Assert.Equal([1, 2], new ExpressiveCommand(connection, type, "dbo.p").SingleResult().Map<int>().ToList());
 		Assert.Equal(0, reader().NextResultCalls);
@@ -381,7 +371,7 @@ public static class SingleResultBeforeMapTests
 		single.CommandType = type;
 
 		Assert.Throws<LaterSetFailure>(() => plain.Map<int>().ToList());
-		Assert.Equal(OfOneRow(terminal) ? 0 : 1, plainReader().NextResultCalls);
+		Assert.Equal(1, plainReader().NextResultCalls);
 
 		Assert.Equal([1, 2], single.SingleResult().Map<int>().ToList());
 		Assert.Equal([1, 2], await single.SingleResult().Map<int>().ToListAsync(Ct));
@@ -399,7 +389,7 @@ public static class SingleResultBeforeMapTests
 		IDbCommand single = Plain(2, out Func<MultiSetReader> singleReader, singleBehaviors, type, failAt: 1);
 
 		await Assert.ThrowsAsync<LaterSetFailure>(async () => await plain.Map<int>().ToListAsync(Ct));
-		Assert.Equal(OfOneRow(terminal) ? 0 : 1, plainReader().NextResultCalls);
+		Assert.Equal(1, plainReader().NextResultCalls);
 
 		Assert.Equal([1, 2], single.SingleResult().Map<int>().ToList());
 		Assert.Equal([1, 2], await single.SingleResult().Map<int>().ToListAsync(Ct));
@@ -571,7 +561,7 @@ public static class SingleResultBeforeMapTests
 		Assert.Equal(0, reader().NextResultCalls);
 
 		Assert.Throws<LaterSetFailure>(() => command.Map<int>().ToList());
-		Assert.Equal(OfOneRow(terminal) ? 0 : 1, reader().NextResultCalls);
+		Assert.Equal(1, reader().NextResultCalls);
 	}
 
 	// ---- nulls and cancellation ----

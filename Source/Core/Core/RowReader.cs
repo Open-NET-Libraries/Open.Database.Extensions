@@ -89,12 +89,12 @@ internal static class RowReader
 {
 	#region Synchronous
 
-	public static void Fill<T, TSink>(IRowSource<T> source, IDataReader reader, int skip, int take, ref TSink sink, CancellationToken token = default, IDbCommand? cancel = null)
+	public static void Fill<T, TSink>(IRowSource<T> source, IDataReader reader, int skip, int take, ref TSink sink, IDbCommand? cancel = null, CancellationToken token = default)
 		where TSink : struct, IRowSink<T>
 	{
 		if (reader is not DbDataReader db)
 		{
-			foreach (T item in Stream(source, reader, skip, take, false, token, cancel))
+			foreach (T item in Stream(source, reader, skip, take, false, cancel, token))
 				sink.Add(item);
 			return;
 		}
@@ -140,10 +140,10 @@ internal static class RowReader
 	// The two hottest terminals (this one and ToArray) keep their own loops:
 	// the sink indirection of Fill is measurable with a tiny projection
 	// (benchmarked), so the list and the array are written out directly.
-	public static List<T> ToList<T>(IRowSource<T> source, IDataReader reader, int skip, int take, CancellationToken token = default, IDbCommand? cancel = null)
+	public static List<T> ToList<T>(IRowSource<T> source, IDataReader reader, int skip, int take, IDbCommand? cancel = null, CancellationToken token = default)
 	{
 		if (reader is not DbDataReader db)
-			return [.. Stream(source, reader, skip, take, false, token, cancel)];
+			return [.. Stream(source, reader, skip, take, false, cancel, token)];
 
 		var list = new List<T>();
 		if (take == 0)
@@ -197,12 +197,12 @@ internal static class RowReader
 	public static TResult Collect<T, TBuild, TResult>(
 		IRowSource<T> source, IDataReader reader, int skip, int take,
 		TBuild build, ChunkConfig<T> config,
-		CancellationToken token = default, IDbCommand? cancel = null)
+		IDbCommand? cancel = null, CancellationToken token = default)
 		where TBuild : struct, IChainBuild<T, TResult>
 	{
 		using var chain = ChunkChain<T>.Rent(config);
 		var sink = new ChainSink<T>(chain);
-		Fill(source, reader, skip, take, ref sink, token, cancel);
+		Fill(source, reader, skip, take, ref sink, cancel, token);
 		return build.Build(chain);
 	}
 
@@ -221,8 +221,8 @@ internal static class RowReader
 	// Keeps its own loop, like ToList, rather than using Fill.
 	public static T[] ToArray<T>(
 		IRowSource<T> source, IDataReader reader, int skip, int take,
-		ChunkConfig<T> config, CancellationToken token = default,
-		IDbCommand? cancel = null)
+		ChunkConfig<T> config, IDbCommand? cancel = null,
+		CancellationToken token = default)
 	{
 		// A bare IDataReader has no DbDataReader fast path: Fill reads it through Stream into the same sink.
 		if (reader is not DbDataReader db)
@@ -231,7 +231,7 @@ internal static class RowReader
 			var sink = new ArraySink<T>(config);
 			try
 			{
-				Fill(source, reader, skip, take, ref sink, token, cancel);
+				Fill(source, reader, skip, take, ref sink, cancel, token);
 				return sink.ToArray();
 			}
 			finally
@@ -274,30 +274,30 @@ internal static class RowReader
 	}
 
 	// One row is all First needs: once it knows the answer it cancels the command at once, whatever is left of it.
-	public static bool TryFirst<T>(IRowSource<T> source, IDataReader reader, int skip, int take, out T? item, CancellationToken token = default, IDbCommand? cancel = null)
+	public static bool TryFirst<T>(IRowSource<T> source, IDataReader reader, int skip, int take, out T? item, IDbCommand? cancel = null, CancellationToken token = default)
 	{
 		if (reader is DbDataReader db)
 		{
 			bool has = take != 0 && SkipRows(db, skip) && db.Read();
 			item = has ? MapAt(source.Mapper(db), db, skip) : default;
-			ReaderAbandon.Cancel(cancel);
+			ReaderAbandon.CancelAndClose(cancel, reader);
 			return has;
 		}
 
-		foreach (T i in Stream(source, reader, skip, take, false, token))
+		foreach (T i in Stream(source, reader, skip, take, false, token: token))
 		{
 			item = i;
-			ReaderAbandon.Cancel(cancel);
+			ReaderAbandon.CancelAndClose(cancel, reader);
 			return true;
 		}
 
 		item = default;
-		ReaderAbandon.Cancel(cancel);
+		ReaderAbandon.CancelAndClose(cancel, reader);
 		return false;
 	}
 
 	// Single reads a second row to find more than one; with that known it cancels the command at once.
-	public static bool TrySingle<T>(IRowSource<T> source, IDataReader reader, int skip, int take, out T? item, CancellationToken token = default, IDbCommand? cancel = null)
+	public static bool TrySingle<T>(IRowSource<T> source, IDataReader reader, int skip, int take, out T? item, IDbCommand? cancel = null, CancellationToken token = default)
 	{
 		if (reader is DbDataReader db)
 		{
@@ -305,20 +305,20 @@ internal static class RowReader
 			item = has ? MapAt(source.Mapper(db), db, skip) : default;
 			// A take of 1 asks for no second row. With two, the exception cancels (see the executors).
 			if (has && take != 1 && db.Read()) throw MoreThanOne();
-			ReaderAbandon.Cancel(cancel);
+			ReaderAbandon.CancelAndClose(cancel, reader);
 			return has;
 		}
 
 		item = default;
 		bool found = false;
-		foreach (T i in Stream(source, reader, skip, take, false, token))
+		foreach (T i in Stream(source, reader, skip, take, false, token: token))
 		{
 			if (found) throw MoreThanOne();
 			item = i;
 			found = true;
 		}
 
-		ReaderAbandon.Cancel(cancel);
+		ReaderAbandon.CancelAndClose(cancel, reader);
 		return found;
 	}
 
@@ -339,7 +339,7 @@ internal static class RowReader
 	/// <param name="token">The token that cancels the read.</param>
 	/// <param name="cancel">The command to cancel at the take limit, or <see langword="null"/> when it is not the library's.</param>
 	/// <returns>A lazy sequence of the mapped rows.</returns>
-	public static IEnumerable<T> Stream<T>(IRowSource<T> source, IDataReader reader, int skip, int take, bool readThrough = false, CancellationToken token = default, IDbCommand? cancel = null)
+	public static IEnumerable<T> Stream<T>(IRowSource<T> source, IDataReader reader, int skip, int take, bool readThrough = false, IDbCommand? cancel = null, CancellationToken token = default)
 	{
 		int first = skip; // The row number of the first row mapped: skip counts down below.
 		bool skipped = take != 0;
@@ -588,7 +588,7 @@ internal static class RowReader
 			&& await ReadRowAsync(reader, useReadAsync, cancellationToken).ConfigureAwait(false)
 			? (true, MapAt(source.Mapper(reader), reader, skip))
 			: (false, default);
-		ReaderAbandon.Cancel(cancel);
+		ReaderAbandon.CancelAndClose(cancel, reader);
 		return result;
 	}
 
@@ -605,7 +605,7 @@ internal static class RowReader
 			result = (true, item);
 		}
 
-		ReaderAbandon.Cancel(cancel);
+		ReaderAbandon.CancelAndClose(cancel, reader);
 		return result;
 	}
 
