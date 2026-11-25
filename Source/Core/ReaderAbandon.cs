@@ -9,13 +9,21 @@ internal static class ReaderAbandon
 	/// </summary>
 	/// <param name="command">The command the reader was made by.</param>
 	/// <remarks>
-	/// A command with an output or return parameter is left alone: those values arrive when the result is read to its end and closed, so the unread rows are drained as before.
+	/// <para>
+	/// A command inside a transaction is left alone: the caller goes on to use the transaction, and a cancel can end it
+	/// (SQL Server rolls it back when <c>XACT_ABORT</c> is on). A command with an output or return parameter is left alone too:
+	/// those values arrive when the result is read to its end and closed. Either way the unread rows are drained.
+	/// </para>
+	/// <para>
 	/// Nothing is thrown from here: a provider that cannot cancel, or a command that is already finished, closes the reader the usual way.
+	/// </para>
 	/// </remarks>
 	public static void Cancel(IDbCommand command)
 	{
 		try
 		{
+			if (command.Transaction is not null) return;
+
 			IDataParameterCollection parameters = command.Parameters;
 			for (int i = 0; i < parameters.Count; i++)
 			{

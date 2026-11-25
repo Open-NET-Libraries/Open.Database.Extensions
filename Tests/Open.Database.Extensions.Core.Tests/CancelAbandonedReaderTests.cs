@@ -284,4 +284,56 @@ public static class CancelAbandonedReaderTests
 		Assert.Equal(1, Assert.Single(second.Commands).Cancels);
 		Assert.Equal(ConnectionState.Closed, second.Connections[0].State);
 	}
+
+	public static TheoryData<string> TransactionPaths => ["Expressive", "DbQuery", "RawCommand"];
+
+	// A command inside a transaction is left alone: the caller goes on to use the transaction, and a cancelled statement can end it.
+	[Theory]
+	[MemberData(nameof(TransactionPaths))]
+	public static async Task ACommandInATransaction_IsNotCancelled_WhenAStreamIsBroken(string path)
+	{
+		DbTally tally = Tally(3000);
+		using DbTransaction transaction = tally.NewOpenConnection().BeginTransaction();
+		using DbCommand raw = transaction.Connection!.CreateCommand();
+		raw.Transaction = transaction;
+		raw.CommandText = "select";
+		IAsyncEnumerable<Row> rows = path switch
+		{
+			"Expressive" => ((TrackedTransaction)transaction).Command("select").Map<Row>().Stream(Long, Ct),
+			"DbQuery" => DbQuery.Text("select").Using(transaction).Map<Row>().Stream(Long, Ct),
+			_ => raw.Map<Row>().Stream(Long, Ct),
+		};
+
+		await foreach (Row row in rows)
+		{
+			if (row.Id == 2) break;
+		}
+
+		await WaitUntil(() => tally.Readers.Count > 0 && tally.Readers[0].Disposes > 0);
+		Assert.All(tally.Commands, command => Assert.Equal(0, command.Cancels));
+	}
+
+	[Theory]
+	[MemberData(nameof(TransactionPaths))]
+	public static void ACommandInATransaction_IsNotCancelled_OnARowThatCannotBeMapped(string path)
+	{
+		DbTally tally = new(new DbScript
+		{
+			Rows = [.. Enumerable.Range(1, 3000).Select(i => new object?[] { i, i == 2 ? null : "n" + i })],
+		});
+		using DbTransaction transaction = tally.NewOpenConnection().BeginTransaction();
+		using DbCommand raw = transaction.Connection!.CreateCommand();
+		raw.Transaction = transaction;
+		raw.CommandText = "select";
+
+		Assert.Throws<ValueMappingException>(() => path switch
+		{
+			"Expressive" => ((TrackedTransaction)transaction).Command("select").Map<Row>().ToList(),
+			"DbQuery" => DbQuery.Text("select").Using(transaction).Map<Row>().ToList(),
+			_ => raw.Map<Row>().ToList(),
+		});
+
+		Assert.All(tally.Commands, command => Assert.Equal(0, command.Cancels));
+		Assert.Equal(1, Assert.Single(tally.Readers).Disposes);
+	}
 }
