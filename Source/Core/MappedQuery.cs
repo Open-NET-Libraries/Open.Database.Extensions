@@ -910,7 +910,7 @@ readonly struct MappedQueryCore<T>(
 	/// stopping the read when the consumer goes <paramref name="stallTimeout"/> without a pull once the buffer is full.
 	/// </summary>
 	/// <param name="stallTimeout">The longest the consumer may go without pulling the next row once the buffer is full, or <see cref="Timeout.InfiniteTimeSpan"/>.</param>
-	/// <param name="bufferSize">The most rows the read runs ahead of the consumer; 0 reads as <c>Stream</c> does (no channel, nothing ahead), and a negative size throws.</param>
+	/// <param name="bufferSize">The most rows the read runs ahead of the consumer, besides the one it holds while it waits for room; 0 reads as <c>Stream</c> does (no channel, nothing ahead), and a negative size throws.</param>
 	/// <param name="cancellationToken">The caller's token.</param>
 	/// <returns>The rows.</returns>
 	public IAsyncEnumerable<T> StreamBuffered(
@@ -1430,7 +1430,7 @@ public readonly record struct MappedQuery<T>
 	/// </remarks>
 	/// <param name="stallTimeout">
 	/// The longest you may go without pulling the next row. Required; there is no default.
-	/// <see cref="Timeout.InfiniteTimeSpan"/> (or a span over 24 days) accepts an unbounded hold.
+	/// <see cref="Timeout.InfiniteTimeSpan"/> (or a span over about 24.8 days, the longest a timer can count) accepts an unbounded hold.
 	/// It does not limit the whole call: use a token from <c>CancellationTokenSource.CancelAfter</c> for that.
 	/// </param>
 	/// <param name="cancellationToken">Cancels the read; the enumeration then throws <see cref="OperationCanceledException"/>.</param>
@@ -1443,7 +1443,7 @@ public readonly record struct MappedQuery<T>
 		=> _core.Stream(stallTimeout, cancellationToken);
 
 	/// <summary>
-	/// Reads the rows lazily through a bounded channel that buffers up to 1,024 rows ahead of your loop, stopping the read when you stop pulling once the buffer is full.
+	/// Reads the rows lazily through a bounded channel that buffers up to 1,024 rows (the read holds one more while it waits for room), stopping the read when you stop pulling once the buffer is full.
 	/// </summary>
 	/// <remarks>
 	/// The buffer is a ceiling that keeps a read from outrunning its consumer without bound, not a target.
@@ -1461,7 +1461,7 @@ public readonly record struct MappedQuery<T>
 	/// </remarks>
 	/// <param name="stallTimeout">
 	/// The longest you may go without pulling the next row once the buffer is full. Required; there is no default.
-	/// <see cref="Timeout.InfiniteTimeSpan"/> (or a span over 24 days) accepts an unbounded hold.
+	/// <see cref="Timeout.InfiniteTimeSpan"/> (or a span over about 24.8 days, the longest a timer can count) accepts an unbounded hold.
 	/// </param>
 	/// <param name="cancellationToken">Cancels the read; the enumeration then throws <see cref="OperationCanceledException"/>.</param>
 	/// <returns>The rows, in the order the reader returns them. The enumeration can be taken once.</returns>
@@ -1480,7 +1480,7 @@ public readonly record struct MappedQuery<T>
 	/// <paramref name="bufferSize"/> counts rows, not bytes.
 	/// </remarks>
 	/// <param name="stallTimeout">The longest you may go without pulling the next row once the buffer is full. Required; there is no default.</param>
-	/// <param name="bufferSize">The most rows the read runs ahead of your loop; 0 reads as <c>Stream</c> does (no channel, nothing ahead), and a negative size throws.</param>
+	/// <param name="bufferSize">The most rows the read runs ahead of your loop, besides the one it holds while it waits for room; 0 reads as <c>Stream</c> does (no channel, nothing ahead), and a negative size throws.</param>
 	/// <param name="cancellationToken">Cancels the read; the enumeration then throws <see cref="OperationCanceledException"/>.</param>
 	/// <returns>The rows, in the order the reader returns them. The enumeration can be taken once.</returns>
 	/// <exception cref="ArgumentOutOfRangeException"><paramref name="stallTimeout"/> is zero or negative and not <see cref="Timeout.InfiniteTimeSpan"/>, or <paramref name="bufferSize"/> is negative.</exception>

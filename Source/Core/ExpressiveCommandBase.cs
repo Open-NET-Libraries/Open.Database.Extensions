@@ -1440,7 +1440,8 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		{
 			CommandBehavior b = ConnectionExtensions.ReaderBehavior(prior, s.behavior);
 			using IDataReader reader = cmd.ExecuteReader(b);
-			return s.transform(reader, s.state);
+			try { return s.transform(reader, s.state); }
+			catch { ReaderAbandon.Cancel(cmd); throw; }
 		});
 	}
 
@@ -1549,11 +1550,13 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 				DbDataReader dbReader = await dbCommand.ExecuteReaderAsync(b, s.cancellationToken).ConfigureAwait(false);
 				await using var dbReaderDisposal = dbReader.ConfigureAwait(false);
 #endif
-				return await s.transform(dbReader, s.state).ConfigureAwait(false);
+				try { return await s.transform(dbReader, s.state).ConfigureAwait(false); }
+				catch { ReaderAbandon.Cancel(dbCommand); throw; }
 			}
 
 			using IDataReader reader = cmd.ExecuteReader(b);
-			return await s.transform(reader, s.state).ConfigureAwait(false);
+			try { return await s.transform(reader, s.state).ConfigureAwait(false); }
+			catch { ReaderAbandon.Cancel(cmd); throw; }
 		}, cancellationToken);
 
 	/// <inheritdoc />

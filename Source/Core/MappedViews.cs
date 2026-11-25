@@ -541,11 +541,13 @@ sealed class CommandExecutor(IDbCommand command) : ViewExecutor
 				.ConfigureAwait(false);
 			await using var dbReaderDisposal = dbReader.ConfigureAwait(false);
 #endif
-			return await transform(dbReader, state).ConfigureAwait(false);
+			try { return await transform(dbReader, state).ConfigureAwait(false); }
+			catch { ReaderAbandon.Cancel(dbCommand); throw; }
 		}
 
 		using IDataReader reader = command.ExecuteReader(b);
-		return await transform(reader, state).ConfigureAwait(false);
+		try { return await transform(reader, state).ConfigureAwait(false); }
+		catch { ReaderAbandon.Cancel(command); throw; }
 	}
 }
 

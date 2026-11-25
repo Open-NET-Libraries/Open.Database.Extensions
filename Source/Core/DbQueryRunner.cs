@@ -461,7 +461,8 @@ static class DbQueryRunner
 			names);
 		using DbDataReader reader = command.ExecuteReader(
 			lease.Behavior(behavior));
-		return transform(reader, state);
+		try { return transform(reader, state); }
+		catch { ReaderAbandon.Cancel(command); throw; }
 	}
 
 	/// <summary>
@@ -534,7 +535,8 @@ static class DbQueryRunner
 			.ConfigureAwait(false);
 		await using var readerDisposal = reader.ConfigureAwait(false);
 #endif
-		return await transform(reader, state).ConfigureAwait(false);
+		try { return await transform(reader, state).ConfigureAwait(false); }
+		catch { ReaderAbandon.Cancel(command); throw; }
 	}
 	// The members of IExecuteReader that need no state, made from the two above.
 

@@ -23,7 +23,7 @@ public enum NullAction
 	None,
 
 	/// <summary>
-	/// Checks the member, and a NULL throws <see cref="ValueMappingException"/> naming the member, the column and the 0-based row.
+	/// Checks the member, and a NULL throws <see cref="ValueMappingException"/> naming the member, the column and, when the row is known, the 0-based row.
 	/// </summary>
 	/// <remarks>
 	/// The value is not read. It costs one NULL test per covered member per row.

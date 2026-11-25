@@ -33,6 +33,9 @@ internal sealed class DbScript
 	/// <summary>The 1-based number of the first read that <see cref="AsyncReadDelayMs"/> applies to.</summary>
 	public int AsyncReadFrom { get; init; } = 1;
 
+	/// <summary>Thrown by <c>Cancel()</c> (a provider that cannot cancel).</summary>
+	public Exception? CancelFailure { get; init; }
+
 	/// <summary>When set, <c>CreateParameter</c> throws (a provider rejecting a parameter).</summary>
 	public bool FailCreateParameter { get; init; }
 }
@@ -219,6 +222,12 @@ internal sealed class TrackedCommand(DbTally tally, TrackedConnection connection
 
 	public int Disposes { get; private set; }
 
+	/// <summary>How often <c>Cancel()</c> was called.</summary>
+	public int Cancels { get; private set; }
+
+	/// <summary>Whether <c>Cancel()</c> was called while the command's reader was still open (before it was disposed).</summary>
+	public bool CancelledWithReaderOpen { get; private set; }
+
 	[AllowNull]
 	public override string CommandText { get; set; } = string.Empty;
 	public override int CommandTimeout
@@ -233,7 +242,12 @@ internal sealed class TrackedCommand(DbTally tally, TrackedConnection connection
 	protected override DbParameterCollection DbParameterCollection => _parameters;
 	protected override DbTransaction? DbTransaction { get; set; }
 
-	public override void Cancel() { }
+	public override void Cancel()
+	{
+		Cancels++;
+		if (tally.Readers.Count > 0 && !tally.Readers[^1].IsClosed) CancelledWithReaderOpen = true;
+		if (tally.Script.CancelFailure is { } failure) throw failure;
+	}
 	public override void Prepare() { }
 
 	protected override DbParameter CreateDbParameter()
