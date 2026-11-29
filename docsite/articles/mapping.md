@@ -370,6 +370,25 @@ A data class can return the mapped query and let each caller pick the terminal:
 
 [!code-csharp[](../samples/Mapping.cs#map_query_factory)]
 
+### Any and count
+
+`AnyAsync` and `CountAsync` answer about the first result set without mapping a row or reading a column. They are on every mapped view and, with no `Map`, on a bound `DbQuery` and an expressive command:
+
+```csharp
+bool pending = await DbQuery.Procedure("GetPendingPosts")
+    .Using(factory)
+    .AnyAsync(cancellationToken);
+
+int count = await command
+    .Map<Post>()
+    .Skip(10)
+    .CountAsync(cancellationToken);
+```
+
+- `AnyAsync` stops at the first row, as `FirstAsync` does.
+- `CountAsync` reads the rows and counts them, so the database still sends them all (or up to `Take`). When you write the SQL, `COUNT` or `EXISTS` sends less.
+- `Skip` and `Take` apply. There are no predicate forms.
+
 ## Rows without a model
 
 When there is no model class, ask for the rows as they are. `AsObjectArrays()` gives each row as an `object?[]`, one value for each column in order, a database NULL as `null`. `AsDictionaryRows()` gives a `DictionaryRow`, the same values with the column names:
@@ -392,18 +411,18 @@ These do not read through, so a later failure goes unseen:
 
 - `.SingleResult()` (before `Map`, or after it).
 - An enumeration you stopped early (a `break` out of the rows, `First()` on them) or that ended in an exception of yours (the mapping, your selector, `Single` finding two rows, your handler). Your own exception is never replaced by a later one.
-- A terminal that [cancels the command](#stopping-early-cancels-the-command): on a command ODX made, with no transaction and no output or return parameter, `First` and `FirstOrDefault` once they have a row, and a `Take` that reaches its limit.
+- A terminal that [cancels the command](#stopping-early-cancels-the-command): on a command ODX made, with no transaction and no output or return parameter, `First` and `FirstOrDefault` once they have a row, `AnyAsync` once it has one, and a `Take` that reaches its limit.
 
 ### Stopping early cancels the command
 
 On a command ODX made (a `DbQuery`, an expressive command), a read that stops while rows may be unread cancels the command at once, before the reader is closed, so the provider discards the rows nobody asked for instead of sending them all:
 
-- `First` and `FirstOrDefault`, once they have a row.
+- `First`, `FirstOrDefault` and `AnyAsync`, once they have a row.
 - A `Take(n)` that reaches `n` rows (`Take(1).Single()` too).
 - A stream that is broken, disposed, stalled or canceled before its read ends.
 - A read that ends in an exception: the provider's, the mapping's, your selector's or your handler's, or `Single` finding two rows.
 
-A result seen to its end is not canceled. `First` over no rows, and `Single` (without `Take(1)`) over no rows or exactly one, read through the later result sets like any other terminal.
+A result seen to its end is not canceled. `CountAsync` short of a `Take`, `First` and `AnyAsync` over no rows, and `Single` (without `Take(1)`) over no rows or exactly one, read through the later result sets like any other terminal.
 
 After a cancel, a later statement of the same batch may not run, and no error says that it did not. Put writes before the `SELECT`, or read every row.
 
@@ -413,7 +432,7 @@ Nothing is canceled when:
 - The command runs inside a transaction (`command.Transaction` is set).
 - The command has an output, input-output or return parameter.
 
-The unread rows are then drained as the reader closes, and `First`, `Single` and `Take` read through like every other terminal, so a later statement's failure is thrown before you commit.
+The unread rows are then drained as the reader closes, and `First`, `AnyAsync`, `Single` and `Take` read through like every other terminal, so a later statement's failure is thrown before you commit.
 
 A `TransactionScope`, or a `BEGIN TRAN` you sent yourself, is not detected. A `Read` or `ReadAsync` handler that stops enumerating and returns does not cancel.
 

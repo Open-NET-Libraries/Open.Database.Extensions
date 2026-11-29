@@ -617,6 +617,68 @@ internal static class RowReader
 	}
 
 	/// <summary>
+	/// Reads as far as the first row after the skipped ones, without mapping it or touching a column.
+	/// </summary>
+	/// <param name="reader">The reader positioned on a result set.</param>
+	/// <param name="skip">The number of rows to skip.</param>
+	/// <param name="take">The number of rows the query is limited to; 0 reads none.</param>
+	/// <param name="useReadAsync">See <see cref="ReadRowAsync"/>.</param>
+	/// <param name="cancellationToken">The token that cancels the read.</param>
+	/// <param name="cancel">The command to cancel once the row is found, or <see langword="null"/> when it is not the library's.</param>
+	/// <returns>A task whose result is <see langword="true"/> if there is a row; otherwise, <see langword="false"/>.</returns>
+	// Cancels as TryFirst does: once it has its row (or may read none), never for a result seen to end.
+	public static async ValueTask<bool> AnyAsync(
+		IDataReader reader, int skip, int take, bool useReadAsync,
+		CancellationToken cancellationToken, IDbCommand? cancel = null)
+	{
+		bool found = take != 0;
+		// The skipped rows, then the one looked for.
+		for (; found && skip >= 0; skip--)
+			found = await NextRowAsync(reader, useReadAsync, cancellationToken).ConfigureAwait(false);
+
+		if (found || take == 0) ReaderAbandon.CancelAndClose(cancel, reader);
+		return found;
+	}
+
+	/// <summary>
+	/// Counts the rows of the current result set, without mapping them or touching a column.
+	/// </summary>
+	/// <param name="reader">The reader positioned on a result set.</param>
+	/// <param name="skip">The number of rows to skip.</param>
+	/// <param name="take">The most rows to count; 0 reads none, and -1 is no limit.</param>
+	/// <param name="useReadAsync">See <see cref="ReadRowAsync"/>.</param>
+	/// <param name="cancellationToken">The token that cancels the read.</param>
+	/// <param name="cancel">The command to cancel at the take limit, or <see langword="null"/> when it is not the library's.</param>
+	/// <returns>A task whose result is the number of rows.</returns>
+	/// <exception cref="OverflowException">There are more than <see cref="int.MaxValue"/> rows.</exception>
+	public static async ValueTask<int> CountAsync(
+		IDataReader reader, int skip, int take, bool useReadAsync,
+		CancellationToken cancellationToken, IDbCommand? cancel = null)
+	{
+		int count = 0;
+		bool more = take != 0;
+		for (; more && skip > 0; skip--)
+			more = await NextRowAsync(reader, useReadAsync, cancellationToken).ConfigureAwait(false);
+
+		while (more && await NextRowAsync(reader, useReadAsync, cancellationToken).ConfigureAwait(false))
+		{
+			count = checked(count + 1);
+			more = count != take;
+		}
+
+		if (count == take) ReaderAbandon.CancelAndClose(cancel, reader);
+		return count;
+	}
+
+	// For the loops that map nothing, so one loop serves every reader: a bare IDataReader has only Read.
+	static ValueTask<bool> NextRowAsync(IDataReader reader, bool useReadAsync, CancellationToken cancellationToken)
+	{
+		if (reader is DbDataReader db) return ReadRowAsync(db, useReadAsync, cancellationToken);
+		cancellationToken.ThrowIfCancellationRequested();
+		return new ValueTask<bool>(reader.Read());
+	}
+
+	/// <summary>
 	/// Returns a lazy async stream of the mapped rows.
 	/// </summary>
 	/// <remarks>

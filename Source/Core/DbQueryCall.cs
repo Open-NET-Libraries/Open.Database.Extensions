@@ -121,6 +121,18 @@ public readonly struct DbQueryCall
 	public MappedQuery<DictionaryRow> AsDictionaryRows()
 		=> new(Views.QueryCore(Bound(), DictionaryRowSource.Instance));
 
+	/// <inheritdoc cref="DbQueryUsing.AnyAsync(CancellationToken)"/>
+	public ValueTask<bool> AnyAsync(
+		CancellationToken cancellationToken = default)
+		=> Views.QueryCore(Bound(), ObjectArraySource.Instance)
+			.AnyAsync(cancellationToken);
+
+	/// <inheritdoc cref="DbQueryUsing.CountAsync(CancellationToken)"/>
+	public ValueTask<int> CountAsync(
+		CancellationToken cancellationToken = default)
+		=> Views.QueryCore(Bound(), ObjectArraySource.Instance)
+			.CountAsync(cancellationToken);
+
 	DbQueryCall Bound()
 	{
 		_ = Definition;

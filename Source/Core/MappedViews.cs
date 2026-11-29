@@ -744,6 +744,16 @@ public readonly record struct MappedReader<T>
 		CancellationToken cancellationToken = default)
 		=> _core.SingleAsync(cancellationToken);
 
+	/// <inheritdoc cref="MappedQuery{T}.AnyAsync(CancellationToken)"/>
+	public ValueTask<bool> AnyAsync(
+		CancellationToken cancellationToken = default)
+		=> _core.AnyAsync(cancellationToken);
+
+	/// <inheritdoc cref="MappedQuery{T}.CountAsync(CancellationToken)"/>
+	public ValueTask<int> CountAsync(
+		CancellationToken cancellationToken = default)
+		=> _core.CountAsync(cancellationToken);
+
 	/// <inheritdoc cref="MappedQuery{T}.ToImmutableArray"/>
 	public ImmutableArray<T> ToImmutableArray()
 		=> _core.ToImmutableArray();
@@ -922,6 +932,16 @@ public readonly record struct MappedCommand<T>
 	public ValueTask<T> SingleAsync(
 		CancellationToken cancellationToken = default)
 		=> _core.SingleAsync(cancellationToken);
+
+	/// <inheritdoc cref="MappedQuery{T}.AnyAsync(CancellationToken)"/>
+	public ValueTask<bool> AnyAsync(
+		CancellationToken cancellationToken = default)
+		=> _core.AnyAsync(cancellationToken);
+
+	/// <inheritdoc cref="MappedQuery{T}.CountAsync(CancellationToken)"/>
+	public ValueTask<int> CountAsync(
+		CancellationToken cancellationToken = default)
+		=> _core.CountAsync(cancellationToken);
 
 	internal ImmutableArray<T> ToImmutableArray()
 		=> _core.ToImmutableArray();
@@ -1152,6 +1172,16 @@ public readonly record struct MappedTable<T>
 	public ValueTask<T> SingleAsync(
 		CancellationToken cancellationToken = default)
 		=> _core.SingleAsync(cancellationToken);
+
+	/// <inheritdoc cref="MappedQuery{T}.AnyAsync(CancellationToken)"/>
+	public ValueTask<bool> AnyAsync(
+		CancellationToken cancellationToken = default)
+		=> _core.AnyAsync(cancellationToken);
+
+	/// <inheritdoc cref="MappedQuery{T}.CountAsync(CancellationToken)"/>
+	public ValueTask<int> CountAsync(
+		CancellationToken cancellationToken = default)
+		=> _core.CountAsync(cancellationToken);
 
 	/// <inheritdoc cref="MappedQuery{T}.ToImmutableArray"/>
 	public ImmutableArray<T> ToImmutableArray()
