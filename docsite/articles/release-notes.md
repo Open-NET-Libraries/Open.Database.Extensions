@@ -34,6 +34,7 @@ Version 11 is `11.0.0-rc.15`. For moving a 10.x codebase, read [Coming from earl
   ```
 - **Fixed: `GetOrdinalMapping`'s error message** listed a valid column as invalid when it was requested in different casing. The check now ignores case.
 - **Fixed: `ToDictionary(columnMap)` and `ToDictionary(ordinalMapping)` with a null record** now throw `ArgumentNullException` instead of a `NullReferenceException`. A null record with an empty input used to return an empty dictionary; it now throws.
+- **Fixed: a null delegate passed to `Execute` or `ExecuteAsync` on a command typed as `IExecuteCommand`** now throws `ArgumentNullException` before the connection is opened. It used to open the connection, build the command and then fail with a `NullReferenceException`. `ExecuteAsync` throws from the call itself, not through the returned task.
 
 ### Changes since rc.13
 
