@@ -415,6 +415,8 @@ Nothing is canceled when:
 
 The unread rows are then drained as the reader closes, and `First`, `Single` and `Take` read through like every other terminal, so a later statement's failure is thrown before you commit.
 
+A `break` out of a stream is the exception: a later statement's failure is not reported. In a transaction, read the stream to its end before you commit if those failures matter.
+
 A `TransactionScope`, or a `BEGIN TRAN` you sent yourself, is not detected. A `Read` or `ReadAsync` handler that stops enumerating and returns does not cancel.
 
 `.SingleResult()` goes before `Map`, on an expressive command and on a raw `IDbCommand` or `DbCommand`: `command.SingleResult().Map<T>()`. It reads as behavior first, then shape. `command.Map<T>().SingleResult()` is the same, on the result of `Skip` and `Take` too. It asserts nothing: it does not check that there is only one result set. It stops after the first, so a later failure is not seen, and the reader is asked for `SingleResult` (`SingleRow` too for `First` and `FirstOrDefault` when nothing is skipped), which lets the provider stop early:
