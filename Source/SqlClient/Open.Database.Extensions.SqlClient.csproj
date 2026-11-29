@@ -19,6 +19,6 @@
 	  <ProjectReference Include="..\Core\Open.Database.Extensions.Core.csproj" />
 	</ItemGroup>
 
-	<!-- The OverloadResolutionPriority polyfill and the timeout constants are Core's internals, shared through InternalsVisibleTo. -->
+	<!-- The OverloadResolutionPriority polyfill and the command timeout constant are Core's internals, shared through InternalsVisibleTo. -->
 
 </Project>

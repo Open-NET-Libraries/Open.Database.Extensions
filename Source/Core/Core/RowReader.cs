@@ -98,11 +98,7 @@ internal static class RowReader
 			return;
 		}
 
-		if (take == 0)
-		{
-			abandon?.CancelAndClose(db);
-			return;
-		}
+		if (TakesNone(take, abandon, db)) return;
 
 		if (!SkipRows(db, skip) || !db.Read()) return;
 
@@ -147,11 +143,7 @@ internal static class RowReader
 			return [.. Stream(source, reader, skip, take, false, abandon, token)];
 
 		var list = new List<T>();
-		if (take == 0)
-		{
-			abandon?.CancelAndClose(db);
-			return list;
-		}
+		if (TakesNone(take, abandon, db)) return list;
 
 		if (!SkipRows(db, skip) || !db.Read()) return list;
 
@@ -246,11 +238,7 @@ internal static class RowReader
 			}
 		}
 
-		if (take == 0)
-		{
-			abandon?.CancelAndClose(db);
-			return [];
-		}
+		if (TakesNone(take, abandon, db)) return [];
 
 		if (!SkipRows(db, skip) || !db.Read()) return [];
 
@@ -316,9 +304,7 @@ internal static class RowReader
 	{
 		if (reader is DbDataReader db)
 		{
-			if (take == 0) abandon?.CancelAndClose(db);
-
-			if (take == 0 || !SkipRows(db, skip) || !db.Read())
+			if (TakesNone(take, abandon, db) || !SkipRows(db, skip) || !db.Read())
 			{
 				item = default;
 				return false;
@@ -362,8 +348,7 @@ internal static class RowReader
 	public static IEnumerable<T> Stream<T>(IRowSource<T> source, IDataReader reader, int skip, int take, bool readThrough = false, ReaderAbandon? abandon = null, CancellationToken token = default)
 	{
 		int first = skip; // The row number of the first row mapped: skip counts down below.
-		bool skipped = take != 0;
-		if (!skipped) abandon?.CancelAndClose(reader);
+		bool skipped = !TakesNone(take, abandon, reader);
 
 		if (skipped)
 		{
@@ -467,6 +452,14 @@ internal static class RowReader
 		while (reader.NextResult());
 	}
 
+	// A take of 0 reads no rows: true for one, after the abandon (if any) cancels.
+	static bool TakesNone(int take, ReaderAbandon? abandon, IDataReader reader)
+	{
+		if (take != 0) return false;
+		abandon?.CancelAndClose(reader);
+		return true;
+	}
+
 	static bool SkipRows(DbDataReader reader, int skip)
 	{
 		for (; skip > 0; skip--)
@@ -533,9 +526,7 @@ internal static class RowReader
 		IRowSource<T> source, DbDataReader reader, int skip, int take, bool useReadAsync, TSink sink, CancellationToken cancellationToken, ReaderAbandon? abandon = null)
 		where TSink : struct, IRowSink<T>
 	{
-		if (take == 0) abandon?.CancelAndClose(reader);
-
-		if (take == 0
+		if (TakesNone(take, abandon, reader)
 			|| !await SkipRowsAsync(reader, skip, useReadAsync, cancellationToken).ConfigureAwait(false)
 			|| !await ReadRowAsync(reader, useReadAsync, cancellationToken).ConfigureAwait(false))
 		{
@@ -594,9 +585,7 @@ internal static class RowReader
 		where TBuild : struct, IChainBuild<T, TResult>
 	{
 		using var chain = ChunkChain<T>.Rent(config);
-		if (take == 0) abandon?.CancelAndClose(reader);
-
-		if (take != 0
+		if (!TakesNone(take, abandon, reader)
 			&& await SkipRowsAsync(reader, skip, useReadAsync, cancellationToken).ConfigureAwait(false)
 			&& await ReadRowAsync(reader, useReadAsync, cancellationToken).ConfigureAwait(false))
 		{
@@ -630,9 +619,7 @@ internal static class RowReader
 	public static async ValueTask<(bool Found, T? Item)> TryFirstAsync<T>(
 		IRowSource<T> source, DbDataReader reader, int skip, int take, bool useReadAsync, CancellationToken cancellationToken, ReaderAbandon? abandon = null)
 	{
-		if (take == 0) abandon?.CancelAndClose(reader);
-
-		if (take == 0
+		if (TakesNone(take, abandon, reader)
 			|| !await SkipRowsAsync(reader, skip, useReadAsync, cancellationToken).ConfigureAwait(false)
 			|| !await ReadRowAsync(reader, useReadAsync, cancellationToken).ConfigureAwait(false))
 		{
@@ -647,9 +634,7 @@ internal static class RowReader
 	public static async ValueTask<(bool Found, T? Item)> TrySingleAsync<T>(
 		IRowSource<T> source, DbDataReader reader, int skip, int take, bool useReadAsync, CancellationToken cancellationToken, ReaderAbandon? abandon = null)
 	{
-		if (take == 0) abandon?.CancelAndClose(reader);
-
-		if (take != 0
+		if (!TakesNone(take, abandon, reader)
 			&& await SkipRowsAsync(reader, skip, useReadAsync, cancellationToken).ConfigureAwait(false)
 			&& await ReadRowAsync(reader, useReadAsync, cancellationToken).ConfigureAwait(false))
 		{
@@ -683,8 +668,7 @@ internal static class RowReader
 		IDataReader reader, int skip, int take, bool useReadAsync,
 		CancellationToken cancellationToken, ReaderAbandon? abandon = null)
 	{
-		bool found = take != 0;
-		if (!found) abandon?.CancelAndClose(reader);
+		bool found = !TakesNone(take, abandon, reader);
 
 		// The skipped rows, then the one looked for.
 		for (; found && skip >= 0; skip--)
@@ -710,8 +694,7 @@ internal static class RowReader
 		CancellationToken cancellationToken, ReaderAbandon? abandon = null)
 	{
 		int count = 0;
-		bool more = take != 0;
-		if (!more) abandon?.CancelAndClose(reader);
+		bool more = !TakesNone(take, abandon, reader);
 
 		for (; more && skip > 0; skip--)
 			more = await NextRowAsync(reader, useReadAsync, cancellationToken).ConfigureAwait(false);
@@ -757,9 +740,7 @@ internal static class RowReader
 		IRowSource<T> source, DbDataReader reader, int skip, int take, bool useReadAsync, bool readThrough, ReaderAbandon? abandon = null,
 		[EnumeratorCancellation] CancellationToken cancellationToken = default)
 	{
-		if (take == 0) abandon?.CancelAndClose(reader);
-
-		if (take != 0
+		if (!TakesNone(take, abandon, reader)
 			&& await SkipRowsAsync(reader, skip, useReadAsync, cancellationToken).ConfigureAwait(false)
 			&& await ReadRowAsync(reader, useReadAsync, cancellationToken).ConfigureAwait(false))
 		{
