@@ -46,7 +46,7 @@ What behaves differently without a compile error, most likely first:
 - **`First` and `Single` throw `InvalidOperationException` on no row;** `FirstOrDefault` and `SingleOrDefault` return `default`.
 - **A struct with one declared public constructor is built through it,** and a `required` property that no column feeds throws on the first row.
 - **A model decorated with `[Column]` or `[NotMapped]`** is read as declared: a declared column that is missing throws `ValueMappingException`.
-- **`Stream` reads on your thread.** No row is read ahead of the loop, and a synchronous row read blocks the loop's thread unless the query asks for `AsyncReads()`. Use `StreamBuffered(stallTimeout, 1, ct)` for the old one-row-ahead behavior.
+- **`Stream` reads on your thread.** No row is read ahead of the loop, and a synchronous row read blocks the loop's thread unless the query asks for `AsyncReads()`. Use `StreamBuffered(stallTimeout, 1, ct)` for the old read-ahead behavior.
 - **`ToDictionary` with a null record throws.** A null record with an empty input used to return an empty dictionary; it now throws `ArgumentNullException`.
 - **`RowMap<T>.Default` is a property,** and it throws `InvalidOperationException` for a type that cannot be mapped.
 
