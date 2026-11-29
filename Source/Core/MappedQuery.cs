@@ -704,6 +704,35 @@ readonly struct MappedQueryCore<T>(
 		return found ? row! : throw RowReader.NoRows(nameof(SingleAsync));
 	}
 
+	// AnyAsync and CountAsync map nothing and touch no column, so the provider may stream the row whatever the source is.
+	CommandBehavior NoColumnBehavior => _singleResult ? GeneratedMapping : CommandBehavior.SequentialAccess;
+
+	public ValueTask<bool> AnyAsync(CancellationToken cancellationToken)
+	{
+		CancellationToken token = Combine(
+			cancellationToken, out CancellationTokenSource? linked);
+		return RunAsync(
+			(_skip, _take, _asyncReads, token),
+			static (reader, s) => RowReader.AnyAsync(
+				reader, s._skip, s._take, s._asyncReads, s.token),
+			// As FirstBehavior.
+			_skip == 0 && _singleResult
+				? NoColumnBehavior | CommandBehavior.SingleRow
+				: NoColumnBehavior,
+			linked, token);
+	}
+
+	public ValueTask<int> CountAsync(CancellationToken cancellationToken)
+	{
+		CancellationToken token = Combine(
+			cancellationToken, out CancellationTokenSource? linked);
+		return RunAsync(
+			(_skip, _take, _asyncReads, token),
+			static (reader, s) => RowReader.CountAsync(
+				reader, s._skip, s._take, s._asyncReads, s.token),
+			NoColumnBehavior, linked, token);
+	}
+
 	public ImmutableArray<T> ToImmutableArray()
 	{
 		T[] array = ToArray();
@@ -910,7 +939,7 @@ readonly struct MappedQueryCore<T>(
 	/// stopping the read when the consumer goes <paramref name="stallTimeout"/> without a pull once the buffer is full.
 	/// </summary>
 	/// <param name="stallTimeout">The longest the consumer may go without pulling the next row once the buffer is full, or <see cref="Timeout.InfiniteTimeSpan"/>.</param>
-	/// <param name="bufferSize">The most rows the read runs ahead of the consumer; 0 reads as <c>Stream</c> does (no channel, nothing ahead), and a negative size throws.</param>
+	/// <param name="bufferSize">The most rows the read runs ahead of the consumer, besides the one it holds while it waits for room; 0 reads as <c>Stream</c> does (no channel, nothing ahead), and a negative size throws.</param>
 	/// <param name="cancellationToken">The caller's token.</param>
 	/// <returns>The rows.</returns>
 	public IAsyncEnumerable<T> StreamBuffered(
@@ -1014,7 +1043,7 @@ public readonly record struct MappedQuery<T>
 	/// A later failure can follow a write that already committed, so a caller that retries can repeat it, and the rows read are lost when it throws.
 	/// This call asserts nothing: it does not check that there is only one result set. It stops after the first, and a later failure goes unseen.
 	/// A read-through also does not happen when the caller stops reading early or the mapping, the selector or the caller's handler throws.
-	/// <c>FirstOrDefault</c> and <c>First</c> with nothing skipped also ask the provider for a single row.
+	/// <c>FirstOrDefault</c>, <c>First</c> and <c>AnyAsync</c> with nothing skipped also ask the provider for a single row.
 	/// <c>command.SingleResult().Map&lt;T&gt;()</c> (see <see cref="CoreExtensions.SingleResult(IExecuteReader)"/>) is the same as <c>command.Map&lt;T&gt;().SingleResult()</c>.
 	/// </remarks>
 	/// <returns>The same query, without the read-through.</returns>
@@ -1198,6 +1227,34 @@ public readonly record struct MappedQuery<T>
 	public ValueTask<T> SingleAsync(
 		CancellationToken cancellationToken = default)
 		=> _core.SingleAsync(cancellationToken);
+	/// <summary>
+	/// Asynchronously determines whether the query returns a row.
+	/// </summary>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='token']/*" />
+	/// <returns>A task that produces <see langword="true"/> if there is a row; otherwise, <see langword="false"/>.</returns>
+	/// <remarks>
+	/// No row is mapped and no column is read. <c>Skip</c> and <c>Take</c> apply.
+	/// It stops at the first row, as <c>First</c> does, and the later result sets are then treated as for every other terminal (see <c>Map</c>).
+	/// </remarks>
+	/// <seealso cref="MappedQuery{T}.CountAsync(CancellationToken)"/>
+	public ValueTask<bool> AnyAsync(
+		CancellationToken cancellationToken = default)
+		=> _core.AnyAsync(cancellationToken);
+	/// <summary>
+	/// Asynchronously counts the rows the query returns.
+	/// </summary>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='token']/*" />
+	/// <returns>A task that produces the number of rows.</returns>
+	/// <remarks>
+	/// The rows of the first result set are read and counted here, not by the database; none is mapped and no column is read.
+	/// <c>Skip</c> and <c>Take</c> apply.
+	/// The later result sets are then treated as for every other terminal (see <c>Map</c>).
+	/// </remarks>
+	/// <exception cref="OverflowException">There are more than <see cref="int.MaxValue"/> rows.</exception>
+	/// <seealso cref="MappedQuery{T}.AnyAsync(CancellationToken)"/>
+	public ValueTask<int> CountAsync(
+		CancellationToken cancellationToken = default)
+		=> _core.CountAsync(cancellationToken);
 	internal ImmutableArray<T> ToImmutableArray() => _core.ToImmutableArray();
 	/// <summary>
 	/// Asynchronously reads every mapped row into a new <see cref="ImmutableArray{T}"/>.
@@ -1430,7 +1487,7 @@ public readonly record struct MappedQuery<T>
 	/// </remarks>
 	/// <param name="stallTimeout">
 	/// The longest you may go without pulling the next row. Required; there is no default.
-	/// <see cref="Timeout.InfiniteTimeSpan"/> (or a span over 24 days) accepts an unbounded hold.
+	/// <see cref="Timeout.InfiniteTimeSpan"/> (or a span over <see cref="int.MaxValue"/> milliseconds, about 24.8 days) accepts an unbounded hold.
 	/// It does not limit the whole call: use a token from <c>CancellationTokenSource.CancelAfter</c> for that.
 	/// </param>
 	/// <param name="cancellationToken">Cancels the read; the enumeration then throws <see cref="OperationCanceledException"/>.</param>
@@ -1443,7 +1500,7 @@ public readonly record struct MappedQuery<T>
 		=> _core.Stream(stallTimeout, cancellationToken);
 
 	/// <summary>
-	/// Reads the rows lazily through a bounded channel that buffers up to 1,024 rows ahead of your loop, stopping the read when you stop pulling once the buffer is full.
+	/// Reads the rows lazily through a bounded channel that buffers up to 1,024 rows (the read holds one more while it waits for room), stopping the read when you stop pulling once the buffer is full.
 	/// </summary>
 	/// <remarks>
 	/// The buffer is a ceiling that keeps a read from outrunning its consumer without bound, not a target.
@@ -1461,7 +1518,7 @@ public readonly record struct MappedQuery<T>
 	/// </remarks>
 	/// <param name="stallTimeout">
 	/// The longest you may go without pulling the next row once the buffer is full. Required; there is no default.
-	/// <see cref="Timeout.InfiniteTimeSpan"/> (or a span over 24 days) accepts an unbounded hold.
+	/// <see cref="Timeout.InfiniteTimeSpan"/> (or a span over <see cref="int.MaxValue"/> milliseconds, about 24.8 days) accepts an unbounded hold.
 	/// </param>
 	/// <param name="cancellationToken">Cancels the read; the enumeration then throws <see cref="OperationCanceledException"/>.</param>
 	/// <returns>The rows, in the order the reader returns them. The enumeration can be taken once.</returns>
@@ -1480,7 +1537,7 @@ public readonly record struct MappedQuery<T>
 	/// <paramref name="bufferSize"/> counts rows, not bytes.
 	/// </remarks>
 	/// <param name="stallTimeout">The longest you may go without pulling the next row once the buffer is full. Required; there is no default.</param>
-	/// <param name="bufferSize">The most rows the read runs ahead of your loop; 0 reads as <c>Stream</c> does (no channel, nothing ahead), and a negative size throws.</param>
+	/// <param name="bufferSize">The most rows the read runs ahead of your loop, besides the one it holds while it waits for room; 0 reads as <c>Stream</c> does (no channel, nothing ahead), and a negative size throws.</param>
 	/// <param name="cancellationToken">Cancels the read; the enumeration then throws <see cref="OperationCanceledException"/>.</param>
 	/// <returns>The rows, in the order the reader returns them. The enumeration can be taken once.</returns>
 	/// <exception cref="ArgumentOutOfRangeException"><paramref name="stallTimeout"/> is zero or negative and not <see cref="Timeout.InfiniteTimeSpan"/>, or <paramref name="bufferSize"/> is negative.</exception>
@@ -1592,6 +1649,14 @@ public readonly record struct MappedQueryWithSkip<T>
 	public ValueTask<T> SingleAsync(
 		CancellationToken cancellationToken = default)
 		=> _core.SingleAsync(cancellationToken);
+	/// <inheritdoc cref="MappedQuery{T}.AnyAsync(CancellationToken)"/>
+	public ValueTask<bool> AnyAsync(
+		CancellationToken cancellationToken = default)
+		=> _core.AnyAsync(cancellationToken);
+	/// <inheritdoc cref="MappedQuery{T}.CountAsync(CancellationToken)"/>
+	public ValueTask<int> CountAsync(
+		CancellationToken cancellationToken = default)
+		=> _core.CountAsync(cancellationToken);
 	internal ImmutableArray<T> ToImmutableArray() => _core.ToImmutableArray();
 	/// <inheritdoc cref="MappedQuery{T}.ToImmutableArrayAsync"/>
 	public ValueTask<ImmutableArray<T>> ToImmutableArrayAsync(CancellationToken cancellationToken = default) => _core.ToImmutableArrayAsync(cancellationToken);
@@ -1721,6 +1786,14 @@ public readonly record struct MappedQueryWithTake<T>
 	public ValueTask<T> SingleAsync(
 		CancellationToken cancellationToken = default)
 		=> _core.SingleAsync(cancellationToken);
+	/// <inheritdoc cref="MappedQuery{T}.AnyAsync(CancellationToken)"/>
+	public ValueTask<bool> AnyAsync(
+		CancellationToken cancellationToken = default)
+		=> _core.AnyAsync(cancellationToken);
+	/// <inheritdoc cref="MappedQuery{T}.CountAsync(CancellationToken)"/>
+	public ValueTask<int> CountAsync(
+		CancellationToken cancellationToken = default)
+		=> _core.CountAsync(cancellationToken);
 	internal ImmutableArray<T> ToImmutableArray() => _core.ToImmutableArray();
 	/// <inheritdoc cref="MappedQuery{T}.ToImmutableArrayAsync"/>
 	public ValueTask<ImmutableArray<T>> ToImmutableArrayAsync(CancellationToken cancellationToken = default) => _core.ToImmutableArrayAsync(cancellationToken);

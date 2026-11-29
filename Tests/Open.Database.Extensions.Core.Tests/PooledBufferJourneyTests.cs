@@ -807,7 +807,7 @@ public static class PooledBufferJourneyTests
 		{
 			if (Interlocked.Increment(ref _calls) == deafAt)
 			{
-				using var registration = cancellationToken.Register(
+				await using var registration = cancellationToken.Register(
 					() => _cancelSeen.TrySetResult());
 				_entered.TrySetResult();
 				await _release.Task;

@@ -100,6 +100,19 @@ public readonly struct DbQueryUsing
 	public MappedQuery<DictionaryRow> AsDictionaryRows()
 		=> new(Views.QueryCore(ToCall(), DictionaryRowSource.Instance));
 
+	/// <inheritdoc cref="CoreExtensions.AnyAsync(IExecuteReader, CancellationToken)" path="/*[not(self::param[@name='command']) and not(self::exception)]"/>
+	/// <exception cref="InvalidOperationException">This is a <see langword="default"/> value, which is bound to nothing.</exception>
+	// A member, so the value is not boxed as it would be for the extension.
+	public ValueTask<bool> AnyAsync(
+		CancellationToken cancellationToken = default)
+		=> ToCall().AnyAsync(cancellationToken);
+
+	/// <inheritdoc cref="CoreExtensions.CountAsync(IExecuteReader, CancellationToken)" path="/*[not(self::param[@name='command']) and not(self::exception)]"/>
+	/// <exception cref="InvalidOperationException">This is a <see langword="default"/> value, which is bound to nothing.</exception>
+	public ValueTask<int> CountAsync(
+		CancellationToken cancellationToken = default)
+		=> ToCall().CountAsync(cancellationToken);
+
 	/// <summary>Gets the query as a call with no values.</summary>
 	internal DbQueryCall ToCall()
 		=> new(Definition, SourceOrThrow, default);

@@ -370,6 +370,26 @@ A data class can return the mapped query and let each caller pick the terminal:
 
 [!code-csharp[](../samples/Mapping.cs#map_query_factory)]
 
+### Any and count
+
+`AnyAsync` and `CountAsync` answer about the first result set without mapping a row or reading a column. They are on every mapped view and, with no `Map`, on a bound `DbQuery` and an expressive command:
+
+```csharp
+bool pending = await DbQuery.Procedure("GetPendingPosts")
+    .Using(factory)
+    .AnyAsync(cancellationToken);
+
+int count = await command
+    .Map<Post>()
+    .Skip(10)
+    .CountAsync(cancellationToken);
+```
+
+- `AnyAsync` stops at the first row, as `FirstAsync` does.
+- `CountAsync` reads the rows and counts them here, not in the database. When you write the SQL, `COUNT` or `EXISTS` sends less.
+- `Skip` and `Take` apply. There are no predicate forms.
+- [The later result sets](#results-and-a-failure-after-the-first-one) are treated as for every other terminal.
+
 ## Rows without a model
 
 When there is no model class, ask for the rows as they are. `AsObjectArrays()` gives each row as an `object?[]`, one value for each column in order, a database NULL as `null`. `AsDictionaryRows()` gives a `DictionaryRow`, the same values with the column names:
@@ -388,9 +408,11 @@ A *result* here is one whole result set: what `NextResult` moves between. It is 
 
 `Map` returns the rows of the first result set only. Later sets are never mapped. After the rows are read, the terminal reads through the later sets without reading their rows, so a failure in a later statement (a stored procedure or a text batch that fails after its first `SELECT`) is thrown to you as the provider raised it, not lost when the reader is disposed. A trailing status set does not throw and adds no rows.
 
-Two cases do not read through, so a later failure goes unseen: `.SingleResult()` (before `Map`, or after it), and an enumeration you stopped early (a `break` out of the rows, `First()` on them) or that ended in an exception of yours (the mapping, your selector, `Single` or `SingleOrDefault` finding two rows, your handler). Your own exception is never replaced by a later one. `First`, `FirstOrDefault` and `Take` are not stopping early: they return their rows and still read through, and the provider discards the first set's unread rows on the way.
+Two cases do not read through, so a later failure goes unseen: `.SingleResult()` (before `Map`, or after it), and an enumeration you stopped early (a `break` out of the rows, `First()` on them) or that ended in an exception of yours (the mapping, your selector, `Single` or `SingleOrDefault` finding two rows, your handler). Your own exception is never replaced by a later one. `First`, `FirstOrDefault`, `AnyAsync` and `Take` are not stopping early: they return their answer and still read through, and the provider discards the first set's unread rows on the way.
 
-`.SingleResult()` goes before `Map`, on an expressive command and on a raw `IDbCommand` or `DbCommand`: `command.SingleResult().Map<T>()`. It reads as behavior first, then shape. `command.Map<T>().SingleResult()` is the same, on the result of `Skip` and `Take` too. It asserts nothing: it does not check that there is only one result set. It stops after the first, so a later failure is not seen, and the reader is asked for `SingleResult` (`SingleRow` too for `First` and `FirstOrDefault` when nothing is skipped), which lets the provider stop early:
+When the library opened the reader, stopping early (a `break`, or `First()` on the rows) closes it as plain ADO.NET does. SQL Server still sends the unread rows, so limit the rows in the SQL. A reader you own is not closed.
+
+`.SingleResult()` goes before `Map`, on an expressive command and on a raw `IDbCommand` or `DbCommand`: `command.SingleResult().Map<T>()`. It reads as behavior first, then shape. `command.Map<T>().SingleResult()` is the same, on the result of `Skip` and `Take` too. It asserts nothing: it does not check that there is only one result set. It stops after the first, so a later failure is not seen, and the reader is asked for `SingleResult` (`SingleRow` too for `First`, `FirstOrDefault` and `AnyAsync` when nothing is skipped), which lets the provider stop early:
 
 ```csharp
 var ids = await command

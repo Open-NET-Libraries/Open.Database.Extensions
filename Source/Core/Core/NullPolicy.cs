@@ -16,14 +16,14 @@ public enum NullAction
 	/// <remarks>
 	/// The same as no policy. On a member it overrides the type's policy, so one hot member can opt out.
 	/// A NULL into a nullable member is <see langword="null"/>;
-	/// into a non-nullable one it surfaces as the provider's own exception inside a <see cref="ValueMappingException"/> that names the model type and the row (the member and the column are not known).
+	/// into a non-nullable one it surfaces as the provider's own exception inside a <see cref="ValueMappingException"/> that names the model type and, when the row is known, the row (the member and the column are not known).
 	/// To find which member and column, use <see cref="Throw"/>.
 	/// </remarks>
 	/// <seealso cref="Throw"/>
 	None,
 
 	/// <summary>
-	/// Checks the member, and a NULL throws <see cref="ValueMappingException"/> naming the member, the column and the 0-based row.
+	/// Checks the member, and a NULL throws <see cref="ValueMappingException"/> naming the member, the column and, when the row is known, the 0-based row.
 	/// </summary>
 	/// <remarks>
 	/// The value is not read. It costs one NULL test per covered member per row.
