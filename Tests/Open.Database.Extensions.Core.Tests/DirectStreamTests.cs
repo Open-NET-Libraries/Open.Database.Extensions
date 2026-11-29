@@ -171,6 +171,24 @@ public static class DirectStreamTests
 		Assert.False(direct.HasTimer);
 	}
 
+	// With no time noted at the hand-over, a row held for a while is still no expiry: every row comes, and the cleanup runs once.
+	[Fact]
+	public static async Task AnInfiniteTimeout_DeliversEveryRow_HoweverLongTheConsumerHoldsOne()
+	{
+		DbTally tally = Tally(5);
+		List<int> ids = [];
+
+		await foreach (Row row in Query(tally).Stream(Timeout.InfiniteTimeSpan, Ct))
+		{
+			ids.Add(row.Id);
+			await Task.Delay(50, Ct);
+		}
+
+		Assert.Equal(Enumerable.Range(1, 5), ids);
+		Assert.Equal(1, tally.Readers[0].Disposes);
+		Assert.Equal(1, tally.Connections[0].Closes);
+	}
+
 	[Theory]
 	[InlineData("break")]
 	[InlineData("throw")]
