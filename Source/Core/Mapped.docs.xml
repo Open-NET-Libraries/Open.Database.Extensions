@@ -229,7 +229,7 @@
       </item>
       <item>
         <term><c>StreamBuffered</c></term>
-        <description>Up to <c>bufferSize</c> rows (default 1,024; it counts rows, not bytes); a producer task and your loop; until the read ends, or, once the buffer is full, until the stall timeout passes without a pull (never with an infinite timeout); yes, once the buffer is full.</description>
+        <description>Up to <c>bufferSize</c> rows (default 1,024; it counts rows, not bytes), plus one the read holds while it waits for room; a producer task and your loop; until the read ends, or, once the buffer is full, until the stall timeout passes without a pull (never with an infinite timeout); yes, once the buffer is full.</description>
       </item>
       <item>
         <term><c>ToPooledStream</c></term>

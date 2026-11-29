@@ -4,7 +4,7 @@ public static partial class ConnectionExtensions
 {
 	const string EmptyOrWhiteSpace = "Command is empty or whitespace.";
 
-	// Shared by every CreateCommand, here and in the provider packages.
+	// Shared by the Core and MSSqlClient CreateCommand overloads.
 	internal static void CheckCommandText(string commandText)
 	{
 		if (commandText is null) throw new ArgumentNullException(nameof(commandText));

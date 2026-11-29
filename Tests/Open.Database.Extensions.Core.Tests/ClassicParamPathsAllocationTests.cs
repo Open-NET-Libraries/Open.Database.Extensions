@@ -69,6 +69,35 @@ public static class ClassicParamPathsAllocationTests
 		return best;
 	}
 
+	// For comparing calls on a provider: nine rounds, each measuring every call back to back, 2,000 times each.
+	// The runtime replaces unoptimized code while the test runs, at a time nothing here controls, and unoptimized code can
+	// allocate more. Figures taken one after another can therefore be of different code. A comparison is made inside each
+	// round (see Median), where a replacement can only disturb the round it happens in.
+	static long[][] RoundsOf(params Action[] calls)
+	{
+		foreach (Action call in calls)
+		{
+			for (int i = 0; i < 300; i++) call();
+		}
+
+		var rounds = new long[9][];
+		for (int round = 0; round < rounds.Length; round++)
+		{
+			rounds[round] = Array.ConvertAll(calls, static call =>
+			{
+				long before = GC.GetAllocatedBytesForCurrentThread();
+				for (int i = 0; i < 2000; i++) call();
+				return (GC.GetAllocatedBytesForCurrentThread() - before) / 2000;
+			});
+		}
+
+		return rounds;
+	}
+
+	// The median over the rounds of a figure taken inside one round.
+	static long Median(long[][] rounds, Func<long[], long> figure)
+		=> rounds.Select(figure).Order().ElementAt(rounds.Length / 2);
+
 	// A count that differs by less than one object (8 B) is the same count.
 	static void Near(long expected, long actual)
 		=> Assert.InRange(actual, expected - 7, expected + 7);
@@ -130,14 +159,17 @@ public static class ClassicParamPathsAllocationTests
 		c.Open();
 		const int p0 = 1, p1 = 2, p2 = 3, p3 = 4, p4 = 5;
 
-		long written = BytesPerCall(() => _ = c.Command("select @p0 + @p1 + @p2 + @p3 + @p4").AddParam("p0", p0).AddParam("p1", p1).AddParam("p2", p2).AddParam("p3", p3).AddParam("p4", p4).ExecuteScalar());
-		long prefixed = BytesPerCall(() => _ = c.Command("select @p0 + @p1 + @p2 + @p3 + @p4").AddParam("@p0", p0).AddParam("@p1", p1).AddParam("@p2", p2).AddParam("@p3", p3).AddParam("@p4", p4).ExecuteScalar());
-		long derived = BytesPerCall(() => _ = c.Command("select @p0 + @p1 + @p2 + @p3 + @p4").AddParam(p0).AddParam(p1).AddParam(p2).AddParam(p3).AddParam(p4).ExecuteScalar());
+		// The order of the columns of a round.
+		long[][] rounds = RoundsOf(
+			() => _ = c.Command("select @p0 + @p1 + @p2 + @p3 + @p4").AddParam("p0", p0).AddParam("p1", p1).AddParam("p2", p2).AddParam("p3", p3).AddParam("p4", p4).ExecuteScalar(),
+			() => _ = c.Command("select @p0 + @p1 + @p2 + @p3 + @p4").AddParam("@p0", p0).AddParam("@p1", p1).AddParam("@p2", p2).AddParam("@p3", p3).AddParam("@p4", p4).ExecuteScalar(),
+			() => _ = c.Command("select @p0 + @p1 + @p2 + @p3 + @p4").AddParam(p0).AddParam(p1).AddParam(p2).AddParam(p3).AddParam(p4).ExecuteScalar());
+		const int Written = 0, Prefixed = 1, Derived = 2;
 
-		Report($"classic names on SQLite: written {written}, with prefix {prefixed}, derived {derived}");
+		Report($"classic names on SQLite: written {Median(rounds, static r => r[Written])}, with prefix {Median(rounds, static r => r[Prefixed])}, derived {Median(rounds, static r => r[Derived])}");
 
-		Near(prefixed, written);
-		Near(prefixed, derived);
+		Near(0, Median(rounds, static r => r[Written] - r[Prefixed]));
+		Near(0, Median(rounds, static r => r[Derived] - r[Prefixed]));
 #endif
 	}
 

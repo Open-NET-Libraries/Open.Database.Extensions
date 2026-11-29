@@ -335,15 +335,28 @@ public static class StallStreamTests
 	[Fact]
 	public static async Task TheStallSignal_IsCanceledAtExpiry_AndOnlyThen()
 	{
+		// Long enough that a loaded runner reaches the first pull before it passes.
+		TimeSpan timeout = TimeSpan.FromSeconds(2);
+
 		DbTally tally = Tally(50);
-		IAsyncEnumerable<Row> stream = Query(tally).StreamBuffered(Short, 1, Ct);
+		IAsyncEnumerable<Row> stream = Query(tally).StreamBuffered(timeout, 1, Ct);
 		IStallSignal signal = Assert.IsType<IStallSignal>(stream, exactMatch: false);
 
+		// The time of the cancel is taken when it happens: a test thread that is scheduled late does not change it.
+		var canceled = new TaskCompletionSource<TimeSpan>(TaskCreationOptions.RunContinuationsAsynchronously);
+		var watch = new System.Diagnostics.Stopwatch();
+		await using CancellationTokenRegistration registration
+			= signal.Expired.Register(() => canceled.TrySetResult(watch.Elapsed));
+
+		// Started before the read, so before the producer can start its wait for room.
+		watch.Start();
 		await using IAsyncEnumerator<Row> rows = stream.GetAsyncEnumerator(TestContext.Current.CancellationToken);
 		Assert.True(await rows.MoveNextAsync());
-		Assert.False(signal.Expired.IsCancellationRequested);
 
-		await WaitUntil(() => signal.Expired.IsCancellationRequested);
+		TimeSpan at = await canceled.Task.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+
+		// Not before the timeout passed. The margin is for a timer's clock, which is coarser than the stopwatch.
+		Assert.True(at >= timeout - TimeSpan.FromMilliseconds(100), $"The signal was canceled after {at}, before the timeout.");
 
 		TimeoutException thrown = await Assert.ThrowsAsync<TimeoutException>(
 			async () => await rows.MoveNextAsync());

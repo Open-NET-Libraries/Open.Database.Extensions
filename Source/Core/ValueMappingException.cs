@@ -11,7 +11,9 @@
 /// <see cref="Exception.InnerException"/>.
 /// </para>
 /// <para>
-/// A row that fails names the model and the row in the message. A NULL into a non-nullable member names the model and the row only;
+/// A row that fails names the model in the message and, when the row is known, the 0-based row;
+/// a mapper called outside the library's own read loop cannot know the row.
+/// A NULL into a non-nullable member names no member or column;
 /// to have it name the member and the column, declare <see cref="NullPolicyAttribute"/> with <see cref="NullAction.Throw"/>,
 /// and to replace a NULL instead, declare <see cref="NullValueAttribute"/>.
 /// A <see cref="NullAction.Throw"/> policy and a <see langword="required"/> member no column feeds set <see cref="PropertyName"/> and <see cref="ColumnName"/>.
