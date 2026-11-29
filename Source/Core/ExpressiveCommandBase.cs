@@ -1451,7 +1451,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	TResult ICommandHandOut.ExecuteReader<TState, TResult>(TState state, Func<IDataReader, TState, TResult> transform, CommandBehavior behavior, ReaderAbandon abandon)
 		=> ExecuteReaderCore(state, transform, behavior, abandon);
 
-	ValueTask<TResult> ICommandHandOut.ExecuteReaderAsync<TState, TResult>(TState state, Func<IDataReader, TState, ValueTask<TResult>> transform, CommandBehavior behavior, CancellationToken cancellationToken, ReaderAbandon abandon)
+	ValueTask<TResult> ICommandHandOut.ExecuteReaderAsync<TState, TResult>(TState state, Func<IDataReader, TState, ValueTask<TResult>> transform, CommandBehavior behavior, ReaderAbandon abandon, CancellationToken cancellationToken)
 		=> ExecuteReaderCoreAsync(state, transform, behavior, cancellationToken, abandon);
 
 	/// <inheritdoc cref="ExecuteReaderAsync{TState, TResult}(TState, Func{IDataReader, TState, ValueTask{TResult}}, CommandBehavior, CancellationToken)" path="/*[not(self::param[@name='behavior'])]"/>

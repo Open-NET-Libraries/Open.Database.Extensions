@@ -452,8 +452,8 @@ readonly struct MappedQueryCore<T>(
 				return result;
 			}, behavior, abandon, linked, token);
 
-	// Made on the thread that calls the terminal (see ReaderAbandon).
-	ReaderAbandon? NewAbandon()
+	// Made on the thread that calls the terminal (see ReaderAbandon). A read that is started on another thread makes it before it goes there.
+	public ReaderAbandon? NewAbandon()
 		=> _cancelOnEarlyStop ? new ReaderAbandon() : null;
 
 	/// <summary>Runs the reader function on the call, held as it is, or on the command.</summary>
@@ -508,7 +508,7 @@ readonly struct MappedQueryCore<T>(
 		if (_call.IsBound) return await _call.RunAsync(wrapped, Guarded, behavior, token, abandon).ConfigureAwait(false);
 
 		return Command is ICommandHandOut executor
-			? await executor.ExecuteReaderAsync(wrapped, Guarded, behavior, token, abandon).ConfigureAwait(false)
+			? await executor.ExecuteReaderAsync(wrapped, Guarded, behavior, abandon, token).ConfigureAwait(false)
 			: throw ReaderAbandon.NoCommand();
 
 		static async ValueTask<TResult> Guarded(IDataReader reader, (TState state, Func<IDataReader, TState, ValueTask<TResult>> transform, ReaderAbandon abandon) s)
@@ -548,8 +548,15 @@ readonly struct MappedQueryCore<T>(
 	}
 
 	public ValueTask ReadAsync(Func<IAsyncEnumerable<T>, CancellationToken, ValueTask> handler, CancellationToken cancellationToken)
+		=> ReadAsync(handler, NewAbandon(), cancellationToken);
+
+	/// <summary>Runs <see cref="ReadAsync(Func{IAsyncEnumerable{T}, CancellationToken, ValueTask}, CancellationToken)"/> with an <see cref="ReaderAbandon"/> that is already made.</summary>
+	/// <param name="handler">Reads the rows.</param>
+	/// <param name="abandon">What <see cref="NewAbandon"/> gave on the thread that started the read.</param>
+	/// <param name="cancellationToken">The token passed to the read.</param>
+	/// <returns>A task that represents the read.</returns>
+	public ValueTask ReadAsync(Func<IAsyncEnumerable<T>, CancellationToken, ValueTask> handler, ReaderAbandon? abandon, CancellationToken cancellationToken)
 	{
-		ReaderAbandon? abandon = NewAbandon();
 		CancellationToken token = Combine(cancellationToken, out CancellationTokenSource? linked);
 		return ValueTaskHelpers.Discard(ExecuteAsync((handler, _source, _skip, _take, _singleResult, _asyncReads, abandon, token), static async (reader, s) =>
 		{
@@ -963,16 +970,17 @@ readonly struct MappedQueryCore<T>(
 	/// </remarks>
 	/// <typeparam name="TSink">The type of the sink.</typeparam>
 	/// <param name="sink">The sink the rows are written to.</param>
+	/// <param name="abandon">What <see cref="NewAbandon"/> gave on the thread that started the read.</param>
 	/// <param name="cancellationToken">The token passed to the terminal.</param>
 	/// <returns>A task that produces <see langword="true"/> when the read has completed.</returns>
 	// The producer reads straight into a sink by the same path as ToArrayAsync (RowReader.FillAsync / Fill); there is no per-row enumerator.
 	// The sink is a struct (so the loop specializes) that holds a reference to its state, so the copy the loop passes across awaits is harmless.
 	public ValueTask<bool> FillAsync<TSink>(
 		TSink sink,
+		ReaderAbandon? abandon,
 		CancellationToken cancellationToken)
 		where TSink : struct, IRowSink<T>
 	{
-		ReaderAbandon? abandon = NewAbandon();
 		CancellationToken token = Combine(
 			cancellationToken, out CancellationTokenSource? linked);
 		return RunAsync(
@@ -1188,12 +1196,14 @@ public readonly record struct MappedQuery<T>
 	/// </list>
 	/// <para>
 	/// A result seen to its end is not canceled: <c>First</c>, <c>AnyAsync</c> and a <c>Take</c> at its limit read one more row first, and cancel only if there is one.
-	/// A terminal that reads every row is not affected unless it throws.
-	/// A <c>Read</c> or <c>ReadAsync</c> handler that stops enumerating and returns does not cancel.
+	/// A terminal that reads every row cancels only if it throws; the refusals below apply to it too.
 	/// </para>
 	/// <para>Before you use it:</para>
 	/// <list type="bullet">
-	/// <item><description>After a cancel, the later statements of the batch silently do not run, and their errors are not reported.</description></item>
+	/// <item><description>
+	/// After a cancel, a later statement of the batch may or may not run, and its error is not reported either way.
+	/// SQL Server does not run what it has not reached, but after a small result it may have run it already; SQLite runs it all the same.
+	/// </description></item>
 	/// <item><description>
 	/// A terminal throws <see cref="InvalidOperationException"/>, before the command runs, when the command has a <c>Transaction</c>
 	/// or an output, input-output or return-value parameter, inside a <c>TransactionScope</c> (<c>Transaction.Current</c> is set),

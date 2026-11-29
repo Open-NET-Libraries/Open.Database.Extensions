@@ -518,9 +518,9 @@ sealed class CommandExecutor(IDbCommand command) : ViewExecutor, ICommandHandOut
 		TState state,
 		Func<IDataReader, TState, ValueTask<TResult>> transform,
 		CommandBehavior behavior,
-		CancellationToken cancellationToken,
-		ReaderAbandon abandon)
-		=> ExecuteAsync(state, transform, behavior, cancellationToken, abandon);
+		ReaderAbandon abandon,
+		CancellationToken cancellationToken)
+		=> ExecuteAsync(state, transform, behavior, abandon, cancellationToken);
 
 	TResult Execute<TState, TResult>(
 		TState state,
@@ -543,14 +543,14 @@ sealed class CommandExecutor(IDbCommand command) : ViewExecutor, ICommandHandOut
 		Func<IDataReader, TState, ValueTask<TResult>> transform,
 		CommandBehavior behavior,
 		CancellationToken cancellationToken)
-		=> ExecuteAsync(state, transform, behavior, cancellationToken, null);
+		=> ExecuteAsync(state, transform, behavior, null, cancellationToken);
 
 	async ValueTask<TResult> ExecuteAsync<TState, TResult>(
 		TState state,
 		Func<IDataReader, TState, ValueTask<TResult>> transform,
 		CommandBehavior behavior,
-		CancellationToken cancellationToken,
-		ReaderAbandon? abandon)
+		ReaderAbandon? abandon,
+		CancellationToken cancellationToken)
 	{
 		cancellationToken.ThrowIfCancellationRequested();
 		abandon?.Arm(command);

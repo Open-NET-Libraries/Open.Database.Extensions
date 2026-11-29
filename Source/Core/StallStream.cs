@@ -66,6 +66,7 @@ internal sealed class StallStream<T> : IAsyncEnumerable<T>, IStallSignal
 	CancellationTokenSource? _read;
 	CancellationTokenSource? _wait;
 	CancellationToken _enumeration;
+	ReaderAbandon? _abandon;
 
 	public StallStream(
 		MappedQueryCore<T> query,
@@ -119,6 +120,8 @@ internal sealed class StallStream<T> : IAsyncEnumerable<T>, IStallSignal
 				AllowSynchronousContinuations = false,
 			});
 
+		// Here, not in the producer: a TransactionScope without async flow is seen only on the consumer's thread.
+		_abandon = _query.NewAbandon();
 		_enumeration = cancellationToken;
 		_writer = channel.Writer;
 		_read = CancellationTokenSource.CreateLinkedTokenSource(_caller, cancellationToken);
@@ -193,7 +196,7 @@ internal sealed class StallStream<T> : IAsyncEnumerable<T>, IStallSignal
 		try
 		{
 			await _query
-				.ReadAsync(PumpAsync, _read!.Token)
+				.ReadAsync(PumpAsync, _abandon, _read!.Token)
 				.ConfigureAwait(false);
 		}
 		catch (OperationCanceledException ex) when (_caller.IsCancellationRequested)

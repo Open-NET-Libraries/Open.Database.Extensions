@@ -9,7 +9,8 @@ namespace Open.Database.Extensions.Core;
 // so a command of the caller's is canceled too. Without the flag no instance of this class exists and every read ends in the plain ADO.NET close.
 //
 // One instance serves one execution:
-// - made by the terminal, on the thread that called it (see MappedQueryCore);
+// - made by the terminal, on the thread that called it (see MappedQueryCore); a read that runs on another thread (StallStream, ChunkProducer)
+//   makes it before it goes there;
 // - armed by the executor with the command, before ExecuteReader, once the guards pass (Arm). An executor that has no command to hand out refuses (NoCommand);
 // - told by the read loops (RowReader) to cancel at a stop that may leave rows unread, and by the core when the read ends in an exception;
 // - disarmed when the read is over (EndRead), so a result seen to its end is never canceled.
@@ -22,7 +23,7 @@ internal sealed class ReaderAbandon
 {
 	const string Option = "CancelOnEarlyStop()";
 
-	// Read when the terminal is called: a TransactionScope without async flow is not seen after an await.
+	// Read when this is made: a TransactionScope without async flow is not seen after an await or on another thread.
 	readonly bool _ambient = System.Transactions.Transaction.Current is not null;
 
 	// The command while it may be canceled: from Arm to the cancel or the end of the read.
@@ -175,6 +176,6 @@ internal interface ICommandHandOut
 		TState state,
 		Func<IDataReader, TState, ValueTask<TResult>> transform,
 		CommandBehavior behavior,
-		CancellationToken cancellationToken,
-		ReaderAbandon abandon);
+		ReaderAbandon abandon,
+		CancellationToken cancellationToken);
 }
