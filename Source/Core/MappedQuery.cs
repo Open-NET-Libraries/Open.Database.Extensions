@@ -1177,7 +1177,7 @@ public readonly record struct MappedQuery<T>
 	/// </list>
 	/// <para>
 	/// A result seen to its end is not canceled: <c>First</c>, <c>AnyAsync</c> and a <c>Take</c> at its limit read one more row first, and cancel only if there is one.
-	/// A terminal that reads every row (<c>ToListAsync</c>, <c>CountAsync</c>, a stream read to its end) cancels only if the read itself fails;
+	/// A terminal that reads every row (<c>ToListAsync</c>, <c>CountAsync</c>, a stream read to its end) cancels only if the read itself fails, or at a <c>Take</c> limit with rows left;
 	/// the refusals below apply to it too.
 	/// </para>
 	/// <para>Before you use it:</para>
