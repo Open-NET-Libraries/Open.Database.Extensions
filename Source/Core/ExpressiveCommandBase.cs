@@ -1398,7 +1398,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		if (transform is null) throw new ArgumentNullException(nameof(transform));
 		Contract.EndContractBlock();
 
-		CancellationToken.ThrowIfCancellationRequested(); // Thrown synchronously, as before.
+		CancellationToken.ThrowIfCancellationRequested(); // Thrown synchronously, not through the returned task.
 
 		return ExecuteCoreAsync(transform, static (cmd, _, f) => f(cmd));
 	}
