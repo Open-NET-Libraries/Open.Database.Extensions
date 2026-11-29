@@ -286,6 +286,9 @@ internal sealed class TrackedReader(DbTally tally, TrackedConnection connection,
 	public int Reads { get; private set; }
 	public int Disposes { get; private set; }
 
+	/// <summary>How many of the <see cref="Reads"/> came through <c>ReadAsync</c>.</summary>
+	public int AsyncReadCalls { get; private set; }
+
 	/// <summary>What the command asked of the provider.</summary>
 	public CommandBehavior Behavior => behavior;
 
@@ -311,6 +314,7 @@ internal sealed class TrackedReader(DbTally tally, TrackedConnection connection,
 			else await Task.Yield();
 		}
 
+		AsyncReadCalls++;
 		return Read();
 	}
 

@@ -23,7 +23,7 @@
 /// <param name="message">The error message.</param>
 /// <param name="propertyName">The name of the property being set.</param>
 /// <param name="columnName">The name of the column being read.</param>
-/// <param name="targetType">The .NET type the value was being read as; for a failure of a whole row, the model the row was being mapped to.</param>
+/// <param name="targetType">The .NET type the value was being read as; for a failed row that names no member, the model type.</param>
 /// <param name="innerException">
 /// The provider's or the conversion's error, if any.
 /// </param>
@@ -43,8 +43,8 @@ public sealed class ValueMappingException(string message, string propertyName, s
 	public string ColumnName { get; } = columnName;
 
 	/// <summary>
-	/// The .NET type the value was being read as; for a failure of a whole row (the model could not be built from it), the model type.
+	/// The .NET type the value was being read as; for a failed row that names no member, the model type.
 	/// </summary>
-	/// <value>The .NET type that the value was being read as, or the model type when the row as a whole failed.</value>
+	/// <value>The .NET type that the value was being read as, or the model type for a failed row that names no member.</value>
 	public Type TargetType { get; } = targetType;
 }

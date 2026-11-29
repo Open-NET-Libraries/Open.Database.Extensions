@@ -410,7 +410,7 @@ A *result* here is one whole result set: what `NextResult` moves between. It is 
 
 Two cases do not read through, so a later failure goes unseen: `.SingleResult()` (before `Map`, or after it), and an enumeration you stopped early (a `break` out of the rows, `First()` on them) or that ended in an exception of yours (the mapping, your selector, `Single` or `SingleOrDefault` finding two rows, your handler). Your own exception is never replaced by a later one. `First`, `FirstOrDefault`, `AnyAsync` and `Take` are not stopping early: they return their answer and still read through, and the provider discards the first set's unread rows on the way.
 
-Stopping early, by a `break` or at a first row, closes the reader as ADO.NET does: SQL Server still sends the unread rows, so limit the rows in the SQL.
+When the library opened the reader, stopping early (a `break`, or `First()` on the rows) closes it as plain ADO.NET does. SQL Server still sends the unread rows, so limit the rows in the SQL. A reader you own is not closed.
 
 `.SingleResult()` goes before `Map`, on an expressive command and on a raw `IDbCommand` or `DbCommand`: `command.SingleResult().Map<T>()`. It reads as behavior first, then shape. `command.Map<T>().SingleResult()` is the same, on the result of `Skip` and `Take` too. It asserts nothing: it does not check that there is only one result set. It stops after the first, so a later failure is not seen, and the reader is asked for `SingleResult` (`SingleRow` too for `First`, `FirstOrDefault` and `AnyAsync` when nothing is skipped), which lets the provider stop early:
 

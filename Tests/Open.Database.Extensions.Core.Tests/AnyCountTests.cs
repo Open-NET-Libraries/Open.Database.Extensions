@@ -180,6 +180,11 @@ public static class AnyCountTests
 		// Only Any asks for a single row.
 		Assert.True(anyReader.Behavior.HasFlag(CommandBehavior.SingleRow));
 		Assert.False(countReader.Behavior.HasFlag(CommandBehavior.SingleRow));
+
+		// With rows to skip, a single row is not what Any needs.
+		DbTally skipped = Tally(3);
+		Assert.True(await skipped.Factory.Command("select").SingleResult().Map<Row>(NeverMapped).Skip(1).AnyAsync(Ct));
+		Assert.False(Assert.Single(skipped.Readers).Behavior.HasFlag(CommandBehavior.SingleRow));
 	}
 
 	[Fact]
@@ -221,10 +226,15 @@ public static class AnyCountTests
 	[Fact]
 	public static async Task AsyncReads_CountTheSame()
 	{
+		// A negative delay: each ReadAsync yields once, so the read really completes later.
 		var tally = new DbTally(Script(3, asyncReadDelayMs: -1));
 
 		Assert.Equal(3, await tally.Factory.Command("select").Map<Row>(NeverMapped).AsyncReads().CountAsync(Ct));
 		Assert.True(await tally.Factory.Command("select").Map<Row>(NeverMapped).AsyncReads().AnyAsync(Ct));
+
+		// Every row was asked for with ReadAsync: three rows and the end, then one row.
+		Assert.Equal([4, 1], tally.Readers.Select(static r => r.AsyncReadCalls));
+		Assert.Equal([4, 1], tally.Readers.Select(static r => r.Reads));
 	}
 
 	[Theory]

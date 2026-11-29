@@ -36,7 +36,7 @@ public interface IMappedQuery<T>
 	/// </remarks>
 	/// <param name="stallTimeout">
 	/// The longest you may go without pulling the next row. Required; there is no default.
-	/// <see cref="Timeout.InfiniteTimeSpan"/> (or a span over about 24.8 days, the longest a timer can count) accepts an unbounded hold.
+	/// <see cref="Timeout.InfiniteTimeSpan"/> (or a span over <see cref="int.MaxValue"/> milliseconds, about 24.8 days) accepts an unbounded hold.
 	/// </param>
 	/// <param name="cancellationToken">Cancels the read; the enumeration then throws <see cref="OperationCanceledException"/>.</param>
 	/// <returns>The rows. The enumeration can be taken once.</returns>
@@ -62,7 +62,7 @@ public interface IMappedQuery<T>
 	/// </remarks>
 	/// <param name="stallTimeout">
 	/// The longest you may go without pulling the next row once the buffer is full. Required; there is no default.
-	/// <see cref="Timeout.InfiniteTimeSpan"/> (or a span over about 24.8 days, the longest a timer can count) accepts an unbounded hold.
+	/// <see cref="Timeout.InfiniteTimeSpan"/> (or a span over <see cref="int.MaxValue"/> milliseconds, about 24.8 days) accepts an unbounded hold.
 	/// </param>
 	/// <param name="cancellationToken">Cancels the read; the enumeration then throws <see cref="OperationCanceledException"/>.</param>
 	/// <returns>The rows. The enumeration can be taken once.</returns>
