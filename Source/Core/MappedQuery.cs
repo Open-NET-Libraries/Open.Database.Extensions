@@ -502,6 +502,7 @@ readonly struct MappedQueryCore<T>(
 				: throw ReaderAbandon.NoCommand();
 		}
 	}
+
 	// The terminals pass their inputs to the command as state and use static lambdas, so running a
 	// query allocates no closures or delegates of its own.
 

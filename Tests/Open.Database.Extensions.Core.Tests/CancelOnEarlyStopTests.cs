@@ -64,6 +64,62 @@ public static class CancelOnEarlyStopTests
 		await AssertTerminalRefusedAsync(Query(tally).CancelOnEarlyStop(), terminal, tally, "TransactionScope");
 	}
 
+	// Runs the reader itself, so the command is never handed to the flag: a setting that cannot be done is refused, not ignored.
+	// Only the asynchronous calls are open to a subclass outside this library; IExecuteReaderSync is internal.
+	[Theory]
+	[MemberData(nameof(EveryTerminal))]
+	public static async Task EveryTerminal_RefusesASubclassThatKeepsTheReaderFunction(string terminal)
+	{
+		UnforwardingCommand source = new();
+		MappedQuery<CancelRow> query = source.Map<CancelRow>().CancelOnEarlyStop();
+
+		await AssertTerminalRefusedAsync(query, terminal, new DbTally(), "re-implements IExecuteReader");
+
+		// Refused at the reader, after the subclass ran it.
+		Assert.Equal(1, source.Executions);
+	}
+
+	[Fact]
+	public static async Task ASubclassThatKeepsTheReaderFunction_RunsWithoutTheFlag()
+	{
+		UnforwardingCommand source = new();
+		MappedQuery<CancelRow> query = source.Map<CancelRow>();
+
+		Assert.Equal(3, query.ToList().Count);
+		Assert.Equal(3, (await query.ToListAsync(Ct)).Count);
+		Assert.Equal(2, source.Executions);
+	}
+
+	sealed class UnforwardingCommand()
+		: ExpressiveCommand(static () => throw new NotSupportedException(), CommandType.Text, "select"), IExecuteReaderSync
+	{
+		public int Executions { get; private set; }
+
+		TResult IExecuteReaderSync.ExecuteReader<TState, TResult>(TState state, Func<IDataReader, TState, TResult> transform, CommandBehavior behavior)
+		{
+			using DataTableReader reader = Execute();
+			return transform(reader, state);
+		}
+
+		async ValueTask<TResult> IExecuteReader.ExecuteReaderAsync<TState, TResult>(TState state, Func<IDataReader, TState, ValueTask<TResult>> transform, CommandBehavior behavior, CancellationToken cancellationToken)
+		{
+			using DataTableReader reader = Execute();
+			return await transform(reader, state);
+		}
+
+		DataTableReader Execute()
+		{
+			Executions++;
+			using DataTable table = new();
+			table.Columns.Add("id", typeof(int));
+			table.Columns.Add("name", typeof(string));
+			for (int i = 1; i <= 3; i++)
+				table.Rows.Add(i, "n" + i);
+
+			return table.CreateDataReader();
+		}
+	}
+
 	// Some terminals of the rig expect an InvalidOperationException of their own (Single): the refusal is told apart by its message.
 	static async Task AssertTerminalRefusedAsync(MappedQuery<CancelRow> query, string terminal, DbTally tally, string names)
 	{

@@ -12,7 +12,8 @@ namespace Open.Database.Extensions.Core;
 // - made by the terminal, on the thread that called it (see MappedQueryCore); a read that runs on another thread (StallStream, ChunkProducer)
 //   makes it before it goes there;
 // - armed by the executor with the command, before ExecuteReader, once the guards pass (ArmFor, Arm). The executor finds it as the target of the
-//   delegate it was given (Read, ReadAsync). A source whose executor does not do this is refused (NoCommand);
+//   delegate it was given (Read, ReadAsync). A source that is not marked as doing this is refused before it runs (NoCommand), and one that is
+//   marked but did not arm is refused when its reader reaches Read or ReadAsync (RequireArmed);
 // - told by the read loops (RowReader) to cancel at a stop that may leave rows unread, and cancels in Read when the read ends in an exception;
 // - disarmed when the read is over (EndRead), so a result seen to its end is never canceled.
 //
@@ -77,8 +78,10 @@ internal sealed class ReaderAbandon
 	/// <param name="reader">The reader.</param>
 	/// <param name="s">The transform, its state, and whether to read through the later result sets.</param>
 	/// <returns>The result of the transform.</returns>
+	/// <exception cref="InvalidOperationException">The command was not armed.</exception>
 	public TResult Read<TState, TResult>(IDataReader reader, (TState state, Func<IDataReader, TState, TResult> transform, bool readThrough) s)
 	{
+		RequireArmed();
 		TResult result;
 		try
 		{
@@ -101,6 +104,7 @@ internal sealed class ReaderAbandon
 	/// <returns>A task that produces the result of the transform.</returns>
 	public async ValueTask<TResult> ReadAsync<TState, TResult>(IDataReader reader, (TState state, Func<IDataReader, TState, ValueTask<TResult>> transform, bool readThrough, CancellationToken token) s)
 	{
+		RequireArmed();
 		TResult result;
 		try
 		{
@@ -118,6 +122,20 @@ internal sealed class ReaderAbandon
 
 		return result;
 	}
+
+	// Every executor of this library arms before it executes. What does not is a subclass of an expressive command that re-implements
+	// IExecuteReader and does not pass the reader function to the base as it is: refused, rather than read with the flag silently ignored.
+	// Unlike the other refusals this is after the execute, since nothing before the read sees it. Outside the catch: nothing to cancel.
+	void RequireArmed()
+	{
+		if (_command is not null) return;
+
+		throw new InvalidOperationException(
+			Option + " needs the command before it is executed, and this source did not hand it over"
+			+ " (a subclass that re-implements IExecuteReader and does not pass the reader function to the base unchanged)."
+			+ " Remove " + Option + ", or pass that function to the base as it is.");
+	}
+
 	/// <summary>
 	/// Makes the exception for a source that has no command to cancel.
 	/// </summary>
