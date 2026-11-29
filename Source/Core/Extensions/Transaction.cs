@@ -271,50 +271,18 @@ public static partial class TransactionExtensions
 	// exception of a failed one.
 	internal static void RestoreConnection(DbConnection connection, ConnectionState priorState)
 	{
-		if ((priorState & (ConnectionState.Open | ConnectionState.Broken)) == ConnectionState.Open)
-			return;
-
-		try
-		{
-			connection.Close();
-		}
-		catch
-		{
-			// Intentionally ignored; see above.
-		}
+		if (ConnectionExtensions.NeedsOpen(priorState))
+			ConnectionExtensions.CloseQuietly(connection);
 	}
 
-#if NETSTANDARD2_0
-	/// <summary>
-	/// Closes the connection as <see cref="RestoreConnection(DbConnection, ConnectionState)"/> does.
-	/// </summary>
-	/// <inheritdoc cref="RestoreConnection(DbConnection, ConnectionState)"/>
-	// netstandard2.0 has no CloseAsync, so it closes synchronously.
-	static ValueTask RestoreConnectionAsync(DbConnection connection, ConnectionState priorState)
-	{
-		RestoreConnection(connection, priorState);
-		return default;
-	}
-#else
 	/// <summary>
 	/// Asynchronously closes the connection as <see cref="RestoreConnection(DbConnection, ConnectionState)"/> does.
 	/// </summary>
 	/// <inheritdoc cref="RestoreConnection(DbConnection, ConnectionState)"/>
-	static async ValueTask RestoreConnectionAsync(DbConnection connection, ConnectionState priorState)
-	{
-		if ((priorState & (ConnectionState.Open | ConnectionState.Broken)) == ConnectionState.Open)
-			return;
-
-		try
-		{
-			await connection.CloseAsync().ConfigureAwait(false);
-		}
-		catch
-		{
-			// Intentionally ignored; see above.
-		}
-	}
-#endif
+	static ValueTask RestoreConnectionAsync(DbConnection connection, ConnectionState priorState)
+		=> ConnectionExtensions.NeedsOpen(priorState)
+			? ConnectionExtensions.CloseQuietlyAsync(connection)
+			: default;
 
 	#endregion
 

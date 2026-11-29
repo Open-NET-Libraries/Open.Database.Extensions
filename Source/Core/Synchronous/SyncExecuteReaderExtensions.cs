@@ -12,9 +12,6 @@ public static class SyncExecuteReaderExtensions
 	/// <include file="../Mapped.docs.xml" path="docs/members[@name='null-command']/*" />
 	public static DataTable LoadTable(this IExecuteReader command)
 	{
-		if (command is null) throw new ArgumentNullException(nameof(command));
-		Contract.EndContractBlock();
-
 		return command.AsSync().ExecuteReader(
 			reader => reader.ToDataTable(),
 			CommandBehavior.SequentialAccess | CommandBehavior.SingleResult);
@@ -31,9 +28,6 @@ public static class SyncExecuteReaderExtensions
 	/// <include file="../Mapped.docs.xml" path="docs/members[@name='null-command']/*" />
 	public static List<DataTable> LoadTables(this IExecuteReader command)
 	{
-		if (command is null) throw new ArgumentNullException(nameof(command));
-		Contract.EndContractBlock();
-
 		return command.AsSync().ExecuteReader(
 			reader => reader.ToDataTables(),
 			CommandBehavior.SequentialAccess);

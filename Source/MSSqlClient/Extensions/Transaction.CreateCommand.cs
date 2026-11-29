@@ -14,8 +14,7 @@ public static partial class SqlTransactionExtensions
 		CommandType type, string commandText, int secondsTimeout = CommandTimeout.DEFAULT_SECONDS)
 	{
 		if (transaction is null) throw new ArgumentNullException(nameof(transaction));
-		if (commandText is null) throw new ArgumentNullException(nameof(commandText));
-		if (string.IsNullOrWhiteSpace(commandText)) throw new ArgumentException("Command is empty or whitespace.", nameof(commandText));
+		ConnectionExtensions.CheckCommandText(commandText);
 		Contract.EndContractBlock();
 
 		SqlCommand command = transaction

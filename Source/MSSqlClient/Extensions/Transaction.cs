@@ -217,52 +217,21 @@ public static partial class SqlTransactionExtensions
 	/// </summary>
 	/// <param name="connection">The connection the operation ran on.</param>
 	/// <param name="priorState">The state the connection was in before the operation opened it.</param>
+	/// <remarks>A failure to close is ignored.</remarks>
 	internal static void RestoreConnection(SqlConnection connection, ConnectionState priorState)
 	{
-		if ((priorState & (ConnectionState.Open | ConnectionState.Broken)) == ConnectionState.Open)
-			return;
-
-		try
-		{
-			connection.Close();
-		}
-		catch
-		{
-			// Intentionally ignored; see above.
-		}
+		if (ConnectionExtensions.NeedsOpen(priorState))
+			ConnectionExtensions.CloseQuietly(connection);
 	}
 
-#if NET472
-	// The .NET Framework target has no CloseAsync, so it closes synchronously.
-	/// <summary>
-	/// Closes the connection as <see cref="RestoreConnection(SqlConnection, ConnectionState)"/> does.
-	/// </summary>
-	/// <inheritdoc cref="RestoreConnection(SqlConnection, ConnectionState)"/>
-	static ValueTask RestoreConnectionAsync(SqlConnection connection, ConnectionState priorState)
-	{
-		RestoreConnection(connection, priorState);
-		return default;
-	}
-#else
 	/// <summary>
 	/// Asynchronously closes the connection as <see cref="RestoreConnection(SqlConnection, ConnectionState)"/> does.
 	/// </summary>
 	/// <inheritdoc cref="RestoreConnection(SqlConnection, ConnectionState)"/>
-	static async ValueTask RestoreConnectionAsync(SqlConnection connection, ConnectionState priorState)
-	{
-		if ((priorState & (ConnectionState.Open | ConnectionState.Broken)) == ConnectionState.Open)
-			return;
-
-		try
-		{
-			await connection.CloseAsync().ConfigureAwait(false);
-		}
-		catch
-		{
-			// Intentionally ignored; see above.
-		}
-	}
-#endif
+	static ValueTask RestoreConnectionAsync(SqlConnection connection, ConnectionState priorState)
+		=> ConnectionExtensions.NeedsOpen(priorState)
+			? ConnectionExtensions.CloseQuietlyAsync(connection)
+			: default;
 
 	#endregion
 

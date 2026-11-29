@@ -22,9 +22,6 @@ public static class SyncExpressiveExtensions
 		Action<TCommand> action)
 		where TCommand : IDbCommand
 	{
-		if (command is null) throw new ArgumentNullException(nameof(command));
-		Contract.EndContractBlock();
-
 		command.AsSync().Execute(action);
 	}
 
@@ -42,9 +39,6 @@ public static class SyncExpressiveExtensions
 		Func<TCommand, T> transform)
 		where TCommand : IDbCommand
 	{
-		if (command is null) throw new ArgumentNullException(nameof(command));
-		Contract.EndContractBlock();
-
 		return command.AsSync().Execute(transform);
 	}
 
@@ -55,9 +49,6 @@ public static class SyncExpressiveExtensions
 	/// <returns>The number of rows affected, as the provider reports it.</returns>
 	public static int ExecuteNonQuery(this IExecuteCommand command)
 	{
-		if (command is null) throw new ArgumentNullException(nameof(command));
-		Contract.EndContractBlock();
-
 		return command.AsSync().Execute(static cmd => cmd.ExecuteNonQuery());
 	}
 
@@ -68,9 +59,6 @@ public static class SyncExpressiveExtensions
 	/// <returns>The raw value the provider returns: <see cref="DBNull.Value"/> when the column is NULL and <see langword="null"/> when there is no row, which is how to tell the two apart. Use <c>ExecuteScalar&lt;T&gt;()</c> for the value converted, or a transform overload to receive <see langword="null"/> in both.</returns>
 	public static object? ExecuteScalar(this IExecuteCommand command)
 	{
-		if (command is null) throw new ArgumentNullException(nameof(command));
-		Contract.EndContractBlock();
-
 		return command.AsSync().Execute(static cmd => cmd.ExecuteScalar());
 	}
 
@@ -115,9 +103,6 @@ public static class SyncExpressiveExtensions
 	/// <returns>The value from the return parameter.</returns>
 	public static object? ExecuteReturn(this IExecuteCommand command)
 	{
-		if (command is null) throw new ArgumentNullException(nameof(command));
-		Contract.EndContractBlock();
-
 		return command.AsSync().Execute(static cmd =>
 		{
 			IDbDataParameter returnParameter = cmd.AddReturnParameter();
@@ -155,9 +140,6 @@ public static class SyncExpressiveExtensions
 		CommandBehavior behavior = CommandBehavior.Default)
 		where TReader : IDataReader
 	{
-		if (command is null) throw new ArgumentNullException(nameof(command));
-		Contract.EndContractBlock();
-
 		command.AsSync().ExecuteReader(handler, behavior);
 	}
 
@@ -177,9 +159,6 @@ public static class SyncExpressiveExtensions
 		CommandBehavior behavior = CommandBehavior.Default)
 		where TReader : IDataReader
 	{
-		if (command is null) throw new ArgumentNullException(nameof(command));
-		Contract.EndContractBlock();
-
 		return command.AsSync().ExecuteReader(transform, behavior);
 	}
 
@@ -200,9 +179,6 @@ public static class SyncExpressiveExtensions
 		Func<IDataReader, TState, TResult> transform,
 		CommandBehavior behavior = CommandBehavior.Default)
 	{
-		if (command is null) throw new ArgumentNullException(nameof(command));
-		Contract.EndContractBlock();
-
 		return command.AsSync().ExecuteReader(state, transform, behavior);
 	}
 
@@ -217,9 +193,6 @@ public static class SyncExpressiveExtensions
 		this IExecuteCommand command,
 		Action<IDbCommand> action)
 	{
-		if (command is null) throw new ArgumentNullException(nameof(command));
-		Contract.EndContractBlock();
-
 		command.AsSync().Execute(action);
 	}
 
@@ -236,9 +209,6 @@ public static class SyncExpressiveExtensions
 		this IExecuteCommand command,
 		Func<IDbCommand, T> transform)
 	{
-		if (command is null) throw new ArgumentNullException(nameof(command));
-		Contract.EndContractBlock();
-
 		return command.AsSync().Execute(transform);
 	}
 
@@ -255,9 +225,6 @@ public static class SyncExpressiveExtensions
 		Action<IDataReader> handler,
 		CommandBehavior behavior = CommandBehavior.Default)
 	{
-		if (command is null) throw new ArgumentNullException(nameof(command));
-		Contract.EndContractBlock();
-
 		command.AsSync().ExecuteReader(handler, behavior);
 	}
 
@@ -276,9 +243,6 @@ public static class SyncExpressiveExtensions
 		Func<IDataReader, T> transform,
 		CommandBehavior behavior = CommandBehavior.Default)
 	{
-		if (command is null) throw new ArgumentNullException(nameof(command));
-		Contract.EndContractBlock();
-
 		return command.AsSync().ExecuteReader(transform, behavior);
 	}
 
