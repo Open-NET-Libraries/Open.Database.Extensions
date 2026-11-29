@@ -133,6 +133,7 @@ public partial class GeneratedSourceTests
 
 	[Theory]
 	[InlineData("NullStartPlain", "Note", true)]
+	[InlineData("NullStartPlain", "Qty", true)]
 	[InlineData("NullStartInitialized", "Note", false)]
 	[InlineData("NullStartConstructedNull", "Note", false)]
 	[InlineData("GenRowT20", "Qty", false)]
@@ -168,5 +169,34 @@ public partial class GeneratedSourceTests
 		Assert.NotEmpty(other);
 		Assert.All(value, store => Assert.DoesNotContain("DBNull", store, StringComparison.Ordinal));
 		Assert.All(other, store => Assert.Contains("throw new global::System.Data.SqlTypes.SqlNullValueException()", store, StringComparison.Ordinal));
+	}
+
+	// The if-form belongs to the readers of a set-only model. A model with an init-only or required member has every cell read into a local before it is
+	// created, so each nullable local takes null on a NULL and every member, a plain settable one too, is given its local.
+	[Theory]
+	[InlineData("NullStartAllInit", new[] { "Id", "Note", "Qty" }, new string[0])]
+	[InlineData("NullStartRequired", new[] { "Id", "Note" }, new[] { "Qty" })]
+	[InlineData("NullStartMixed", new[] { "Id", "Qty" }, new[] { "Note" })]
+	public void A_model_with_an_init_only_or_required_member_stores_every_NULL(string model, string[] initialized, string[] set)
+	{
+		string binder = Binder(GeneratedSource(), model);
+
+		Assert.DoesNotContain("if (!r.IsDBNull(", binder, StringComparison.Ordinal);
+		// Note and Qty are the second and third slots of each of these models.
+		Assert.Matches(@"\bv1 = r\.IsDBNull\([^\n]*\? default\(", binder);
+		Assert.Matches(@"\bv2 = r\.IsDBNull\([^\n]*\? default\(", binder);
+
+		foreach (string member in initialized)
+		{
+			Assert.Matches($@"{model}\(\) \{{[^\n]* {member} = v\d", binder);
+			Assert.Empty(Stores(binder, member));
+		}
+
+		foreach (string member in set)
+		{
+			var stores = Stores(binder, member);
+			Assert.NotEmpty(stores);
+			Assert.All(stores, store => Assert.Matches($@"item\.{member} = v\d;", store));
+		}
 	}
 }

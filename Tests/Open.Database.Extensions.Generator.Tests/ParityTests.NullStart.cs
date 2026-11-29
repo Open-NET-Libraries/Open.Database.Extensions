@@ -51,6 +51,36 @@ public sealed class NullStartConstructedNull
 	public int? Qty { get; set; }
 }
 
+/// <summary>Every member init-only: all are set in the object initializer, so the null is stored (no if-form).</summary>
+public sealed class NullStartAllInit
+{
+	public int Id { get; init; }
+
+	public string? Note { get; init; }
+
+	public int? Qty { get; init; }
+}
+
+/// <summary>Required members, one of them nullable: also set in the object initializer.</summary>
+public sealed class NullStartRequired
+{
+	public required int Id { get; set; }
+
+	public required string? Note { get; set; }
+
+	public int? Qty { get; set; }
+}
+
+/// <summary>Init-only members beside a plain settable one: the readers read every cell into a local first, so the settable one stores a NULL too.</summary>
+public sealed class NullStartMixed
+{
+	public int Id { get; init; }
+
+	public string? Note { get; set; }
+
+	public int? Qty { get; init; }
+}
+
 public partial class ParityTests
 {
 	static readonly Col[] NullStartColumns = [Col.Of<int>("Id"), Col.Of<string>("Note"), Col.Of<int>("Qty")];
@@ -104,5 +134,29 @@ public partial class ParityTests
 		Assert.Null(twin[1].Note);
 		Assert.Null(twin[1].Qty);
 		Served(c);
+	}
+
+	[Fact]
+	public void A_NULL_in_an_init_or_required_member_gives_null_and_is_served()
+	{
+		var q = NullStartQuery();
+
+		var start = Counts.Now();
+		var allInit = q.Map<NullStartAllInit>().ToList();
+		var required = q.Map<NullStartRequired>().ToList();
+		var mixed = q.Map<NullStartMixed>().ToList();
+		Counts c = Counts.Now().Since(start);
+
+		Parity.SameRows(q.Map(RowMap<NullStartAllInit>.Default).ToList(), allInit);
+		Parity.SameRows(q.Map(RowMap<NullStartRequired>.Default).ToList(), required);
+		Parity.SameRows(q.Map(RowMap<NullStartMixed>.Default).ToList(), mixed);
+		Assert.Null(allInit[1].Note);
+		Assert.Null(allInit[1].Qty);
+		Assert.Null(required[1].Note);
+		Assert.Null(required[1].Qty);
+		Assert.Null(mixed[1].Note);
+		Assert.Null(mixed[1].Qty);
+		Assert.Equal(3, mixed[2].Id);
+		Served(c, sets: 3);
 	}
 }
