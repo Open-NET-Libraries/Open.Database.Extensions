@@ -643,7 +643,7 @@ public static class DataReaderEdgeTests
 		Assert.True(seen <= mapped);
 	}
 
-	// ---- AsEnumerable / AsAsyncEnumerable ----
+	// ---- AsAsyncEnumerable ----
 
 	[Theory]
 	[InlineData("pool")]
