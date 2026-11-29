@@ -28,23 +28,25 @@ internal interface IStallSignal
 internal static class StallStream
 {
 	/// <summary>
-	/// Gets the most rows the read runs ahead of the consumer unless the caller asks for another size.
+	/// Gets the buffer size, in rows, unless the caller asks for another one.
 	/// </summary>
 	/// <remarks>
 	/// A ceiling against a read that outruns its consumer without bound: it counts rows, not bytes.
+	/// The read holds one more row while it waits for room, so it runs at most this many rows plus one ahead.
 	/// A buffer this size lets the read ride out a slow consumer instead of waiting on every row.
 	/// </remarks>
 	public const int DefaultBufferSize = 1024;
 }
 
-// The producer reads ahead of the consumer, up to the buffer size in rows, and then waits for room in the channel. That wait is the stall, and it is measured on the producer's own side:
+// The producer reads ahead of the consumer until the channel holds the buffer size in rows, and then waits for room, holding one more row. That wait is the stall, and it is measured on the producer's own side:
 // when it lasts stallTimeout the producer stops the read from inside its own handler, so the cleanup of the query runs on the thread that owns the reader.
 // Only the channel, the expiry and disposal flags and the cancellation sources are shared between the two sides.
 /// <summary>
 /// The rows of a query, one at a time, read by a producer that holds the reader while the consumer pulls.
 /// </summary>
 /// <remarks>
-/// The producer reads up to the buffer size it was given (<see cref="StallStream.DefaultBufferSize"/> for the buffered stream) rows ahead of the consumer, which never touches the reader.
+/// The producer runs ahead of the consumer, which never touches the reader, by up to the buffer size it was given
+/// (<see cref="StallStream.DefaultBufferSize"/> unless the caller set it) in the channel, plus the one row it holds while it waits for room.
 /// </remarks>
 internal sealed class StallStream<T> : IAsyncEnumerable<T>, IStallSignal
 {

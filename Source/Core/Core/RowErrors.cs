@@ -8,7 +8,7 @@ namespace Open.Database.Extensions;
 // SqlNullValueException is the BCL type Microsoft.Data.SqlClient throws from a typed getter on NULL, and the one the library throws when it sees the NULL itself (RowMap.ConvertRequired),
 // so Core needs no provider reference to recognise it.
 /// <summary>
-/// Makes the <see cref="ValueMappingException"/> a row mapper throws: it names the type being made and the row.
+/// Makes the <see cref="ValueMappingException"/> a row mapper throws: it names the type being made and, when known, the row.
 /// </summary>
 static class RowErrors
 {
