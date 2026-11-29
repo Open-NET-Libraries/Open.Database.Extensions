@@ -207,7 +207,7 @@ public static class AnyCountTests
 		Assert.Equal(2, await reader.Map<Row>(NeverMapped).CountAsync(Ct));
 
 		reader.DidNotReceive().GetValue(Arg.Any<int>());
-		reader.Received(2).NextResult(); // One read-through for each call.
+		reader.DidNotReceive().NextResult();
 	}
 
 	[Fact]
