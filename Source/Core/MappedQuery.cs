@@ -427,7 +427,6 @@ readonly struct MappedQueryCore<T>(
 			: ExecuteReader((state, transform), static (reader, command, s) =>
 			{
 				TResult result = s.transform(reader, command, s.state);
-				// Nothing is left to read through when the terminal cancelled the command and closed the reader.
 				RowReader.ReadThrough(reader);
 				return result;
 			}, behavior);

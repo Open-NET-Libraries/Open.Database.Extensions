@@ -1,3 +1,5 @@
+using Microsoft.Data.Sqlite;
+
 using Open.Database.Extensions.Synchronous;
 
 using System.Data.Common;
@@ -21,17 +23,20 @@ public static class CancelAbandonedReaderTests
 
 	static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-	// The read pauses at the 100th row: a producer that runs ahead of its consumer (ToPooledStream) is still in the middle of the result when the consumer stops.
+	// A producer that reads ahead without a bound (ToPooledStream) must not be able to finish before its consumer stops:
+	// with AsyncReads, the 100th ReadAsync ends only when its token is canceled, as a provider's does.
+	// The other streams are not held by this: they read with Read, and their buffer bounds how far ahead they get.
 	static DbTally Tally(int rows, Exception? cancelFailure = null)
 		=> new(new DbScript
 		{
-			Rows = [.. Enumerable.Range(1, rows).Select(i => new object?[] { i, "n" + i })],
+			Rows = Rows(rows),
 			CancelFailure = cancelFailure,
-			OnRead = n =>
-			{
-				if (n == 100) Thread.Sleep(150);
-			},
+			AsyncReadDelayMs = int.MaxValue,
+			AsyncReadFrom = 100,
 		});
+
+	static object?[][] Rows(int count)
+		=> [.. Enumerable.Range(1, count).Select(i => new object?[] { i, "n" + i })];
 
 	static MappedQuery<Row> Query(DbTally tally)
 		=> tally.Factory.Command("select").Map<Row>();
@@ -59,6 +64,9 @@ public static class CancelAbandonedReaderTests
 		// Before the reader was closed: that is what lets the provider discard the rest.
 		Assert.True(command.CancelledWithReaderOpen);
 		Assert.Equal(1, tally.Readers[0].Disposes);
+
+		// Rows were still unread: there was something to cancel.
+		Assert.InRange(tally.Readers[0].Reads, 1, tally.Script.Rows.Length - 1);
 	}
 
 	public static TheoryData<string> Streams => ["Stream", "StreamBuffered(0)", "StreamBuffered(1)", "StreamBuffered(1024)", "ToPooledStream"];
@@ -70,7 +78,7 @@ public static class CancelAbandonedReaderTests
 			"StreamBuffered(0)" => query.StreamBuffered(stall, 0, ct),
 			"StreamBuffered(1)" => query.StreamBuffered(stall, 1, ct),
 			"StreamBuffered(1024)" => query.StreamBuffered(stall, 1024, ct),
-			_ => query.ToPooledStream(ct),
+			_ => query.AsyncReads().ToPooledStream(ct),
 		};
 
 	[Theory]
@@ -98,6 +106,51 @@ public static class CancelAbandonedReaderTests
 		await rows.DisposeAsync();
 
 		await AssertCancelledOnceAsync(tally);
+	}
+
+	// The default row reads (Read, which takes no token): the producer is held inside a read until the dispose has asked it to stop.
+	[Fact]
+	public static async Task DisposingAPooledStream_StopsASynchronousRead_AndCancelsTheCommand()
+	{
+		TaskCompletionSource entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+		using ManualResetEventSlim gate = new();
+		DbTally tally = new(new DbScript
+		{
+			Rows = Rows(3000),
+			OnRead = n =>
+			{
+				if (n != 100) return;
+				entered.SetResult();
+				gate.Wait(Ct);
+			},
+		});
+		IAsyncEnumerator<Row> rows = Query(tally).ToPooledStream(Ct).GetAsyncEnumerator(Ct);
+
+		Assert.True(await rows.MoveNextAsync());
+		await entered.Task;
+
+		// The dispose cancels the producer before it first waits for it, so the read is released only after the cancel.
+		Task disposing = rows.DisposeAsync().AsTask();
+		gate.Set();
+		await disposing;
+
+		Assert.Equal(100, tally.Readers[0].Reads);
+		AssertCancelledOnce(tally);
+	}
+
+	// The other outcome of that dispose: a producer that already read to the end left nothing to cancel.
+	[Fact]
+	public static async Task DisposingAPooledStream_AfterItsProducerReachedTheEnd_CancelsNothing()
+	{
+		DbTally tally = new(new DbScript { Rows = Rows(3000) });
+		IAsyncEnumerator<Row> rows = Query(tally).ToPooledStream(Ct).GetAsyncEnumerator(Ct);
+
+		Assert.True(await rows.MoveNextAsync());
+		await WaitUntil(() => tally.Readers[0].Disposes > 0);
+		await rows.DisposeAsync();
+
+		Assert.Equal(3001, tally.Readers[0].Reads);
+		Assert.Equal(0, Assert.Single(tally.Commands).Cancels);
 	}
 
 	[Theory]
@@ -286,6 +339,28 @@ public static class CancelAbandonedReaderTests
 		Assert.Equal(1, Assert.Single(tally.Commands).Cancels);
 		Assert.Equal(1, Assert.Single(second.Commands).Cancels);
 		Assert.Equal(ConnectionState.Closed, second.Connections[0].State);
+	}
+
+	// A second real provider: stopping early on a command the library made throws nothing and leaves the connection usable.
+	[Fact]
+	public static async Task Sqlite_AnEarlyStopOnALibraryCommand_LeavesTheConnectionUsable()
+	{
+		await using SqliteConnection connection = new("Data Source=:memory:");
+		await connection.OpenAsync(Ct);
+		MappedQuery<long> query = DbQuery
+			.Text("with recursive n(v) as (select 1 union all select v + 1 from n where v < 1000) select v from n")
+			.Using(connection)
+			.Map<long>();
+
+		Assert.Equal(1L, await query.FirstOrDefaultAsync(Ct));
+
+		await foreach (long _ in query.Stream(Long, Ct))
+			break;
+
+		await foreach (long _ in query.StreamBuffered(Long, 8, Ct))
+			break;
+
+		Assert.Equal(1000, (await query.ToListAsync(Ct)).Count);
 	}
 
 	public static TheoryData<string> TransactionPaths => ["Expressive", "DbQuery", "RawCommand"];

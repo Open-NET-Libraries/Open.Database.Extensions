@@ -274,7 +274,6 @@ internal static class RowReader
 	}
 
 	// One row is all First needs: once it has it, rows may be left unread, so it cancels the command at once.
-	// A result seen to end without a row is not canceled: it is read through like any other.
 	public static bool TryFirst<T>(IRowSource<T> source, IDataReader reader, int skip, int take, out T? item, IDbCommand? cancel = null, CancellationToken token = default)
 	{
 		if (reader is DbDataReader db)

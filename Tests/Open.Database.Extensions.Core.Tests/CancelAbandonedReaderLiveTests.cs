@@ -14,6 +14,37 @@ public static class CancelAbandonedReaderLiveTests
 
 	const string ManyRows = "select top (100000) a.column_id from sys.all_columns a cross join sys.all_columns b";
 
+	// A plain break, with no read in flight, cancels a command the library made: the statement after the large result never runs.
+	// Were the rows drained instead, the batch would run to its end and its row would be in the table.
+	[Theory]
+	[InlineData("Stream")]
+	[InlineData("StreamBuffered")]
+	public static async Task AStreamBrokenOnALibraryCommand_IsCanceled_AndTheConnectionStaysUsable(string stream)
+	{
+		LocalDbFixture.SkipUnlessAvailable();
+		using LocalDbFixture.Scratch table = LocalDbFixture.CreateTable();
+		await using SqlConnection connection = LocalDbFixture.Create();
+		await connection.OpenAsync(Ct);
+
+		// Far more than the network buffers hold, so the server is still sending it when the loop breaks.
+		MappedQuery<string> query = DbQuery
+			.Text("select top (20000) replicate('x', 1000) from sys.all_columns a cross join sys.all_columns b;"
+				+ $" insert into dbo.[{table.Name}] values (1);")
+			.Using(connection)
+			.Map<string>();
+		TimeSpan stall = TimeSpan.FromSeconds(30);
+		IAsyncEnumerable<string> rows = stream == "Stream"
+			? query.Stream(stall, Ct)
+			: query.StreamBuffered(stall, 1024, Ct);
+
+		await foreach (string _ in rows)
+			break;
+
+		Assert.Equal(0, LocalDbFixture.Count(table.Name));
+		await Execute(connection, null, $"insert into dbo.[{table.Name}] values (2)");
+		Assert.Equal(1, LocalDbFixture.Count(table.Name));
+	}
+
 	// With xact_abort on, a cancel that reaches SQL Server rolls the whole transaction back.
 	[Theory]
 	[InlineData("off")]

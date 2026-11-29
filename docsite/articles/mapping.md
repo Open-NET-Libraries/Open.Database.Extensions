@@ -411,11 +411,11 @@ These do not read through, so a later failure goes unseen:
 
 - `.SingleResult()` (before `Map`, or after it).
 - An enumeration you stopped early (a `break` out of the rows, `First()` on them) or that ended in an exception of yours (the mapping, your selector, `Single` finding two rows, your handler). Your own exception is never replaced by a later one.
-- A terminal that [cancels the command](#stopping-early-cancels-the-command): on a command ODX made, with no transaction and no output or return parameter, `First` and `FirstOrDefault` once they have a row, `AnyAsync` once it has one, and a `Take` that reaches its limit.
+- A terminal that [cancels the command](#stopping-early-cancels-the-command).
 
 ### Stopping early cancels the command
 
-On a command ODX made (a `DbQuery`, an expressive command), a read that stops while rows may be unread cancels the command at once, before the reader is closed, so the provider discards the rows nobody asked for instead of sending them all:
+On a command ODX made (a `DbQuery`, an expressive command), a read that stops while rows may be unread cancels the command at once, before the reader is closed, so on SQL Server the rows nobody asked for are discarded instead of all being sent:
 
 - `First`, `FirstOrDefault` and `AnyAsync`, once they have a row.
 - A `Take(n)` that reaches `n` rows (`Take(1).Single()` too).

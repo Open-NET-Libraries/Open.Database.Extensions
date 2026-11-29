@@ -1,7 +1,7 @@
 namespace Open.Database.Extensions.Core;
 
 // A reader that is closed before its rows were read makes some providers read the rest of them off the wire and throw them away
-// (SQL Server's does: a close with unread rows costs about the time it takes to send them). Cancelling the command first makes the provider discard them instead.
+// (SQL Server's does: a close with unread rows costs about the time it takes to send them). On SQL Server, cancelling the command first makes it discard them instead.
 //
 // THE RULE is ownership. A command the library made (a DbQuery, an expressive command) is cancelled at once by an early stop,
 // one that may leave rows unread: First and Any once they have their row, a take at its limit, a stream that is broken, disposed, stalled or canceled,
