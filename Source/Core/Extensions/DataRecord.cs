@@ -9,44 +9,6 @@
 public static partial class DataRecordExtensions
 {
 	/// <summary>
-	/// Reads the values of the current row into a new array of the specified length.
-	/// </summary>
-	/// <include file="Readers.docs.xml" path="docs/members[@name='record-values']/*" />
-	/// <param name="arrayLength">The size of the resultant array. If it is smaller than the field count, only that many leading values are copied; if it is larger, the extra elements are <see langword="null"/>.</param>
-	/// <returns>A new array containing the values in ordinal order.</returns>
-	/// <include file="Readers.docs.xml" path="docs/members[@name='null-record']/*" />
-	internal static object[] GetValues(this IDataRecord record, int arrayLength)
-	{
-		if (record is null) throw new ArgumentNullException(nameof(record));
-		Contract.EndContractBlock();
-
-		object[] result = new object[arrayLength];
-		record.GetValues(result);
-		return result;
-	}
-
-	/// <summary>
-	/// Reads the values of the current row into an array rented from <paramref name="arrayPool"/>.
-	/// </summary>
-	/// <include file="Readers.docs.xml" path="docs/members[@name='record-values']/*" />
-	/// <param name="minimumArrayLength">The minimum size of the rented array. If it is smaller than the field count, at least that many leading values are copied (more when the rented array is longer).</param>
-	/// <param name="arrayPool">The array pool to rent the buffer from.</param>
-	/// <returns>The rented array containing the values in ordinal order.</returns>
-	/// <remarks>
-	/// The caller owns the rented array and must return it to <paramref name="arrayPool"/>. The array can be longer than requested, and elements beyond the copied values are not cleared, so they can hold values from earlier use. Because the array holds database values, consider returning it with its contents cleared.
-	/// </remarks>
-	/// <exception cref="ArgumentNullException"><paramref name="record"/> or <paramref name="arrayPool"/> is <see langword="null"/>.</exception>
-	internal static object[] GetValues(this IDataRecord record, int minimumArrayLength, ArrayPool<object> arrayPool)
-	{
-		if (record is null) throw new ArgumentNullException(nameof(record));
-		if (arrayPool is null) throw new ArgumentNullException(nameof(arrayPool));
-
-		Contract.EndContractBlock();
-		object[] result = arrayPool.Rent(minimumArrayLength);
-		record.GetValues(result);
-		return result;
-	}
-	/// <summary>
 	/// Lazily enumerates the column names of the current result set in ordinal order.
 	/// </summary>
 	/// <include file="Readers.docs.xml" path="docs/members[@name='record-names']/*" />
