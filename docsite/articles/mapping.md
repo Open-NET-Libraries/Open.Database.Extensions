@@ -432,7 +432,7 @@ Nothing is canceled when:
 - The command runs inside a transaction (`command.Transaction` is set).
 - The command has an output, input-output or return parameter.
 
-The unread rows are then drained as the reader closes, and `First`, `AnyAsync`, `Single` and `Take` read through like every other terminal, so a later statement's failure is thrown before you commit.
+On a command, the unread rows are then drained as the reader closes, and `First`, `AnyAsync`, `Single` and `Take` read through like every other terminal, so a later statement's failure is thrown before you commit. A reader of yours is left where the read stopped.
 
 A `break` out of a stream is the exception: a later statement's failure is not reported. In a transaction, read the stream to its end before you commit if those failures matter.
 
