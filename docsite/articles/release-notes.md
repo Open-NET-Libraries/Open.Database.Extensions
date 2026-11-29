@@ -1,8 +1,39 @@
 # Release notes
 
-Version 11 is `11.0.0-rc.14`. For moving a 10.x codebase, read [Coming from earlier versions](whats-new-11.md) first; this page lists each release.
+Version 11 is `11.0.0-rc.15`. For moving a 10.x codebase, read [Coming from earlier versions](whats-new-11.md) first; this page lists each release.
 
 ## Version 11 release candidates
+
+### Changes since rc.14
+
+- **`Stream(stallTimeout, cancellationToken)` and `StreamBuffered(stallTimeout, 0, cancellationToken)` read each row when your loop pulls it, on your own thread, and read nothing ahead.** There is no channel and no producer thread. A row costs no thread hop when the next one is ready. A synchronous row read blocks the loop's thread unless the query asks for `AsyncReads()`; a cancel while your loop holds a row is seen at the next pull. A stall still ends the stream with a `TimeoutException` on the next pull. `StreamBuffered` with a buffer of 1 or more is unchanged. See [the three ways to read rows as they arrive](mapping.md#terminals).
+- **New: `DbNonQuery` and `DbQuery.Scalar<T>()`.** A `DbNonQuery` (`DbNonQuery.Text(sql)` or `DbNonQuery.Procedure(name)`, with `SetTimeout`) is a write defined once; `ExecuteNonQueryAsync` returns the row count the provider reports (-1 is possible, for example with `SET NOCOUNT ON`). `Scalar<T>()` on a `DbQuery` gives a `ScalarDbQuery<T>`; `ExecuteScalarAsync` returns the first column of the first row, converted as `Map<T>()` does: NULL or no row is `null` for a nullable or reference `T`, and throws `ValueMappingException` for a non-nullable value type. Both bind like a `DbQuery`: `Using(connection | transaction | pool | factory)`, then `AddParam` (named, or derived from the argument) or `AddParams`, before or after `Using`, or typed with `Params<TParams>()`. The connection is opened late, and only a connection the call opened is closed, also when the call throws. The terminals are extension methods, so add `using Open.Database.Extensions;`. Output and return parameters are not supported. See [Writes and scalars](expressive-commands.md#writes-and-scalars).
+
+  ```csharp
+  static readonly DbNonQuery SetTitle = DbNonQuery.Text("update Posts set Title = @title where Id = @id");
+  int rows = await SetTitle.Using(factory).AddParam(title).AddParam(id).ExecuteNonQueryAsync(ct);
+  int count = await PostCount.Using(factory).AddParam(authorId).ExecuteScalarAsync(ct); // PostCount: DbQuery.Text(...).Scalar<int>()
+  ```
+- **New: `Params<TParams>()` on `MappedDbQuery<T>`.** Typed parameter values are given before or after `Map<T>()`, in either order, as on `DbQuery`; it returns a `MappedDbQuery<TParams, T>`.
+- **`ColumnOrdinal` replaces the `(string Name, int Ordinal)` tuple** in `GetOrdinalMapping`, `MatchingOrdinals`, the three `OrdinalMapping` overloads and the three `ToDictionary(ordinalMapping)` overloads. It is a `readonly record struct` built with `new ColumnOrdinal(name, ordinal)`, with get-only `Name` and `Ordinal`, value equality, `Deconstruct`, and `ToString()` returning `(name, ordinal)`. `.Name`, `.Ordinal` and deconstruction compile unchanged; there is no tuple conversion and no ordering, so sort by `.Ordinal` or `.Name`. A `default(ColumnOrdinal)` has a `null` `Name`, and a method that reads columns throws `ArgumentException` when given one; the constructor throws `ArgumentNullException` for a `null` name.
+- **New, opt-in: `CancelOnEarlyStop()` cancels the command when a terminal stops with rows left.** SQL Server sends every row of a result, the ones you did not ask for included; with the opt-in, `First`, `FirstOrDefault`, `AnyAsync`, `Single` on a second row, `Take(n)` at its limit, `Take(0)`, and a stream that is broken, disposed, stalled or canceled cancel the command before the reader closes, so the rest are discarded. It is off unless you call it: without it nothing changes. It is on mapped queries, on the results of `Skip` and `Take`, on mapped commands and on mapped definitions (`MappedDbQuery<T>` and `MappedDbQuery<TParams, T>`), six methods in all. Use it when the query can return far more rows than the terminal needs and the SQL cannot limit them: on SQL Server LocalDB, `FirstOrDefaultAsync` over 3 million rows took 202 ms without it and 0.4 ms with it, and `SingleResult()` alone took the same 202 ms. Do not use it for a `TOP 1` or key lookup: a one-row lookup took about 80 microseconds either way. After a cancel, a later statement of the batch may or may not run, and its error is not reported. It throws `InvalidOperationException` before the command runs when the command has a `Transaction`, an output, input-output or return-value parameter, an ambient `TransactionScope`, or a source with no command; a `BEGIN TRAN` or `XACT_ABORT` inside the SQL cannot be detected. See [Stopping early](mapping.md#stopping-early).
+
+  ```csharp
+  Post? newest = await DbQuery.Procedure("GetPostsNewestFirst")
+      .Using(factory)
+      .Map<Post>()
+      .CancelOnEarlyStop()
+      .FirstOrDefaultAsync(cancellationToken);
+  ```
+- **New: `AnyAsync()` and `CountAsync()`.** Async only, with no predicate overloads, on every mapped view and also without `Map<T>()`: on a bound `DbQuery` (also after `AddParam`) and on an expressive command. Neither maps a row or reads a column. `AnyAsync` stops at the first row, as `FirstAsync` does; without `CancelOnEarlyStop()` it still reads through the later result sets and cancels nothing. `CountAsync` reads and counts the rows here, not in the database, and honors `Skip` and `Take`; when you write the SQL, `COUNT` or `EXISTS` sends less. See [Any and count](mapping.md#any-and-count).
+
+  ```csharp
+  bool pending = await DbQuery.Procedure("GetPendingPosts")
+      .Using(factory)
+      .AnyAsync(cancellationToken);
+  ```
+- **Fixed: `GetOrdinalMapping`'s error message** listed a valid column as invalid when it was requested in different casing. The check now ignores case.
+- **Fixed: `ToDictionary(columnMap)` and `ToDictionary(ordinalMapping)` with a null record** now throw `ArgumentNullException` instead of a `NullReferenceException`. A null record with an empty input used to return an empty dictionary; it now throws.
 
 ### Changes since rc.13
 
