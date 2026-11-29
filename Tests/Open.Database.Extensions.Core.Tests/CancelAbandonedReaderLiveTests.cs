@@ -37,7 +37,7 @@ public static class CancelAbandonedReaderLiveTests
 		Assert.Equal(2, LocalDbFixture.Count(table.Name));
 	}
 
-	// A result read to its end throws a later failure; a take that reaches its limit, First and Single do not look for one.
+	// A result seen to its end throws a later failure; a take that reaches its limit and a First that has its row do not look for one.
 	[Fact]
 	public static async Task ALaterFailure_IsThrownByWhatReadsToTheEnd_NotByAnEarlyStop()
 	{
@@ -51,8 +51,10 @@ public static class CancelAbandonedReaderLiveTests
 		Assert.Equal([1], await query.Take(1).ToListAsync(Ct));
 		Assert.Equal(1, await query.FirstOrDefaultAsync(Ct));
 		Assert.Equal(1, await query.FirstAsync(Ct));
-		Assert.Equal(1, await query.SingleAsync(Ct));
-		Assert.Equal(1, await query.SingleOrDefaultAsync(Ct));
+
+		// Single reads on to the end of its one row, so it is not canceled.
+		await Assert.ThrowsAsync<SqlException>(async () => await query.SingleAsync(Ct));
+		await Assert.ThrowsAsync<SqlException>(async () => await query.SingleOrDefaultAsync(Ct));
 	}
 
 	// Where nothing is canceled (the caller's transaction, the caller's command), a later failure surfaces before the caller commits.

@@ -273,14 +273,16 @@ internal static class RowReader
 		}
 	}
 
-	// One row is all First needs: once it knows the answer it cancels the command at once, whatever is left of it.
+	// One row is all First needs: once it has it, rows may be left unread, so it cancels the command at once.
+	// A result seen to end without a row is not canceled: it is read through like any other.
 	public static bool TryFirst<T>(IRowSource<T> source, IDataReader reader, int skip, int take, out T? item, IDbCommand? cancel = null, CancellationToken token = default)
 	{
 		if (reader is DbDataReader db)
 		{
 			bool has = take != 0 && SkipRows(db, skip) && db.Read();
 			item = has ? MapAt(source.Mapper(db), db, skip) : default;
-			ReaderAbandon.CancelAndClose(cancel, reader);
+			// A take of 0 reads nothing, so it does not see the end either.
+			if (has || take == 0) ReaderAbandon.CancelAndClose(cancel, reader);
 			return has;
 		}
 
@@ -292,11 +294,15 @@ internal static class RowReader
 		}
 
 		item = default;
-		ReaderAbandon.CancelAndClose(cancel, reader);
+		if (take == 0) ReaderAbandon.CancelAndClose(cancel, reader);
 		return false;
 	}
 
-	// Single reads a second row to find more than one; with that known it cancels the command at once.
+	// Whether Single stopped before it saw the end: only a take of 1 that found its row, or a take of 0, does.
+	// Any other Single read until there was no row left (two rows throw, and the executors cancel).
+	static bool StoppedShort(bool found, int take) => take == (found ? 1 : 0);
+
+	// Single reads a second row to find more than one. A result seen to end is not canceled.
 	public static bool TrySingle<T>(IRowSource<T> source, IDataReader reader, int skip, int take, out T? item, IDbCommand? cancel = null, CancellationToken token = default)
 	{
 		if (reader is DbDataReader db)
@@ -305,7 +311,7 @@ internal static class RowReader
 			item = has ? MapAt(source.Mapper(db), db, skip) : default;
 			// A take of 1 asks for no second row. With two, the exception cancels (see the executors).
 			if (has && take != 1 && db.Read()) throw MoreThanOne();
-			ReaderAbandon.CancelAndClose(cancel, reader);
+			if (StoppedShort(has, take)) ReaderAbandon.CancelAndClose(cancel, reader);
 			return has;
 		}
 
@@ -318,7 +324,7 @@ internal static class RowReader
 			found = true;
 		}
 
-		ReaderAbandon.CancelAndClose(cancel, reader);
+		if (StoppedShort(found, take)) ReaderAbandon.CancelAndClose(cancel, reader);
 		return found;
 	}
 
@@ -588,7 +594,8 @@ internal static class RowReader
 			&& await ReadRowAsync(reader, useReadAsync, cancellationToken).ConfigureAwait(false)
 			? (true, MapAt(source.Mapper(reader), reader, skip))
 			: (false, default);
-		ReaderAbandon.CancelAndClose(cancel, reader);
+		// As in TryFirst.
+		if (result.Item1 || take == 0) ReaderAbandon.CancelAndClose(cancel, reader);
 		return result;
 	}
 
@@ -605,7 +612,7 @@ internal static class RowReader
 			result = (true, item);
 		}
 
-		ReaderAbandon.CancelAndClose(cancel, reader);
+		if (StoppedShort(result.Item1, take)) ReaderAbandon.CancelAndClose(cancel, reader);
 		return result;
 	}
 

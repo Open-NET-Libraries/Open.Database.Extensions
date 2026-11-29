@@ -63,8 +63,10 @@ public static partial class CoreExtensions
 	/// that retries can repeat it, and the rows read are lost when it throws.
 	/// </para>
 	/// <para>
-	/// On a command the library made, <c>First</c>, <c>Single</c>, a take at its limit, a stream that is stopped and a failed read
-	/// cancel the command at once. After it, a later statement of the same batch may not run, and its failure is not thrown.
+	/// On a command the library made, <c>First</c> once it has a row, a take at its limit, a stream that is stopped early and a read
+	/// that ends in an exception (the mapping's, a selector's or your handler's too) cancel the command at once.
+	/// After it, a later statement of the same batch may not run, and its failure is not thrown.
+	/// A result seen to its end is not canceled.
 	/// A command is not cancelled inside a transaction (its <c>Transaction</c> is set) or with an output or return parameter,
 	/// and a command or reader of the caller's never is.
 	/// </para>
@@ -541,8 +543,8 @@ readonly struct MappedQueryCore<T>(
 		=> Run((_source, _skip, _take, Config), static (reader, cancel, s)
 			=> RowReader.ToArray(s._source, reader, s._skip, s._take, s.Config, cancel: cancel), Behavior);
 
-	// First and Single cancel as soon as the answer is known and close the reader, so nothing is read through.
-	// Where there is no cancel (see ReaderAbandon) the reader stays open and is read through as for the other terminals,
+	// First that has its row, and a terminal that stops at its limit, cancel and close the reader, so nothing is read through.
+	// A result seen to end, or one with no cancel (see ReaderAbandon), leaves the reader open and is read through as for the other terminals,
 	// which is also why the behavior asks for one result or row only after SingleResult().
 
 	public T? FirstOrDefault()
@@ -1042,7 +1044,7 @@ public readonly record struct MappedQuery<T>
 	/// A later failure can follow a write that already committed, so a caller that retries can repeat it, and the rows read are lost when it throws.
 	/// This call asserts nothing: it does not check that there is only one result set. It stops after the first, and a later failure goes unseen.
 	/// A read-through also does not happen when the caller stops reading early or the mapping, the selector or the caller's handler throws.
-	/// Without it, nothing is read through either where the command is cancelled: <c>First</c>, <c>Single</c> and a take at its limit, on a command the library made (see <c>Map</c>).
+	/// Without it, nothing is read through either where the command is cancelled: <c>First</c> once it has a row and a take at its limit, on a command the library made (see <c>Map</c>).
 	/// <c>command.SingleResult().Map&lt;T&gt;()</c> (see <see cref="CoreExtensions.SingleResult(IExecuteReader)"/>) is the same as <c>command.Map&lt;T&gt;().SingleResult()</c>.
 	/// </remarks>
 	/// <returns>The same query, without the read-through.</returns>

@@ -7,7 +7,7 @@ namespace Open.Database.Extensions.Tests;
 #nullable enable
 
 // A command the library made (an expressive command, a DbQuery) is cancelled at once by an early stop, before its reader is closed, so the provider discards the rows nobody asked for.
-// First and Single (and their OrDefault forms) cancel as soon as they have their answer, and a take cancels at its limit; one that runs out of rows first goes on as before.
+// First (and FirstOrDefault) cancels once it has its row, and a take cancels at its limit; a result seen to end is not canceled and goes on as before.
 // A command of the caller's is never cancelled. A command in a transaction, or with an output or return parameter, is left to drain.
 // Reading through the later results is skipped only where the command was cancelled: everywhere else a later statement's failure still surfaces.
 [ExcludeFromCodeCoverage]
@@ -242,30 +242,85 @@ public static class EarlyExitCancelTests
 		// Two reads either way: two rows and nothing more, or one row and the end.
 		Assert.All(tally.Readers, r => Assert.Equal(2, r.Reads));
 	}
-	// One row is all there is to need, so First and Single cancel even when no row is left: whatever else the command has is not waited for.
+
+	// The terminals about one row that see their result end: no row for any of them, and exactly one for Single.
+	public static TheoryData<string, string, int> SeenToTheEnd
+	{
+		get
+		{
+			TheoryData<string, string, int> data = [];
+			foreach (string path in new[] { "Factory", "DbQuery" })
+			{
+				foreach (string terminal in new[] { "First", "FirstOrDefault", "Single", "SingleOrDefault" })
+					data.Add(path, terminal, 0);
+
+				data.Add(path, "Single", 1);
+				data.Add(path, "SingleOrDefault", 1);
+			}
+
+			return data;
+		}
+	}
+
+	static Func<MappedQuery<Row>> LibraryQuery(DbTally tally, string path)
+	{
+		if (path == "Factory") return () => Query(tally);
+
+		TrackedConnection connection = tally.NewOpenConnection();
+		return () => DbQuery.Text("select").Using(connection).Map<Row>();
+	}
+
+	// Nothing was left unread, so nothing is canceled and the later sets are read through.
 	[Theory]
-	[InlineData(0)]
-	[InlineData(1)]
-	public static async Task FirstAndSingle_CancelWhateverTheResultHolds_AndReadNothingThrough(int rows)
+	[MemberData(nameof(SeenToTheEnd))]
+	public static async Task AResultSeenToItsEnd_IsNotCanceled_AndIsReadThrough(string path, string terminal, int rows)
 	{
 		DbTally tally = Tally(rows);
+		Func<MappedQuery<Row>> query = LibraryQuery(tally, path);
 
-		Query(tally).FirstOrDefault();
-		Query(tally).SingleOrDefault();
-		await Query(tally).FirstOrDefaultAsync(Ct);
-		await Query(tally).SingleOrDefaultAsync(Ct);
+		// First and Single throw for no row; the OrDefault forms do not.
+		if (rows == 0 && terminal is "First" or "Single")
+		{
+			Assert.Throws<InvalidOperationException>(() => ReadOne(query(), terminal));
+			await Assert.ThrowsAsync<InvalidOperationException>(() => ReadOneAsync(query(), terminal));
+		}
+		else
+		{
+			ReadOne(query(), terminal);
+			await ReadOneAsync(query(), terminal);
+		}
 
-		Assert.All(tally.Commands, c => Assert.Equal(1, c.Cancels));
-		Assert.All(tally.Readers, r => Assert.Equal(0, r.NextResults));
+		Assert.Equal(2, tally.Readers.Count);
+		Assert.All(tally.Commands, c => Assert.Equal(0, c.Cancels));
+		Assert.All(tally.Readers, r => Assert.Equal(1, r.NextResults));
+	}
+
+	// An empty (or, for Single, one-row) first result followed by a failing one still throws that failure.
+	[Theory]
+	[MemberData(nameof(SeenToTheEnd))]
+	public static async Task AResultSeenToItsEnd_ThrowsALaterStatementsFailure(string path, string terminal, int rows)
+	{
+		var failure = new LaterSetFailure("later");
+		DbTally tally = new(new DbScript
+		{
+			Rows = [.. Enumerable.Range(1, rows).Select(i => new object?[] { i, "n" + i })],
+			LaterResultFailure = failure,
+		});
+		Func<MappedQuery<Row>> query = LibraryQuery(tally, path);
+
+		Assert.Same(failure, Assert.Throws<LaterSetFailure>(() => ReadOne(query(), terminal)));
+		Assert.Same(failure, await Assert.ThrowsAsync<LaterSetFailure>(() => ReadOneAsync(query(), terminal)));
+
+		Assert.All(tally.Readers, r => Assert.Equal(1, r.NextResults));
 	}
 
 	[Fact]
-	public static async Task SingleReadsASecondRow_ThenCancels_AsItDoesWhenItFindsTwo()
+	public static async Task SingleReadsASecondRow_AndCancelsOnlyWhenItFindsOne()
 	{
 		DbTally one = Tally(1);
 		Query(one).Single();
 		Assert.Equal(2, Assert.Single(one.Readers).Reads);
-		Assert.Equal(1, Assert.Single(one.Commands).Cancels);
+		Assert.Equal(0, Assert.Single(one.Commands).Cancels);
 
 		DbTally two = Tally(3000);
 		await Assert.ThrowsAsync<InvalidOperationException>(async () => await Query(two).SingleAsync(Ct));
@@ -326,8 +381,8 @@ public static class EarlyExitCancelTests
 		}
 	}
 
-	// A later statement that failed is thrown wherever the command is not cancelled (so it surfaces before the caller commits),
-	// and is not looked for where it is.
+	// A later statement that failed is thrown wherever the command is not cancelled early (so it surfaces before the caller commits),
+	// and is not looked for where it is. Single over one row sees the end, so it is not canceled early.
 	[Theory]
 	[MemberData(nameof(EarlyStops))]
 	public static async Task ALaterStatementsFailure_IsThrownUnlessTheCommandWasCancelled(string path, string terminal)
@@ -343,7 +398,8 @@ public static class EarlyExitCancelTests
 		using DbTransaction? transaction = path.EndsWith("Transaction", StringComparison.Ordinal) ? connection.BeginTransaction() : null;
 		using DbCommand raw = connection.CreateCommand();
 		raw.CommandText = "select";
-		bool cancelled = path is "Factory" or "DbQuery";
+		bool library = path is "Factory" or "DbQuery";
+		bool cancelled = library && !terminal.StartsWith("Single", StringComparison.Ordinal);
 
 		Func<MappedQuery<Row>> query = path switch
 		{
@@ -373,7 +429,8 @@ public static class EarlyExitCancelTests
 		}
 
 		Assert.All(tally.Readers, r => Assert.Equal(cancelled ? 0 : 1, r.NextResults));
-		Assert.Equal(cancelled ? 2 : 0, tally.Commands.Sum(c => c.Cancels));
+		// A library command is canceled either way, once per call: early, or for the failure the read-through threw.
+		Assert.Equal(library ? 2 : 0, tally.Commands.Sum(c => c.Cancels));
 	}
 
 	static void ReadOne(MappedQuery<Row> query, string terminal)

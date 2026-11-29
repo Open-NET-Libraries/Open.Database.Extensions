@@ -73,13 +73,13 @@ public static class MappedQueryLaterFailureLiveTests
 			ExpressiveDbCommand command = Command(CommandType.StoredProcedure, name);
 
 			Assert.Throws<SqlException>(() => Ids(command).ToList());
-			Assert.Equal(1, Ids(command).FirstOrDefault()); // about one row: nothing is read through
+			Assert.Equal(1, Ids(command).FirstOrDefault()); // it has its row: canceled, nothing is read through
 			await Assert.ThrowsAsync<SqlException>(async () =>
 			{
 				await foreach (int _ in Ids(command).Stream(Timeout.InfiniteTimeSpan, Ct)) { }
 			});
 			await Assert.ThrowsAsync<SqlException>(async () => await Ids(command).ToListAsync(Ct));
-			Assert.Equal(1, await Ids(command).SingleOrDefaultAsync(Ct));
+			await Assert.ThrowsAsync<SqlException>(async () => await Ids(command).SingleOrDefaultAsync(Ct));
 
 			Assert.Equal([1], Ids(command).SingleResult().ToList());
 			Assert.Equal(1, Ids(command).SingleResult().FirstOrDefault());

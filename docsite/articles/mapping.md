@@ -307,7 +307,7 @@ Some columns are not the type the model wants: a number the model keeps as text,
 
 [!code-csharp[](../samples/Mapping.cs#map_first_single)]
 
-An insert that returns its new id is one `SingleAsync`: no handler, and no check for the row you expect, because it throws unless there is exactly one. The failure is thrown after the connection is released. Where the command is not [canceled](#stopping-early-cancels-the-command), the later result sets are read first, so a failure in one of them comes first.
+An insert that returns its new id is one `SingleAsync`: no handler, and no check for the row you expect, because it throws unless there is exactly one. When there is no row, the failure is thrown after the connection is released and the later result sets are read, so a failure in one of them comes first.
 
 [!code-csharp[](../samples/Mapping.cs#map_single_insert)]
 
@@ -392,13 +392,20 @@ These do not read through, so a later failure goes unseen:
 
 - `.SingleResult()` (before `Map`, or after it).
 - An enumeration you stopped early (a `break` out of the rows, `First()` on them) or that ended in an exception of yours (the mapping, your selector, `Single` finding two rows, your handler). Your own exception is never replaced by a later one.
-- A terminal that [cancels the command](#stopping-early-cancels-the-command): `First`, `Single`, their `OrDefault` forms, and a `Take` that reaches its limit.
+- A terminal that [cancels the command](#stopping-early-cancels-the-command): on a command ODX made, with no transaction and no output or return parameter, `First` and `FirstOrDefault` once they have a row, and a `Take` that reaches its limit.
 
 ### Stopping early cancels the command
 
-On a command ODX made (a `DbQuery`, an expressive command), an early stop cancels the command at once, before the reader is closed, so the provider discards the rows nobody asked for instead of sending them all: `First` after one row, `Single` after at most two, `Take(n)` after `n`, and a stream that is broken, disposed, stalled or canceled, or a read that fails.
+On a command ODX made (a `DbQuery`, an expressive command), a read that stops while rows may be unread cancels the command at once, before the reader is closed, so the provider discards the rows nobody asked for instead of sending them all:
 
-After an early stop, a later statement of the same batch may not run, and no error says that it did not. Put writes before the `SELECT`, or read every row.
+- `First` and `FirstOrDefault`, once they have a row.
+- A `Take(n)` that reaches `n` rows (`Take(1).Single()` too).
+- A stream that is broken, disposed, stalled or canceled before its read ends.
+- A read that ends in an exception: the provider's, the mapping's, your selector's or your handler's, or `Single` finding two rows.
+
+A result seen to its end is not canceled. `First` over no rows, and `Single` (without `Take(1)`) over no rows or exactly one, read through the later result sets like any other terminal.
+
+After a cancel, a later statement of the same batch may not run, and no error says that it did not. Put writes before the `SELECT`, or read every row.
 
 Nothing is canceled when:
 

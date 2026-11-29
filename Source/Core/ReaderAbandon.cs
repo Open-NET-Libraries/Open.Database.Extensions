@@ -3,10 +3,12 @@ namespace Open.Database.Extensions.Core;
 // A reader that is closed before its rows were read makes some providers read the rest of them off the wire and throw them away
 // (SQL Server's does: a close with unread rows costs about the time it takes to send them). Cancelling the command first makes the provider discard them instead.
 //
-// THE RULE is ownership. A command the library made (a DbQuery, an expressive command) is cancelled at once by any early stop:
-// First after one row, Single after at most two, a take at its limit, a stream that is broken, disposed, stalled or canceled,
-// and a read that fails. A command or a reader of the caller's is never canceled.
-// Only the executors that make their command hand it out (ILibraryCommandExecutor) or cancel it when their transform throws.
+// THE RULE is ownership. A command the library made (a DbQuery, an expressive command) is cancelled at once by an early stop,
+// one that may leave rows unread: First once it has its row, a take at its limit, a stream that is broken, disposed, stalled or canceled,
+// and a read that ends in an exception (Single finding two rows included). A result seen to end is not canceled.
+// A command or a reader of the caller's is never canceled.
+// The terminals and loops cancel at their stop (RowReader); the executors that make their command hand it out (ILibraryCommandExecutor)
+// and cancel it when their transform throws, which is how a stopped stream reaches it: the stream cancels its token, and the read throws.
 //
 // Reading through the later result sets is skipped only where the command was cancelled. Otherwise a later statement's failure still surfaces.
 internal static class ReaderAbandon

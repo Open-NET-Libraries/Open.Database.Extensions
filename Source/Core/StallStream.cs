@@ -267,8 +267,8 @@ internal sealed class StallStream<T> : IAsyncEnumerable<T>, IStallSignal
 	{
 		Volatile.Write(ref _expired, 1);
 
-		// The command is canceled first, so the provider discards the rest instead of draining it;
-		// the exception then leaves the handler and the query's own cleanup runs on this side.
+		// This cancels the token, not the command. The exception then leaves the handler, where the executor cancels
+		// a command the library made (see ReaderAbandon), and the query's own cleanup runs on this side.
 		try { _read!.Cancel(); }
 		catch { }
 
