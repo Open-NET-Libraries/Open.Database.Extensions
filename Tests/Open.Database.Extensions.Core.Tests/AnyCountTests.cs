@@ -156,7 +156,7 @@ public static class AnyCountTests
 	{
 		var failure = new LaterSetFailure("later");
 		DbTally tally = Tally(3, failure);
-		using DbCommand command = tally.NewOpenConnection().CreateCommand();
+		await using DbCommand command = tally.NewOpenConnection().CreateCommand();
 		command.CommandText = "select";
 
 		await Assert.ThrowsAsync<LaterSetFailure>(async () => await command.Map<Row>(NeverMapped).AnyAsync(Ct));
@@ -190,7 +190,7 @@ public static class AnyCountTests
 	[Fact]
 	public static async Task AReaderOfTheCallers_IsReadFromWhereItStands_AndNeverMovedOn()
 	{
-		using var reader = new MultiSetReader(Script(3).Rows, laterSets: 1, failAtCall: 1);
+		await using var reader = new MultiSetReader(Script(3).Rows, laterSets: 1, failAtCall: 1);
 
 		Assert.True(await reader.Map<Row>(NeverMapped).AnyAsync(Ct));
 		Assert.Equal(1, reader.RowsRead);
@@ -298,7 +298,7 @@ public static class AnyCountTests
 		long least = long.MaxValue;
 		for (int i = 0; i < 20; i++)
 		{
-			using var reader = new TypedReader(ReaderFixtures.Columns, data);
+			await using var reader = new TypedReader(ReaderFixtures.Columns, data);
 			MappedReader<int> view = reader.Map<int>();
 
 			long before = GC.GetAllocatedBytesForCurrentThread();
@@ -316,9 +316,9 @@ public static class AnyCountTests
 	[Fact]
 	public static async Task Sqlite_RoundTrip()
 	{
-		using var connection = new SqliteConnection("Data Source=:memory:");
+		await using var connection = new SqliteConnection("Data Source=:memory:");
 		await connection.OpenAsync(Ct);
-		using (SqliteCommand setup = connection.CreateCommand())
+		await using (SqliteCommand setup = connection.CreateCommand())
 		{
 			setup.CommandText = """
 				create table Posts (Id integer, AuthorId integer);

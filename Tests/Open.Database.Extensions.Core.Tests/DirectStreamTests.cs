@@ -259,7 +259,7 @@ public static class DirectStreamTests
 				while (await rows.MoveNextAsync())
 				{
 					// Around the timeout: sometimes just under it, sometimes just over.
-					await Task.Delay(20 + (i % 4) * 7, Ct);
+					await Task.Delay(20 + i % 4 * 7, Ct);
 				}
 
 				completed++;

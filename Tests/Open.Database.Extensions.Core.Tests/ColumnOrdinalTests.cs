@@ -49,7 +49,7 @@ public static class ColumnOrdinalTests
 		}
 
 		Assert.False(column.Equals(null));
-		Assert.False(column.Equals((object)("Title", 1)));
+		Assert.False(column.Equals(("Title", 1)));
 	}
 
 	[Fact]
