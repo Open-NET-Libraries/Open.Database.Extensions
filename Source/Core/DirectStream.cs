@@ -309,8 +309,8 @@ internal sealed class DirectStream<T>
 
 		StopTimer();
 
-		// The command is canceled first, so the provider discards the rest instead of draining it;
-		// the read is then woken with the exception, so it unwinds and cleans up, closing the reader and the connection.
+		// The token is canceled first, then the read is woken with the exception, so it unwinds and cleans up, closing the reader and the connection.
+		// With CancelOnEarlyStop(), the unwinding read cancels the command (see ReaderAbandon).
 		try { _read!.Cancel(); }
 		catch { }
 

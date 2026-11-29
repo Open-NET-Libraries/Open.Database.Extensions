@@ -351,6 +351,7 @@ static class Views
 			-1,
 			singleResult,
 			asyncReads,
+			false,
 			Defaults<T>.Config);
 
 	/// <summary>
@@ -498,13 +499,38 @@ sealed class ReaderExecutor(IDataReader reader) : ViewExecutor
 /// The command is never disposed.
 /// </remarks>
 /// <param name="command">The caller's command.</param>
-sealed class CommandExecutor(IDbCommand command) : ViewExecutor
+sealed class CommandExecutor(IDbCommand command) : ViewExecutor, ICommandHandOut
 {
 	public override TResult ExecuteReader<TState, TResult>(
 		TState state,
 		Func<IDataReader, TState, TResult> transform,
 		CommandBehavior behavior = CommandBehavior.Default)
+		=> Execute(state, transform, behavior, null);
+
+	TResult ICommandHandOut.ExecuteReader<TState, TResult>(
+		TState state,
+		Func<IDataReader, TState, TResult> transform,
+		CommandBehavior behavior,
+		ReaderAbandon abandon)
+		=> Execute(state, transform, behavior, abandon);
+
+	ValueTask<TResult> ICommandHandOut.ExecuteReaderAsync<TState, TResult>(
+		TState state,
+		Func<IDataReader, TState, ValueTask<TResult>> transform,
+		CommandBehavior behavior,
+		CancellationToken cancellationToken,
+		ReaderAbandon abandon)
+		=> ExecuteAsync(state, transform, behavior, cancellationToken, abandon);
+
+	TResult Execute<TState, TResult>(
+		TState state,
+		Func<IDataReader, TState, TResult> transform,
+		CommandBehavior behavior,
+		ReaderAbandon? abandon)
 	{
+		// Before the connection is opened: a refusal touches nothing.
+		abandon?.Arm(command);
+
 		// No connection: nothing to open, and the command says so itself (the
 		// provider throws InvalidOperationException), as it always has.
 		using var scope = command.EnsureOpenScope();
@@ -512,13 +538,22 @@ sealed class CommandExecutor(IDbCommand command) : ViewExecutor
 		return transform(reader, state);
 	}
 
-	public override async ValueTask<TResult> ExecuteReaderAsync<TState, TResult>(
+	public override ValueTask<TResult> ExecuteReaderAsync<TState, TResult>(
 		TState state,
 		Func<IDataReader, TState, ValueTask<TResult>> transform,
 		CommandBehavior behavior,
 		CancellationToken cancellationToken)
+		=> ExecuteAsync(state, transform, behavior, cancellationToken, null);
+
+	async ValueTask<TResult> ExecuteAsync<TState, TResult>(
+		TState state,
+		Func<IDataReader, TState, ValueTask<TResult>> transform,
+		CommandBehavior behavior,
+		CancellationToken cancellationToken,
+		ReaderAbandon? abandon)
 	{
 		cancellationToken.ThrowIfCancellationRequested();
+		abandon?.Arm(command);
 
 		// No connection: nothing to open, and the command says so itself (the
 		// provider throws InvalidOperationException), as it always has.
@@ -871,6 +906,10 @@ public readonly record struct MappedCommand<T>
 	/// <inheritdoc cref="MappedQuery{T}.SingleResult"/>
 	public MappedCommand<T> SingleResult()
 		=> new(_core.WithSingleResult());
+
+	/// <inheritdoc cref="MappedQuery{T}.CancelOnEarlyStop"/>
+	public MappedCommand<T> CancelOnEarlyStop()
+		=> new(_core.WithCancelOnEarlyStop());
 
 	/// <inheritdoc cref="MappedQuery{T}.AsyncReads"/>
 	public MappedCommand<T> AsyncReads()

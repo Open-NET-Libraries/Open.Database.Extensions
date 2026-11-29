@@ -309,21 +309,24 @@ public readonly struct DbQueryCall
 	internal TResult Run<TState, TResult>(
 		TState state,
 		Func<IDataReader, TState, TResult> transform,
-		CommandBehavior behavior)
+		CommandBehavior behavior,
+		ReaderAbandon? abandon = null)
 		=> DbQueryRunner.Run(
 			Definition,
 			SourceCore,
 			Params,
 			state,
 			transform,
-			behavior);
+			behavior,
+			abandon);
 
-	/// <inheritdoc cref="Run{TState, TResult}(TState, Func{IDataReader, TState, TResult}, CommandBehavior)"/>
+	/// <inheritdoc cref="Run{TState, TResult}(TState, Func{IDataReader, TState, TResult}, CommandBehavior, ReaderAbandon)"/>
 	internal ValueTask<TResult> RunAsync<TState, TResult>(
 		TState state,
 		Func<IDataReader, TState, ValueTask<TResult>> transform,
 		CommandBehavior behavior,
-		CancellationToken cancellationToken)
+		CancellationToken cancellationToken,
+		ReaderAbandon? abandon = null)
 		=> DbQueryRunner.RunAsync(
 			Definition,
 			SourceCore,
@@ -331,5 +334,6 @@ public readonly struct DbQueryCall
 			state,
 			transform,
 			behavior,
-			cancellationToken);
+			cancellationToken,
+			abandon);
 }

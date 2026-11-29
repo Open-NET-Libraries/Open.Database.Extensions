@@ -15,7 +15,7 @@ public static partial class CoreExtensions
 	/// so a failure in a later statement is thrown as the provider raised it.
 	/// This is the one explicit opt-out of that.
 	/// With it the reader is asked for <see cref="CommandBehavior.SingleResult"/>
-	/// (and <see cref="CommandBehavior.SingleRow"/> too for <c>FirstOrDefault</c> when nothing is skipped),
+	/// (and <see cref="CommandBehavior.SingleRow"/> too for <c>FirstOrDefault</c> when nothing is skipped and <c>CancelOnEarlyStop()</c> was not called),
 	/// which lets the provider stop early.
 	/// It asserts nothing: it does not check that there is only one result set.
 	/// </para>

@@ -436,6 +436,7 @@ static class DbQueryRunner
 	/// <param name="state">The state to pass to <paramref name="transform"/>.</param>
 	/// <param name="transform">The function that reads the reader.</param>
 	/// <param name="behavior">The behavior to run the reader with.</param>
+	/// <param name="abandon">Given the command before it is executed, for a query that cancels on an early stop; otherwise <see langword="null"/>.</param>
 	/// <returns>The result of <paramref name="transform"/>.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="transform"/> is <see langword="null"/>.</exception>
 	public static TResult Run<TState, TResult>(
@@ -444,7 +445,8 @@ static class DbQueryRunner
 		ParamList call,
 		TState state,
 		Func<IDataReader, TState, TResult> transform,
-		CommandBehavior behavior)
+		CommandBehavior behavior,
+		ReaderAbandon? abandon = null)
 	{
 		if (transform is null) throw new ArgumentNullException(nameof(transform));
 		Contract.EndContractBlock();
@@ -459,6 +461,7 @@ static class DbQueryRunner
 			definition,
 			call,
 			names);
+		abandon?.Arm(command);
 		using DbDataReader reader = command.ExecuteReader(
 			lease.Behavior(behavior));
 		return transform(reader, state);
@@ -476,6 +479,7 @@ static class DbQueryRunner
 	/// <param name="transform">The function that reads the reader.</param>
 	/// <param name="behavior">The behavior to run the reader with.</param>
 	/// <param name="cancellationToken">The token that governs the call.</param>
+	/// <param name="abandon">As for <c>Run</c>.</param>
 	/// <returns>A task that represents the asynchronous operation; its result is the result of <paramref name="transform"/>.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="transform"/> is <see langword="null"/>.</exception>
 	/// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> is already canceled.</exception>
@@ -486,7 +490,8 @@ static class DbQueryRunner
 		TState state,
 		Func<IDataReader, TState, ValueTask<TResult>> transform,
 		CommandBehavior behavior,
-		CancellationToken cancellationToken)
+		CancellationToken cancellationToken,
+		ReaderAbandon? abandon = null)
 	{
 		if (transform is null) throw new ArgumentNullException(nameof(transform));
 		Contract.EndContractBlock();
@@ -523,6 +528,7 @@ static class DbQueryRunner
 			names);
 		await using var commandDisposal = command.ConfigureAwait(false);
 #endif
+		abandon?.Arm(command);
 		CommandBehavior b = lease.Behavior(behavior);
 #if NETSTANDARD2_0
 		using DbDataReader reader = await command
