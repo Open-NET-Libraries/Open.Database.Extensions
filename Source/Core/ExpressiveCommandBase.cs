@@ -1407,17 +1407,18 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		return ExecuteCoreAsync(transform, static (cmd, _, f) => f(cmd));
 	}
 
+	// The caller's delegate takes any IDbCommand, so it is passed as it is: no wrapper per call.
 	void IExecuteCommandSync.Execute(Action<IDbCommand> action)
-		=> Execute(command => action(command));
+		=> Execute(action);
 
 	T IExecuteCommandSync.Execute<T>(Func<IDbCommand, T> transform)
-		=> Execute(command => transform(command));
+		=> Execute(transform);
 
 	ValueTask IExecuteCommand.ExecuteAsync(Func<IDbCommand, ValueTask> handler)
-		=> ExecuteAsync(command => handler(command));
+		=> ExecuteAsync(handler);
 
 	ValueTask<T> IExecuteCommand.ExecuteAsync<T>(Func<IDbCommand, ValueTask<T>> transform)
-		=> ExecuteAsync(command => transform(command));
+		=> ExecuteAsync(transform);
 
 	/// <summary>
 	/// Casts a reader to the expected reader type.
@@ -1808,40 +1809,11 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	}
 
 	/// <summary>
-	/// Executes the command with a return parameter, as
-	/// <see cref="IDbCommand.ExecuteNonQuery"/> does, and returns the value of
-	/// that parameter.
-	/// </summary>
-	/// <returns>The value from the return parameter.</returns>
-	internal object? ExecuteReturn()
-		// The connection is opened before the command is created, as some commands require it.
-		=> ExecuteCore(0, static (cmd, _, _) =>
-		{
-			IDbDataParameter returnParameter = cmd.AddReturnParameter();
-			cmd.ExecuteNonQuery();
-			return returnParameter.Value;
-		});
-
-	/// <summary>
-	/// Executes the command with a return parameter, as
-	/// <see cref="IDbCommand.ExecuteNonQuery"/> does, and returns the value of
-	/// that parameter converted to <typeparamref name="T"/>.
-	/// </summary>
-	/// <typeparam name="T">The type to convert the value to.</typeparam>
-	/// <returns>
-	/// The value from the return parameter, converted to <typeparamref name="T"/> as <c>Map&lt;T&gt;()</c> converts a column: a value that is already a <typeparamref name="T"/> is returned as is, an integer is converted to another integer type with a range check, and any other value takes the general conversion.
-	/// <see langword="null"/> when it is NULL and <typeparamref name="T"/> takes it.
-	/// </returns>
-	/// <exception cref="ValueMappingException">The value does not convert to <typeparamref name="T"/>, or is out of its range, or it is NULL and <typeparamref name="T"/> is a non-nullable value type.</exception>
-	internal T ExecuteReturn<T>()
-		=> RowMap<T>.ConvertScalar(ExecuteReturn());
-
-	/// <summary>
 	/// Asynchronously executes the command with a return parameter, as
 	/// <see cref="DbCommand.ExecuteNonQueryAsync(System.Threading.CancellationToken)"/> does,
 	/// and returns the value of that parameter.
 	/// </summary>
-	/// <inheritdoc cref="ExecuteReturn()"/>
+	/// <inheritdoc cref="SyncExpressiveExtensions.ExecuteReturn(IExecuteCommand)"/>
 	/// <include file="Commands.docs.xml" path="docs/members[@name='token']/*" />
 	/// <exception cref="OperationCanceledException">
 	/// The command's token or <paramref name="cancellationToken"/> is already
@@ -1874,38 +1846,12 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// and returns the value of that parameter converted to
 	/// <typeparamref name="T"/>.
 	/// </summary>
-	/// <inheritdoc cref="ExecuteReturn{T}()"/>
+	/// <inheritdoc cref="SyncExpressiveExtensions.ExecuteReturn{T}(IExecuteCommand)"/>
 	/// <include file="Commands.docs.xml" path="docs/members[@name='token']/*" />
 	public async ValueTask<T> ExecuteReturnAsync<T>(
 		CancellationToken cancellationToken = default)
 		=> RowMap<T>.ConvertScalar(
 			await ExecuteReturnAsync(cancellationToken).ConfigureAwait(false));
-
-	/// <summary>
-	/// Executes the command with <see cref="IDbCommand.ExecuteNonQuery"/>.
-	/// </summary>
-	/// <returns>The number of rows affected, as the provider reports it.</returns>
-	internal int ExecuteNonQuery()
-		=> Execute(command => command.ExecuteNonQuery());
-
-	/// <summary>
-	/// Executes the command with <see cref="IDbCommand.ExecuteScalar"/>.
-	/// </summary>
-	/// <returns>The raw value the provider returns: <see cref="DBNull.Value"/> when the column is NULL and <see langword="null"/> when there is no row, which is how to tell the two apart. Use <see cref="ExecuteScalar{T}()"/> for the value converted, or a transform overload to receive <see langword="null"/> in both.</returns>
-	internal object? ExecuteScalar()
-		=> Execute(command => command.ExecuteScalar());
-
-	/// <summary>
-	/// Executes the command with <see cref="IDbCommand.ExecuteScalar"/> and converts the value to the expected type, as <c>Map&lt;T&gt;()</c> converts a column.
-	/// </summary>
-	/// <typeparam name="T">The type to convert the value to.</typeparam>
-	/// <returns>
-	/// The value, converted to <typeparamref name="T"/>: a value that is already a <typeparamref name="T"/> is returned as is, an integer is converted to another integer type with a range check (a <see cref="long"/> read as an <see cref="int"/>), and any other value takes the general conversion (a <see cref="decimal"/> read as a <see cref="long"/>).
-	/// <see langword="null"/> when there was no row and <typeparamref name="T"/> takes null; an error when there was no row and <typeparamref name="T"/> is a non-nullable value type; <see langword="null"/> when the result is NULL and <typeparamref name="T"/> takes it.
-	/// </returns>
-	/// <exception cref="ValueMappingException">The value does not convert to <typeparamref name="T"/>, or is out of its range (the conversion's own error is the inner exception), there was no row or it is NULL and <typeparamref name="T"/> is a non-nullable value type.</exception>
-	internal T ExecuteScalar<T>()
-		=> RowMap<T>.ConvertScalar(ExecuteScalar(), nameof(ExecuteScalar));
 
 	/// <summary>
 	/// Gets what the transform overloads hand to the caller's function.
@@ -1918,19 +1864,4 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// <returns>The value to pass on.</returns>
 	private protected static object? ScalarValue(object? value)
 		=> value is DBNull ? null : value;
-
-	/// <summary>
-	/// Executes the command with <see cref="IDbCommand.ExecuteScalar"/> and
-	/// passes the value to a transform.
-	/// </summary>
-	/// <typeparam name="T">The type the transform returns.</typeparam>
-	/// <param name="transform">The function that converts the value. It receives <see langword="null"/> when the column is NULL or there is no row, never <see cref="DBNull"/>; any other value is passed as the provider returned it.</param>
-	/// <returns>The value returned from the transform.</returns>
-	internal T ExecuteScalar<T>(Func<object?, T> transform)
-	{
-		if (transform is null) throw new ArgumentNullException(nameof(transform));
-		Contract.EndContractBlock();
-
-		return transform(ScalarValue(ExecuteScalar()));
-	}
 }

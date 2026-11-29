@@ -65,7 +65,7 @@ public static class SyncExpressiveExtensions
 	/// Executes the command with <see cref="IDbCommand.ExecuteScalar"/>.
 	/// </summary>
 	/// <param name="command">The command to execute.</param>
-	/// <returns>The raw value the provider returns: <see cref="DBNull.Value"/> when the column is NULL and <see langword="null"/> when there is no row, which is how to tell the two apart. Use <c>ExecuteScalar&lt;T&gt;()</c> to convert it.</returns>
+	/// <returns>The raw value the provider returns: <see cref="DBNull.Value"/> when the column is NULL and <see langword="null"/> when there is no row, which is how to tell the two apart. Use <c>ExecuteScalar&lt;T&gt;()</c> for the value converted, or a transform overload to receive <see langword="null"/> in both.</returns>
 	public static object? ExecuteScalar(this IExecuteCommand command)
 	{
 		if (command is null) throw new ArgumentNullException(nameof(command));
@@ -80,7 +80,7 @@ public static class SyncExpressiveExtensions
 	/// <typeparam name="T">The type to convert the value to.</typeparam>
 	/// <param name="command">The command to execute.</param>
 	/// <returns>
-	/// The value, converted to <typeparamref name="T"/>: a value that is already a <typeparamref name="T"/> is returned as is, an integer is converted to another integer type with a range check, and so on for the other conversions <c>Map&lt;T&gt;()</c> makes.
+	/// The value, converted to <typeparamref name="T"/>: a value that is already a <typeparamref name="T"/> is returned as is, an integer is converted to another integer type with a range check (a <see cref="long"/> read as an <see cref="int"/>), and any other value takes the general conversion (a <see cref="decimal"/> read as a <see cref="long"/>).
 	/// <see langword="null"/> when there was no row and <typeparamref name="T"/> takes null; an error when there was no row and <typeparamref name="T"/> is a non-nullable value type; <see langword="null"/> when the result is NULL and <typeparamref name="T"/> takes it.
 	/// </returns>
 	/// <exception cref="ValueMappingException">The value does not convert to <typeparamref name="T"/>, or is out of its range (the conversion's own error is the inner exception), there was no row or it is NULL and <typeparamref name="T"/> is a non-nullable value type.</exception>
@@ -134,7 +134,8 @@ public static class SyncExpressiveExtensions
 	/// <typeparam name="T">The type to convert the value to.</typeparam>
 	/// <param name="command">The command to execute.</param>
 	/// <returns>
-	/// The value from the return parameter, converted to <typeparamref name="T"/> as <c>Map&lt;T&gt;()</c> converts a column: a value that is already a <typeparamref name="T"/> is returned as is, and <see langword="null"/> when it is NULL and <typeparamref name="T"/> takes it.
+	/// The value from the return parameter, converted to <typeparamref name="T"/> as <c>Map&lt;T&gt;()</c> converts a column: a value that is already a <typeparamref name="T"/> is returned as is, an integer is converted to another integer type with a range check, and any other value takes the general conversion.
+	/// <see langword="null"/> when it is NULL and <typeparamref name="T"/> takes it.
 	/// </returns>
 	/// <exception cref="ValueMappingException">The value does not convert to <typeparamref name="T"/>, or is out of its range, or it is NULL and <typeparamref name="T"/> is a non-nullable value type.</exception>
 	public static T ExecuteReturn<T>(this IExecuteCommand command)

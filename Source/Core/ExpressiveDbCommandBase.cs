@@ -155,7 +155,7 @@ public abstract partial class ExpressiveDbCommandBase<TConnection, TCommand, TRe
 	/// Asynchronously executes the command with
 	/// <see cref="DbCommand.ExecuteScalarAsync(System.Threading.CancellationToken)"/>.
 	/// </summary>
-	/// <inheritdoc cref="ExpressiveCommandBase{TConnection, TCommand, TReader, TDbType, TThis}.ExecuteScalar()"/>
+	/// <inheritdoc cref="Synchronous.SyncExpressiveExtensions.ExecuteScalar(IExecuteCommand)"/>
 	/// <include file="Commands.docs.xml" path="docs/members[@name='token']/*" />
 	public ValueTask<object?> ExecuteScalarAsync(
 		CancellationToken cancellationToken = default)
@@ -194,7 +194,7 @@ public abstract partial class ExpressiveDbCommandBase<TConnection, TCommand, TRe
 	/// <see cref="DbCommand.ExecuteScalarAsync(System.Threading.CancellationToken)"/>
 	/// and converts the value to the expected type, as <c>Map&lt;T&gt;()</c> converts a column.
 	/// </summary>
-	/// <inheritdoc cref="ExpressiveCommandBase{TConnection, TCommand, TReader, TDbType, TThis}.ExecuteScalar{T}()"/>
+	/// <inheritdoc cref="Synchronous.SyncExpressiveExtensions.ExecuteScalar{T}(IExecuteCommand)"/>
 	/// <include file="Commands.docs.xml" path="docs/members[@name='token']/*" />
 	/// <exception cref="ValueMappingException">There was no row or the value is NULL and <typeparamref name="T"/> is a non-nullable value type (ask for the nullable type and use <c>??</c> for a default), the value does not convert to <typeparamref name="T"/>, or it is out of its range (the conversion's own error is the inner exception).</exception>
 	public async ValueTask<T> ExecuteScalarAsync<T>(
