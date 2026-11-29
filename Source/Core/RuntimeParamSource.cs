@@ -1,11 +1,9 @@
-using System.Linq.Expressions;
-
 namespace Open.Database.Extensions;
 
 // An unloaded type takes its entry with it. The getters take the object, so no reflection runs after the first time a type is seen.
 /// <summary>
 /// The public instance properties and fields of a runtime type and a compiled getter for each, built once per type, for <c>AddParams(object)</c> when the argument is typed <see cref="object"/>
-/// and the static type has no members of its own. The members are found the way <see cref="ParamSource{T}"/> finds them.
+/// and the static type has no members of its own. The members are found as for <see cref="ParamSource{T}"/>.
 /// </summary>
 /// <remarks>One immutable entry per type, kept as long as the type is alive.</remarks>
 sealed class RuntimeParamSource
@@ -26,33 +24,5 @@ sealed class RuntimeParamSource
 	internal Type[] Types { get; }
 
 	RuntimeParamSource(Type type)
-	{
-		var names = new List<string>();
-		var getters = new List<Func<object, object?>>();
-		var types = new List<Type>();
-		var seen = new HashSet<string>(StringComparer.Ordinal);
-		ParameterExpression source = Expression.Parameter(typeof(object), "source");
-		UnaryExpression typed = Expression.Convert(source, type);
-
-		foreach (MemberInfo member in type.GetMembers(BindingFlags.Public | BindingFlags.Instance))
-		{
-			// Readable properties without index parameters, and fields; a member hidden by name keeps the first.
-			bool usable = member is PropertyInfo { CanRead: true } property
-				? property.GetIndexParameters().Length == 0 && property.GetGetMethod() is not null
-				: member is FieldInfo;
-			if (!usable) continue;
-
-			Type memberType = member is PropertyInfo p ? p.PropertyType : ((FieldInfo)member).FieldType;
-			if (!seen.Add(member.Name)) continue;
-
-			Expression value = Expression.Convert(Expression.MakeMemberAccess(typed, member), typeof(object));
-			names.Add(member.Name);
-			types.Add(memberType);
-			getters.Add(Expression.Lambda<Func<object, object?>>(value, source).Compile());
-		}
-
-		Names = [.. names];
-		Getters = [.. getters];
-		Types = [.. types];
-	}
+		=> (Names, Getters, Types) = ParamSource.Scan<object>(type);
 }
