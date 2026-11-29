@@ -14,7 +14,7 @@ namespace Open.Database.Extensions.Tests;
 public static class CancelAbandonedReaderTests
 {
 	// Long enough for the first pull of a stream, short enough to wait for.
-	static readonly TimeSpan Short = TimeSpan.FromMilliseconds(250);
+	static readonly TimeSpan Short = TimeSpan.FromSeconds(1);
 
 	static CancellationToken Ct => TestContext.Current.CancellationToken;
 

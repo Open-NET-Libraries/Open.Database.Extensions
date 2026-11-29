@@ -265,6 +265,10 @@ public static class CancelOnEarlyStopTests
 		if (buffer is not null) await buffer.DisposeAsync();
 
 		AssertRefused(thrown, tally, "TransactionScope");
+
+		// A stream or buffer reports it when it reads: nothing is left open behind it.
+		LeakAssert.CommandsAndReadersDisposed(tally);
+		Assert.All(tally.Connections, c => Assert.Equal(ConnectionState.Closed, c.State));
 	}
 
 	// Without the opt-in nothing is refused.
@@ -485,6 +489,7 @@ public static class CancelOnEarlyStopTests
 		await definition.Using(connection).FirstAsync(Ct);
 		await query.FirstAsync(Ct);
 
+		Assert.Equal(2, tally.Commands.Count);
 		Assert.All(tally.Commands, c => Assert.Equal(0, c.Cancels));
 	}
 

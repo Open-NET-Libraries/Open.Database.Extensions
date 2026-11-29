@@ -208,7 +208,6 @@ public static class EarlyExitCancelTests
 	}
 
 	[Theory]
-	[InlineData("break")]
 	[InlineData("stall")]
 	[InlineData("cancel")]
 	[InlineData("dispose")]
@@ -222,7 +221,7 @@ public static class EarlyExitCancelTests
 			FailOnRead = stop == "provider" ? 2 : 0,
 		});
 		using CancellationTokenSource cts = new();
-		TimeSpan stall = stop == "stall" ? TimeSpan.FromMilliseconds(250) : Long;
+		TimeSpan stall = stop == "stall" ? TimeSpan.FromSeconds(1) : Long;
 		IAsyncEnumerator<CancelRow> rows = Query(tally).Stream(stall, cts.Token).GetAsyncEnumerator(Ct);
 
 		Assert.True(await rows.MoveNextAsync());

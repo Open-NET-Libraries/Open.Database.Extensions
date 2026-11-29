@@ -1196,7 +1196,8 @@ public readonly record struct MappedQuery<T>
 	/// </list>
 	/// <para>
 	/// A result seen to its end is not canceled: <c>First</c>, <c>AnyAsync</c> and a <c>Take</c> at its limit read one more row first, and cancel only if there is one.
-	/// A terminal that reads every row cancels only if it throws; the refusals below apply to it too.
+	/// A terminal that reads every row (<c>ToListAsync</c>, <c>CountAsync</c>, a stream read to its end) cancels only if the read itself fails;
+	/// the refusals below apply to it too.
 	/// </para>
 	/// <para>Before you use it:</para>
 	/// <list type="bullet">
@@ -1208,6 +1209,7 @@ public readonly record struct MappedQuery<T>
 	/// A terminal throws <see cref="InvalidOperationException"/>, before the command runs, when the command has a <c>Transaction</c>
 	/// or an output, input-output or return-value parameter, inside a <c>TransactionScope</c> (<c>Transaction.Current</c> is set),
 	/// and when the source hands out no command (a data reader, a <see cref="DataTable"/>, your own <see cref="IExecuteReader"/>).
+	/// A stream throws it at its first pull, and <c>ToPooledBuffer</c> through the buffer.
 	/// </description></item>
 	/// <item><description>A <c>BEGIN TRAN</c> inside the SQL and <c>XACT_ABORT</c> are not detected: do not use it with them.</description></item>
 	/// <item><description>The reader's <see cref="IDataReader.RecordsAffected"/> is lost.</description></item>

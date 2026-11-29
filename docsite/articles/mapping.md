@@ -443,13 +443,13 @@ Post? newest = await DbQuery.Procedure("GetPostsNewestFirst")
 Before you use it:
 
 - **Later statements.** After a cancel, a later statement of the batch may or may not run, and its error is not reported either way. SQL Server does not run what it has not reached, but after a small result it may have run it already. SQLite runs it all the same. Do not use it on a batch whose later statements matter.
-- **Refused, with `InvalidOperationException` before the command runs:** a command with a `Transaction`; an output, input-output or return-value parameter; an ambient `System.Transactions` transaction (`TransactionScope`); and a source with no command (your own `IExecuteReader`). Every terminal refuses these, the ones that read every row included.
+- **Refused, with `InvalidOperationException` before the command runs:** a command with a `Transaction`; an output, input-output or return-value parameter; an ambient `System.Transactions` transaction (`TransactionScope`); and a source with no command (your own `IExecuteReader`). Every terminal refuses these, the ones that read every row included. A stream throws it at its first pull, and `ToPooledBuffer` through the buffer.
 - **Not detected:** a `BEGIN TRAN` inside the SQL, and `XACT_ABORT`. Do not use it with them.
 - **Lost:** the reader's `RecordsAffected`.
 - **Your command is canceled too** (`Map` on an `IDbCommand` or `DbCommand`). It can be run again afterwards.
 - **Providers:** verified on SQL Server LocalDB, and with SQLite for usability only. If `Cancel` throws, the read goes on as without the opt-in. If `Cancel` returns and does nothing, the provider still handles the unread rows as it does without it, and the later result sets are still not read through.
 
-A `reader.Map<T>()` and a `table.Map<T>()` do not have the method.
+A `reader.Map<T>()` and a `table.Map<T>()` do not have the method. After `Skip` or `Take` on them it is there, and the terminal then throws `InvalidOperationException`.
 
 What each terminal does (the synchronous forms are the same):
 
