@@ -36,6 +36,9 @@ internal sealed class DbScript
 	/// <summary>Thrown by <c>NextResult()</c> (a later statement of the batch that failed).</summary>
 	public Exception? LaterResultFailure { get; init; }
 
+	/// <summary>Thrown by <c>Cancel()</c> (a provider that cannot cancel).</summary>
+	public Exception? CancelFailure { get; init; }
+
 	/// <summary>When set, <c>CreateParameter</c> throws (a provider rejecting a parameter).</summary>
 	public bool FailCreateParameter { get; init; }
 }
@@ -56,6 +59,11 @@ internal sealed class DbTally(DbScript? script = null)
 	public List<TrackedCommand> Commands { get; } = [];
 	public List<TrackedReader> Readers { get; } = [];
 	public List<TrackedTransaction> Transactions { get; } = [];
+
+	/// <summary>Completes when the first reader has been disposed: an event to wait on for a read that ends on another thread.</summary>
+	public Task ReaderDisposed => ReaderGone.Task;
+
+	internal TaskCompletionSource ReaderGone { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
 	/// <summary>A new closed connection, as a factory or the caller would create it.</summary>
 	public TrackedConnection NewConnection()
@@ -236,7 +244,19 @@ internal sealed class TrackedCommand(DbTally tally, TrackedConnection connection
 	protected override DbParameterCollection DbParameterCollection => _parameters;
 	protected override DbTransaction? DbTransaction { get; set; }
 
-	public override void Cancel() { }
+	/// <summary>How often <c>Cancel()</c> was called.</summary>
+	public int Cancels { get; private set; }
+
+	/// <summary>Whether <c>Cancel()</c> was called while the command's reader was still open.</summary>
+	public bool CanceledWithReaderOpen { get; private set; }
+
+	public override void Cancel()
+	{
+		Cancels++;
+		if (tally.Readers.Count > 0 && !tally.Readers[^1].IsClosed) CanceledWithReaderOpen = true;
+		if (tally.Script.CancelFailure is { } failure) throw failure;
+	}
+
 	public override void Prepare() { }
 
 	protected override DbParameter CreateDbParameter()
@@ -296,6 +316,9 @@ internal sealed class TrackedReader(DbTally tally, TrackedConnection connection,
 
 	public override bool Read()
 	{
+		// As a provider's: a closed reader cannot be read.
+		if (_closed) throw new InvalidOperationException("The reader is closed.");
+
 		int n = ++Reads;
 		tally.Script.OnRead?.Invoke(n);
 		if (n == tally.Script.FailOnRead) throw new InvalidOperationException("The provider failed while reading.");
@@ -323,9 +346,20 @@ internal sealed class TrackedReader(DbTally tally, TrackedConnection connection,
 
 	public override bool NextResult()
 	{
+		if (_closed) throw new InvalidOperationException("The reader is closed.");
+
 		NextResults++;
 		if (tally.Script.LaterResultFailure is { } failure) throw failure;
 		return base.NextResult();
+	}
+
+	// As a provider's: closing releases the connection when asked to, and a disposal after it does nothing more.
+	public override void Close()
+	{
+		if (_closed) return;
+
+		_closed = true;
+		if ((behavior & CommandBehavior.CloseConnection) != 0) connection.Close();
 	}
 
 	protected override void Dispose(bool disposing)
@@ -333,11 +367,11 @@ internal sealed class TrackedReader(DbTally tally, TrackedConnection connection,
 		if (disposing)
 		{
 			Disposes++;
-			_closed = true;
-			if ((behavior & CommandBehavior.CloseConnection) != 0) connection.Close();
+			Close();
 		}
 
 		base.Dispose(disposing);
+		if (disposing) tally.ReaderGone.TrySetResult();
 	}
 }
 

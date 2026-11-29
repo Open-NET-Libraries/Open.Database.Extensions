@@ -119,3 +119,9 @@ Open.Database.Extensions.DbQueryUsing.AnyAsync(System.Threading.CancellationToke
 Open.Database.Extensions.DbQueryUsing.CountAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
 static Open.Database.Extensions.CoreExtensions.AnyAsync(this Open.Database.Extensions.IExecuteReader! command, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<bool>
 static Open.Database.Extensions.CoreExtensions.CountAsync(this Open.Database.Extensions.IExecuteReader! command, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Open.Database.Extensions.MappedQuery<T>.CancelOnEarlyStop() -> Open.Database.Extensions.MappedQuery<T>
+Open.Database.Extensions.MappedQueryWithSkip<T>.CancelOnEarlyStop() -> Open.Database.Extensions.MappedQueryWithSkip<T>
+Open.Database.Extensions.MappedQueryWithTake<T>.CancelOnEarlyStop() -> Open.Database.Extensions.MappedQueryWithTake<T>
+Open.Database.Extensions.MappedCommand<T>.CancelOnEarlyStop() -> Open.Database.Extensions.MappedCommand<T>
+Open.Database.Extensions.MappedDbQuery<T>.CancelOnEarlyStop() -> Open.Database.Extensions.MappedDbQuery<T>!
+Open.Database.Extensions.MappedDbQuery<TParams, T>.CancelOnEarlyStop() -> Open.Database.Extensions.MappedDbQuery<TParams, T>!

@@ -20,9 +20,9 @@ namespace Open.Database.Extensions;
 /// options of this definition applied, so every terminal, <c>Skip</c> and <c>Take</c> are the ones the view has.
 /// </para>
 /// <para>
-/// Set on the definition, for every query made from it: the map, <see cref="SingleResult"/>, <see cref="AsyncReads"/>,
+/// Set on the definition, for every query made from it: the map, <see cref="SingleResult"/>, <see cref="CancelOnEarlyStop"/>, <see cref="AsyncReads"/>,
 /// <see cref="UsePool(ArrayPool{T}, bool)"/> and (on the <see cref="DbQuery"/> before <c>Map</c>)
-/// <see cref="DbQuery.SetTimeout(ushort)"/>. A query made from it can still apply <c>SingleResult</c>, <c>AsyncReads</c> and
+/// <see cref="DbQuery.SetTimeout(ushort)"/>. A query made from it can still apply <c>SingleResult</c>, <c>CancelOnEarlyStop</c>, <c>AsyncReads</c> and
 /// <c>UsePool</c> for one call. Chosen per call: the parameters, <c>Skip</c> and <c>Take</c>.
 /// </para>
 /// </remarks>
@@ -34,9 +34,10 @@ public sealed class MappedDbQuery<T>
 	readonly bool _asyncReads;
 	readonly ArrayPool<T>? _pool;
 	readonly bool _clearOnReturn;
+	readonly bool _cancelOnEarlyStop;
 
 	internal MappedDbQuery(DbQuery definition, IRowSource<T> source)
-		: this(definition, source, false, false, null, false)
+		: this(definition, source, false, false, null, false, false)
 	{
 	}
 
@@ -46,7 +47,8 @@ public sealed class MappedDbQuery<T>
 		bool singleResult,
 		bool asyncReads,
 		ArrayPool<T>? pool,
-		bool clearOnReturn)
+		bool clearOnReturn,
+		bool cancelOnEarlyStop)
 	{
 		Debug.Assert(definition is not null);
 		Debug.Assert(source is not null);
@@ -57,6 +59,7 @@ public sealed class MappedDbQuery<T>
 		_asyncReads = asyncReads;
 		_pool = pool;
 		_clearOnReturn = clearOnReturn;
+		_cancelOnEarlyStop = cancelOnEarlyStop;
 	}
 
 	/// <summary>Gets the command definition under this mapped one.</summary>
@@ -69,7 +72,15 @@ public sealed class MappedDbQuery<T>
 	/// <returns>A definition that reads only the first result set.</returns>
 
 	public MappedDbQuery<T> SingleResult()
-		=> new(Query, _source, true, _asyncReads, _pool, _clearOnReturn);
+		=> new(Query, _source, true, _asyncReads, _pool, _clearOnReturn, _cancelOnEarlyStop);
+
+	/// <summary>
+	/// Cancels the command when a terminal stops before the last row, in every query made from this definition
+	/// (see <see cref="MappedQuery{T}.CancelOnEarlyStop"/> for when to use it and what it costs).
+	/// </summary>
+	/// <returns>A definition whose queries cancel their command on an early stop.</returns>
+	public MappedDbQuery<T> CancelOnEarlyStop()
+		=> new(Query, _source, _singleResult, _asyncReads, _pool, _clearOnReturn, true);
 
 	/// <summary>
 	/// Reads the rows with the asynchronous read of the provider, in every query made from this definition
@@ -77,7 +88,7 @@ public sealed class MappedDbQuery<T>
 	/// </summary>
 	/// <returns>A definition that reads asynchronously.</returns>
 	public MappedDbQuery<T> AsyncReads()
-		=> new(Query, _source, _singleResult, true, _pool, _clearOnReturn);
+		=> new(Query, _source, _singleResult, true, _pool, _clearOnReturn, _cancelOnEarlyStop);
 
 	/// <summary>
 	/// Takes the arrays that hold the rows from <paramref name="pool"/>, in every query made from this definition
@@ -92,7 +103,7 @@ public sealed class MappedDbQuery<T>
 		if (pool is null) throw new ArgumentNullException(nameof(pool));
 		Contract.EndContractBlock();
 
-		return new(Query, _source, _singleResult, _asyncReads, pool, clearOnReturn);
+		return new(Query, _source, _singleResult, _asyncReads, pool, clearOnReturn, _cancelOnEarlyStop);
 	}
 
 	/// <inheritdoc cref="DbQuery.Params{TParams}"/>
@@ -181,6 +192,7 @@ public sealed class MappedDbQuery<T>
 	{
 		MappedQuery<T> view = new(Views.QueryCore(call, _source));
 		if (_singleResult) view = view.SingleResult();
+		if (_cancelOnEarlyStop) view = view.CancelOnEarlyStop();
 		if (_asyncReads) view = view.AsyncReads();
 		if (_pool is not null) view = view.UsePool(_pool, _clearOnReturn);
 		return view;
@@ -206,6 +218,10 @@ public sealed class MappedDbQuery<TParams, T>
 	/// <inheritdoc cref="MappedDbQuery{T}.SingleResult"/>
 	public MappedDbQuery<TParams, T> SingleResult()
 		=> new(_definition.SingleResult());
+
+	/// <inheritdoc cref="MappedDbQuery{T}.CancelOnEarlyStop"/>
+	public MappedDbQuery<TParams, T> CancelOnEarlyStop()
+		=> new(_definition.CancelOnEarlyStop());
 
 	/// <inheritdoc cref="MappedDbQuery{T}.AsyncReads"/>
 	public MappedDbQuery<TParams, T> AsyncReads()

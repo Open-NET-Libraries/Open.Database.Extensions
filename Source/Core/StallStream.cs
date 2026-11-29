@@ -66,6 +66,7 @@ internal sealed class StallStream<T> : IAsyncEnumerable<T>, IStallSignal
 	CancellationTokenSource? _read;
 	CancellationTokenSource? _wait;
 	CancellationToken _enumeration;
+	ReaderAbandon? _abandon;
 
 	public StallStream(
 		MappedQueryCore<T> query,
@@ -119,6 +120,8 @@ internal sealed class StallStream<T> : IAsyncEnumerable<T>, IStallSignal
 				AllowSynchronousContinuations = false,
 			});
 
+		// Here, not in the producer: a TransactionScope without async flow is seen only on the consumer's thread.
+		_abandon = _query.NewAbandon();
 		_enumeration = cancellationToken;
 		_writer = channel.Writer;
 		_read = CancellationTokenSource.CreateLinkedTokenSource(_caller, cancellationToken);
@@ -193,7 +196,7 @@ internal sealed class StallStream<T> : IAsyncEnumerable<T>, IStallSignal
 		try
 		{
 			await _query
-				.ReadAsync(PumpAsync, _read!.Token)
+				.ReadAsync(PumpAsync, _abandon, _read!.Token)
 				.ConfigureAwait(false);
 		}
 		catch (OperationCanceledException ex) when (_caller.IsCancellationRequested)
@@ -267,8 +270,8 @@ internal sealed class StallStream<T> : IAsyncEnumerable<T>, IStallSignal
 	{
 		Volatile.Write(ref _expired, 1);
 
-		// The command is canceled first, so the provider discards the rest instead of draining it;
-		// the exception then leaves the handler and the query's own cleanup runs on this side.
+		// The token is canceled first; the exception then leaves the handler and the query's own cleanup runs on this side.
+		// With CancelOnEarlyStop(), the exception also cancels the command (see ReaderAbandon).
 		try { _read!.Cancel(); }
 		catch { }
 

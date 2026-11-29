@@ -106,7 +106,7 @@
     <para>
       The no-rows error is thrown after the command has been cleaned up:
       the connection is released and, unless
-      <see cref="MappedQuery{T}.SingleResult"/> was called, the later result
+      <see cref="MappedQuery{T}.SingleResult"/> was called or the command was canceled (<see cref="MappedQuery{T}.CancelOnEarlyStop"/> with a <c>Take(0)</c>), the later result
       sets have been read through, so a failure in one of them is thrown
       instead.
     </para>

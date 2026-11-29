@@ -17,7 +17,7 @@ namespace Open.Database.Extensions;
 /// <typeparam name="TDbType">The DB type enum to use for parameters.</typeparam>
 /// <typeparam name="TThis">The type of the derived class, so that the chaining methods return it.</typeparam>
 public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TReader, TDbType, TThis>
-		: IExecuteCommandSync<TCommand>, IExecuteReaderSync<TReader>
+		: IExecuteCommandSync<TCommand>, IExecuteReaderSync<TReader>, ICommandHandOut
 		where TConnection : class, IDbConnection
 		where TCommand : class, IDbCommand
 		where TReader : class, IDataReader
@@ -1438,6 +1438,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 
 		return ExecuteCore((state, transform, behavior), static (cmd, prior, s) =>
 		{
+			ReaderAbandon.ArmFor(s.transform, cmd);
 			CommandBehavior b = ConnectionExtensions.ReaderBehavior(prior, s.behavior);
 			using IDataReader reader = cmd.ExecuteReader(b);
 			return s.transform(reader, s.state);
@@ -1540,6 +1541,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	ValueTask<TResult> ExecuteReaderCoreAsync<TState, TResult>(TState state, Func<IDataReader, TState, ValueTask<TResult>> transform, CommandBehavior behavior, CancellationToken cancellationToken)
 		=> ExecuteCoreAsync((state, transform, behavior, cancellationToken), static async (cmd, prior, s) =>
 		{
+			ReaderAbandon.ArmFor(s.transform, cmd);
 			CommandBehavior b = ConnectionExtensions.ReaderBehavior(prior, s.behavior);
 			if (cmd is DbCommand dbCommand)
 			{

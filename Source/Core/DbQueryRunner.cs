@@ -459,6 +459,7 @@ static class DbQueryRunner
 			definition,
 			call,
 			names);
+		ReaderAbandon.ArmFor(transform, command);
 		using DbDataReader reader = command.ExecuteReader(
 			lease.Behavior(behavior));
 		return transform(reader, state);
@@ -523,6 +524,7 @@ static class DbQueryRunner
 			names);
 		await using var commandDisposal = command.ConfigureAwait(false);
 #endif
+		ReaderAbandon.ArmFor(transform, command);
 		CommandBehavior b = lease.Behavior(behavior);
 #if NETSTANDARD2_0
 		using DbDataReader reader = await command

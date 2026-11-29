@@ -136,6 +136,9 @@ internal sealed class ChunkProducer<T>(
 	int _index;
 	int _ended;
 
+	// Made in Start, on the caller's thread (see ReaderAbandon); null without CancelOnEarlyStop().
+	ReaderAbandon? _abandon;
+
 	/// <summary>The rows in the buffers already handed on.</summary>
 	/// <remarks>Moves once per buffer, in <see cref="Take"/>, never per row.</remarks>
 	int _taken;
@@ -171,6 +174,8 @@ internal sealed class ChunkProducer<T>(
 		// the source is disposed here and the exception goes to the caller.
 		try
 		{
+			// Here, not in RunAsync: a TransactionScope without async flow is seen only on this thread.
+			_abandon = query.NewAbandon();
 			return Task.Factory.StartNew(
 				RunAsync,
 				CancellationToken.None,
@@ -211,7 +216,7 @@ internal sealed class ChunkProducer<T>(
 		try
 		{
 			await query
-				.FillAsync(new ChunkSink<T>(this), _linked.Token)
+				.FillAsync(new ChunkSink<T>(this), _abandon, _linked.Token)
 				.ConfigureAwait(false);
 		}
 		catch (OperationCanceledException) when (target.IsDisposed)
