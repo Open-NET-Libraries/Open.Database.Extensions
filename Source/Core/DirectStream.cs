@@ -13,6 +13,14 @@ namespace Open.Database.Extensions.Core;
 // A consumer that goes stallTimeout without pulling holds the reader and the connection for nothing. A watchdog timer (made when the first row is handed
 // over, and only for a finite timeout) looks at the time the last row was handed over; the state word below makes "the consumer pulled" and "the watchdog
 // expired" one decision: whichever moves the word first wins, and the loser does nothing.
+//
+// Why a periodic timer and not one CancellationTokenSource armed with CancelAfter at each hand-over:
+// - Cost. Here a hand-over costs one clock read. CancelAfter changes a timer twice per row (armed at the hand-over, disarmed at the pull). In a
+//   comparison with an in-memory reader (2026-11-29, ratios for comparison only; absolute times vary by machine) that took 27 to 30 % longer for
+//   streams of 1,000 and 100,000 rows, about 20 ns more per row.
+// - Correctness (from reading the code and how .NET timers behave; not reproduced). A CancelAfter timer that has fired cannot be taken back by
+//   disarming it. A callback that runs late (a starved thread pool) can expire a consumer that did not stall, or be used up just before a hand-over
+//   and leave that row with no timeout. The periodic check compares the time of the last hand-over, so a late callback does neither.
 /// <summary>
 /// The rows of a query, one at a time, read as the consumer pulls them, with a stall watchdog.
 /// </summary>
@@ -255,6 +263,7 @@ internal sealed class DirectStream<T>
 	}
 
 	// Reading to Idle, stamped with the time of the hand-over in the same step: the watchdog reads the state and the time as one.
+	// Without a finite timeout there is no watchdog to read the time, so the clock is not read.
 	bool HandOver()
 	{
 		while (true)
@@ -262,7 +271,7 @@ internal sealed class DirectStream<T>
 			long word = Volatile.Read(ref _word);
 			if ((int)(word & StateMask) != Reading) return false;
 
-			long stamped = (Stopwatch.GetTimestamp() << StateBits) | Idle;
+			long stamped = _finite ? (Stopwatch.GetTimestamp() << StateBits) | Idle : Idle;
 			if (Interlocked.CompareExchange(ref _word, stamped, word) == word) return true;
 		}
 	}
@@ -271,6 +280,7 @@ internal sealed class DirectStream<T>
 
 	#region The watchdog
 
+	// Periodic, and never re-armed: once the first hand-over has made it, no pull or hand-over touches it. See the note at the top of this file for why.
 	Timer StartTimer()
 	{
 		// A quarter of the timeout, so an expiry is found within a quarter of it, and between 10 ms and a second.
@@ -302,6 +312,7 @@ internal sealed class DirectStream<T>
 
 		if (state != Idle) return;
 
+		// The elapsed time decides, not the fact that the timer fired: a callback that runs late cannot expire a row handed over since.
 		if (Stopwatch.GetTimestamp() - (word >> StateBits) < _stallTicks) return;
 
 		// The consumer pulling and this expiry move the same word: the one that moves it first wins.
