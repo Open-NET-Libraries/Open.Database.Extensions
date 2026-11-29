@@ -167,10 +167,11 @@ static class DbQueryBinding
 		DbQuery.MemberMatch? match = known
 			? Resolved<T>(definition, names!, memberNames)
 			: null;
-		string?[]? resolved = match?.Resolved;
+		// The real names where the command's are known; the member names as they are where not.
+		string?[] chosen = known ? match!.Resolved : memberNames;
 		for (int i = 0; i < memberNames.Length; i++)
 		{
-			string? name = known ? resolved![i] : memberNames[i];
+			string? name = chosen[i];
 			if (name is null || whole.Claims(name, names, definition)) continue;
 
 			Add(command, name, match?.Entries[i], getters[i](value), types[i], definition, names, index, ref seen);

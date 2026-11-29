@@ -130,7 +130,7 @@ public static class NullRuleRouteTests
 	}
 
 	// An IDataReader that is not a DbDataReader.
-	sealed class NotADbDataReader(DbDataReader inner) : IDataReader
+	internal sealed class NotADbDataReader(DbDataReader inner) : IDataReader
 	{
 		public object this[int i] => inner[i];
 		public object this[string name] => inner[name];

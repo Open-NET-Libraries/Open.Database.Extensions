@@ -381,53 +381,60 @@ internal static class RowReader
 			int n = 0;
 			if (reader is DbDataReader db)
 			{
-				// The virtual-call mapper, not the interface-call one (a second compile per layout otherwise).
-				Func<DbDataReader, T>? dbMap = null;
-				while (db.Read())
+				// As in Fill, the mapper is made once, after the first row: an empty result makes none.
+				if (db.Read())
 				{
-					dbMap ??= source.Mapper(db);
-					// A try cannot hold a yield: it holds the map call only. The
-					// handler reads the iterator's fields; the row does nothing
-					// for it.
-					T item;
-					try
+					// The virtual-call mapper, not the interface-call one (a second compile per layout otherwise).
+					Func<DbDataReader, T> dbMap = source.Mapper(db);
+					do
 					{
-						item = dbMap(db);
-					}
-					catch (RowMappingFailure failure)
-					{
-						throw failure.At(first + n);
-					}
+						// A try cannot hold a yield: it holds the map call only. The
+						// handler reads the iterator's fields; the row does nothing
+						// for it.
+						T item;
+						try
+						{
+							item = dbMap(db);
+						}
+						catch (RowMappingFailure failure)
+						{
+							throw failure.At(first + n);
+						}
 
-					yield return item;
-					if (++n == take)
-					{
-						abandon?.CancelIfMore(db);
-						break;
+						yield return item;
+						if (++n == take)
+						{
+							abandon?.CancelIfMore(db);
+							break;
+						}
 					}
+					while (db.Read());
 				}
 			}
 			else
 			{
-				Func<IDataRecord, T>? map = null;
-				do
+				token.ThrowIfCancellationRequested();
+				if (reader.Read())
 				{
-					token.ThrowIfCancellationRequested();
-					if (!reader.Read()) break;
-					map ??= source.Mapper(reader);
-					T item;
-					try
+					Func<IDataRecord, T> map = source.Mapper(reader);
+					do
 					{
-						item = map(reader);
-					}
-					catch (RowMappingFailure failure)
-					{
-						throw failure.At(first + n);
-					}
+						T item;
+						try
+						{
+							item = map(reader);
+						}
+						catch (RowMappingFailure failure)
+						{
+							throw failure.At(first + n);
+						}
 
-					yield return item;
+						yield return item;
+						if (++n == take) break;
+						token.ThrowIfCancellationRequested();
+					}
+					while (reader.Read());
 				}
-				while (++n != take);
 
 				if (n == take) abandon?.CancelIfMore(reader);
 			}
@@ -752,13 +759,14 @@ internal static class RowReader
 	{
 		if (take == 0) abandon?.CancelAndClose(reader);
 
-		if (take != 0 && await SkipRowsAsync(reader, skip, useReadAsync, cancellationToken).ConfigureAwait(false))
+		if (take != 0
+			&& await SkipRowsAsync(reader, skip, useReadAsync, cancellationToken).ConfigureAwait(false)
+			&& await ReadRowAsync(reader, useReadAsync, cancellationToken).ConfigureAwait(false))
 		{
-			Func<DbDataReader, T>? map = null;
+			Func<DbDataReader, T> map = source.Mapper(reader);
 			int n = 0;
-			while (await ReadRowAsync(reader, useReadAsync, cancellationToken).ConfigureAwait(false))
+			do
 			{
-				map ??= source.Mapper(reader);
 				T item;
 				try
 				{
@@ -777,6 +785,7 @@ internal static class RowReader
 					break;
 				}
 			}
+			while (await ReadRowAsync(reader, useReadAsync, cancellationToken).ConfigureAwait(false));
 		}
 
 		// As in Stream.
