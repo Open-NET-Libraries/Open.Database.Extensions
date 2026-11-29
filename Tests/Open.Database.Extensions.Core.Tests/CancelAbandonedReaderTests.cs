@@ -381,7 +381,7 @@ public static class CancelAbandonedReaderTests
 	public static async Task AStoppedStreamOnTheCallersCommand_CancelsIt(string stream, string stop)
 	{
 		DbTally tally = Tally(3000);
-		using DbCommand raw = tally.NewOpenConnection().CreateCommand();
+		await using DbCommand raw = tally.NewOpenConnection().CreateCommand();
 		raw.CommandText = "select";
 		MappedCommand<CancelRow> query = raw.Map<CancelRow>().CancelOnEarlyStop();
 		using CancellationTokenSource cts = new();

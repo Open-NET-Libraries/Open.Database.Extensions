@@ -103,7 +103,7 @@ public static class CancelOnEarlyStopTests
 
 		async ValueTask<TResult> IExecuteReader.ExecuteReaderAsync<TState, TResult>(TState state, Func<IDataReader, TState, ValueTask<TResult>> transform, CommandBehavior behavior, CancellationToken cancellationToken)
 		{
-			using DataTableReader reader = Execute();
+			await using DataTableReader reader = Execute();
 			return await transform(reader, state);
 		}
 
@@ -181,7 +181,7 @@ public static class CancelOnEarlyStopTests
 		TrackedConnection connection = tally.NewConnection();
 		bool transacted = why == "Transaction";
 		if (transacted) connection.Open();
-		using DbTransaction? transaction = transacted ? connection.BeginTransaction() : null;
+		await using DbTransaction? transaction = transacted ? connection.BeginTransaction() : null;
 		ParameterDirection? direction = Enum.TryParse(why, out ParameterDirection d) ? d : null;
 		using TransactionScope? scope = why == "Ambient" ? new(TransactionScopeAsyncFlowOption.Enabled) : null;
 
@@ -219,7 +219,7 @@ public static class CancelOnEarlyStopTests
 			else
 			{
 				var command = transaction is null ? connection.Command("select") : ((TrackedTransaction)transaction).Command("select");
-				if (direction is { } dir) command = command.AddParam("o", (object?)null, dir);
+				if (direction is { } dir) command = command.AddParam("o", null, dir);
 				query = command.Map<CancelRow>();
 			}
 
@@ -254,7 +254,7 @@ public static class CancelOnEarlyStopTests
 	{
 		DbTally tally = Tally(3000);
 		TrackedConnection connection = tally.NewOpenConnection();
-		using DbCommand command = connection.CreateCommand();
+		await using DbCommand command = connection.CreateCommand();
 		command.CommandText = "select";
 		command.Transaction = null;
 
@@ -336,7 +336,7 @@ public static class CancelOnEarlyStopTests
 		await using var transaction = (TrackedTransaction)tally.NewOpenConnection().BeginTransaction();
 
 		Assert.Equal(1, (await transaction.Command("select")
-			.AddParam("o", (object?)null, ParameterDirection.Output)
+			.AddParam("o", null, ParameterDirection.Output)
 			.Map<CancelRow>()
 			.FirstAsync(Ct)).Id);
 

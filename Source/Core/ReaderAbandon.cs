@@ -48,7 +48,7 @@ internal sealed class ReaderAbandon
 	public static void ArmFor(Delegate transform, IDbCommand command)
 	{
 		Debug.Assert(transform is not null);
-		(transform!.Target as ReaderAbandon)?.Arm(command);
+		(transform.Target as ReaderAbandon)?.Arm(command);
 	}
 
 	/// <summary>
@@ -195,9 +195,9 @@ internal sealed class ReaderAbandon
 			command.Cancel();
 			Canceled = true;
 		}
-		catch (Exception)
+		catch
 		{
-			// The reader is closed the usual way.
+			// Every failure to cancel is swallowed: the reader is closed the usual way.
 		}
 	}
 
@@ -243,6 +243,4 @@ internal sealed class ReaderAbandon
 /// A <see cref="DbQuery"/> call does so too, and is run directly (see <c>DbQueryCall</c>). A view over a caller's reader or table
 /// is not marked, nor is a caller's own <see cref="IExecuteReader"/>.
 /// </remarks>
-internal interface ICommandHandOut
-{
-}
+internal interface ICommandHandOut;

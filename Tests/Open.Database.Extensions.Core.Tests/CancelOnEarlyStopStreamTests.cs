@@ -298,7 +298,7 @@ public static class CancelOnEarlyStopStreamTests
 		table.Columns.Add("id", typeof(int));
 		table.Columns.Add("name", typeof(string));
 		table.Rows.Add(1, "a");
-		using DataTableReader reader = table.CreateDataReader();
+		await using DataTableReader reader = table.CreateDataReader();
 
 		MappedQueryWithSkip<CancelRow> query = view == "reader"
 			? reader.Map<CancelRow>().Skip(0).CancelOnEarlyStop()

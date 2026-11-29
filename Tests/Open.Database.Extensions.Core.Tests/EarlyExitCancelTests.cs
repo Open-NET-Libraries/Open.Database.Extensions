@@ -356,9 +356,9 @@ public static class EarlyExitCancelTests
 		Assert.Equal(1, Assert.Single(tally.Readers).Disposes);
 
 		// Every row gets the same key.
-		static int Duplicate(CancelRow row) => 1;
+		static int Duplicate(CancelRow _) => 1;
 
-		static int Failing(CancelRow row) => throw new ArgumentException("selector");
+		static int Failing(CancelRow _) => throw new ArgumentException("selector");
 	}
 
 	sealed class ThrowingComparer : IEqualityComparer<CancelRow>
@@ -389,7 +389,7 @@ public static class EarlyExitCancelTests
 	public static async Task ACommandOfTheCallers_IsCanceled_AndIsNotDisposed()
 	{
 		DbTally tally = Tally(3000);
-		using DbCommand command = tally.NewOpenConnection().CreateCommand();
+		await using DbCommand command = tally.NewOpenConnection().CreateCommand();
 		command.CommandText = "select";
 		MappedCommand<CancelRow> query = command.Map<CancelRow>().CancelOnEarlyStop();
 
@@ -415,7 +415,7 @@ public static class EarlyExitCancelTests
 	{
 		DbTally tally = Tally(3000);
 		TrackedConnection connection = tally.NewConnection();
-		using DbCommand command = connection.CreateCommand();
+		await using DbCommand command = connection.CreateCommand();
 		command.CommandText = "select";
 		MappedCommand<CancelRow> query = command.Map<CancelRow>().CancelOnEarlyStop();
 

@@ -434,7 +434,7 @@ internal static class RowReader
 		}
 
 		// The rows are over; a canceled command has nothing to read through.
-		bool live = abandon is null || abandon.EndRead();
+		bool live = abandon?.EndRead() != false;
 		if (readThrough && live) ReadThrough(reader, token);
 	}
 
@@ -780,7 +780,7 @@ internal static class RowReader
 		}
 
 		// As in Stream.
-		bool live = abandon is null || abandon.EndRead();
+		bool live = abandon?.EndRead() != false;
 		if (readThrough && live) await ReadThroughAsync(reader, cancellationToken).ConfigureAwait(false);
 	}
 
