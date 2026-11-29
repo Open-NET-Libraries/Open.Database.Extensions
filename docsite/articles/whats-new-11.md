@@ -46,6 +46,8 @@ What behaves differently without a compile error, most likely first:
 - **`First` and `Single` throw `InvalidOperationException` on no row;** `FirstOrDefault` and `SingleOrDefault` return `default`.
 - **A struct with one declared public constructor is built through it,** and a `required` property that no column feeds throws on the first row.
 - **A model decorated with `[Column]` or `[NotMapped]`** is read as declared: a declared column that is missing throws `ValueMappingException`.
+- **`Stream` reads on your thread.** No row is read ahead of the loop, and a synchronous row read blocks the loop's thread unless the query asks for `AsyncReads()`. Use `StreamBuffered(stallTimeout, 1, ct)` for the old one-row-ahead behavior.
+- **`ToDictionary` with a null record throws.** A null record with an empty input used to return an empty dictionary; it now throws `ArgumentNullException`.
 - **`RowMap<T>.Default` is a property,** and it throws `InvalidOperationException` for a type that cannot be mapped.
 
 See [Mapping rows to objects](mapping.md).
@@ -71,7 +73,7 @@ A database NULL is `null` in a row (it was `DBNull`). A column subset is chosen 
 
 A buffered terminal (`ToListAsync`, `ToArrayAsync`, `ToImmutableArrayAsync`, `ToHashSetAsync`, `ToDictionaryAsync`, `ToPooledBuffer`) reads every row, releases the connection, then hands the result over. It is the way to read rows.
 
-`Stream(stallTimeout, cancellationToken)` hands rows to your loop while the reader is open, and a consumer that stalls longer than the timeout is stopped. `StreamBuffered(stallTimeout, cancellationToken)` reads up to 1,024 rows ahead of your loop, for slow or async work per row. `ToPooledStream` reads every row into pooled memory as fast as the reader goes and releases the connection, however slowly you loop. See [the three ways to read rows as they arrive](mapping.md#terminals).
+`Stream(stallTimeout, cancellationToken)` hands each row to your loop when it is pulled, on your own thread, with nothing read ahead, and a consumer that stalls longer than the timeout is stopped. `StreamBuffered(stallTimeout, cancellationToken)` reads up to 1,024 rows ahead of your loop, for slow or async work per row. `ToPooledStream` reads every row into pooled memory as fast as the reader goes and releases the connection, however slowly you loop. See [the three ways to read rows as they arrive](mapping.md#terminals).
 
 ```cs
 // 10.x: handler-based row reads
@@ -96,6 +98,8 @@ await foreach (Post post in command
 
 Rows are read with `Read()` by default, on async terminals too; `AsyncReads()` opts in to `ReadAsync()`. The token can be passed positionally after the other optional arguments of every terminal, so `reader.ForEachAsync(handler, default)` binds the token and reads with `ReadAsync`. See [Pooled buffers and streams](async-buffers.md) and [AsyncReads()](async-reads.md).
 
+New in 11: `AnyAsync()` and `CountAsync()` (async only, also without `Map<T>()`; see [Any and count](mapping.md#any-and-count)), and the opt-in `CancelOnEarlyStop()`, which cancels the command when `First`, `Take(n)`, `AnyAsync` or a stream stops with rows left. It changes nothing unless you call it. See [Stopping early](mapping.md#stopping-early).
+
 ## The Synchronous namespace
 
 The blocking calls (`Execute`, `ExecuteNonQuery`, `ExecuteScalar`, `ExecuteReader`, `ToList`, `ToArray`, `First`, `Single`, `LoadTable` and the like on a command, a query definition or a mapped query) are extension methods in `Open.Database.Extensions.Synchronous`. Add `using Open.Database.Extensions.Synchronous;` where the compiler says a blocking call is missing (CS1061, CS1929). The async calls, the builders (`Command`, `StoredProcedure`, `Map`, `Using`, `AsPool`, `Open`) and the reader-level helpers stay where they are.
@@ -116,6 +120,8 @@ public ValueTask<List<Post>> ByAuthorAsync(int author, CancellationToken cancell
 ```
 
 See [Expressive commands](expressive-commands.md).
+
+`DbNonQuery` and `DbQuery.Scalar<T>()` run a write or a single value through the same chain as `DbQuery`. See [Writes and scalars](expressive-commands.md#writes-and-scalars).
 
 ## Parameters
 
@@ -148,7 +154,8 @@ Every mapped overload takes one `RowMap<T>? map` where 10.x took key/value pairs
 - `QueryResultCollection<T>`: a list holds the same rows.
 - `reader.AsAsyncEnumerable(n, others...)`: `reader.AsAsyncEnumerable([n, ..others])`.
 - `record.GetMatchingOrdinals(names, sort)`: `record.MatchingOrdinals(names, sort).ToArray()`.
-- The `(string Name, int Ordinal)` tuple of `OrdinalMapping`, `GetOrdinalMapping`, `MatchingOrdinals` and `ToDictionary(ordinalMapping)`: `ColumnOrdinal`. Deconstruction, `.Name` and `.Ordinal` work as before; a tuple does not convert to it, so write `new ColumnOrdinal(name, ordinal)`. It is not comparable as the tuple was: sort by `.Ordinal` or `.Name`.
+- The `(string Name, int Ordinal)` tuple of `OrdinalMapping`, `GetOrdinalMapping`, `MatchingOrdinals` and `ToDictionary(ordinalMapping)`: `ColumnOrdinal`. Deconstruction, `.Name` and `.Ordinal` work as before; a tuple does not convert to it, so write `new ColumnOrdinal(name, ordinal)`. It is not comparable as the tuple was: sort by `.Ordinal` or `.Name`. `ToDictionary` with a null record and an empty input now throws `ArgumentNullException` instead of returning an empty dictionary.
+- `Stream` callers who relied on one or two rows read ahead: use `StreamBuffered(stallTimeout, 1, ct)`.
 - A custom `IExecuteReader` must implement the state-passing `ExecuteReader` overloads and an `ExecuteReaderAsync` that takes the call's token; a custom `IMappedQuery<T>` implements `ToPooledBufferStream`, `Stream` and both `StreamBuffered` overloads.
 - A static property is not mapped.
 
