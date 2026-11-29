@@ -830,59 +830,6 @@ public sealed class RowMap<T> : IEnumerable<KeyValuePair<string, string?>>, IRow
 	/// </remarks>
 	readonly Converter?[]? _converters;
 
-	/// <summary>Gets the names of the properties that are mapped.</summary>
-	internal IEnumerable<string> PropertyNames
-	{
-		get
-		{
-			for (int i = 0; i < _columns.Length; i++)
-				if (_columns[i] is not null) yield return _slots[i].Name;
-		}
-	}
-
-	/// <summary>Gets the names of the columns the mapped properties read.</summary>
-	internal IEnumerable<string> ColumnNames
-	{
-		get
-		{
-			foreach (string? column in _columns)
-				if (column is not null) yield return column;
-		}
-	}
-
-	// The same match, so the pipelines that pick columns before mapping them agree with Map<T>() on which column feeds which property.
-	/// <summary>
-	/// Finds the columns of the record that feed a property, as their ordinals in ascending order and, aligned with them, their actual names in the record.
-	/// </summary>
-	/// <remarks>
-	/// It is the same match (<c>Match</c>) a row read uses.
-	/// </remarks>
-	/// <param name="record">The record whose columns are matched.</param>
-	/// <param name="ordinals">The ordinals of the columns that feed a property, in ascending order.</param>
-	/// <param name="names">The names of those columns in the record, aligned with <paramref name="ordinals"/>.</param>
-	internal void MatchingColumns(IDataRecord record, out int[] ordinals, out ImmutableArray<string> names)
-	{
-		string[] all = new string[record.FieldCount];
-		for (int i = 0; i < all.Length; i++) all[i] = record.GetName(i);
-
-		Slot?[] feeds = Match(all);
-		int count = 0;
-		foreach (Slot? feed in feeds)
-			if (feed is not null) count++;
-
-		ordinals = new int[count];
-		var matched = ImmutableArray.CreateBuilder<string>(count);
-		for (int i = 0, next = 0; next < count; i++)
-		{
-			if (feeds[i] is null) continue;
-
-			ordinals[next++] = i;
-			matched.Add(all[i]);
-		}
-
-		names = matched.MoveToImmutable();
-	}
-
 	/// <summary>
 	/// Returns the property each result column feeds (<see langword="null"/>: the column is ignored).
 	/// </summary>
@@ -1261,7 +1208,7 @@ public sealed class RowMap<T> : IEnumerable<KeyValuePair<string, string?>>, IRow
 			return h;
 		}
 
-		// The same check is written twice on purpose: this runs on every query, and virtual calls on DbDataReader beat the interface calls the IDataRecord overload must make.
+		// The same check is written twice on purpose: this overload calls DbDataReader's members, the other goes through IDataRecord.
 		/// <summary>
 		/// Returns whether the reader has this layout.
 		/// </summary>

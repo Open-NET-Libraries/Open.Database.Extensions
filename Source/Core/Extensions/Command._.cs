@@ -393,20 +393,4 @@ public static partial class CommandExtensions
 #endif
 		return await transform(reader).ConfigureAwait(false);
 	}
-
-	internal static IEnumerable<T> IterateReaderInternal<T>(IDbCommand command, CommandBehavior behavior, Func<IDataRecord, T> transform)
-	{
-		return command is null
-			? throw new ArgumentNullException(nameof(command))
-			: transform is null
-			? throw new ArgumentNullException(nameof(transform))
-			: IterateReaderInternalCore(command, behavior, transform);
-
-		static IEnumerable<T> IterateReaderInternalCore(IDbCommand command, CommandBehavior behavior, Func<IDataRecord, T> transform)
-		{
-			using IDataReader reader = command.OpenAndExecuteReader(behavior);
-			while (reader.Read())
-				yield return transform(reader);
-		}
-	}
 }
