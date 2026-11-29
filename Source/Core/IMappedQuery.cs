@@ -36,7 +36,7 @@ public interface IMappedQuery<T>
 	/// </remarks>
 	/// <param name="stallTimeout">
 	/// The longest you may go without pulling the next row. Required; there is no default.
-	/// <see cref="Timeout.InfiniteTimeSpan"/> (or a span over 24 days) accepts an unbounded hold.
+	/// <see cref="Timeout.InfiniteTimeSpan"/> (or a span over about 24.8 days, the longest a timer can count) accepts an unbounded hold.
 	/// </param>
 	/// <param name="cancellationToken">Cancels the read; the enumeration then throws <see cref="OperationCanceledException"/>.</param>
 	/// <returns>The rows. The enumeration can be taken once.</returns>
@@ -45,7 +45,7 @@ public interface IMappedQuery<T>
 		CancellationToken cancellationToken = default);
 
 	/// <summary>
-	/// Reads the rows lazily through a bounded channel that buffers up to 1,024 rows ahead of your loop, stopping the read when you stop pulling once the buffer is full.
+	/// Reads the rows lazily through a bounded channel that buffers up to 1,024 rows (the read holds one more while it waits for room), stopping the read when you stop pulling once the buffer is full.
 	/// </summary>
 	/// <remarks>
 	/// The buffer is a ceiling, not a target, and it counts rows, not bytes: wide rows (blobs) cost memory, for each stream running at once.
@@ -62,7 +62,7 @@ public interface IMappedQuery<T>
 	/// </remarks>
 	/// <param name="stallTimeout">
 	/// The longest you may go without pulling the next row once the buffer is full. Required; there is no default.
-	/// <see cref="Timeout.InfiniteTimeSpan"/> (or a span over 24 days) accepts an unbounded hold.
+	/// <see cref="Timeout.InfiniteTimeSpan"/> (or a span over about 24.8 days, the longest a timer can count) accepts an unbounded hold.
 	/// </param>
 	/// <param name="cancellationToken">Cancels the read; the enumeration then throws <see cref="OperationCanceledException"/>.</param>
 	/// <returns>The rows. The enumeration can be taken once.</returns>
@@ -74,7 +74,7 @@ public interface IMappedQuery<T>
 	/// Reads the rows lazily through a bounded channel that buffers up to <paramref name="bufferSize"/> rows (it counts rows, not bytes); a size of 0 reads as <c>Stream</c> does, with no channel.
 	/// </summary>
 	/// <param name="stallTimeout">The longest you may go without pulling the next row once the buffer is full. Required; there is no default.</param>
-	/// <param name="bufferSize">The most rows the read runs ahead of your loop; 0 reads as <c>Stream</c> does (no channel, nothing ahead), and a negative size throws.</param>
+	/// <param name="bufferSize">The most rows the read runs ahead of your loop, besides the one it holds while it waits for room; 0 reads as <c>Stream</c> does (no channel, nothing ahead), and a negative size throws.</param>
 	/// <param name="cancellationToken">Cancels the read; the enumeration then throws <see cref="OperationCanceledException"/>.</param>
 	/// <returns>The rows. The enumeration can be taken once.</returns>
 	/// <exception cref="ArgumentOutOfRangeException"><paramref name="bufferSize"/> is negative.</exception>

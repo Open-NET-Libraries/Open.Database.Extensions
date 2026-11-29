@@ -704,6 +704,35 @@ readonly struct MappedQueryCore<T>(
 		return found ? row! : throw RowReader.NoRows(nameof(SingleAsync));
 	}
 
+	// AnyAsync and CountAsync map nothing and touch no column, so the provider may stream the row whatever the source is.
+	CommandBehavior NoColumnBehavior => _singleResult ? GeneratedMapping : CommandBehavior.SequentialAccess;
+
+	public ValueTask<bool> AnyAsync(CancellationToken cancellationToken)
+	{
+		CancellationToken token = Combine(
+			cancellationToken, out CancellationTokenSource? linked);
+		return RunAsync(
+			(_skip, _take, _asyncReads, token),
+			static (reader, s) => RowReader.AnyAsync(
+				reader, s._skip, s._take, s._asyncReads, s.token),
+			// As FirstBehavior.
+			_skip == 0 && _singleResult
+				? NoColumnBehavior | CommandBehavior.SingleRow
+				: NoColumnBehavior,
+			linked, token);
+	}
+
+	public ValueTask<int> CountAsync(CancellationToken cancellationToken)
+	{
+		CancellationToken token = Combine(
+			cancellationToken, out CancellationTokenSource? linked);
+		return RunAsync(
+			(_skip, _take, _asyncReads, token),
+			static (reader, s) => RowReader.CountAsync(
+				reader, s._skip, s._take, s._asyncReads, s.token),
+			NoColumnBehavior, linked, token);
+	}
+
 	public ImmutableArray<T> ToImmutableArray()
 	{
 		T[] array = ToArray();
@@ -1014,7 +1043,7 @@ public readonly record struct MappedQuery<T>
 	/// A later failure can follow a write that already committed, so a caller that retries can repeat it, and the rows read are lost when it throws.
 	/// This call asserts nothing: it does not check that there is only one result set. It stops after the first, and a later failure goes unseen.
 	/// A read-through also does not happen when the caller stops reading early or the mapping, the selector or the caller's handler throws.
-	/// <c>FirstOrDefault</c> and <c>First</c> with nothing skipped also ask the provider for a single row.
+	/// <c>FirstOrDefault</c>, <c>First</c> and <c>AnyAsync</c> with nothing skipped also ask the provider for a single row.
 	/// <c>command.SingleResult().Map&lt;T&gt;()</c> (see <see cref="CoreExtensions.SingleResult(IExecuteReader)"/>) is the same as <c>command.Map&lt;T&gt;().SingleResult()</c>.
 	/// </remarks>
 	/// <returns>The same query, without the read-through.</returns>
@@ -1198,6 +1227,34 @@ public readonly record struct MappedQuery<T>
 	public ValueTask<T> SingleAsync(
 		CancellationToken cancellationToken = default)
 		=> _core.SingleAsync(cancellationToken);
+	/// <summary>
+	/// Asynchronously determines whether the query returns a row.
+	/// </summary>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='token']/*" />
+	/// <returns>A task that produces <see langword="true"/> if there is a row; otherwise, <see langword="false"/>.</returns>
+	/// <remarks>
+	/// No row is mapped and no column is read. <c>Skip</c> and <c>Take</c> apply.
+	/// It stops at the first row, as <c>First</c> does, and the later result sets are then read through as for every terminal (see <c>Map</c>).
+	/// </remarks>
+	/// <seealso cref="MappedQuery{T}.CountAsync(CancellationToken)"/>
+	public ValueTask<bool> AnyAsync(
+		CancellationToken cancellationToken = default)
+		=> _core.AnyAsync(cancellationToken);
+	/// <summary>
+	/// Asynchronously counts the rows the query returns.
+	/// </summary>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='token']/*" />
+	/// <returns>A task that produces the number of rows.</returns>
+	/// <remarks>
+	/// The rows of the first result set are read and counted here, not by the database; none is mapped and no column is read.
+	/// <c>Skip</c> and <c>Take</c> apply.
+	/// The later result sets are then read through as for every terminal (see <c>Map</c>).
+	/// </remarks>
+	/// <exception cref="OverflowException">There are more than <see cref="int.MaxValue"/> rows.</exception>
+	/// <seealso cref="MappedQuery{T}.AnyAsync(CancellationToken)"/>
+	public ValueTask<int> CountAsync(
+		CancellationToken cancellationToken = default)
+		=> _core.CountAsync(cancellationToken);
 	internal ImmutableArray<T> ToImmutableArray() => _core.ToImmutableArray();
 	/// <summary>
 	/// Asynchronously reads every mapped row into a new <see cref="ImmutableArray{T}"/>.
@@ -1592,6 +1649,14 @@ public readonly record struct MappedQueryWithSkip<T>
 	public ValueTask<T> SingleAsync(
 		CancellationToken cancellationToken = default)
 		=> _core.SingleAsync(cancellationToken);
+	/// <inheritdoc cref="MappedQuery{T}.AnyAsync(CancellationToken)"/>
+	public ValueTask<bool> AnyAsync(
+		CancellationToken cancellationToken = default)
+		=> _core.AnyAsync(cancellationToken);
+	/// <inheritdoc cref="MappedQuery{T}.CountAsync(CancellationToken)"/>
+	public ValueTask<int> CountAsync(
+		CancellationToken cancellationToken = default)
+		=> _core.CountAsync(cancellationToken);
 	internal ImmutableArray<T> ToImmutableArray() => _core.ToImmutableArray();
 	/// <inheritdoc cref="MappedQuery{T}.ToImmutableArrayAsync"/>
 	public ValueTask<ImmutableArray<T>> ToImmutableArrayAsync(CancellationToken cancellationToken = default) => _core.ToImmutableArrayAsync(cancellationToken);
@@ -1721,6 +1786,14 @@ public readonly record struct MappedQueryWithTake<T>
 	public ValueTask<T> SingleAsync(
 		CancellationToken cancellationToken = default)
 		=> _core.SingleAsync(cancellationToken);
+	/// <inheritdoc cref="MappedQuery{T}.AnyAsync(CancellationToken)"/>
+	public ValueTask<bool> AnyAsync(
+		CancellationToken cancellationToken = default)
+		=> _core.AnyAsync(cancellationToken);
+	/// <inheritdoc cref="MappedQuery{T}.CountAsync(CancellationToken)"/>
+	public ValueTask<int> CountAsync(
+		CancellationToken cancellationToken = default)
+		=> _core.CountAsync(cancellationToken);
 	internal ImmutableArray<T> ToImmutableArray() => _core.ToImmutableArray();
 	/// <inheritdoc cref="MappedQuery{T}.ToImmutableArrayAsync"/>
 	public ValueTask<ImmutableArray<T>> ToImmutableArrayAsync(CancellationToken cancellationToken = default) => _core.ToImmutableArrayAsync(cancellationToken);

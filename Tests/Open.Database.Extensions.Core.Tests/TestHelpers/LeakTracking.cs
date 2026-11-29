@@ -33,6 +33,9 @@ internal sealed class DbScript
 	/// <summary>The 1-based number of the first read that <see cref="AsyncReadDelayMs"/> applies to.</summary>
 	public int AsyncReadFrom { get; init; } = 1;
 
+	/// <summary>Thrown by <c>NextResult()</c> (a later statement of the batch that failed).</summary>
+	public Exception? LaterResultFailure { get; init; }
+
 	/// <summary>When set, <c>CreateParameter</c> throws (a provider rejecting a parameter).</summary>
 	public bool FailCreateParameter { get; init; }
 }
@@ -309,6 +312,16 @@ internal sealed class TrackedReader(DbTally tally, TrackedConnection connection,
 		}
 
 		return Read();
+	}
+
+	/// <summary>How often <c>NextResult()</c> was called (the async form calls it too).</summary>
+	public int NextResults { get; private set; }
+
+	public override bool NextResult()
+	{
+		NextResults++;
+		if (tally.Script.LaterResultFailure is { } failure) throw failure;
+		return base.NextResult();
 	}
 
 	protected override void Dispose(bool disposing)
