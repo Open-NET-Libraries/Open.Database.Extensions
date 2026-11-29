@@ -159,7 +159,7 @@ public static class ScalarAndNonQueryRunTests
 	{
 		var tally = new DbTally();
 		TrackedConnection c = tally.NewOpenConnection();
-		DbQuery query = DbQuery.Text(Sql);
+		var query = DbQuery.Text(Sql);
 		const int id = 7;
 		const string name = "x";
 
@@ -168,7 +168,7 @@ public static class ScalarAndNonQueryRunTests
 		string[] expected = Sent(tally.Commands[^1]);
 		Assert.Equal(["@id=7", "@name=x"], expected);
 
-		DbNonQuery write = DbNonQuery.Text(Sql);
+		var write = DbNonQuery.Text(Sql);
 		ScalarDbQuery<int> scalar = query.Scalar<int>();
 		Func<ValueTask<int>>[] runs =
 		[
@@ -202,8 +202,8 @@ public static class ScalarAndNonQueryRunTests
 	{
 		var tally = new DbTally();
 		TrackedConnection c = tally.NewOpenConnection();
-		DbNonQuery write = DbNonQuery.Text(Sql);
-		DbQuery query = DbQuery.Text(Sql);
+		var write = DbNonQuery.Text(Sql);
+		var query = DbQuery.Text(Sql);
 
 		async Task<int> Timeout(Func<ValueTask<int>> run)
 		{
@@ -279,6 +279,7 @@ public static class ScalarAndNonQueryRunTests
 				Disposes++;
 				Close();
 			}
+
 			base.Dispose(disposing);
 		}
 

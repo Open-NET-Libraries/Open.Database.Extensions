@@ -253,7 +253,7 @@ public static class DbQueryPathsAllocationTests
 		MappedDbQuery<long> m5 = q5.Map<long>();
 		MappedDbQuery<long> m10 = q10.Map<long>();
 
-		Action raw5 = () =>
+		void raw5()
 		{
 			using var cmd = c.CreateCommand();
 			cmd.CommandText = "select @p0 + @p1 + @p2 + @p3 + @p4";
@@ -263,8 +263,9 @@ public static class DbQueryPathsAllocationTests
 			cmd.Parameters.Add(new SqliteParameter("@p3", p3));
 			cmd.Parameters.Add(new SqliteParameter("@p4", p4));
 			_ = cmd.ExecuteScalar();
-		};
-		Action raw10 = () =>
+		}
+
+		void raw10()
 		{
 			using var cmd = c.CreateCommand();
 			cmd.CommandText = "select @p0 + @p1 + @p2 + @p3 + @p4 + @p5 + @p6 + @p7 + @p8 + @p9";
@@ -279,15 +280,15 @@ public static class DbQueryPathsAllocationTests
 			cmd.Parameters.Add(new SqliteParameter("@p8", p8));
 			cmd.Parameters.Add(new SqliteParameter("@p9", p9));
 			_ = cmd.ExecuteScalar();
-		};
+		}
 
-		Action bare5 = () => _ = m5.Using(c).AddParam("p0", p0).AddParam("p1", p1).AddParam("p2", p2).AddParam("p3", p3).AddParam("p4", p4).FirstOrDefault();
-		Action at5 = () => _ = m5.Using(c).AddParam("@p0", p0).AddParam("@p1", p1).AddParam("@p2", p2).AddParam("@p3", p3).AddParam("@p4", p4).FirstOrDefault();
-		Action derived5 = () => _ = m5.Using(c).AddParam(p0).AddParam(p1).AddParam(p2).AddParam(p3).AddParam(p4).FirstOrDefault();
-		Action before5 = () => _ = m5.AddParam("p0", p0).AddParam("p1", p1).AddParam("p2", p2).AddParam("p3", p3).AddParam("p4", p4).Using(c).FirstOrDefault();
-		Action bare10 = () => _ = m10.Using(c).AddParam("p0", p0).AddParam("p1", p1).AddParam("p2", p2).AddParam("p3", p3).AddParam("p4", p4).AddParam("p5", p5).AddParam("p6", p6).AddParam("p7", p7).AddParam("p8", p8).AddParam("p9", p9).FirstOrDefault();
-		Action at10 = () => _ = m10.Using(c).AddParam("@p0", p0).AddParam("@p1", p1).AddParam("@p2", p2).AddParam("@p3", p3).AddParam("@p4", p4).AddParam("@p5", p5).AddParam("@p6", p6).AddParam("@p7", p7).AddParam("@p8", p8).AddParam("@p9", p9).FirstOrDefault();
-		Action derived10 = () => _ = m10.Using(c).AddParam(p0).AddParam(p1).AddParam(p2).AddParam(p3).AddParam(p4).AddParam(p5).AddParam(p6).AddParam(p7).AddParam(p8).AddParam(p9).FirstOrDefault();
+		void bare5() => _ = m5.Using(c).AddParam("p0", p0).AddParam("p1", p1).AddParam("p2", p2).AddParam("p3", p3).AddParam("p4", p4).FirstOrDefault();
+		void at5() => _ = m5.Using(c).AddParam("@p0", p0).AddParam("@p1", p1).AddParam("@p2", p2).AddParam("@p3", p3).AddParam("@p4", p4).FirstOrDefault();
+		void derived5() => _ = m5.Using(c).AddParam(p0).AddParam(p1).AddParam(p2).AddParam(p3).AddParam(p4).FirstOrDefault();
+		void before5() => _ = m5.AddParam("p0", p0).AddParam("p1", p1).AddParam("p2", p2).AddParam("p3", p3).AddParam("p4", p4).Using(c).FirstOrDefault();
+		void bare10() => _ = m10.Using(c).AddParam("p0", p0).AddParam("p1", p1).AddParam("p2", p2).AddParam("p3", p3).AddParam("p4", p4).AddParam("p5", p5).AddParam("p6", p6).AddParam("p7", p7).AddParam("p8", p8).AddParam("p9", p9).FirstOrDefault();
+		void at10() => _ = m10.Using(c).AddParam("@p0", p0).AddParam("@p1", p1).AddParam("@p2", p2).AddParam("@p3", p3).AddParam("@p4", p4).AddParam("@p5", p5).AddParam("@p6", p6).AddParam("@p7", p7).AddParam("@p8", p8).AddParam("@p9", p9).FirstOrDefault();
+		void derived10() => _ = m10.Using(c).AddParam(p0).AddParam(p1).AddParam(p2).AddParam(p3).AddParam(p4).AddParam(p5).AddParam(p6).AddParam(p7).AddParam(p8).AddParam(p9).FirstOrDefault();
 
 		// The order of the columns of a round.
 		long[][] rounds = RoundsOf(raw5, raw10, bare5, at5, derived5, before5, bare10, at10, derived10);

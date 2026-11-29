@@ -94,7 +94,7 @@ internal static class CancelRig
 				});
 				break;
 			case "ToPooledBuffer.Take":
-				await using (PooledBuffer<CancelRow> buffer = query.Take(2).ToPooledBuffer(Ct))
+				await using (var buffer = query.Take(2).ToPooledBuffer(Ct))
 					Assert.Equal(2, (await buffer.Items).Count);
 				break;
 			case "ToPooledBufferStream.Take":
@@ -103,6 +103,7 @@ internal static class CancelRig
 				break;
 			case "ToPooledStream.Take":
 				await foreach (CancelRow _ in query.Take(2).ToPooledStream(Ct)) { }
+
 				break;
 			default: throw new ArgumentOutOfRangeException(nameof(terminal), terminal, "Unknown terminal.");
 		}

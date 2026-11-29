@@ -123,9 +123,9 @@ public static class ColumnOrdinalTests
 	{
 		IDataRecord record = Record();
 
-		Dictionary<string, object?> fromArray = record.ToDictionary(record.GetOrdinalMapping(["title", "id"]));
-		Dictionary<string, object?> fromAll = record.ToDictionary(record.OrdinalMapping());
-		Dictionary<string, object?> fromMatches = record.ToDictionary(record.MatchingOrdinals(["TITLE", "Nope"]));
+		var fromArray = record.ToDictionary(record.GetOrdinalMapping(["title", "id"]));
+		var fromAll = record.ToDictionary(record.OrdinalMapping());
+		var fromMatches = record.ToDictionary(record.MatchingOrdinals(["TITLE", "Nope"]));
 
 		Assert.Equal(["Title", "Id"], fromArray.Keys);
 		Assert.Equal("First", fromArray["Title"]);

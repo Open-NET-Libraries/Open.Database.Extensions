@@ -295,7 +295,7 @@ public static class EarlyExitCancelTests
 			case "ToPooledStream": await foreach (CancelRow _ in query.ToPooledStream(Ct)) rows++; break;
 			case "ToPooledBufferStream": await foreach (ReadOnlyMemory<CancelRow> chunk in query.ToPooledBufferStream(Ct)) rows += chunk.Length; break;
 			default:
-				await using (PooledBuffer<CancelRow> buffer = query.ToPooledBuffer(Ct))
+				await using (var buffer = query.ToPooledBuffer(Ct))
 					rows = (await buffer.Items).Count;
 				break;
 		}

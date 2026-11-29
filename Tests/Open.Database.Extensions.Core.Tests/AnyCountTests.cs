@@ -327,7 +327,7 @@ public static class AnyCountTests
 			await setup.ExecuteNonQueryAsync(Ct);
 		}
 
-		DbQuery byAuthor = DbQuery.Text("select Id from Posts where AuthorId = @authorId");
+		var byAuthor = DbQuery.Text("select Id from Posts where AuthorId = @authorId");
 
 		Assert.True(await byAuthor.Using(connection).AddParam("authorId", 7).AnyAsync(Ct));
 		Assert.False(await byAuthor.Using(connection).AddParam("authorId", 9).AnyAsync(Ct));

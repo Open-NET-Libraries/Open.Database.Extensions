@@ -85,9 +85,11 @@ static class RowErrors
 /// <param name="member">The name of the member.</param>
 /// <param name="column">The name of the column.</param>
 /// <param name="memberType">The type of the member.</param>
+#pragma warning disable IDE0079 // Remove unnecessary suppression
 [SuppressMessage("Roslynator", "RCS1194:Implement exception constructors", Justification = "Internal wrapper: only the row readers create it.")]
 [SuppressMessage("Design", "CA1064:Exceptions should be public", Justification = "Internal wrapper: the row reader's guard turns it into a ValueMappingException.")]
 [SuppressMessage("Design", "CA1032:Implement standard exception constructors", Justification = "Internal wrapper: only the row readers create it.")]
+#pragma warning restore IDE0079 // Remove unnecessary suppression
 sealed class NullPolicyViolation(string member, string column, Type memberType) : Exception
 {
 	/// <summary>
@@ -114,9 +116,11 @@ sealed class NullPolicyViolation(string member, string column, Type memberType) 
 /// <param name="inner">The error the read or the conversion raised.</param>
 /// <param name="target">The model type, or the type of the single value.</param>
 /// <param name="singleValue"><see langword="true"/> for a single value; otherwise, <see langword="false"/> for a model.</param>
+#pragma warning disable IDE0079 // Remove unnecessary suppression
 [SuppressMessage("Roslynator", "RCS1194:Implement exception constructors", Justification = "Internal wrapper: only the row readers create it.")]
 [SuppressMessage("Design", "CA1064:Exceptions should be public", Justification = "Internal wrapper: every read loop catches it, so it never reaches a caller.")]
 [SuppressMessage("Design", "CA1032:Implement standard exception constructors", Justification = "Internal wrapper: only the row readers create it.")]
+#pragma warning restore IDE0079 // Remove unnecessary suppression
 sealed class RowMappingFailure(Exception inner, Type target, bool singleValue) : Exception(null, inner)
 {
 	/// <summary>

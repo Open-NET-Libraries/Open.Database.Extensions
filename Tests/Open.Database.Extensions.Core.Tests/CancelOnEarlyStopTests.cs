@@ -212,7 +212,7 @@ public static class CancelOnEarlyStopTests
 			MappedQuery<CancelRow> query;
 			if (path == "DbQuery")
 			{
-				DbQuery definition = DbQuery.Text("select");
+				var definition = DbQuery.Text("select");
 				query = (transaction is null ? definition.Using(connection) : definition.Using(transaction))
 					.Map<CancelRow>();
 			}

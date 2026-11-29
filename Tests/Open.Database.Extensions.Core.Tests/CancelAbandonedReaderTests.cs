@@ -128,7 +128,7 @@ public static class CancelAbandonedReaderTests
 			},
 		});
 
-		await using (PooledBuffer<CancelRow> buffer = OptedIn(tally).AsyncReads().ToPooledBuffer(Ct))
+		await using (var buffer = OptedIn(tally).AsyncReads().ToPooledBuffer(Ct))
 		{
 			// Disposed with the command running and its read short of the 100th row, which only the dispose can end.
 			await reading.Task.WaitAsync(Long, Ct);
@@ -268,10 +268,14 @@ public static class CancelAbandonedReaderTests
 
 		Assert.Equal(50, (await OptedIn(tally).ToListAsync(Ct)).Count);
 		await foreach (CancelRow _ in OptedIn(tally).Stream(Long, Ct)) { }
+
 		await foreach (CancelRow _ in OptedIn(tally).StreamBuffered(Long, 8, Ct)) { }
+
 		await foreach (CancelRow _ in OptedIn(tally).ToPooledStream(Ct)) { }
+
 		await foreach (ReadOnlyMemory<CancelRow> _ in OptedIn(tally).ToPooledBufferStream(Ct)) { }
-		await using (PooledBuffer<CancelRow> buffer = OptedIn(tally).ToPooledBuffer(Ct))
+
+		await using (var buffer = OptedIn(tally).ToPooledBuffer(Ct))
 			Assert.Equal(50, (await buffer.Items).Count);
 
 		OptedIn(tally).ToList();

@@ -274,7 +274,7 @@ internal sealed class DirectStream<T>
 	Timer StartTimer()
 	{
 		// A quarter of the timeout, so an expiry is found within a quarter of it, and between 10 ms and a second.
-		TimeSpan period = TimeSpan.FromTicks(Math.Min(
+		var period = TimeSpan.FromTicks(Math.Min(
 			Math.Max(_stall.Ticks / 4, TimeSpan.TicksPerMillisecond * 10),
 			TimeSpan.TicksPerSecond));
 

@@ -33,7 +33,7 @@ public static class ScalarAndNonQueryLocalDbTests
 		using LocalDbFixture.Scratch table = LocalDbFixture.CreateTable("ode_nq_t");
 		using LocalDbFixture.Scratch procedure = Procedure(
 			$"insert into dbo.[{table.Name}] values (@author_id), (@p_views)");
-		DbNonQuery write = DbNonQuery.Procedure("dbo." + procedure.Name);
+		var write = DbNonQuery.Procedure("dbo." + procedure.Name);
 		var factory = new DbConnectionFactory<SqlConnection>(LocalDbFixture.Create);
 		const int authorId = 7;
 		const int views = 50;
@@ -65,7 +65,7 @@ public static class ScalarAndNonQueryLocalDbTests
 		Assert.Equal(System.Data.ConnectionState.Closed, connection.State);
 
 		// A write of a procedure that sets NOCOUNT ON reports no count.
-		DbNonQuery write = DbNonQuery.Procedure("dbo." + procedure.Name);
+		var write = DbNonQuery.Procedure("dbo." + procedure.Name);
 		Assert.Equal(-1, await write.Using(connection).AddParam(authorId).AddParam(views).ExecuteNonQueryAsync(Token));
 	}
 
@@ -74,7 +74,7 @@ public static class ScalarAndNonQueryLocalDbTests
 	{
 		LocalDbFixture.SkipUnlessAvailable();
 		using LocalDbFixture.Scratch table = LocalDbFixture.CreateTable("ode_nq_tx");
-		DbNonQuery insert = DbNonQuery.Text($"insert into dbo.[{table.Name}] values (@id)");
+		var insert = DbNonQuery.Text($"insert into dbo.[{table.Name}] values (@id)");
 		ScalarDbQuery<int> count = DbQuery.Text($"select count(*) from dbo.[{table.Name}]").Scalar<int>();
 		await using SqlConnection connection = LocalDbFixture.Create();
 		await connection.OpenAsync(Token);

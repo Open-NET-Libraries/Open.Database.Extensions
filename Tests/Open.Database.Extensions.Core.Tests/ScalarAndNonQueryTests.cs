@@ -73,8 +73,8 @@ public static class ScalarAndNonQueryTests
 		SqliteConnection c = db.Connection;
 		const int authorId = 7;
 		const int views = 50;
-		DbQuery text = DbQuery.Text(CountSql);
-		DbQuery typedText = DbQuery.Text(CountTypedSql);
+		var text = DbQuery.Text(CountSql);
+		var typedText = DbQuery.Text(CountTypedSql);
 
 		int[] counts =
 		[
@@ -254,7 +254,7 @@ public static class ScalarAndNonQueryTests
 	{
 		using var db = new Db();
 		SqliteConnection c = db.Connection;
-		DbNonQuery byAuthor = DbNonQuery.Text("update Posts set Views = Views + 1 where AuthorId = @authorId");
+		var byAuthor = DbNonQuery.Text("update Posts set Views = Views + 1 where AuthorId = @authorId");
 
 		Assert.Equal(0, await byAuthor.Using(c).AddParam("authorId", 99).ExecuteNonQueryAsync(Token));
 		Assert.Equal(1, await byAuthor.Using(c).AddParam("authorId", 8).ExecuteNonQueryAsync(Token));
@@ -322,7 +322,7 @@ public static class ScalarAndNonQueryTests
 	[Fact]
 	public static void ADbNonQuery_IsEqualByTextKindAndTimeout_AndNeverToADbQuery()
 	{
-		DbNonQuery text = DbNonQuery.Text("delete from Posts");
+		var text = DbNonQuery.Text("delete from Posts");
 
 		Assert.Equal(text, DbNonQuery.Text("delete from Posts"));
 		Assert.Equal(text.GetHashCode(), DbNonQuery.Text("delete from Posts").GetHashCode());
@@ -340,7 +340,7 @@ public static class ScalarAndNonQueryTests
 		using var connection = new SqliteConnection("Data Source=:memory:");
 		using var other = new SqliteConnection("Data Source=:memory:");
 		const string sql = "select @id";
-		DbQuery query = DbQuery.Text(sql);
+		var query = DbQuery.Text(sql);
 
 		BoundCall<ScalarKind<int>> call = query.Scalar<int>().Using(connection).AddParam("id", 1);
 		BoundCall<ScalarKind<int>> same = DbQuery.Text(sql).Scalar<int>().AddParam("id", 1).Using(connection);

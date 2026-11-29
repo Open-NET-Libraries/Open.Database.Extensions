@@ -260,7 +260,7 @@ public static class CancelOnEarlyStopStreamTests
 
 		if (terminal == "ToPooledBuffer")
 		{
-			await using PooledBuffer<CancelRow> buffer = query.ToPooledBuffer(Ct);
+			await using var buffer = query.ToPooledBuffer(Ct);
 			Assert.Empty(await buffer.Items);
 		}
 		else if (terminal == "ToPooledBufferStream")

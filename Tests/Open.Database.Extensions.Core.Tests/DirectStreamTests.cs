@@ -151,6 +151,7 @@ public static class DirectStreamTests
 			Assert.True(await rows.MoveNextAsync());
 			Assert.True(direct.HasTimer);
 			while (await rows.MoveNextAsync()) { }
+
 			Assert.False(direct.HasTimer);
 		}
 
@@ -200,23 +201,23 @@ public static class DirectStreamTests
 				break;
 
 			case "dispose":
-			{
-				IAsyncEnumerator<Row> rows = stream.GetAsyncEnumerator(Ct);
-				Assert.True(await rows.MoveNextAsync());
-				await rows.DisposeAsync();
-				break;
-			}
+				{
+					IAsyncEnumerator<Row> rows = stream.GetAsyncEnumerator(Ct);
+					Assert.True(await rows.MoveNextAsync());
+					await rows.DisposeAsync();
+					break;
+				}
 
 			default:
-			{
-				IAsyncEnumerator<Row> rows = stream.GetAsyncEnumerator(Ct);
-				Assert.True(await rows.MoveNextAsync());
-				await WaitUntil(() => tally.Connections[0].ClosedAfterOpen);
-				Assert.False(direct.HasTimer);
-				await Assert.ThrowsAsync<TimeoutException>(async () => await rows.MoveNextAsync());
-				await rows.DisposeAsync();
-				break;
-			}
+				{
+					IAsyncEnumerator<Row> rows = stream.GetAsyncEnumerator(Ct);
+					Assert.True(await rows.MoveNextAsync());
+					await WaitUntil(() => tally.Connections[0].ClosedAfterOpen);
+					Assert.False(direct.HasTimer);
+					await Assert.ThrowsAsync<TimeoutException>(async () => await rows.MoveNextAsync());
+					await rows.DisposeAsync();
+					break;
+				}
 		}
 
 		Assert.False(direct.HasTimer);
@@ -245,7 +246,7 @@ public static class DirectStreamTests
 	[Fact]
 	public static async Task ResumeRacingExpiry_IsOneOrTheOther_AndCleansUpExactlyOnce()
 	{
-		TimeSpan stall = TimeSpan.FromMilliseconds(30);
+		var stall = TimeSpan.FromMilliseconds(30);
 		int timeouts = 0;
 		int completed = 0;
 
@@ -276,7 +277,6 @@ public static class DirectStreamTests
 			Assert.Equal(1, tally.Readers[0].Disposes);
 			Assert.Equal(1, tally.Connections[0].Closes);
 		}
-
 	}
 
 	[Fact]
@@ -445,6 +445,7 @@ public static class DirectStreamTests
 
 			long before = GC.GetAllocatedBytesForCurrentThread();
 			await foreach (Row _ in query.Stream(Timeout.InfiniteTimeSpan, TestContext.Current.CancellationToken)) { }
+
 			return GC.GetAllocatedBytesForCurrentThread() - before;
 		}
 

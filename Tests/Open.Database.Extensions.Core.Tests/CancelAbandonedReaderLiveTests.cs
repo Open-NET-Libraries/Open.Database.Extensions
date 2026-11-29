@@ -20,8 +20,8 @@ public static class CancelAbandonedReaderLiveTests
 
 	const string ManyRows = "select top (100000) a.column_id from sys.all_columns a cross join sys.all_columns b";
 
-	public static TheoryData<string> Stops =>
-	[
+	public static TheoryData<string> Stops
+	=> [
 		"First", "FirstAsync", "FirstOrDefault", "SingleResult.FirstAsync", "AsyncReads.FirstAsync", "AnyAsync", "SingleResult.AnyAsync",
 		"SingleAsync", "Take.ToListAsync", "Take.CountAsync", "Take0.ToListAsync",
 		"Stream", "StreamBuffered", "ToPooledStream", "Stream.Throws",
@@ -51,6 +51,7 @@ public static class CancelAbandonedReaderLiveTests
 			case "ToPooledStream":
 				// The producer reads ahead of this consumer: only a result far over what it reads in that time has rows left.
 				await foreach (string _ in query.Take(5).ToPooledStream(Ct)) { }
+
 				break;
 			default:
 				await Assert.ThrowsAsync<ArgumentException>(async () =>
