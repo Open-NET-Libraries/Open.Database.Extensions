@@ -330,7 +330,6 @@ public sealed class PooledBuffer<T>
 	/// A task that completes when the producer has stopped and the arrays
 	/// are returned.
 	/// </returns>
-	// A chunk of 128 KB or more of rows goes to the cleanup queue.
 	public async ValueTask DisposeAsync()
 		=> await DisposeCore().ConfigureAwait(false);
 

@@ -1039,7 +1039,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 			bool collides = false;
 			for (int j = 0; j < i; j++)
 			{
-				if (list[j].Expression is null && !string.Equals(list[j].Name, p.Name, StringComparison.Ordinal) && text.Find(list[j].Name) is { } earlier && SameName(entry.Real, earlier.Real))
+				if (list[j].Expression is null && !string.Equals(list[j].Name, p.Name, StringComparison.Ordinal) && text.Find(list[j].Name) is { } earlier && DbQueryBinding.SameName(entry.Real, earlier.Real))
 				{
 					send[j] = list[j];
 					collides = true;
@@ -1122,7 +1122,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 			if (names[i] is not { } member || !list[i].FromObject) continue;
 			for (int j = 0; j < count; j++)
 			{
-				if (j != i && names[j] is { } other && !list[j].FromObject && SameName(member, other))
+				if (j != i && names[j] is { } other && !list[j].FromObject && DbQueryBinding.SameName(member, other))
 				{
 					names[i] = null;
 					break;
@@ -1136,7 +1136,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 			if (names[i] is not { } first) continue;
 			for (int j = i + 1; j < count; j++)
 			{
-				if (names[j] is { } second && SameName(first, second))
+				if (names[j] is { } second && DbQueryBinding.SameName(first, second))
 					throw Collision(first, list[i], list[j], scan ? TextNameCache.Names(Command) : real?.Names ?? default);
 			}
 		}
@@ -1149,10 +1149,6 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 			send.Add(p.Expression is null && string.Equals(name, p.Name, StringComparison.Ordinal) ? p : p.Resolved(name));
 		}
 	}
-
-	static bool SameName(string a, string b) => Bare(a).Equals(Bare(b), StringComparison.OrdinalIgnoreCase);
-
-	static ReadOnlySpan<char> Bare(string name) => name.Length > 0 && name[0] == '@' ? name.AsSpan(1) : name.AsSpan();
 
 	/// <summary>
 	/// Describes what the caller wrote for a parameter, for the message of a
@@ -1386,7 +1382,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		if (handler is null) throw new ArgumentNullException(nameof(handler));
 		Contract.EndContractBlock();
 
-		CancellationToken.ThrowIfCancellationRequested(); // Thrown synchronously, as before.
+		CancellationToken.ThrowIfCancellationRequested(); // Thrown synchronously, not through the returned task.
 
 		// Completes a ValueTask<T> as a plain ValueTask without allocating when it has already finished.
 		return ValueTaskHelpers.Discard(ExecuteCoreAsync(handler, static async (cmd, _, h) =>
@@ -1822,7 +1818,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	public ValueTask<object?> ExecuteReturnAsync(
 		CancellationToken cancellationToken = default)
 	{
-		// Thrown synchronously, as before:
+		// Thrown synchronously, not through the returned task:
 		// both tokens are checked before anything is linked.
 		CancellationToken.ThrowIfCancellationRequested();
 		cancellationToken.ThrowIfCancellationRequested();
