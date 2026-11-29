@@ -438,7 +438,7 @@ Post? newest = await DbQuery.Procedure("GetPostsNewestFirst")
     .FirstOrDefaultAsync(cancellationToken);
 ```
 
-**Use it** when the query can return far more rows than the terminal needs and the SQL cannot limit them. In a SQL Server LocalDB run over 3 million rows, `FirstOrDefaultAsync` went from 176 ms to 2.1 ms. **Do not use it** for a `TOP 1` or key lookup: there is nothing to save, and what it costs there has not been measured. `SingleResult()` is not a substitute: the single row it asks the provider for is a hint, not a limit on what the server sends.
+**Use it** when the query can return far more rows than the terminal needs and the SQL cannot limit them. On SQL Server LocalDB, `FirstOrDefaultAsync` over 3 million rows took 202 ms without it and 0.4 ms with it (with `SingleResult()` too, in either order). **Do not use it** for a `TOP 1` or key lookup: there is nothing to save. A one-row lookup there took about 80 µs with or without it, and allocated a few hundred bytes more with it. `SingleResult()` is not a substitute: alone it took the same 202 ms, because it does not avoid reading the unread rows. The single row it asks the provider for is a hint, not a limit on what the server sends.
 
 Before you use it:
 

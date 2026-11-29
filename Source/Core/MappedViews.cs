@@ -505,31 +505,9 @@ sealed class CommandExecutor(IDbCommand command) : ViewExecutor, ICommandHandOut
 		TState state,
 		Func<IDataReader, TState, TResult> transform,
 		CommandBehavior behavior = CommandBehavior.Default)
-		=> Execute(state, transform, behavior, null);
-
-	TResult ICommandHandOut.ExecuteReader<TState, TResult>(
-		TState state,
-		Func<IDataReader, TState, TResult> transform,
-		CommandBehavior behavior,
-		ReaderAbandon abandon)
-		=> Execute(state, transform, behavior, abandon);
-
-	ValueTask<TResult> ICommandHandOut.ExecuteReaderAsync<TState, TResult>(
-		TState state,
-		Func<IDataReader, TState, ValueTask<TResult>> transform,
-		CommandBehavior behavior,
-		ReaderAbandon abandon,
-		CancellationToken cancellationToken)
-		=> ExecuteAsync(state, transform, behavior, abandon, cancellationToken);
-
-	TResult Execute<TState, TResult>(
-		TState state,
-		Func<IDataReader, TState, TResult> transform,
-		CommandBehavior behavior,
-		ReaderAbandon? abandon)
 	{
 		// Before the connection is opened: a refusal touches nothing.
-		abandon?.Arm(command);
+		ReaderAbandon.ArmFor(transform, command);
 
 		// No connection: nothing to open, and the command says so itself (the
 		// provider throws InvalidOperationException), as it always has.
@@ -538,22 +516,14 @@ sealed class CommandExecutor(IDbCommand command) : ViewExecutor, ICommandHandOut
 		return transform(reader, state);
 	}
 
-	public override ValueTask<TResult> ExecuteReaderAsync<TState, TResult>(
+	public override async ValueTask<TResult> ExecuteReaderAsync<TState, TResult>(
 		TState state,
 		Func<IDataReader, TState, ValueTask<TResult>> transform,
 		CommandBehavior behavior,
-		CancellationToken cancellationToken)
-		=> ExecuteAsync(state, transform, behavior, null, cancellationToken);
-
-	async ValueTask<TResult> ExecuteAsync<TState, TResult>(
-		TState state,
-		Func<IDataReader, TState, ValueTask<TResult>> transform,
-		CommandBehavior behavior,
-		ReaderAbandon? abandon,
 		CancellationToken cancellationToken)
 	{
 		cancellationToken.ThrowIfCancellationRequested();
-		abandon?.Arm(command);
+		ReaderAbandon.ArmFor(transform, command);
 
 		// No connection: nothing to open, and the command says so itself (the
 		// provider throws InvalidOperationException), as it always has.

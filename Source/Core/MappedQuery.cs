@@ -395,19 +395,18 @@ readonly struct MappedQueryCore<T>(
 	/// <param name="state">The state to pass to the transform.</param>
 	/// <param name="transform">The function that reads the rows from the reader.</param>
 	/// <param name="behavior">The behavior the reader is asked for.</param>
-	/// <param name="abandon">The execution's <see cref="ReaderAbandon"/>, or <see langword="null"/> without <c>CancelOnEarlyStop()</c>.</param>
 	/// <param name="linked">The linked source to dispose when the call ends, or <see langword="null"/>.</param>
 	/// <param name="token">The combined token.</param>
 	/// <returns>A task that produces the result of the transform.</returns>
-	ValueTask<TResult> ExecuteAsync<TState, TResult>(TState state, Func<IDataReader, TState, ValueTask<TResult>> transform, CommandBehavior behavior, ReaderAbandon? abandon, CancellationTokenSource? linked, CancellationToken token)
+	ValueTask<TResult> ExecuteAsync<TState, TResult>(TState state, Func<IDataReader, TState, ValueTask<TResult>> transform, CommandBehavior behavior, CancellationTokenSource? linked, CancellationToken token)
 		=> linked is null
-			? ExecuteReaderAsync(state, transform, behavior, abandon, token)
-			: ExecuteLinkedAsync(this, state, transform, behavior, abandon, linked, token);
+			? ExecuteReaderAsync(state, transform, behavior, token)
+			: ExecuteLinkedAsync(this, state, transform, behavior, linked, token);
 
-	static async ValueTask<TResult> ExecuteLinkedAsync<TState, TResult>(MappedQueryCore<T> self, TState state, Func<IDataReader, TState, ValueTask<TResult>> transform, CommandBehavior behavior, ReaderAbandon? abandon, CancellationTokenSource linked, CancellationToken token)
+	static async ValueTask<TResult> ExecuteLinkedAsync<TState, TResult>(MappedQueryCore<T> self, TState state, Func<IDataReader, TState, ValueTask<TResult>> transform, CommandBehavior behavior, CancellationTokenSource linked, CancellationToken token)
 	{
 		using (linked)
-			return await self.ExecuteReaderAsync(state, transform, behavior, abandon, token).ConfigureAwait(false);
+			return await self.ExecuteReaderAsync(state, transform, behavior, token).ConfigureAwait(false);
 	}
 
 	/// <summary>
@@ -428,103 +427,81 @@ readonly struct MappedQueryCore<T>(
 	/// <param name="behavior">The behavior the reader is asked for.</param>
 	/// <param name="abandon">The execution's <see cref="ReaderAbandon"/>, or <see langword="null"/> without <c>CancelOnEarlyStop()</c>.</param>
 	/// <returns>The result of the transform.</returns>
+	// With an abandon, its own method reads through, so the lambda here carries nothing for it.
 	TResult Run<TState, TResult>(TState state, Func<IDataReader, TState, TResult> transform, CommandBehavior behavior, ReaderAbandon? abandon)
-		=> _singleResult
-			? ExecuteReader(state, transform, behavior, abandon)
-			: ExecuteReader((state, transform, abandon), static (reader, s) =>
-			{
-				TResult result = s.transform(reader, s.state);
-				// The read is over: a later statement's failure is not a reason to cancel.
-				if (s.abandon is null || s.abandon.EndRead()) RowReader.ReadThrough(reader);
-				return result;
-			}, behavior, abandon);
+		=> abandon is not null
+			? ExecuteAbandonable(state, transform, behavior, abandon, !_singleResult)
+			: _singleResult
+				? ExecuteReader(state, transform, behavior)
+				: ExecuteReader((state, transform), static (reader, s) =>
+				{
+					TResult result = s.transform(reader, s.state);
+					RowReader.ReadThrough(reader);
+					return result;
+				}, behavior);
 
 	ValueTask<TResult> RunAsync<TState, TResult>(TState state, Func<IDataReader, TState, ValueTask<TResult>> transform, CommandBehavior behavior, ReaderAbandon? abandon, CancellationTokenSource? linked, CancellationToken token)
-		=> _singleResult
-			? ExecuteAsync(state, transform, behavior, abandon, linked, token)
-			: ExecuteAsync((state, transform, abandon, token), static async (reader, s) =>
-			{
-				TResult result = await s.transform(reader, s.state).ConfigureAwait(false);
-				// As in Run.
-				if (s.abandon is null || s.abandon.EndRead())
+		=> abandon is not null
+			? ExecuteAbandonableAsync(state, transform, behavior, abandon, !_singleResult, linked, token)
+			: _singleResult
+				? ExecuteAsync(state, transform, behavior, linked, token)
+				: ExecuteAsync((state, transform, token), static async (reader, s) =>
+				{
+					TResult result = await s.transform(reader, s.state).ConfigureAwait(false);
 					await RowReader.ReadThroughAsync(reader, s.token).ConfigureAwait(false);
-
-				return result;
-			}, behavior, abandon, linked, token);
+					return result;
+				}, behavior, linked, token);
 
 	// Made on the thread that calls the terminal (see ReaderAbandon). A read that is started on another thread makes it before it goes there.
 	public ReaderAbandon? NewAbandon()
 		=> _cancelOnEarlyStop ? new ReaderAbandon() : null;
 
-	/// <summary>Runs the reader function on the call, held as it is, or on the command.</summary>
+	/// <summary>Runs the reader function of a terminal that reads through by itself, if at all.</summary>
 	TResult ExecuteReader<TState, TResult>(TState state, Func<IDataReader, TState, TResult> transform, CommandBehavior behavior, ReaderAbandon? abandon)
-		=> abandon is not null
-			? ExecuteAbandonable(state, transform, behavior, abandon)
-			: _call.IsBound
-				? _call.Run(state, transform, behavior)
-				: Command.AsSync().ExecuteReader(state, transform, behavior);
+		=> abandon is null
+			? ExecuteReader(state, transform, behavior)
+			: ExecuteAbandonable(state, transform, behavior, abandon, false);
+
+	/// <summary>The asynchronous form, which disposes <paramref name="linked"/> as <c>ExecuteAsync</c> does.</summary>
+	ValueTask<TResult> ExecuteAsync<TState, TResult>(TState state, Func<IDataReader, TState, ValueTask<TResult>> transform, CommandBehavior behavior, ReaderAbandon? abandon, CancellationTokenSource? linked, CancellationToken token)
+		=> abandon is null
+			? ExecuteAsync(state, transform, behavior, linked, token)
+			: ExecuteAbandonableAsync(state, transform, behavior, abandon, false, linked, token);
+
+	/// <summary>Runs the reader function on the call, held as it is, or on the command.</summary>
+	TResult ExecuteReader<TState, TResult>(TState state, Func<IDataReader, TState, TResult> transform, CommandBehavior behavior)
+		=> _call.IsBound
+			? _call.Run(state, transform, behavior)
+			: Command.AsSync().ExecuteReader(state, transform, behavior);
 
 	/// <summary>Runs the asynchronous reader function on the call, held as it is, or on the command.</summary>
-	ValueTask<TResult> ExecuteReaderAsync<TState, TResult>(TState state, Func<IDataReader, TState, ValueTask<TResult>> transform, CommandBehavior behavior, ReaderAbandon? abandon, CancellationToken token)
-		=> abandon is not null
-			? ExecuteAbandonableAsync(state, transform, behavior, abandon, token)
-			: _call.IsBound
-				? _call.RunAsync(state, transform, behavior, token)
-				: Command.ExecuteReaderAsync(state, transform, behavior, token);
+	ValueTask<TResult> ExecuteReaderAsync<TState, TResult>(TState state, Func<IDataReader, TState, ValueTask<TResult>> transform, CommandBehavior behavior, CancellationToken token)
+		=> _call.IsBound
+			? _call.RunAsync(state, transform, behavior, token)
+			: Command.ExecuteReaderAsync(state, transform, behavior, token);
 
 	/// <summary>
-	/// Runs an execution that opted in with <c>CancelOnEarlyStop()</c>:
-	/// the executor arms <paramref name="abandon"/> with its command, and a read that ends in an exception cancels it.
+	/// Runs an execution that opted in with <c>CancelOnEarlyStop()</c>.
+	/// The transform is run by a method of <paramref name="abandon"/>, which is how the executor comes to arm it
+	/// (see <see cref="ReaderAbandon.ArmFor"/>) and how a read that ends in an exception cancels the command.
 	/// </summary>
 	/// <exception cref="InvalidOperationException">The source hands out no command, or the command does not allow a cancel.</exception>
-	TResult ExecuteAbandonable<TState, TResult>(TState state, Func<IDataReader, TState, TResult> transform, CommandBehavior behavior, ReaderAbandon abandon)
-	{
-		var wrapped = (state, transform, abandon);
-		if (_call.IsBound) return _call.Run(wrapped, Guarded, behavior, abandon);
-
-		return Command is ICommandHandOut executor
-			? executor.ExecuteReader(wrapped, Guarded, behavior, abandon)
+	TResult ExecuteAbandonable<TState, TResult>(TState state, Func<IDataReader, TState, TResult> transform, CommandBehavior behavior, ReaderAbandon abandon, bool readThrough)
+		=> _call.IsBound || Command is ICommandHandOut
+			? ExecuteReader((state, transform, readThrough), abandon.Read, behavior)
 			: throw ReaderAbandon.NoCommand();
-
-		static TResult Guarded(IDataReader reader, (TState state, Func<IDataReader, TState, TResult> transform, ReaderAbandon abandon) s)
-		{
-			try
-			{
-				return s.transform(reader, s.state);
-			}
-			catch
-			{
-				s.abandon.Cancel();
-				throw;
-			}
-		}
-	}
 
 	/// <inheritdoc cref="ExecuteAbandonable"/>
 	// Async, so a refusal is the task's exception, as the executors' own refusals are.
-	async ValueTask<TResult> ExecuteAbandonableAsync<TState, TResult>(TState state, Func<IDataReader, TState, ValueTask<TResult>> transform, CommandBehavior behavior, ReaderAbandon abandon, CancellationToken token)
+	async ValueTask<TResult> ExecuteAbandonableAsync<TState, TResult>(TState state, Func<IDataReader, TState, ValueTask<TResult>> transform, CommandBehavior behavior, ReaderAbandon abandon, bool readThrough, CancellationTokenSource? linked, CancellationToken token)
 	{
-		var wrapped = (state, transform, abandon);
-		if (_call.IsBound) return await _call.RunAsync(wrapped, Guarded, behavior, token, abandon).ConfigureAwait(false);
-
-		return Command is ICommandHandOut executor
-			? await executor.ExecuteReaderAsync(wrapped, Guarded, behavior, abandon, token).ConfigureAwait(false)
-			: throw ReaderAbandon.NoCommand();
-
-		static async ValueTask<TResult> Guarded(IDataReader reader, (TState state, Func<IDataReader, TState, ValueTask<TResult>> transform, ReaderAbandon abandon) s)
+		using (linked)
 		{
-			try
-			{
-				return await s.transform(reader, s.state).ConfigureAwait(false);
-			}
-			catch
-			{
-				s.abandon.Cancel();
-				throw;
-			}
+			return _call.IsBound || Command is ICommandHandOut
+				? await ExecuteReaderAsync((state, transform, readThrough, token), abandon.ReadAsync, behavior, token).ConfigureAwait(false)
+				: throw ReaderAbandon.NoCommand();
 		}
 	}
-
 	// The terminals pass their inputs to the command as state and use static lambdas, so running a
 	// query allocates no closures or delegates of its own.
 
@@ -1181,10 +1158,13 @@ public readonly record struct MappedQuery<T>
 	/// </summary>
 	/// <remarks>
 	/// <para>
-	/// Use it when the query can return far more rows than the terminal needs and the SQL cannot limit them.
+	/// Use it when the query can return far more rows than the terminal needs and the SQL cannot limit them:
+	/// on SQL Server LocalDB, <c>FirstOrDefaultAsync</c> over 3 million rows took 202 ms without it and 0.4 ms with it
+	/// (with <c>SingleResult()</c> too, in either order).
 	/// Do not use it for a <c>TOP 1</c> or key lookup: there is nothing to save.
-	/// What it costs on a result of only a few rows has not been measured.
-	/// <c>SingleResult()</c> is not a substitute: the single row it asks the provider for is a hint, not a limit on what the server sends.
+	/// A one-row lookup there took about 80 microseconds with or without it, and allocated a few hundred bytes more with it.
+	/// <c>SingleResult()</c> is not a substitute: alone it took the same 202 ms, because it does not avoid reading the unread rows.
+	/// The single row it asks the provider for is a hint, not a limit on what the server sends.
 	/// </para>
 	/// <para>The command is canceled at a stop that may leave rows unread:</para>
 	/// <list type="bullet">

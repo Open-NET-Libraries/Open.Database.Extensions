@@ -11,8 +11,9 @@ namespace Open.Database.Extensions.Core;
 // One instance serves one execution:
 // - made by the terminal, on the thread that called it (see MappedQueryCore); a read that runs on another thread (StallStream, ChunkProducer)
 //   makes it before it goes there;
-// - armed by the executor with the command, before ExecuteReader, once the guards pass (Arm). An executor that has no command to hand out refuses (NoCommand);
-// - told by the read loops (RowReader) to cancel at a stop that may leave rows unread, and by the core when the read ends in an exception;
+// - armed by the executor with the command, before ExecuteReader, once the guards pass (ArmFor, Arm). The executor finds it as the target of the
+//   delegate it was given (Read, ReadAsync). A source whose executor does not do this is refused (NoCommand);
+// - told by the read loops (RowReader) to cancel at a stop that may leave rows unread, and cancels in Read when the read ends in an exception;
 // - disarmed when the read is over (EndRead), so a result seen to its end is never canceled.
 //
 // Reading through the later result sets is skipped only where Cancel returned normally.
@@ -36,6 +37,20 @@ internal sealed class ReaderAbandon
 	public bool Canceled { get; private set; }
 
 	/// <summary>
+	/// Arms the abandon that runs <paramref name="transform"/>, if one does. Called by each executor before it executes the reader.
+	/// </summary>
+	/// <param name="transform">The function the reader is about to be passed to.</param>
+	/// <param name="command">The command about to be executed.</param>
+	/// <exception cref="InvalidOperationException">As for <see cref="Arm"/>.</exception>
+	// An opted-in execution passes a delegate over its abandon (Read, ReadAsync), so no executor takes one:
+	// without the flag this is a type test, and no state or state machine of an executor grows.
+	public static void ArmFor(Delegate transform, IDbCommand command)
+	{
+		Debug.Assert(transform is not null);
+		(transform!.Target as ReaderAbandon)?.Arm(command);
+	}
+
+	/// <summary>
 	/// Checks that the command may be canceled, and keeps it. Called before the reader is executed.
 	/// </summary>
 	/// <param name="command">The command about to be executed.</param>
@@ -55,6 +70,54 @@ internal sealed class ReaderAbandon
 		_command = command;
 	}
 
+	/// <summary>
+	/// Passes the reader to the transform: a read that ends in an exception cancels the command,
+	/// and one that ends is read through, if asked, unless the command was canceled.
+	/// </summary>
+	/// <param name="reader">The reader.</param>
+	/// <param name="s">The transform, its state, and whether to read through the later result sets.</param>
+	/// <returns>The result of the transform.</returns>
+	public TResult Read<TState, TResult>(IDataReader reader, (TState state, Func<IDataReader, TState, TResult> transform, bool readThrough) s)
+	{
+		TResult result;
+		try
+		{
+			result = s.transform(reader, s.state);
+		}
+		catch
+		{
+			Cancel();
+			throw;
+		}
+
+		// The read is over: a later statement's failure is not a reason to cancel.
+		if (s.readThrough && EndRead()) RowReader.ReadThrough(reader);
+		return result;
+	}
+
+	/// <summary>The asynchronous form of <see cref="Read"/>.</summary>
+	/// <param name="reader">The reader.</param>
+	/// <param name="s">As for <see cref="Read"/>, with the token of the read-through.</param>
+	/// <returns>A task that produces the result of the transform.</returns>
+	public async ValueTask<TResult> ReadAsync<TState, TResult>(IDataReader reader, (TState state, Func<IDataReader, TState, ValueTask<TResult>> transform, bool readThrough, CancellationToken token) s)
+	{
+		TResult result;
+		try
+		{
+			result = await s.transform(reader, s.state).ConfigureAwait(false);
+		}
+		catch
+		{
+			Cancel();
+			throw;
+		}
+
+		// As in Read.
+		if (s.readThrough && EndRead())
+			await RowReader.ReadThroughAsync(reader, s.token).ConfigureAwait(false);
+
+		return result;
+	}
 	/// <summary>
 	/// Makes the exception for a source that has no command to cancel.
 	/// </summary>
@@ -156,26 +219,12 @@ internal sealed class ReaderAbandon
 }
 
 /// <summary>
-/// An executor that can hand the command it runs to a <see cref="ReaderAbandon"/>.
+/// Marks an executor that passes its command to <see cref="ReaderAbandon.ArmFor"/> before it executes it.
 /// </summary>
 /// <remarks>
-/// A <see cref="DbQuery"/> call is run directly (see <c>DbQueryCall</c>). A view over a caller's reader or table does not implement this,
-/// nor does a caller's own <see cref="IExecuteReader"/>.
+/// A <see cref="DbQuery"/> call does so too, and is run directly (see <c>DbQueryCall</c>). A view over a caller's reader or table
+/// is not marked, nor is a caller's own <see cref="IExecuteReader"/>.
 /// </remarks>
 internal interface ICommandHandOut
 {
-	/// <summary>Arms <paramref name="abandon"/> with the command, executes it and passes the reader to <paramref name="transform"/>.</summary>
-	TResult ExecuteReader<TState, TResult>(
-		TState state,
-		Func<IDataReader, TState, TResult> transform,
-		CommandBehavior behavior,
-		ReaderAbandon abandon);
-
-	/// <summary>The asynchronous form; <paramref name="cancellationToken"/> governs the whole call.</summary>
-	ValueTask<TResult> ExecuteReaderAsync<TState, TResult>(
-		TState state,
-		Func<IDataReader, TState, ValueTask<TResult>> transform,
-		CommandBehavior behavior,
-		ReaderAbandon abandon,
-		CancellationToken cancellationToken);
 }

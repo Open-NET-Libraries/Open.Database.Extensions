@@ -1436,23 +1436,14 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		if (transform is null) throw new ArgumentNullException(nameof(transform));
 		Contract.EndContractBlock();
 
-		return ExecuteReaderCore(state, transform, behavior, null);
-	}
-
-	TResult ExecuteReaderCore<TState, TResult>(TState state, Func<IDataReader, TState, TResult> transform, CommandBehavior behavior, ReaderAbandon? abandon)
-		=> ExecuteCore((state, transform, behavior, abandon), static (cmd, prior, s) =>
+		return ExecuteCore((state, transform, behavior), static (cmd, prior, s) =>
 		{
-			s.abandon?.Arm(cmd);
+			ReaderAbandon.ArmFor(s.transform, cmd);
 			CommandBehavior b = ConnectionExtensions.ReaderBehavior(prior, s.behavior);
 			using IDataReader reader = cmd.ExecuteReader(b);
 			return s.transform(reader, s.state);
 		});
-
-	TResult ICommandHandOut.ExecuteReader<TState, TResult>(TState state, Func<IDataReader, TState, TResult> transform, CommandBehavior behavior, ReaderAbandon abandon)
-		=> ExecuteReaderCore(state, transform, behavior, abandon);
-
-	ValueTask<TResult> ICommandHandOut.ExecuteReaderAsync<TState, TResult>(TState state, Func<IDataReader, TState, ValueTask<TResult>> transform, CommandBehavior behavior, ReaderAbandon abandon, CancellationToken cancellationToken)
-		=> ExecuteReaderCoreAsync(state, transform, behavior, cancellationToken, abandon);
+	}
 
 	/// <inheritdoc cref="ExecuteReaderAsync{TState, TResult}(TState, Func{IDataReader, TState, ValueTask{TResult}}, CommandBehavior, CancellationToken)" path="/*[not(self::param[@name='behavior'])]"/>
 	public ValueTask<TResult> ExecuteReaderAsync<TState, TResult>(
@@ -1547,10 +1538,10 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		CommandBehavior behavior)
 		=> ExecuteReaderAsync(handler, behavior, default);
 
-	ValueTask<TResult> ExecuteReaderCoreAsync<TState, TResult>(TState state, Func<IDataReader, TState, ValueTask<TResult>> transform, CommandBehavior behavior, CancellationToken cancellationToken, ReaderAbandon? abandon = null)
-		=> ExecuteCoreAsync((state, transform, behavior, abandon, cancellationToken), static async (cmd, prior, s) =>
+	ValueTask<TResult> ExecuteReaderCoreAsync<TState, TResult>(TState state, Func<IDataReader, TState, ValueTask<TResult>> transform, CommandBehavior behavior, CancellationToken cancellationToken)
+		=> ExecuteCoreAsync((state, transform, behavior, cancellationToken), static async (cmd, prior, s) =>
 		{
-			s.abandon?.Arm(cmd);
+			ReaderAbandon.ArmFor(s.transform, cmd);
 			CommandBehavior b = ConnectionExtensions.ReaderBehavior(prior, s.behavior);
 			if (cmd is DbCommand dbCommand)
 			{
