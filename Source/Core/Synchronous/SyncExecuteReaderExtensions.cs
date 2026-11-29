@@ -11,11 +11,9 @@ public static class SyncExecuteReaderExtensions
 	/// <returns>The resultant <see cref="DataTable"/>.</returns>
 	/// <include file="../Mapped.docs.xml" path="docs/members[@name='null-command']/*" />
 	public static DataTable LoadTable(this IExecuteReader command)
-	{
-		return command.AsSync().ExecuteReader(
+		=> command.AsSync().ExecuteReader(
 			reader => reader.ToDataTable(),
 			CommandBehavior.SequentialAccess | CommandBehavior.SingleResult);
-	}
 
 	/// <summary>
 	/// Loads each result set of the command into its own <see cref="DataTable"/>.
@@ -27,9 +25,7 @@ public static class SyncExecuteReaderExtensions
 	/// <returns>The resultant list of tables.</returns>
 	/// <include file="../Mapped.docs.xml" path="docs/members[@name='null-command']/*" />
 	public static List<DataTable> LoadTables(this IExecuteReader command)
-	{
-		return command.AsSync().ExecuteReader(
+		=> command.AsSync().ExecuteReader(
 			reader => reader.ToDataTables(),
 			CommandBehavior.SequentialAccess);
-	}
 }

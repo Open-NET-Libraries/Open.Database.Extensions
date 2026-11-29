@@ -118,7 +118,7 @@ public static class CommandExtensionsTests
 		var command = new FakeDbCommand(null, () => FakeReader.CreateDb(["id"], [1]));
 
 		Assert.Equal("connection", Assert.Throws<ArgumentNullException>(
-			() => ((IDbCommand)command).ExecuteReader(_ => { })).ParamName);
+			() => command.ExecuteReader(_ => { })).ParamName);
 		Assert.Equal("connection", (await Assert.ThrowsAsync<ArgumentNullException>(
 			async () => await command.ExecuteReaderAsync(_ => { }, CommandBehavior.Default, TestContext.Current.CancellationToken))).ParamName);
 

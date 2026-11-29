@@ -343,15 +343,9 @@ public static class SqlServerPackageTests
 		Assert.Equal(ConnectionState.Open, connection.State);
 	}
 
-	// A command with no connection: Core's EnsureOpen guards throw ArgumentNullException; in Debug builds the SQL Server package checks first and throws its own exception, a different type for the synchronous and the asynchronous overloads.
-	// The tests pin what each configuration does today and that the handler never runs and no NullReferenceException escapes.
-#if DEBUG
-	static readonly Type NoConnectionSync = typeof(InvalidOperationException);
-	static readonly Type NoConnectionAsync = typeof(ArgumentException);
-#else
-	static readonly Type NoConnectionSync = typeof(ArgumentNullException);
-	static readonly Type NoConnectionAsync = typeof(ArgumentNullException);
-#endif
+	// A command with no connection: Core's EnsureOpen guard throws ArgumentNullException, in every build.
+	// The tests pin that, and that the handler never runs and no NullReferenceException escapes.
+	static readonly Type NoConnection = typeof(ArgumentNullException);
 
 	[Fact]
 	public static void ExecuteReader_ACommandWithNoConnection_Throws_AndNeverCallsTheHandler()
@@ -359,8 +353,8 @@ public static class SqlServerPackageTests
 		using var command = new SqlCommand("select 1");
 		bool called = false;
 
-		Assert.Throws(NoConnectionSync, () => SyncSqlCmd.ExecuteReader(command, (Action<SqlDataReader>)(_ => called = true)));
-		Assert.Throws(NoConnectionSync, () => SyncSqlCmd.ExecuteReader(command, _ =>
+		Assert.Throws(NoConnection, () => SyncSqlCmd.ExecuteReader(command, (Action<SqlDataReader>)(_ => called = true)));
+		Assert.Throws(NoConnection, () => SyncSqlCmd.ExecuteReader(command, _ =>
 		{
 			called = true;
 			return 1;
@@ -375,18 +369,18 @@ public static class SqlServerPackageTests
 		await using var command = new SqlCommand("select 1");
 		bool called = false;
 
-		await Assert.ThrowsAsync(NoConnectionAsync, async () => await SqlCmd.ExecuteReaderAsync(command, (Action<SqlDataReader>)(_ => called = true), cancellationToken: Token));
-		await Assert.ThrowsAsync(NoConnectionAsync, async () => await SqlCmd.ExecuteReaderAsync(command, _ =>
+		await Assert.ThrowsAsync(NoConnection, async () => await SqlCmd.ExecuteReaderAsync(command, (Action<SqlDataReader>)(_ => called = true), cancellationToken: Token));
+		await Assert.ThrowsAsync(NoConnection, async () => await SqlCmd.ExecuteReaderAsync(command, _ =>
 		{
 			called = true;
 			return default;
 		}, cancellationToken: Token));
-		await Assert.ThrowsAsync(NoConnectionAsync, async () => await SqlCmd.ExecuteReaderAsync(command, _ =>
+		await Assert.ThrowsAsync(NoConnection, async () => await SqlCmd.ExecuteReaderAsync(command, _ =>
 		{
 			called = true;
 			return 1;
 		}, cancellationToken: Token));
-		await Assert.ThrowsAsync(NoConnectionAsync, async () => await SqlCmd.ExecuteReaderAsync(command, _ =>
+		await Assert.ThrowsAsync(NoConnection, async () => await SqlCmd.ExecuteReaderAsync(command, _ =>
 		{
 			called = true;
 			return new ValueTask<int>(1);

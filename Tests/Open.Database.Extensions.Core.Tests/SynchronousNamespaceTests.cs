@@ -38,9 +38,9 @@ public static class SynchronousNamespaceTests
 	public static void ANullCommand_IsRefusedByName()
 	{
 		Assert.Equal("command", Assert.Throws<ArgumentNullException>(
-			() => ((IExecuteCommand)null!).ExecuteNonQuery()).ParamName);
+			() => ((IExecuteCommand)null).ExecuteNonQuery()).ParamName);
 		Assert.Equal("command", Assert.Throws<ArgumentNullException>(
-			() => ((IExecuteReader)null!).LoadTable()).ParamName);
+			() => ((IExecuteReader)null).LoadTable()).ParamName);
 	}
 
 	[Fact]

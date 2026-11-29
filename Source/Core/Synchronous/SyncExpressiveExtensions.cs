@@ -21,9 +21,7 @@ public static class SyncExpressiveExtensions
 		this IExecuteCommand<TCommand> command,
 		Action<TCommand> action)
 		where TCommand : IDbCommand
-	{
-		command.AsSync().Execute(action);
-	}
+		=> command.AsSync().Execute(action);
 
 	/// <summary>
 	/// Executes the command, passes it to the transform and returns the result.
@@ -38,9 +36,7 @@ public static class SyncExpressiveExtensions
 		this IExecuteCommand<TCommand> command,
 		Func<TCommand, T> transform)
 		where TCommand : IDbCommand
-	{
-		return command.AsSync().Execute(transform);
-	}
+		=> command.AsSync().Execute(transform);
 
 	/// <summary>
 	/// Executes the command with <see cref="IDbCommand.ExecuteNonQuery"/>.
@@ -48,9 +44,7 @@ public static class SyncExpressiveExtensions
 	/// <param name="command">The command to execute.</param>
 	/// <returns>The number of rows affected, as the provider reports it.</returns>
 	public static int ExecuteNonQuery(this IExecuteCommand command)
-	{
-		return command.AsSync().Execute(static cmd => cmd.ExecuteNonQuery());
-	}
+		=> command.AsSync().Execute(static cmd => cmd.ExecuteNonQuery());
 
 	/// <summary>
 	/// Executes the command with <see cref="IDbCommand.ExecuteScalar"/>.
@@ -58,9 +52,7 @@ public static class SyncExpressiveExtensions
 	/// <param name="command">The command to execute.</param>
 	/// <returns>The raw value the provider returns: <see cref="DBNull.Value"/> when the column is NULL and <see langword="null"/> when there is no row, which is how to tell the two apart. Use <c>ExecuteScalar&lt;T&gt;()</c> for the value converted, or a transform overload to receive <see langword="null"/> in both.</returns>
 	public static object? ExecuteScalar(this IExecuteCommand command)
-	{
-		return command.AsSync().Execute(static cmd => cmd.ExecuteScalar());
-	}
+		=> command.AsSync().Execute(static cmd => cmd.ExecuteScalar());
 
 	/// <summary>
 	/// Executes the command with <see cref="IDbCommand.ExecuteScalar"/> and converts the value to the expected type, as <c>Map&lt;T&gt;()</c> converts a column.
@@ -102,14 +94,12 @@ public static class SyncExpressiveExtensions
 	/// <param name="command">The command to execute.</param>
 	/// <returns>The value from the return parameter.</returns>
 	public static object? ExecuteReturn(this IExecuteCommand command)
-	{
-		return command.AsSync().Execute(static cmd =>
+		=> command.AsSync().Execute(static cmd =>
 		{
 			IDbDataParameter returnParameter = cmd.AddReturnParameter();
 			cmd.ExecuteNonQuery();
 			return returnParameter.Value;
 		});
-	}
 
 	/// <summary>
 	/// Executes the command with a return parameter, as
@@ -139,9 +129,7 @@ public static class SyncExpressiveExtensions
 		Action<TReader> handler,
 		CommandBehavior behavior = CommandBehavior.Default)
 		where TReader : IDataReader
-	{
-		command.AsSync().ExecuteReader(handler, behavior);
-	}
+		=> command.AsSync().ExecuteReader(handler, behavior);
 
 	/// <summary>
 	/// Executes a reader, passes it to the transform and returns the result.
@@ -158,9 +146,7 @@ public static class SyncExpressiveExtensions
 		Func<TReader, T> transform,
 		CommandBehavior behavior = CommandBehavior.Default)
 		where TReader : IDataReader
-	{
-		return command.AsSync().ExecuteReader(transform, behavior);
-	}
+		=> command.AsSync().ExecuteReader(transform, behavior);
 
 	/// <summary>
 	/// Executes a reader, passes it and a state to the transform and returns the result.
@@ -178,9 +164,7 @@ public static class SyncExpressiveExtensions
 		TState state,
 		Func<IDataReader, TState, TResult> transform,
 		CommandBehavior behavior = CommandBehavior.Default)
-	{
-		return command.AsSync().ExecuteReader(state, transform, behavior);
-	}
+		=> command.AsSync().ExecuteReader(state, transform, behavior);
 
 	/// <summary>
 	/// Executes the command and passes it to the handler.
@@ -192,9 +176,7 @@ public static class SyncExpressiveExtensions
 	public static void Execute(
 		this IExecuteCommand command,
 		Action<IDbCommand> action)
-	{
-		command.AsSync().Execute(action);
-	}
+		=> command.AsSync().Execute(action);
 
 	/// <summary>
 	/// Executes the command, passes it to the transform and returns the result.
@@ -208,9 +190,7 @@ public static class SyncExpressiveExtensions
 	public static T Execute<T>(
 		this IExecuteCommand command,
 		Func<IDbCommand, T> transform)
-	{
-		return command.AsSync().Execute(transform);
-	}
+		=> command.AsSync().Execute(transform);
 
 	/// <summary>
 	/// Executes a reader and passes it to the handler.
@@ -224,9 +204,7 @@ public static class SyncExpressiveExtensions
 		this IExecuteReader command,
 		Action<IDataReader> handler,
 		CommandBehavior behavior = CommandBehavior.Default)
-	{
-		command.AsSync().ExecuteReader(handler, behavior);
-	}
+		=> command.AsSync().ExecuteReader(handler, behavior);
 
 	/// <summary>
 	/// Executes a reader, passes it to the transform and returns the result.
@@ -242,9 +220,7 @@ public static class SyncExpressiveExtensions
 		this IExecuteReader command,
 		Func<IDataReader, T> transform,
 		CommandBehavior behavior = CommandBehavior.Default)
-	{
-		return command.AsSync().ExecuteReader(transform, behavior);
-	}
+		=> command.AsSync().ExecuteReader(transform, behavior);
 
 	private static object? ScalarValue(object? value)
 		=> value is DBNull ? null : value;
