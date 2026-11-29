@@ -1,4 +1,5 @@
 using System.Data.SqlTypes;
+using System.Diagnostics;
 using System.Globalization;
 
 namespace Open.Database.Extensions;
@@ -52,6 +53,66 @@ static class RowErrors
 		};
 
 		return new ValueMappingException(message, "", "", target, inner);
+	}
+
+	// The read loops' filter. A runtime row reader carries its own failure to the loop (RowMappingFailure), and lets only a DbException or a
+	// cancellation through. A generated row reader (GeneratedRowMap) has no try region at all, so whatever else comes out of a loop over a
+	// generated map may be its failure: Report decides, on the failure path only.
+	/// <summary>
+	/// Returns whether a read loop over <paramref name="source"/> reports <paramref name="ex"/> for the row.
+	/// </summary>
+	/// <typeparam name="T">The type of a mapped row.</typeparam>
+	/// <param name="source">The mapping of the rows.</param>
+	/// <param name="ex">What the loop caught.</param>
+	/// <returns><see langword="true"/> to hand it to <see cref="Report{TReader, T}"/>; otherwise, <see langword="false"/> to let it through.</returns>
+	public static bool IsRowFailure<T>(IRowSource<T> source, Exception ex)
+		=> ex is RowMappingFailure
+		|| ex is not (DbException or OperationCanceledException) && source is RowMap<T> { IsGenerated: true };
+
+	/// <summary>
+	/// Returns the exception a read loop throws for a failure <see cref="IsRowFailure{T}"/> accepted, or <see langword="null"/> to rethrow it unchanged.
+	/// </summary>
+	/// <remarks>
+	/// A runtime row reader's failure names the row. Any other failure is the generated row reader's when it was thrown from inside that reader
+	/// (its own frame is on the exception's stack trace): it is reported as the runtime reports its own typed read, the model and the row, the
+	/// exception inside. A failure of the loop's own <c>Read</c> or of the collection it fills is not the row's, and is rethrown as it is.
+	/// Nothing is read from the reader here.
+	/// </remarks>
+	/// <typeparam name="TReader">The type of the reader.</typeparam>
+	/// <typeparam name="T">The type of a mapped row.</typeparam>
+	/// <param name="ex">What the loop caught.</param>
+	/// <param name="map">The row reader the loop was calling.</param>
+	/// <param name="row">The 0-based row in the result set.</param>
+	/// <returns>The exception to throw, or <see langword="null"/>.</returns>
+	public static Exception? Report<TReader, T>(Exception ex, Func<TReader, T> map, int row)
+		=> ex is RowMappingFailure failure ? failure.At(row)
+		: ThrownBy(ex, map.Method) ? Create(ex, typeof(T), false, row)
+		: null;
+
+	// Best effort, on the failure path only: the loop's try region also holds its Read and its Add, and only the row reader's own failure is
+	// attributed. The generated row readers are emitted NoInlining, so their frame is never folded into the loop by an inlining JIT.
+	// A stack trace without metadata (trimmed for NativeAOT) cannot tell: the failure is then attributed to the row.
+	/// <summary>
+	/// Returns whether <paramref name="method"/> is on the stack trace of <paramref name="ex"/>.
+	/// </summary>
+	static bool ThrownBy(Exception ex, MethodInfo method)
+	{
+		StackFrame[]? frames = new StackTrace(ex, false).GetFrames();
+		if (frames is null) return true;
+
+		Module module = method.Module;
+		int token = method.MetadataToken;
+		bool described = false;
+		foreach (StackFrame? frame in frames)
+		{
+			if (frame?.GetMethod() is not { } m) continue;
+
+			described = true;
+			// The module first: a frame of a compiled expression is in no module of the generated code.
+			if (m.Module == module && m.MetadataToken == token) return true;
+		}
+
+		return !described;
 	}
 
 	/// <summary>

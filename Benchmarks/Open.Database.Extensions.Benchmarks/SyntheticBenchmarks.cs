@@ -334,15 +334,26 @@ public class SyntheticBenchmarks
 	[Benchmark]
 	public object CtlS_Sync() { _label = nameof(CtlS_Sync); WidthTwenty(); return SyntheticGenerated.CtlS(Connection); }
 
-	// The ladder at width 20: Gen_T is the generated reader on the twin whose Title, Body and Tag are non-nullable (read without a NULL test, as V2 reads
-	// them), Ctl_T is the hand-written selector of that twin in the same assembly (GeneratedControl.cs). Gen_T and Ctl_T differ from V2 by Blob (byte[]?: a NULL
-	// test on the value, one compare per row; V2 casts GetValue alone), and they build a GenRowT20, not a SynRow: compare Gen_T with Ctl_T for the generated
-	// code's own cost, and with V2 only to that extent. Expected: Gen_T = Ctl_T, up to the binder and try regions.
+	// The ladder at width 20: Gen_T is the generated reader on the twin with V2's member types (Title, Body, Tag and Blob non-nullable, read without a NULL
+	// test, as V2 reads them), Ctl_T is the hand-written selector of that twin in the same assembly (GeneratedControl.cs), V2's Read20 cell for cell. They
+	// build a GenRowT20, not a SynRow. Gen_T enters through Map(RowMap) (the GeneratedRowMap hook: one bind per result set, SequentialAccess), Ctl_T through
+	// Map(Func) (Default). Expected: Gen_T = Ctl_T = V2, up to the row type, the access mode and interface (IDataRecord) versus virtual (DbDataReader) calls.
 	[Benchmark]
 	public object Gen_T_Sync() { _label = nameof(Gen_T_Sync); WidthTwenty(); return SyntheticGenerated.GenT(Connection); }
 
 	[Benchmark]
 	public object Ctl_T_Sync() { _label = nameof(Ctl_T_Sync); WidthTwenty(); return SyntheticGenerated.CtlT(Connection); }
+
+	// V2 with its selector a `static` lambda in a static readonly field (SyntheticVariants.Hand20L) instead of V2's method group: the delegate form the
+	// generator emits for its literal-ordinal reader. Same body as V2's Read20; V2_Sync against V2L_Sync is the cost of the lambda form alone.
+	[Benchmark]
+	public List<SynRow> V2L_Sync() { _label = nameof(V2L_Sync); WidthTwenty(); return SyntheticVariants.V2(Connection, SyntheticVariants.Hand20L); }
+
+	// V2 with its seven nullable members set only on a non-NULL cell (SyntheticVariants.Hand20I): the form the generator emits where the source proves a
+	// member starts null. GenRowT20 is compiled in another assembly, so nothing is proved and Gen_T stores the null as V2 does: Gen_T is V2's shape;
+	// V2I is the bar for a generated model whose source the generator sees.
+	[Benchmark]
+	public List<SynRow> V2I_Sync() { _label = nameof(V2I_Sync); WidthTwenty(); return SyntheticVariants.V2(Connection, SyntheticVariants.Hand20I); }
 
 	// V2 with IsDBNull on every member: the check-every-member reader (the generator's former NULL semantics, GP1 in the first decomposition run). The generator
 	// now reads a non-nullable member without a NULL test, as V2 does, so V2 (with Ctl_T) is the bar for Gen_T and Ctl (not V2n) is the bar for Gen; V2n is the

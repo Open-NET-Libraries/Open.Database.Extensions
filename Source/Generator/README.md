@@ -6,29 +6,33 @@ It is an **unpackaged prototype**: not packaged, not referenced by Core, and Cor
 ## What it does
 
 For each call `x.Map<T>()` with a closed model type `T`, where `x` is an `IExecuteReader`, an `IDbCommand` or an `IDataReader`,
-it emits an interceptor that calls the existing public overload `Map(Func<IDataRecord, T>)` with a generated row reader.
-The generated reader follows the runtime `RowMap<T>` rules. Anything it does not reproduce exactly is handed to the runtime map (see "Declines to the runtime").
+it emits an interceptor `CoreExtensions.Map<T>(x, M_T.Map)`: the existing public overload `Map(RowMap<T>?)`, with one map per model type made by
+Core's hidden entry `GeneratedRowMap.Create<T>(Bind)` (for this generator only; not for direct use).
 
-- **NULL.** As the runtime map: a member declared non-nullable (a value type other than `Nullable<T>`, a reference annotated non-nullable) is read
-  unchecked, with its typed getter alone, so a NULL there throws (the provider's getter); a member read by `GetValue` (no typed getter for its type)
-  makes the runtime's check and throws `SqlNullValueException`. A nullable member is tested with `IsDBNull` and gets null.
-- **Errors.** As the runtime map: a failed row is a `ValueMappingException` naming the model type (`Type.Name`) and the 0-based row, the exception inside,
-  in Core's words (chosen by the type of the exception inside); no member or column is named. A `DbException` or a cancellation passes through untouched.
+- **Binding.** Core's read loop calls `Bind` once per result set, before the first row. `Bind` matches the reader's names and types against a small
+  cache of layouts (or resolves a new one) and returns that layout's row reader, or `null` for a layout it does not serve: the runtime map then serves
+  that result set exactly as the default map would. A next result set is bound again, at its own ordinals. `Bind` is thread-safe.
+- **The row reader is the reads and nothing else**: typed getters at the layout's ordinals, a NULL test only on a nullable member, the model built.
+  No try region, no row counter, no layout check per row. Identity and declared-order layouts use a `static` lambda reading literal ordinals; the
+  other layouts use an instance method of the layout (a delegate closed over it). A static lambda taking the layout as an explicit argument would
+  need a two-argument row delegate in Core's hidden API and costs 4 more instructions and a push in every read loop, for the same row code.
+- **NULL.** A member declared non-nullable (a value type other than `Nullable<T>`, a reference annotated non-nullable) is read with its typed getter
+  alone, or a plain cast of `GetValue`, as a hand-written reader reads it: a NULL there throws (the getter, or the cast). Only a type a cast of
+  `DBNull` fits (`object`, an interface `DBNull` implements) makes the runtime's check and throws `SqlNullValueException`. A nullable member is
+  tested with `IsDBNull` and gets null. Where the source proves the created model holds null in it (no initializer, no declared constructor, the
+  type chain in source), a NULL stores nothing (`if (!r.IsDBNull(i)) item.M = ...`); anything else (a model from another assembly included) stores
+  the null, so a NULL gives null over an initializer.
+- **Errors.** Core's loop reports a failed row as it does for the runtime map: a `ValueMappingException` naming the model type and the 0-based row
+  (skipped rows counted, restarting per result set), the exception inside. A `DbException` or a cancellation passes through. Nothing is read from the
+  reader after a failure; no member or column is named.
 
-## Known limits
+## Known differences from the runtime map
 
-- **Wrong values, silently, after `NextResult` with the same column count.** The binding is per reader and is renewed only when the reader's column count
-  changes. On the same reader, a query value kept and run again after `NextResult` (`var q = reader.Map<T>(); q.ToList(); reader.NextResult(); q.ToList();`)
-  whose second set has the same column count but another layout (other column order or names) reads the second set at the FIRST set's ordinals: values
-  land in the wrong members, or a cast error is thrown, where the runtime map re-checks the layout per result set and reads it right.
-  This cannot be detected without a check on every row, which this generator does not make; a per-result-set hook in Core would close it. Pinned by a test.
-- **The row number continues after `NextResult`.** For the same reason, the row index in an error report continues from the previous set instead of
-  restarting at 0 when the second set has the same column count (a different column count restarts it). Pinned by a test; the same hook would close it.
-- **The row number after `Skip(n)`.** Core skips rows without calling the row reader, so the generated report counts only the rows it mapped: n lower than the
-  runtime's row. Pinned by a test; a hook in Core would close it.
-- **NULL policies are not generated.** A model with `NullPolicy` or `NullValue` is declined to the runtime map (below) until a later change teaches the
-  generator those attributes.
-- Each query allocates the binder and its delegate, and one binding per result set; two evaluations of one call site are not equal queries.
+- **A NULL into a non-nullable reference a cast of `DBNull` does not fit, read by `GetValue`** (`byte[]`, a class, an interface `DBNull`
+  does not implement): the runtime map reports `SqlNullValueException` inside, with its NULL message; the generated reader, a plain cast as a
+  hand-written reader casts, reports the cast's `InvalidCastException` (same row, same model). Agreeing would cost the generated hot path a NULL
+  check, or cost the runtime map its clear NULL message for these types. Pinned by tests.
+- **NULL policies are not generated.** A model with `NullPolicy` or `NullValue` is declined to the runtime map (below).
 
 ## Use (in this repository)
 

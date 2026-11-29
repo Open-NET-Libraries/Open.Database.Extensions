@@ -6,13 +6,14 @@ using Open.Database.Extensions.Core;
 namespace Open.Database.Extensions.Benchmarks;
 
 // The ladder of the generated reader's row shape, at width 20, through the same Map(Func<IDataRecord, SynRow>) entry V2 uses (SyntheticVariants.V2).
-// WHAT THE GENERATED READER DOES NOW: a non-nullable member is read UNCHECKED (no IsDBNull; a NULL there throws ValueMappingException through the row's
-// error path), a nullable member is tested for NULL, and there is ONE try region per row. The GP steps below are HISTORICAL steps toward V2n, built when
-// the generator still tested every member; they decompose the cost of that former shape, not of today's Gen.
+// WHAT THE GENERATED READER DOES NOW: it enters through Map(RowMap) (Core's GeneratedRowMap hook); its row delegate is the reads and nothing else: a
+// non-nullable member read UNCHECKED (no IsDBNull), a nullable member tested for NULL, NO try region; Core's loop reports a failure (one try/catch around
+// the loop, as GP7 places it). The GP steps below are HISTORICAL steps toward V2n and toward former row shapes; they decompose the cost of those shapes,
+// not of today's Gen.
 //   V2n  V2 plus IsDBNull on EVERY member (the former NULL rule: a NULL leaves the member's default), constant ordinals: the hand-written equal of a
 //        check-every-member reader (named GP1 in the first decomposition run). GP2 to GP5 are V2n plus one thing each.
 // THE FAIR BARS NOW (width 20): for the unchecked non-nullable members, V2 (reads them unchecked) against Gen_T and Ctl_T (SyntheticBenchmarks.cs: the
-// twin whose Title, Body and Tag are non-nullable; its Blob is tested, V2's is not). For a reader that tests the nullable members (Gen, whose Title, Body,
+// twin with V2's member types: Ctl_T is V2's Read20 cell for cell, modulo the row type). For a reader that tests the nullable members (Gen, whose Title, Body,
 // Tag and Blob are nullable), V2n is the hand-written equal only of a check-every-member reader: Gen tests four members V2 does not, and V2n tests all twenty,
 // so neither is an exact bar of Gen; Ctl (the hand-written selector of Gen's twin) is.
 //   GP2  V2n with the ordinals read from a layout object (resolved once per result set), as the generated reader's mode 1 reads them. THE STEP BUNDLES
@@ -28,8 +29,8 @@ namespace Open.Database.Extensions.Benchmarks;
 //        cache line if queries ran in parallel); the row a failure reports is cumulative across queries, not the row of its own query as the generated
 //        reader's per-binding counter gives. Nothing here checks the reported index.
 //   GP7  the raw loop (as V10r): ExecuteReader's callback, while (db.Read()) list.Add(Read(db)), V2's read at constant ordinals on DbDataReader,
-//        with ONE try/catch around the whole loop (the row number a loop local). Measurable only: a Map(Func) selector cannot put a try around
-//        Core's loop without a Core hook, so the generator does not use this placement. GP7 and GP7c open the reader with CommandBehavior.SequentialAccess
+//        with ONE try/catch around the whole loop (the row number a loop local): the placement the generator now gets from Core's loop through
+//        the GeneratedRowMap hook. GP7 and GP7c open the reader with CommandBehavior.SequentialAccess
 //        (as V10r does), where V2 and every Map(Func) selector run with the default behavior: so GP7 against V2 or GP6 changes the access mode as well as
 //        the loop placement. Only GP7 against GP7c isolates the try.
 //   GP7c GP7 with no try: the bar of the loop placement (SequentialAccess too).

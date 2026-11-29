@@ -1,1 +1,3 @@
 #nullable enable
+Open.Database.Extensions.Generation.GeneratedRowMap
+static Open.Database.Extensions.Generation.GeneratedRowMap.Create<T>(System.Func<System.Data.Common.DbDataReader!, System.Func<System.Data.Common.DbDataReader!, T>?>! binder) -> Open.Database.Extensions.RowMap<T>!

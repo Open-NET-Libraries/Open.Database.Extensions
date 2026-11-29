@@ -281,7 +281,7 @@ public partial class ParityTests
 	}
 
 	[Fact]
-	public void The_row_index_counts_from_each_execution_and_counts_the_rows_mapped()
+	public void The_row_index_counts_from_each_execution_and_counts_skipped_rows()
 	{
 		// The fault sits at the third row the reader reads. One mapped query run twice: each execution binds a new reader, so the count starts again.
 		var q = new TableQuery(PostColumns, PostRows) { Wrap = r => new FaultReader(r, 2, 6, () => new InvalidOperationException("The connection dropped.")) };
@@ -289,9 +289,7 @@ public partial class ParityTests
 		SameRowError<InvalidOperationException>(() => q.Map(RowMap<PlainPost>.Default).ToList(), () => mapped.ToList(), typeof(PlainPost), 2);
 		SameRowError<InvalidOperationException>(() => q.Map(RowMap<PlainPost>.Default).ToList(), () => mapped.ToList(), typeof(PlainPost), 2);
 
-		// A KNOWN DIFFERENCE, pinned on both sides: Core skips rows without calling the selector, so the generated reader counts the rows it mapped
-		// and reports the reader's third row as row 1; the runtime counts the skipped row and reports row 2. Closing it needs a hook in Core.
-		RowError<InvalidOperationException>(Catch(() => q.Map<PlainPost>().Skip(1).ToList()), typeof(PlainPost), 1);
-		RowError<InvalidOperationException>(Catch(() => q.Map(RowMap<PlainPost>.Default).Skip(1).ToList()), typeof(PlainPost), 2);
+		// Once a known difference: after Skip(1) the generated reader said row 1. Core's loop numbers the row, skipped rows counted, for both: row 2.
+		SameRowError<InvalidOperationException>(() => q.Map(RowMap<PlainPost>.Default).Skip(1).ToList(), () => q.Map<PlainPost>().Skip(1).ToList(), typeof(PlainPost), 2);
 	}
 }

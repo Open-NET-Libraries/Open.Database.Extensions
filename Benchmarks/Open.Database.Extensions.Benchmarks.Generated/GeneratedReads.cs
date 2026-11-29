@@ -9,10 +9,10 @@ namespace Open.Database.Extensions.Benchmarks.Generated;
 /// The caller passes the command (the Benchmarks project's <c>connection.Command(Sql)</c>, as V2 builds it).
 /// </summary>
 /// <remarks>
-/// The generated reader enters ODX's loop through the public selector overload, <c>Map(Func&lt;IDataRecord, T&gt;)</c>, the entry V2 uses;
-/// it tests IsDBNull on the members the types declare nullable and reads a non-nullable member unchecked (GenRowN declares Title, Body, Tag and Blob nullable,
-/// which V2 reads with no test; GenRowT20 declares the strings non-nullable, as V2 reads them)
-/// and binds its layout once per result set.
+/// The interceptor passes a RowMap made by Core's hidden <c>GeneratedRowMap.Create</c> to <c>Map(RowMap&lt;T&gt;)</c>: Core's loop binds it once per
+/// result set and invokes its row delegate per row, as it invokes V2's selector. The row delegate tests IsDBNull on the members the types declare
+/// nullable and reads a non-nullable member unchecked (GenRowN declares Title, Body, Tag and Blob nullable, which V2 reads with no test; GenRowT20
+/// declares V2's types, so its reads are V2's).
 /// Twins exist for the catalog widths (1, 3, 5, 10, 20), as V2's hand-written selectors do; another width (ODX_SYN_WIDTHS, --widths) throws, as V2's Hand does.
 /// The twins of widths 1 to 10 have only that many members, while V2 builds a full SynRow at every width. At width 20, Gen tests four members V2 does not:
 /// the like-for-like bars are Gen_T against V2 and Ctl_T, and Gen against Ctl.
@@ -41,7 +41,7 @@ public static class GeneratedReads
 		_ => throw new ArgumentOutOfRangeException(nameof(width), "Generated twins exist for widths 1, 3, 5, 10 and 20."),
 	};
 
-	/// <summary>Gen_T: the width-20 twin whose member types are V2's assumptions (non-nullable Title, Body, Tag): the generated reads are V2's reads.</summary>
+	/// <summary>Gen_T: the width-20 twin whose member types are V2's assumptions (non-nullable Title, Body, Tag, Blob): the generated reads are V2's reads.</summary>
 	public static object GenT20(IExecuteReader command) => command.Map<GenRowT20>().ToList();
 
 	/// <summary>How many Map&lt;T&gt;() calls of this assembly the generator intercepted: the methods of its generated interceptor class (11 when it ran).</summary>

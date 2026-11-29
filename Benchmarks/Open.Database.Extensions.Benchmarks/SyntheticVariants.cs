@@ -302,4 +302,63 @@ public static class SyntheticVariants
 		Count = r.GetInt64(18),
 		Summary = r.IsDBNull(19) ? null : r.GetString(19),
 	};
+
+	// V2I: Read20 with ONE change, its seven nullable members set only when the cell is not NULL (if (!r.IsDBNull(i)) item.M = ...): SynRow has no
+	// initializers, so a NULL leaves the null new() gave, the same row. The form the generator emits for a nullable member the source proves starts null: a NULL row
+	// makes no store and no write barrier. Same delegate form as V2 (a static method group). Width 20 only.
+	public static readonly Func<IDataRecord, SynRow> Hand20I = Read20I;
+
+	static SynRow Read20I(IDataRecord r)
+	{
+		var item = new SynRow
+		{
+			Id = r.GetInt32(0),
+			Created = r.GetDateTime(1),
+			Title = r.GetString(2),
+			Price = r.GetDecimal(3),
+		};
+		if (!r.IsDBNull(4)) item.Qty = r.GetInt32(4);
+		item.IsActive = r.GetBoolean(5);
+		item.Key = r.GetGuid(6);
+		item.Score = r.GetDouble(7);
+		if (!r.IsDBNull(8)) item.Note = r.GetString(8);
+		item.Blob = (byte[])r.GetValue(9);
+		item.Big = r.GetInt64(10);
+		item.Body = r.GetString(11);
+		if (!r.IsDBNull(12)) item.Amount = r.GetDecimal(12);
+		if (!r.IsDBNull(13)) item.Stamp = r.GetDateTime(13);
+		item.Tag = r.GetString(14);
+		item.Ratio = r.GetDouble(15);
+		if (!r.IsDBNull(16)) item.Flag = r.GetBoolean(16);
+		if (!r.IsDBNull(17)) item.Link = r.GetGuid(17);
+		item.Count = r.GetInt64(18);
+		if (!r.IsDBNull(19)) item.Summary = r.GetString(19);
+		return item;
+	}
+
+	// V2L: Read20's body as a `static` lambda. A delegate to a static method (Hand20) is an open delegate the runtime calls through an argument-shuffling
+	// thunk; a lambda the compiler places on its closure singleton is a closed instance delegate (no thunk), the form the generator emits. Width 20 only.
+	public static readonly Func<IDataRecord, SynRow> Hand20L = static r => new()
+	{
+		Id = r.GetInt32(0),
+		Created = r.GetDateTime(1),
+		Title = r.GetString(2),
+		Price = r.GetDecimal(3),
+		Qty = r.IsDBNull(4) ? null : r.GetInt32(4),
+		IsActive = r.GetBoolean(5),
+		Key = r.GetGuid(6),
+		Score = r.GetDouble(7),
+		Note = r.IsDBNull(8) ? null : r.GetString(8),
+		Blob = (byte[])r.GetValue(9),
+		Big = r.GetInt64(10),
+		Body = r.GetString(11),
+		Amount = r.IsDBNull(12) ? null : r.GetDecimal(12),
+		Stamp = r.IsDBNull(13) ? null : r.GetDateTime(13),
+		Tag = r.GetString(14),
+		Ratio = r.GetDouble(15),
+		Flag = r.IsDBNull(16) ? null : r.GetBoolean(16),
+		Link = r.IsDBNull(17) ? null : r.GetGuid(17),
+		Count = r.GetInt64(18),
+		Summary = r.IsDBNull(19) ? null : r.GetString(19),
+	};
 }

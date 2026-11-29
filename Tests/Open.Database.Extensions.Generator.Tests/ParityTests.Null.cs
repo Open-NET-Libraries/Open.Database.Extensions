@@ -108,12 +108,12 @@ public partial class ParityTests
 	[Fact]
 	public void Null_honest_twin_reads_as_V2_and_reports_a_null_string()
 	{
-		// GenRowT20: the benchmark twin whose strings V2 reads alone. Its rows equal the runtime's while those strings hold values,
-		// NULL in its nullable members included; a NULL in Title throws, as V2's GetString would.
+		// GenRowT20: the benchmark twin whose strings and Blob V2 reads alone. Its rows equal the runtime's while those hold values, NULL in its
+		// nullable members included; a NULL in Title throws, as V2's GetString would, and a NULL in Blob fails its cast, as V2's cast would.
 		Col[] catalog = [.. Catalog];
 		var q = new TableQuery(catalog,
 			[1, Day, "t", 12.50m, 3, true, KeyA, -0.0, "n", new byte[] { 1 }, 9L, "b", 1.10m, Day, "g", 0.25, false, KeyB, 4L, "s"],
-			[2, Day, "u", 0m, null, false, KeyB, 1.5, null, null, 0L, "c", null, null, "h", 2.5, null, null, 5L, null]);
+			[2, Day, "u", 0m, null, false, KeyB, 1.5, null, Array.Empty<byte>(), 0L, "c", null, null, "h", 2.5, null, null, 5L, null]);
 		var start = Counts.Now();
 		Parity.SameRows(q.Map(RowMap<GenRowT20>.Default).ToList(), q.Map<GenRowT20>().ToList());
 		Counts c = Counts.Now().Since(start);
@@ -122,6 +122,12 @@ public partial class ParityTests
 
 		var nullTitle = new TableQuery(catalog, [3, Day, null, 0m, null, false, KeyB, 1.5, null, null, 0L, "c", null, null, "h", 2.5, null, null, 5L, null]);
 		SameRowError<InvalidCastException>(() => nullTitle.Map(RowMap<GenRowT20>.Default).ToList(), () => nullTitle.Map<GenRowT20>().ToList(), typeof(GenRowT20), 0);
+
+		// PINNED DIFFERENCE (README, Known differences): a NULL in the non-nullable byte[] fails the generated plain cast (InvalidCastException inside),
+		// where the runtime map checks for NULL itself (SqlNullValueException inside, its clear NULL message). The same row and model either way.
+		var nullBlob = new TableQuery(catalog, [3, Day, "t", 0m, null, false, KeyB, 1.5, null, null, 0L, "c", null, null, "h", 2.5, null, null, 5L, null]);
+		RowError<SqlNullValueException>(Catch(() => nullBlob.Map(RowMap<GenRowT20>.Default).ToList()), typeof(GenRowT20), 0);
+		RowError<InvalidCastException>(Catch(() => nullBlob.Map<GenRowT20>().ToList()), typeof(GenRowT20), 0);
 	}
 
 	// ---- real providers: what a NULL in a non-nullable member does, end to end ----

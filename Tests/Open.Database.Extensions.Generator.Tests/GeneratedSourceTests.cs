@@ -7,8 +7,11 @@ namespace Open.Database.Extensions.Generator.Tests;
 /// generated file of this build (EmitCompilerGeneratedFiles), the text of what a consumer compiles: a text scan, because the claim is about which calls
 /// the generator writes, whatever a compiler or a JIT then makes of them.
 /// </summary>
-public class GeneratedSourceTests
+public partial class GeneratedSourceTests
 {
+	[GeneratedRegex(@"NoInlining\)\]\s+public ")]
+	private static partial Regex LayoutReader();
+
 	static string GeneratedSource()
 	{
 		// bin/{Configuration}/{tfm}/ -> the project's obj/{Configuration}/{tfm}/generated/...
@@ -71,7 +74,7 @@ public class GeneratedSourceTests
 	}
 
 	[Theory]
-	[InlineData("GenRowT20", new[] { "Id", "Created", "Title", "Price", "IsActive", "Key", "Score", "Big", "Body", "Tag", "Ratio", "Count" }, new[] { "Qty", "Note", "Blob", "Amount", "Stamp", "Flag", "Link", "Summary" })]
+	[InlineData("GenRowT20", new[] { "Id", "Created", "Title", "Price", "IsActive", "Key", "Score", "Blob", "Big", "Body", "Tag", "Ratio", "Count" }, new[] { "Qty", "Note", "Amount", "Stamp", "Flag", "Link", "Summary" })]
 	[InlineData("PlainPost", new[] { "Id", "Created", "Title", "Price", "IsActive", "Key", "Score", "Big", "State" }, new[] { "Qty", "Note", "Blob", "Label" })]
 	public void A_row_reader_tests_for_NULL_in_the_nullable_members_only(string model, string[] nonNullable, string[] nullable)
 	{
@@ -100,5 +103,70 @@ public class GeneratedSourceTests
 				Assert.DoesNotContain(NullRead, store, StringComparison.Ordinal);
 			}
 		}
+	}
+
+	// The row readers of one model: from the literal reader (a static lambda) to the end of the class (the layout and its instance readers).
+	static string RowReaders(string binder)
+	{
+		int start = binder.IndexOf("ReadLiteral =", StringComparison.Ordinal);
+		Assert.True(start >= 0, "No literal row reader.");
+		return binder[start..];
+	}
+
+	public static TheoryData<string> Models() => ["GenRowT20", "GenRow20", "GenRowD20", "PlainPost", "DecoratedPost", "PlainRecord", "PlainInit", "CheckedInit", "PlainStruct"];
+
+	[Theory]
+	[MemberData(nameof(Models))]
+	public void A_row_reader_is_the_reads_and_nothing_else(string model)
+	{
+		// Core's loop owns the try region, the row count and the per-result-set binding (GeneratedRowMap): no row reader has a try region, a counter,
+		// a binding check or a mode switch. The words are matched whole, in the code of the row readers only (Bind and Resolve are per result set).
+		string readers = RowReaders(Binder(GeneratedSource(), model));
+		foreach (string word in new[] { "try", "catch", "finally", "Rows", "Bound", "Mode", "Interlocked", "OdxGeneratedCounters", "FieldCount", "ReferenceEquals" })
+			Assert.DoesNotMatch($@"\b{word}\b", readers);
+
+		// The literal reader is a static lambda (nothing captured: a closed delegate with no thunk); every row reader is NoInlining, so its frame is on
+		// the stack trace of what it throws (how Core's loop tells it from its own Read).
+		Assert.Matches(@"ReadLiteral = \[global::System\.Runtime\.CompilerServices\.MethodImpl\(global::System\.Runtime\.CompilerServices\.MethodImplOptions\.NoInlining\)\] static \(", readers);
+		Assert.Equal(3, LayoutReader().Count(readers));
+	}
+
+	[Theory]
+	[InlineData("NullStartPlain", "Note", true)]
+	[InlineData("NullStartInitialized", "Note", false)]
+	[InlineData("NullStartConstructedNull", "Note", false)]
+	[InlineData("GenRowT20", "Qty", false)]
+	public void A_NULL_stores_nothing_only_where_the_source_proves_the_member_starts_null(string model, string member, bool proved)
+	{
+		// Proved from source (no initializer, no declared constructor, the type chain in source): if (!r.IsDBNull(o)) item.M = ... in every reader.
+		// Anything the generator cannot see (an initializer, a declared constructor, a model from another assembly) stores the null, so a NULL
+		// gives null over whatever the created model holds. No model is created or read to decide it.
+		string binder = Binder(GeneratedSource(), model);
+		var stores = Stores(binder, member);
+		Assert.NotEmpty(stores);
+		Assert.All(stores, store => Assert.Equal(proved, store.Contains("if (!r.IsDBNull(", StringComparison.Ordinal)));
+		Assert.All(stores, store => Assert.Equal(!proved, store.Contains("? default(", StringComparison.Ordinal)));
+		Assert.DoesNotContain("StartsNull", binder, StringComparison.Ordinal);
+	}
+
+	[Fact]
+	public void A_non_nullable_reference_a_cast_of_DBNull_does_not_fit_is_read_by_a_plain_cast()
+	{
+		// GenRowT20.Blob (byte[]): V2's own read, the cast of GetValue alone; a NULL fails the cast.
+		foreach (string store in Stores(Binder(GeneratedSource(), "GenRowT20"), "Blob"))
+		{
+			Assert.Contains("item.Blob = (byte[])r.GetValue(", store, StringComparison.Ordinal);
+			Assert.DoesNotContain("DBNull", store, StringComparison.Ordinal);
+		}
+
+		// InterfacePost: IComparable (DBNull does not implement it) is cast plainly; IConvertible (DBNull implements it, so the cast would pass a NULL
+		// as a value) keeps the runtime's check.
+		string binder = Binder(GeneratedSource(), "InterfacePost");
+		var value = Stores(binder, "Value");
+		var other = Stores(binder, "Other");
+		Assert.NotEmpty(value);
+		Assert.NotEmpty(other);
+		Assert.All(value, store => Assert.DoesNotContain("DBNull", store, StringComparison.Ordinal));
+		Assert.All(other, store => Assert.Contains("throw new global::System.Data.SqlTypes.SqlNullValueException()", store, StringComparison.Ordinal));
 	}
 }

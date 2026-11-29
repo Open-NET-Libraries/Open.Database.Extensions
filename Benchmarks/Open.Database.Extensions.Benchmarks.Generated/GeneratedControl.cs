@@ -5,16 +5,16 @@ using Open.Database.Extensions.Synchronous;
 namespace Open.Database.Extensions.Benchmarks.Generated;
 
 /// <summary>
-/// The controls of Gen and Gen_T: the selector the generator would write for each twin, written by hand and compiled in this assembly, through the same
-/// public <c>Map(Func)</c> entry the generated reader uses (width 20 only). Each reads with the NULL tests the generator makes for that twin's member
-/// types, so each IS the control of its generated reader, not an approximation of V2:
+/// The controls of Gen and Gen_T: the selector the generator would write for each twin, written by hand and compiled in this assembly, through V2's
+/// public <c>Map(Func)</c> entry (width 20 only). The generated reader enters through <c>Map(RowMap)</c> (Core's hidden GeneratedRowMap hook, the same
+/// loop, its row delegate invoked the same way). Each reads with the NULL tests the generator makes for that twin's member types, so each IS the
+/// control of its generated reader:
 /// <list type="bullet">
 /// <item><see cref="Control20"/> (Ctl) on <see cref="GenRow20"/>, whose Title, Body, Tag and Blob are nullable: tested for NULL (a NULL gives null).
 /// If Gen is slower than this, the generated code is the cause, not the assembly, the type or the entry.</item>
-/// <item><see cref="ControlT20"/> (Ctl_T) on <see cref="GenRowT20"/>, whose Title, Body and Tag are non-nullable (read alone, as V2 reads them) and whose
-/// Blob is nullable (tested). It differs from V2 in that one NULL test on Blob (V2 casts <c>GetValue</c> alone), which is a compare per row.</item>
+/// <item><see cref="ControlT20"/> (Ctl_T) on <see cref="GenRowT20"/>, whose members have V2's types: its reads are V2's Read20 cell for cell
+/// (Blob a plain cast of <c>GetValue</c>), so Ctl_T is V2 modulo the row type.</item>
 /// </list>
-/// V2 itself builds a <c>SynRow</c> at every width and reads Blob without the test: Gen and Ctl at width 20 are not V2 (Ctl_T is closest, by one compare).
 /// </summary>
 public static class GeneratedControl
 {
@@ -72,7 +72,7 @@ public static class GeneratedControl
 		Key = r.GetGuid(6),
 		Score = r.GetDouble(7),
 		Note = r.IsDBNull(8) ? null : r.GetString(8),
-		Blob = r.IsDBNull(9) ? null : (byte[])r.GetValue(9),
+		Blob = (byte[])r.GetValue(9),
 		Big = r.GetInt64(10),
 		Body = r.GetString(11),
 		Amount = r.IsDBNull(12) ? null : r.GetDecimal(12),
