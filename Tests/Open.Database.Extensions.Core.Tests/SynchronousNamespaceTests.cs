@@ -35,6 +35,15 @@ public static class SynchronousNamespaceTests
 	}
 
 	[Fact]
+	public static void ANullCommand_IsRefusedByName()
+	{
+		Assert.Equal("command", Assert.Throws<ArgumentNullException>(
+			() => ((IExecuteCommand)null).ExecuteNonQuery()).ParamName);
+		Assert.Equal("command", Assert.Throws<ArgumentNullException>(
+			() => ((IExecuteReader)null).LoadTable()).ParamName);
+	}
+
+	[Fact]
 	public static void AReaderCommandWithoutTheSyncInterface_NamesItWhenCalledBlocking()
 	{
 		IExecuteReader command = new AsyncOnlyReader();

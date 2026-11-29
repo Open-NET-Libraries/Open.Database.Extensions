@@ -2,8 +2,6 @@
 
 public static partial class SqlConnectionExtensions
 {
-	const string EmptyOrWhiteSpace = "Command is empty or whitespace.";
-
 	/// <summary>
 	/// Creates a <see cref="SqlCommand"/> from a connection with the command type, text, and timeout already set.
 	/// </summary>
@@ -17,26 +15,10 @@ public static partial class SqlConnectionExtensions
 		CommandType type, string commandText, int secondsTimeout = CommandTimeout.DEFAULT_SECONDS)
 	{
 		if (connection is null) throw new ArgumentNullException(nameof(connection));
-		if (commandText is null) throw new ArgumentNullException(nameof(commandText));
-		if (string.IsNullOrWhiteSpace(commandText)) throw new ArgumentException(EmptyOrWhiteSpace, nameof(commandText));
+		ConnectionExtensions.CheckCommandText(commandText);
 		Contract.EndContractBlock();
 
-		SqlCommand command = connection.CreateCommand();
-
-		// A command that cannot be set up is never returned, so nobody else can dispose it.
-		try
-		{
-			command.CommandType = type;
-			command.CommandText = commandText;
-			command.CommandTimeout = secondsTimeout;
-		}
-		catch
-		{
-			command.Dispose();
-			throw;
-		}
-
-		return command;
+		return ConnectionExtensions.ConfigureCommand(connection.CreateCommand(), type, commandText, secondsTimeout);
 	}
 
 	/// <summary>

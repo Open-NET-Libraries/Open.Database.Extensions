@@ -5,8 +5,6 @@
 /// </summary>
 public static partial class TransactionExtensions
 {
-	const string EmptyOrWhiteSpace = "Command is empty or whitespace.";
-
 	/// <summary>
 	/// Creates an <see cref="IDbCommand"/> on the transaction's connection, enlisted in the transaction, with the command type, text, and timeout already set.
 	/// </summary>
@@ -20,8 +18,7 @@ public static partial class TransactionExtensions
 		CommandType type, string commandText, int secondsTimeout = CommandTimeout.DEFAULT_SECONDS)
 	{
 		if (transaction is null) throw new ArgumentNullException(nameof(transaction));
-		if (commandText is null) throw new ArgumentNullException(nameof(commandText));
-		if (string.IsNullOrWhiteSpace(commandText)) throw new ArgumentException(EmptyOrWhiteSpace, nameof(commandText));
+		ConnectionExtensions.CheckCommandText(commandText);
 		if (transaction.Connection is null) throw new InvalidOperationException("Transaction has no connection.");
 		Contract.EndContractBlock();
 
@@ -74,8 +71,7 @@ public static partial class TransactionExtensions
 		CommandType type, string commandText, int secondsTimeout = CommandTimeout.DEFAULT_SECONDS)
 	{
 		if (transaction is null) throw new ArgumentNullException(nameof(transaction));
-		if (commandText is null) throw new ArgumentNullException(nameof(commandText));
-		if (string.IsNullOrWhiteSpace(commandText)) throw new ArgumentException(EmptyOrWhiteSpace, nameof(commandText));
+		ConnectionExtensions.CheckCommandText(commandText);
 		if (transaction.Connection is null) throw new InvalidOperationException("Transaction has no connection.");
 		Contract.EndContractBlock();
 

@@ -4,26 +4,17 @@ public static partial class ConnectionExtensions
 {
 	const string EmptyOrWhiteSpace = "Command is empty or whitespace.";
 
-	/// <summary>
-	/// Creates an <see cref="IDbCommand"/> from a connection with the command type, text, and timeout already set.
-	/// </summary>
-	/// <include file="Connections.docs.xml" path="docs/members[@name='create-connection']/*" />
-	/// <include file="Connections.docs.xml" path="docs/members[@name='create-text']/*" />
-	/// <include file="Connections.docs.xml" path="docs/members[@name='create-timeout']/*" />
-	/// <returns>A new <see cref="IDbCommand"/> that the caller owns and disposes. It is not associated with a transaction.</returns>
-	/// <include file="Connections.docs.xml" path="docs/members[@name='create-remarks']/*" />
-	/// <exception cref="ArgumentNullException"><paramref name="connection"/> or <paramref name="commandText"/> is <see langword="null"/>.</exception>
-	public static IDbCommand CreateCommand(this IDbConnection connection,
-		CommandType type, string commandText, int secondsTimeout = CommandTimeout.DEFAULT_SECONDS)
+	// Shared by every CreateCommand, here and in the provider packages.
+	internal static void CheckCommandText(string commandText)
 	{
-		if (connection is null) throw new ArgumentNullException(nameof(connection));
 		if (commandText is null) throw new ArgumentNullException(nameof(commandText));
 		if (string.IsNullOrWhiteSpace(commandText)) throw new ArgumentException(EmptyOrWhiteSpace, nameof(commandText));
-		Contract.EndContractBlock();
+	}
 
-		IDbCommand command = connection.CreateCommand();
-
-		// A command that cannot be set up is never returned, so nobody else can dispose it.
+	// A command that cannot be set up is never returned, so nobody else can dispose it: it is disposed here.
+	internal static TCommand ConfigureCommand<TCommand>(TCommand command, CommandType type, string commandText, int secondsTimeout)
+		where TCommand : class, IDbCommand
+	{
 		try
 		{
 			command.CommandType = type;
@@ -37,6 +28,25 @@ public static partial class ConnectionExtensions
 		}
 
 		return command;
+	}
+
+	/// <summary>
+	/// Creates an <see cref="IDbCommand"/> from a connection with the command type, text, and timeout already set.
+	/// </summary>
+	/// <include file="Connections.docs.xml" path="docs/members[@name='create-connection']/*" />
+	/// <include file="Connections.docs.xml" path="docs/members[@name='create-text']/*" />
+	/// <include file="Connections.docs.xml" path="docs/members[@name='create-timeout']/*" />
+	/// <returns>A new <see cref="IDbCommand"/> that the caller owns and disposes. It is not associated with a transaction.</returns>
+	/// <include file="Connections.docs.xml" path="docs/members[@name='create-remarks']/*" />
+	/// <exception cref="ArgumentNullException"><paramref name="connection"/> or <paramref name="commandText"/> is <see langword="null"/>.</exception>
+	public static IDbCommand CreateCommand(this IDbConnection connection,
+		CommandType type, string commandText, int secondsTimeout = CommandTimeout.DEFAULT_SECONDS)
+	{
+		if (connection is null) throw new ArgumentNullException(nameof(connection));
+		CheckCommandText(commandText);
+		Contract.EndContractBlock();
+
+		return ConfigureCommand(connection.CreateCommand(), type, commandText, secondsTimeout);
 	}
 
 	/// <summary>
@@ -74,26 +84,10 @@ public static partial class ConnectionExtensions
 		CommandType type, string commandText, int secondsTimeout = CommandTimeout.DEFAULT_SECONDS)
 	{
 		if (connection is null) throw new ArgumentNullException(nameof(connection));
-		if (commandText is null) throw new ArgumentNullException(nameof(commandText));
-		if (string.IsNullOrWhiteSpace(commandText)) throw new ArgumentException(EmptyOrWhiteSpace, nameof(commandText));
+		CheckCommandText(commandText);
 		Contract.EndContractBlock();
 
-		DbCommand command = connection.CreateCommand();
-
-		// A command that cannot be set up is never returned, so nobody else can dispose it.
-		try
-		{
-			command.CommandType = type;
-			command.CommandText = commandText;
-			command.CommandTimeout = secondsTimeout;
-		}
-		catch
-		{
-			command.Dispose();
-			throw;
-		}
-
-		return command;
+		return ConfigureCommand(connection.CreateCommand(), type, commandText, secondsTimeout);
 	}
 
 	/// <summary>

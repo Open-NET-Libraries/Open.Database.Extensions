@@ -8,27 +8,14 @@ public static partial class CommandExtensions
 {
 
 	#region Connection.EnsureOpen Shortcuts.
+	// A command with no connection is refused by the connection extension: ArgumentNullException named "connection".
 	[MethodImpl(MethodImplOptions.AggressiveInlining)]
 	private static ConnectionState EnsureOpen(this IDbCommand command)
-	{
-#if DEBUG
-		if (command.Connection is null) throw new InvalidOperationException("Cannot execute a command with a null connection.");
-		return command.Connection.EnsureOpen();
-#else
-		return command.Connection!.EnsureOpen();
-#endif
-	}
+		=> command.Connection!.EnsureOpen();
 
 	[MethodImpl(MethodImplOptions.AggressiveInlining)]
 	private static ValueTask<ConnectionState> EnsureOpenAsync(this IDbCommand command, CancellationToken cancellationToken)
-	{
-#if DEBUG
-		if (command.Connection is null) throw new ArgumentException("Cannot execute a command with a null connection.");
-		return command.Connection.EnsureOpenAsync(cancellationToken);
-#else
-		return command.Connection!.EnsureOpenAsync(cancellationToken);
-#endif
-	}
+		=> command.Connection!.EnsureOpenAsync(cancellationToken);
 
 	/// <summary>
 	/// Gets the scope of the command's own connection:
@@ -76,13 +63,15 @@ public static partial class CommandExtensions
 		if (!ConnectionExtensions.NeedsOpen(command.EnsureOpen()))
 			return execute(command, behavior);
 
+		// The connection this call opened is the one it closes if the execute fails.
+		IDbConnection connection = command.Connection!;
 		try
 		{
 			return execute(command, behavior | CommandBehavior.CloseConnection);
 		}
 		catch
 		{
-			CloseOpened(command);
+			ConnectionExtensions.CloseQuietly(connection);
 			throw;
 		}
 	}
@@ -95,13 +84,15 @@ public static partial class CommandExtensions
 		if (!ConnectionExtensions.NeedsOpen(prior))
 			return await execute(command, behavior, cancellationToken).ConfigureAwait(false);
 
+		// As in OpenAndExecuteReader.
+		IDbConnection connection = command.Connection!;
 		try
 		{
 			return await execute(command, behavior | CommandBehavior.CloseConnection, cancellationToken).ConfigureAwait(false);
 		}
 		catch
 		{
-			await CloseOpenedAsync(command).ConfigureAwait(false);
+			await ConnectionExtensions.CloseQuietlyAsync(connection).ConfigureAwait(false);
 			throw;
 		}
 	}
@@ -112,47 +103,6 @@ public static partial class CommandExtensions
 	static ValueTask<DbDataReader> OpenAndExecuteReaderAsync(this DbCommand command, CommandBehavior behavior, CancellationToken cancellationToken)
 		=> OpenAndExecuteReaderAsync(command, behavior, static (c, b, ct) => c.ExecuteReaderAsync(b, ct), cancellationToken);
 
-	/// <summary>
-	/// Closes, never disposes, the command's connection.
-	/// </summary>
-	/// <param name="command">The command whose connection to close.</param>
-	// A failure to close is ignored, so that it cannot replace the exception being reported.
-	internal static void CloseOpened(IDbCommand command)
-	{
-		try
-		{
-			command.Connection?.Close();
-		}
-		catch
-		{
-			// Intentionally ignored; see above.
-		}
-	}
-
-#if NETSTANDARD2_0
-	/// <inheritdoc cref="CloseOpened(IDbCommand)"/>
-	internal static ValueTask CloseOpenedAsync(IDbCommand command)
-	{
-		CloseOpened(command);
-		return default;
-	}
-#else
-	/// <inheritdoc cref="CloseOpened(IDbCommand)"/>
-	internal static async ValueTask CloseOpenedAsync(IDbCommand command)
-	{
-		try
-		{
-			if (command.Connection is DbConnection connection)
-				await connection.CloseAsync().ConfigureAwait(false);
-			else
-				command.Connection?.Close();
-		}
-		catch
-		{
-			// Intentionally ignored; see above.
-		}
-	}
-#endif
 	#endregion
 
 	/// <inheritdoc cref="ExecuteReaderAsync(IDbCommand, CommandBehavior, CancellationToken)" path="/*[not(self::param[@name='behavior'])]"/>

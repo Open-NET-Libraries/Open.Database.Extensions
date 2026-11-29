@@ -221,4 +221,47 @@ public static partial class ConnectionExtensions
 				connection.Open();
 		}
 	}
+
+	/// <summary>
+	/// Closes, never disposes, the connection. A failure to close is ignored.
+	/// </summary>
+	/// <param name="connection">The connection to close; <see langword="null"/> does nothing.</param>
+	// Ignored so that it cannot replace the exception being reported, or turn a completed operation into an error.
+	internal static void CloseQuietly(IDbConnection? connection)
+	{
+		try
+		{
+			connection?.Close();
+		}
+		catch
+		{
+			// Intentionally ignored; see above.
+		}
+	}
+
+#if NETSTANDARD2_0
+	/// <inheritdoc cref="CloseQuietly(IDbConnection)"/>
+	// netstandard2.0 has no CloseAsync, so it closes synchronously.
+	internal static ValueTask CloseQuietlyAsync(IDbConnection? connection)
+	{
+		CloseQuietly(connection);
+		return default;
+	}
+#else
+	/// <inheritdoc cref="CloseQuietly(IDbConnection)"/>
+	internal static async ValueTask CloseQuietlyAsync(IDbConnection? connection)
+	{
+		try
+		{
+			if (connection is DbConnection c)
+				await c.CloseAsync().ConfigureAwait(false);
+			else
+				connection?.Close();
+		}
+		catch
+		{
+			// Intentionally ignored; see above.
+		}
+	}
+#endif
 }
