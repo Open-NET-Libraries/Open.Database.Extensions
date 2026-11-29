@@ -8,11 +8,13 @@ public static class DataReaderExtensionsTests
 	static readonly string[] IdName = ["Id", "Name"];
 
 	[Fact]
-	public static void AsEnumerable_All_YieldsRowArrays()
+	public static async Task AsAsyncEnumerable_All_YieldsRowArrays()
 	{
-		IDataReader reader = FakeReader.Create(IdName, [1, "a"], [2, "b"]);
+		System.Data.Common.DbDataReader reader = FakeReader.CreateDb(IdName, [1, "a"], [2, "b"]);
 
-		List<object[]> rows = [.. reader.AsEnumerable()];
+		List<object[]> rows = [];
+		await foreach (object[] row in reader.AsAsyncEnumerable(TestContext.Current.CancellationToken))
+			rows.Add(row);
 
 		Assert.Equal(2, rows.Count);
 		Assert.Equal([1, "a"], rows[0]);

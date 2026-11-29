@@ -36,7 +36,7 @@ namespace Open.Database.Extensions.Core;
 // switch); Dispose seals each array with its row count (ArrayLease) and
 // releases it, and the lease knows whether that clears where it runs or in
 // the recycle bin.
-internal sealed class ChunkChain<T> : ICollection<T>, IDisposable
+internal sealed class ChunkChain<T> : IDisposable
 {
 	/// <summary>The one spare chain of this <typeparamref name="T"/>.</summary>
 	static ChunkChain<T>? _spare;
@@ -325,40 +325,4 @@ internal sealed class ChunkChain<T> : ICollection<T>, IDisposable
 		if (first is not null)
 			System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(first).Throw();
 	}
-
-	/// <summary>Gets the number of rows added.</summary>
-	// The chain is an ICollection<T> only so that a collection constructor can
-	// be given the exact count; nothing else about it is a collection.
-	int ICollection<T>.Count => Count;
-
-	bool ICollection<T>.IsReadOnly => true;
-
-	void ICollection<T>.CopyTo(T[] array, int arrayIndex)
-		=> CopyTo(array.AsSpan(arrayIndex));
-
-	IEnumerator<T> IEnumerable<T>.GetEnumerator()
-	{
-		for (int i = 0; i < _chunkCount; ++i)
-		{
-			T[] chunk = _chunks[i];
-			int used = Used(i);
-			for (int j = 0; j < used; ++j)
-				yield return chunk[j];
-		}
-	}
-
-	IEnumerator IEnumerable.GetEnumerator()
-		=> ((IEnumerable<T>)this).GetEnumerator();
-
-	void ICollection<T>.Add(T item)
-		=> throw new NotSupportedException();
-
-	void ICollection<T>.Clear()
-		=> throw new NotSupportedException();
-
-	bool ICollection<T>.Contains(T item)
-		=> throw new NotSupportedException();
-
-	bool ICollection<T>.Remove(T item)
-		=> throw new NotSupportedException();
 }
