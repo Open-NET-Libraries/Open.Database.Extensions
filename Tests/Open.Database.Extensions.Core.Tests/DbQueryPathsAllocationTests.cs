@@ -77,6 +77,37 @@ public static class DbQueryPathsAllocationTests
 		return best;
 	}
 
+	// For comparing calls on a provider: five rounds, each measuring every call back to back, 2,000 times each.
+	// The runtime replaces unoptimized code while the test runs, at a time nothing here controls, and unoptimized code can
+	// allocate more: Enum.HasFlag boxes both its values, 48 B on each SqliteCommand.ExecuteReader. Figures taken one
+	// after another can therefore be of different code. A comparison is made inside each round (see Median), where a
+	// replacement can only disturb the round it happens in.
+	static long[][] RoundsOf(params Action[] calls)
+	{
+		foreach (Action call in calls)
+		{
+			for (int i = 0; i < 300; i++) call();
+		}
+
+		var rounds = new long[5][];
+		for (int round = 0; round < rounds.Length; round++)
+		{
+			Thread.Sleep(200);
+			rounds[round] = Array.ConvertAll(calls, static call =>
+			{
+				long before = GC.GetAllocatedBytesForCurrentThread();
+				for (int i = 0; i < 2000; i++) call();
+				return (GC.GetAllocatedBytesForCurrentThread() - before) / 2000;
+			});
+		}
+
+		return rounds;
+	}
+
+	// The median over the rounds of a figure taken inside one round.
+	static long Median(long[][] rounds, Func<long[], long> figure)
+		=> rounds.Select(figure).Order().ElementAt(rounds.Length / 2);
+
 	// A count that differs by less than one object (8 B) is the same count: something a runner allocates once in a while
 	// (a provider cache, a resize) spreads across the calls of a round as a few bytes, differently on each path.
 	static void Near(long expected, long actual)
@@ -222,7 +253,7 @@ public static class DbQueryPathsAllocationTests
 		MappedDbQuery<long> m5 = q5.Map<long>();
 		MappedDbQuery<long> m10 = q10.Map<long>();
 
-		long raw5 = BytesPerCall(() =>
+		Action raw5 = () =>
 		{
 			using var cmd = c.CreateCommand();
 			cmd.CommandText = "select @p0 + @p1 + @p2 + @p3 + @p4";
@@ -232,8 +263,8 @@ public static class DbQueryPathsAllocationTests
 			cmd.Parameters.Add(new SqliteParameter("@p3", p3));
 			cmd.Parameters.Add(new SqliteParameter("@p4", p4));
 			_ = cmd.ExecuteScalar();
-		});
-		long raw10 = BytesPerCall(() =>
+		};
+		Action raw10 = () =>
 		{
 			using var cmd = c.CreateCommand();
 			cmd.CommandText = "select @p0 + @p1 + @p2 + @p3 + @p4 + @p5 + @p6 + @p7 + @p8 + @p9";
@@ -248,27 +279,33 @@ public static class DbQueryPathsAllocationTests
 			cmd.Parameters.Add(new SqliteParameter("@p8", p8));
 			cmd.Parameters.Add(new SqliteParameter("@p9", p9));
 			_ = cmd.ExecuteScalar();
-		});
+		};
 
-		long bare5 = BytesPerCall(() => _ = m5.Using(c).AddParam("p0", p0).AddParam("p1", p1).AddParam("p2", p2).AddParam("p3", p3).AddParam("p4", p4).FirstOrDefault());
-		long at5 = BytesPerCall(() => _ = m5.Using(c).AddParam("@p0", p0).AddParam("@p1", p1).AddParam("@p2", p2).AddParam("@p3", p3).AddParam("@p4", p4).FirstOrDefault());
-		long derived5 = BytesPerCall(() => _ = m5.Using(c).AddParam(p0).AddParam(p1).AddParam(p2).AddParam(p3).AddParam(p4).FirstOrDefault());
-		long before5 = BytesPerCall(() => _ = m5.AddParam("p0", p0).AddParam("p1", p1).AddParam("p2", p2).AddParam("p3", p3).AddParam("p4", p4).Using(c).FirstOrDefault());
-		long bare10 = BytesPerCall(() => _ = m10.Using(c).AddParam("p0", p0).AddParam("p1", p1).AddParam("p2", p2).AddParam("p3", p3).AddParam("p4", p4).AddParam("p5", p5).AddParam("p6", p6).AddParam("p7", p7).AddParam("p8", p8).AddParam("p9", p9).FirstOrDefault());
-		long at10 = BytesPerCall(() => _ = m10.Using(c).AddParam("@p0", p0).AddParam("@p1", p1).AddParam("@p2", p2).AddParam("@p3", p3).AddParam("@p4", p4).AddParam("@p5", p5).AddParam("@p6", p6).AddParam("@p7", p7).AddParam("@p8", p8).AddParam("@p9", p9).FirstOrDefault());
-		long derived10 = BytesPerCall(() => _ = m10.Using(c).AddParam(p0).AddParam(p1).AddParam(p2).AddParam(p3).AddParam(p4).AddParam(p5).AddParam(p6).AddParam(p7).AddParam(p8).AddParam(p9).FirstOrDefault());
+		Action bare5 = () => _ = m5.Using(c).AddParam("p0", p0).AddParam("p1", p1).AddParam("p2", p2).AddParam("p3", p3).AddParam("p4", p4).FirstOrDefault();
+		Action at5 = () => _ = m5.Using(c).AddParam("@p0", p0).AddParam("@p1", p1).AddParam("@p2", p2).AddParam("@p3", p3).AddParam("@p4", p4).FirstOrDefault();
+		Action derived5 = () => _ = m5.Using(c).AddParam(p0).AddParam(p1).AddParam(p2).AddParam(p3).AddParam(p4).FirstOrDefault();
+		Action before5 = () => _ = m5.AddParam("p0", p0).AddParam("p1", p1).AddParam("p2", p2).AddParam("p3", p3).AddParam("p4", p4).Using(c).FirstOrDefault();
+		Action bare10 = () => _ = m10.Using(c).AddParam("p0", p0).AddParam("p1", p1).AddParam("p2", p2).AddParam("p3", p3).AddParam("p4", p4).AddParam("p5", p5).AddParam("p6", p6).AddParam("p7", p7).AddParam("p8", p8).AddParam("p9", p9).FirstOrDefault();
+		Action at10 = () => _ = m10.Using(c).AddParam("@p0", p0).AddParam("@p1", p1).AddParam("@p2", p2).AddParam("@p3", p3).AddParam("@p4", p4).AddParam("@p5", p5).AddParam("@p6", p6).AddParam("@p7", p7).AddParam("@p8", p8).AddParam("@p9", p9).FirstOrDefault();
+		Action derived10 = () => _ = m10.Using(c).AddParam(p0).AddParam(p1).AddParam(p2).AddParam(p3).AddParam(p4).AddParam(p5).AddParam(p6).AddParam(p7).AddParam(p8).AddParam(p9).FirstOrDefault();
 
-		Report($"names on SQLite: floor {raw5} / {raw10}; written {bare5} / {bare10}, with prefix {at5} / {at10}, derived {derived5} / {derived10}, before Using {before5}");
+		// The order of the columns of a round.
+		long[][] rounds = RoundsOf(raw5, raw10, bare5, at5, derived5, before5, bare10, at10, derived10);
+		const int Raw5 = 0, Raw10 = 1, Bare5 = 2, At5 = 3, Derived5 = 4, Before5 = 5, Bare10 = 6, At10 = 7, Derived10 = 8;
+
+		long Bytes(int call) => Median(rounds, r => r[call]);
+
+		Report($"names on SQLite: floor {Bytes(Raw5)} / {Bytes(Raw10)}; written {Bytes(Bare5)} / {Bytes(Bare10)}, with prefix {Bytes(At5)} / {Bytes(At10)}, derived {Bytes(Derived5)} / {Bytes(Derived10)}, before Using {Bytes(Before5)}");
 
 		// The spelling makes no difference, nor does the order.
-		Near(at5, bare5);
-		Near(at5, derived5);
-		Near(at5, before5);
-		Near(at10, bare10);
-		Near(at10, derived10);
+		Near(0, Median(rounds, static r => r[Bare5] - r[At5]));
+		Near(0, Median(rounds, static r => r[Derived5] - r[At5]));
+		Near(0, Median(rounds, static r => r[Before5] - r[At5]));
+		Near(0, Median(rounds, static r => r[Bare10] - r[At10]));
+		Near(0, Median(rounds, static r => r[Derived10] - r[At10]));
 
 		// Over the floor a call adds 16 B for each value it holds, and nothing the provider does for a name.
-		Near(raw10 - raw5 + 16 * 5, bare10 - bare5);
+		Near(16 * 5, Median(rounds, static r => r[Bare10] - r[Bare5] - (r[Raw10] - r[Raw5])));
 #endif
 	}
 }
