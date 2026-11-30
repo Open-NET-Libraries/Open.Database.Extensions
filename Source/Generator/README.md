@@ -19,8 +19,8 @@ Core's hidden entry `GeneratedRowMap.Create<T>(Bind)` (for this generator only; 
 - **NULL.** A member declared non-nullable (a value type other than `Nullable<T>`, a reference annotated non-nullable) is read with its typed getter
   alone, or a plain cast of `GetValue`, as a hand-written reader reads it: a NULL there throws (the getter, or the cast). Only a type a cast of
   `DBNull` fits (`object`, an interface `DBNull` implements) makes the runtime's check and throws `SqlNullValueException`. A nullable member is
-  tested with `IsDBNull` and gets null. Where the source proves the created model holds null in it (no initializer, no declared constructor, the
-  type chain in source), a NULL stores nothing (`if (!r.IsDBNull(i)) item.M = ...`); anything else (a model from another assembly included) stores
+  tested with `IsDBNull` and gets null. Where the source proves the created model holds null in it (an auto-property, no initializer, no declared
+  constructor, the type chain in source), a NULL stores nothing (`if (!r.IsDBNull(i)) item.M = ...`); anything else (a model from another assembly included) stores
   the null, so a NULL gives null over an initializer.
 - **Errors.** Core's loop reports a failed row as it does for the runtime map: a `ValueMappingException` naming the model type and the 0-based row
   (skipped rows counted, restarting per result set), the exception inside. A `DbException` or a cancellation passes through. Nothing is read from the

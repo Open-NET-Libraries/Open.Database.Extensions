@@ -367,6 +367,26 @@ public class GeneratedRowMapTests
 	}
 
 	[Fact]
+	public async Task A_declined_layout_passes_a_failure_of_the_loops_own_read_unchanged()
+	{
+		// The row reader is then the runtime's compiled expression, whose method has no metadata of its own on every runtime.
+		FakeExecuteReader q = Query(() => new HookReader(Columns, Rows(5), failReadAt: 3));
+		var declining = new HookBinder { Decline = true };
+
+		Exception? runtime = Catch(() => q.Map(RowMap<HookRow>.Default).ToList());
+		Assert.IsType<InvalidOperationException>(runtime);
+		SameError(runtime, Catch(() => q.Map(declining.Map).ToList()));
+		SameError(runtime, Catch(() => q.Map(declining.Map).ToArray()));
+		SameError(runtime, await CatchAsync(async () => await q.Map(declining.Map).ToListAsync(Ct)));
+
+		// CancelOnEarlyStop(): the third Read is the one that asks whether there are more rows than the two taken.
+		Exception? more = Catch(() => q.Map(RowMap<HookRow>.Default).CancelOnEarlyStop().Take(2).ToList());
+		Assert.IsType<InvalidOperationException>(more);
+		SameError(more, Catch(() => q.Map(declining.Map).CancelOnEarlyStop().Take(2).ToList()));
+		SameError(more, Catch(() => q.Map(new HookBinder().Map).CancelOnEarlyStop().Take(2).ToList()));
+	}
+
+	[Fact]
 	public void A_reader_that_is_not_a_DbDataReader_uses_the_runtime_map()
 	{
 		var binder = new HookBinder();

@@ -215,9 +215,10 @@ static class ModelReader
 		return list;
 	}
 
-	// Whether new T() provably leaves the property at its type's default: the property is declared in source with no initializer, and every type of
-	// the chain (object excluded) is in source and declares no instance constructor (an implicit one runs initializers only). A type from metadata
-	// shows neither its initializers nor its constructor bodies: not proved (the generated code then stores the null).
+	// Whether new T() provably leaves the property at its type's default: the property is an auto-property declared in source with no
+	// initializer, and every type of the chain (object excluded) is in source and declares no instance
+	// constructor (an implicit one runs initializers only). A type from metadata shows
+	// neither its initializers nor its constructor bodies: not proved (the generated code then stores the null).
 	static bool StartsNull(INamedTypeSymbol t, IPropertySymbol p)
 	{
 		for (INamedTypeSymbol? c = t; c is not null && c.SpecialType is not (SpecialType.System_Object or SpecialType.System_ValueType); c = c.BaseType)
@@ -230,7 +231,13 @@ static class ModelReader
 		if (declarations.IsEmpty) return false;
 		foreach (SyntaxReference reference in declarations)
 		{
-			if (reference.GetSyntax() is not PropertyDeclarationSyntax { Initializer: null }) return false;
+			// An auto-property only: an accessor body, an expression body or a partial property (implemented elsewhere) may store anywhere.
+			if (reference.GetSyntax() is not PropertyDeclarationSyntax { Initializer: null, ExpressionBody: null, AccessorList: { } list } property
+				|| property.Modifiers.Any(SyntaxKind.PartialKeyword)
+				|| list.Accessors.Any(static a => a.Body is not null || a.ExpressionBody is not null))
+			{
+				return false;
+			}
 		}
 
 		return true;

@@ -24,8 +24,8 @@ namespace Open.Database.Extensions.Generator;
 //     Only a value type read by GetValue, or a type a cast of DBNull fits (object, an interface DBNull implements), makes the runtime's check and
 //     throws SqlNullValueException; a NULL in any other non-nullable reference read by GetValue fails the cast (InvalidCastException).
 //     A nullable member (int?, string?, a reference in code with nullable annotations off) is tested with IsDBNull and gets null. A set property
-//     the created model provably holds null in stores nothing on a NULL (if (!r.IsDBNull(o)) item.M = ...): proved from source only (no initializer,
-//     no declared constructor, the whole type chain in source); anything else stores the null (IsDBNull ? default : value).
+//     the created model provably holds null in stores nothing on a NULL (if (!r.IsDBNull(o)) item.M = ...): proved from source only (an auto-property,
+//     no initializer, no declared constructor, the whole type chain in source); anything else stores the null (IsDBNull ? default : value).
 //     A model that declares NullPolicy or NullValue is not intercepted (ModelReader): the runtime map applies the policy.
 static class Emitter
 {
@@ -722,7 +722,7 @@ static class Emitter
 	}
 
 	// A nullable set property whose NULL may store nothing: the created model provably holds null there (StartsNull: proved from source). Anything
-	// the generator cannot see (a model from another assembly, a declared constructor, an initializer) keeps the stored null.
+	// the generator cannot see (a model from another assembly, a declared constructor, an initializer, an accessor body) keeps the stored null.
 	static bool SkipsNull(SlotSpec s)
 		=> !s.NonNullable && !s.NotMapped && s.Position < 0 && !s.InitBound && s.StartsNull;
 

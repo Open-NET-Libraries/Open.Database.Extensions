@@ -386,7 +386,7 @@ internal static class RowReader
 						}
 						catch (Exception ex) when (RowErrors.IsRowFailure(source, ex))
 						{
-							if (RowErrors.Report(ex, dbMap!, first + n) is { } report) throw report;
+							if (RowErrors.Report(ex, dbMap, first + n) is { } report) throw report;
 							throw;
 						}
 
@@ -415,7 +415,7 @@ internal static class RowReader
 						}
 						catch (Exception ex) when (RowErrors.IsRowFailure(source, ex))
 						{
-							if (RowErrors.Report(ex, map!, first + n) is { } report) throw report;
+							if (RowErrors.Report(ex, map, first + n) is { } report) throw report;
 							throw;
 						}
 
@@ -765,7 +765,7 @@ internal static class RowReader
 				catch (Exception ex) when (RowErrors.IsRowFailure(source, ex))
 				{
 					// As in Stream: the handler reads the iterator's fields.
-					if (RowErrors.Report(ex, map!, skip + n) is { } report) throw report;
+					if (RowErrors.Report(ex, map, skip + n) is { } report) throw report;
 					throw;
 				}
 

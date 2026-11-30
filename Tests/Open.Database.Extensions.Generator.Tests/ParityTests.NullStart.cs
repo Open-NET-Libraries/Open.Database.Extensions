@@ -81,6 +81,59 @@ public sealed class NullStartMixed
 	public int? Qty { get; init; }
 }
 
+/// <summary>A property over an initialized backing field: no initializer on the property, yet it does not start null.</summary>
+public sealed class NullStartBackingField
+{
+#pragma warning disable IDE0032 // Use auto property: the initialized backing field is the case under test.
+	int? _qty = 5;
+
+	public int Id { get; set; }
+
+	public string? Note { get; set; }
+
+	public int? Qty { get => _qty; set => _qty = value; }
+#pragma warning restore IDE0032
+}
+
+/// <summary>A setter with a side effect: a NULL must reach it, as the runtime map calls it.</summary>
+public sealed class NullStartSideEffect
+{
+	public int Id { get; set; }
+
+	public string? Note { get; set; }
+
+	public int? Qty
+	{
+		get;
+		set
+		{
+			field = value;
+			Sets++;
+		}
+	}
+
+	public int Sets { get; private set; }
+}
+
+/// <summary>A partial property: its declaring part reads as an auto-property, its implementing part is over an initialized field.</summary>
+public sealed partial class NullStartPartial
+{
+	public int Id { get; set; }
+
+	public string? Note { get; set; }
+
+	public partial int? Qty { get; set; }
+}
+
+public sealed partial class NullStartPartial
+{
+#pragma warning disable IDE0032 // Use auto property: the initialized backing field is the case under test.
+	int? _qty = 5;
+
+	public partial int? Qty { get => _qty; set => _qty = value; }
+#pragma warning restore IDE0032
+}
+
 public partial class ParityTests
 {
 	static readonly Col[] NullStartColumns = [Col.Of<int>("Id"), Col.Of<string>("Note"), Col.Of<int>("Qty")];
@@ -158,5 +211,47 @@ public partial class ParityTests
 		Assert.Null(mixed[1].Qty);
 		Assert.Equal(3, mixed[2].Id);
 		Served(c, sets: 3);
+	}
+
+	[Fact]
+	public void A_NULL_reaches_the_setter_of_a_property_over_an_initialized_field()
+	{
+		var q = NullStartQuery();
+
+		var start = Counts.Now();
+		var generated = q.Map<NullStartBackingField>().ToList();
+		Counts c = Counts.Now().Since(start);
+
+		Parity.SameRows(q.Map(RowMap<NullStartBackingField>.Default).ToList(), generated);
+		Assert.Null(generated[1].Qty);
+		Served(c);
+	}
+
+	[Fact]
+	public void A_NULL_reaches_a_setter_with_a_side_effect()
+	{
+		var q = NullStartQuery();
+
+		var start = Counts.Now();
+		var generated = q.Map<NullStartSideEffect>().ToList();
+		Counts c = Counts.Now().Since(start);
+
+		Parity.SameRows(q.Map(RowMap<NullStartSideEffect>.Default).ToList(), generated);
+		Assert.Equal(1, generated[1].Sets);
+		Served(c);
+	}
+
+	[Fact]
+	public void A_NULL_reaches_the_setter_of_a_partial_property()
+	{
+		var q = NullStartQuery();
+
+		var start = Counts.Now();
+		var generated = q.Map<NullStartPartial>().ToList();
+		Counts c = Counts.Now().Since(start);
+
+		Parity.SameRows(q.Map(RowMap<NullStartPartial>.Default).ToList(), generated);
+		Assert.Null(generated[1].Qty);
+		Served(c);
 	}
 }

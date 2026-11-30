@@ -97,6 +97,10 @@ static class RowErrors
 	/// </summary>
 	static bool ThrownBy(Exception ex, MethodInfo method)
 	{
+		// A runtime-compiled reader (a declined layout) is not a generated one, and its method has no declaring type and may refuse its metadata token.
+		// Its own failures arrive as RowMappingFailure, so this one is the loop's.
+		if (method.DeclaringType is null) return false;
+
 		StackFrame[]? frames = new StackTrace(ex, false).GetFrames();
 		if (frames is null) return true;
 
