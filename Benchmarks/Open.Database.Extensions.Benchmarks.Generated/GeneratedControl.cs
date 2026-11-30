@@ -6,7 +6,7 @@ namespace Open.Database.Extensions.Benchmarks.Generated;
 
 /// <summary>
 /// The controls of Gen and Gen_T: the selector the generator would write for each twin, written by hand and compiled in this assembly, through V2's
-/// public <c>Map(Func)</c> entry (width 20 only). The generated reader enters through <c>Map(RowMap)</c> (Core's hidden GeneratedRowMap hook, the same
+/// public <c>Map(Func)</c> entry (the Ctl_T pair also at width 10; the CtlH_T pair through the generated reader's own entry). The generated reader enters through <c>Map(RowMap)</c> (Core's hidden GeneratedRowMap hook, the same
 /// loop, its row delegate invoked the same way). Each reads with the NULL tests the generator makes for that twin's member types, so each IS the
 /// control of its generated reader:
 /// <list type="bullet">
@@ -84,4 +84,74 @@ public static class GeneratedControl
 		Count = r.GetInt64(18),
 		Summary = r.IsDBNull(19) ? null : r.GetString(19),
 	};
+
+	// CtlH_T: the same reads as ReadT20, written by hand on DbDataReader as a `static` lambda (a closed delegate, as the generated reader is), entering through
+	// the GeneratedRowMap hook, so the entry (Map(RowMap)), the access mode and the delegate form are Gen_T's and only the generated code differs. The generated
+	// code also has two things this control leaves out, both read as part of a gap between them: its row reader is NoInlining, and its bind checks the
+	// result's columns once per result set (a fixed cost per query, visible with few rows).
+	static readonly Func<System.Data.Common.DbDataReader, GenRowT20> ReadT20Db = static r => new()
+	{
+		Id = r.GetInt32(0),
+		Created = r.GetDateTime(1),
+		Title = r.GetString(2),
+		Price = r.GetDecimal(3),
+		Qty = r.IsDBNull(4) ? null : r.GetInt32(4),
+		IsActive = r.GetBoolean(5),
+		Key = r.GetGuid(6),
+		Score = r.GetDouble(7),
+		Note = r.IsDBNull(8) ? null : r.GetString(8),
+		Blob = (byte[])r.GetValue(9),
+		Big = r.GetInt64(10),
+		Body = r.GetString(11),
+		Amount = r.IsDBNull(12) ? null : r.GetDecimal(12),
+		Stamp = r.IsDBNull(13) ? null : r.GetDateTime(13),
+		Tag = r.GetString(14),
+		Ratio = r.GetDouble(15),
+		Flag = r.IsDBNull(16) ? null : r.GetBoolean(16),
+		Link = r.IsDBNull(17) ? null : r.GetGuid(17),
+		Count = r.GetInt64(18),
+		Summary = r.IsDBNull(19) ? null : r.GetString(19),
+	};
+
+	static readonly RowMap<GenRowT20> HookedT20 = Generation.GeneratedRowMap.Create<GenRowT20>(static _ => ReadT20Db);
+
+	public static object ControlHookedT20(IExecuteReader command)
+		=> command.Map(HookedT20).ToList();
+
+	// Width 10: the same two controls of Gen_T on GenRowT10 (V2's Read10 cell for cell).
+	public static object ControlT10(IExecuteReader command)
+		=> command.Map(ReadT10).ToList();
+
+	static GenRowT10 ReadT10(IDataRecord r) => new()
+	{
+		Id = r.GetInt32(0),
+		Created = r.GetDateTime(1),
+		Title = r.GetString(2),
+		Price = r.GetDecimal(3),
+		Qty = r.IsDBNull(4) ? null : r.GetInt32(4),
+		IsActive = r.GetBoolean(5),
+		Key = r.GetGuid(6),
+		Score = r.GetDouble(7),
+		Note = r.IsDBNull(8) ? null : r.GetString(8),
+		Blob = (byte[])r.GetValue(9),
+	};
+
+	static readonly Func<System.Data.Common.DbDataReader, GenRowT10> ReadT10Db = static r => new()
+	{
+		Id = r.GetInt32(0),
+		Created = r.GetDateTime(1),
+		Title = r.GetString(2),
+		Price = r.GetDecimal(3),
+		Qty = r.IsDBNull(4) ? null : r.GetInt32(4),
+		IsActive = r.GetBoolean(5),
+		Key = r.GetGuid(6),
+		Score = r.GetDouble(7),
+		Note = r.IsDBNull(8) ? null : r.GetString(8),
+		Blob = (byte[])r.GetValue(9),
+	};
+
+	static readonly RowMap<GenRowT10> HookedT10 = Generation.GeneratedRowMap.Create<GenRowT10>(static _ => ReadT10Db);
+
+	public static object ControlHookedT10(IExecuteReader command)
+		=> command.Map(HookedT10).ToList();
 }

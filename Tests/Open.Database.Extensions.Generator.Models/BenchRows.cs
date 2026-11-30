@@ -139,6 +139,21 @@ public sealed class GenRowD20
 
 #pragma warning disable CS8618 // The non-nullable strings are always set by the reader (a NULL there throws); no initializer, so new() stores nothing, as SynRow's.
 
+/// <summary>The first ten members of <see cref="GenRowT20"/>, with the same types and nullability.</summary>
+public sealed class GenRowT10
+{
+	public int Id { get; set; }
+	public DateTime Created { get; set; }
+	public string Title { get; set; }
+	public decimal Price { get; set; }
+	public int? Qty { get; set; }
+	public bool IsActive { get; set; }
+	public Guid Key { get; set; }
+	public double Score { get; set; }
+	public string? Note { get; set; }
+	public byte[] Blob { get; set; }
+}
+
 /// <summary>
 /// Width 20, undecorated, with the member types V2's hand-written selector assumes: Title, Body, Tag and Blob are non-nullable (V2 reads the strings
 /// with GetString alone and casts Blob's GetValue alone), the rest as <see cref="GenRow20"/>. The generator reads a non-nullable member without a NULL
