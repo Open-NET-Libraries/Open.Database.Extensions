@@ -22,6 +22,27 @@ public static class AsyncBuffers
 			.ToPooledBuffer(cancellationToken);
 	#endregion
 
+	#region buffers_loop
+	public static async Task<(List<int> Ids, int Kept)> LoopWhileReadingAsync(
+		IDbConnectionFactory<SqliteConnection> connectionFactory,
+		CancellationToken cancellationToken)
+	{
+		List<int> ids = [];
+
+		await using PooledBuffer<Post> buffer
+			= LatestPosts(connectionFactory, cancellationToken);
+
+		// Rows arrive while the query is still running.
+		await foreach (Post post in buffer.WithCancellation(cancellationToken))
+			ids.Add(post.Id);
+
+		// The buffer kept them: no second query.
+		PooledArray<Post> posts = await buffer.Items;
+
+		return (ids, posts.Count);
+	}
+	#endregion
+
 	#region buffers_controller
 	// The layer above: it awaits the rows when it needs them,
 	// serializes them, and disposes the buffer.

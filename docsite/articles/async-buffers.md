@@ -23,17 +23,31 @@ Three panels, each a pair of bars that start at zero, on one scale: how long the
 
 | Terminal | Returns | Starts | Use it for |
 |---|---|---|---|
-| `ToPooledBuffer` | `PooledBuffer<T>` | At the call, on its own producer, even if nobody reads yet | A result you hand to another layer, or work with for a while: a reusable list, with an indexer |
+| `ToPooledBuffer` | `PooledBuffer<T>` | At the call, on its own producer, even if nobody reads yet | A result you hand to another layer, or work with for a while: loop over it as it fills and again later, or take it as a list with an indexer |
 | `ToPooledBufferStream` | `IAsyncEnumerable<ReadOnlyMemory<T>>`, one chunk per step | At the first `MoveNextAsync`. Single-use | Sequential, read-only access to the rows without copying them twice |
 | `ToPooledStream` | `IAsyncEnumerable<T>`, one row per step | At the first `MoveNextAsync`. Single-use | The same, made easy: `await foreach` and `System.Linq.Async` work as they do on any stream |
 
-`ToPooledBuffer` returns at once. (A cancellation token that is already cancelled starts nothing.) The read may finish before anyone asks for the rows. The buffer is not readable while it fills: its rows are reached through [`Items`](#the-items-view), once the read is done. To read while the query is still running, use one of the streams. If the command is on a connection you opened yourself, do not use that connection for anything else until the read has finished: the producer reads on it from the call (`ToPooledBuffer`) or from the first step (the streams).
+`ToPooledBuffer` returns at once. (A cancellation token that is already cancelled starts nothing.) The read may finish before anyone asks for the rows. [Loop over the buffer](#looping-over-the-buffer) to get rows while the query is still running, or await [`Items`](#the-items-view) for all of them once it is done. If the command is on a connection you opened yourself, do not use that connection for anything else until the read has finished: the producer reads on it from the call (`ToPooledBuffer`) or from the first step (the streams).
 
 The streams do nothing until the first `MoveNextAsync`, and they can be enumerated once. A second `GetAsyncEnumerator` on the chunk stream throws `InvalidOperationException`; on the element stream the same exception comes at the first `MoveNextAsync`.
 
 The same terminals are on a view with `Skip` and `Take`:
 
 [!code-csharp[](../samples/AsyncBuffers.cs#buffers_skip_take)]
+
+## Looping over the buffer
+
+A `PooledBuffer<T>` is an `IAsyncEnumerable<T>`. A loop gets rows while the read is still running, and the buffer keeps them, so it can be looped over again, or handed out as a list, without a second query:
+
+[!code-csharp[](../samples/AsyncBuffers.cs#buffers_loop)]
+
+- Each loop starts at the first row. Several can run at once, during the read and after it.
+- Rows arrive an array at a time: an array is handed over when the next row no longer fits in it, or when the read ends. By default the first array holds 16 rows and each next one twice as many, so late in a large result a loop waits for more rows at once. For smaller, steadier batches use a [stream](#the-streams).
+- Leaving a loop early, or canceling the token of a loop, does not stop the read. Disposing the buffer does.
+- If the read fails, a loop gets the rows read before the failure, then the exception.
+- Dispose the buffer after your loops. A loop that is still running throws `ObjectDisposedException` at its next step, and it is not safe to dispose while another thread is taking a row.
+
+The buffer is both async-disposable and async-enumerable, so `buffer.ConfigureAwait(false)` does not compile (the call is ambiguous). For a loop write `buffer.WithCancellation(cancellationToken).ConfigureAwait(false)`; for the disposal, `((IAsyncDisposable)buffer).ConfigureAwait(false)`.
 
 ## The controller story
 

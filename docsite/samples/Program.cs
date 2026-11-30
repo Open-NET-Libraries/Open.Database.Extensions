@@ -248,6 +248,12 @@ Check(
 		.SequenceEqual([2, 3]),
 	"ToPooledBuffer after Skip(1).Take(2) holds posts 2 and 3");
 
+(List<int> loopIds, int keptRows) = await AsyncBuffers
+	.LoopWhileReadingAsync(factory, CancellationToken.None);
+Check(
+	loopIds.SequenceEqual([1, 2, 3, 4, 5]) && keptRows == 5,
+	"a loop over the buffer gives every row in order, and the buffer keeps them");
+
 Check(
 	(await AsyncBuffers.ChunkStreamAsync(factory, CancellationToken.None))
 		.SequenceEqual([1, 2, 3, 4, 5]),
