@@ -489,7 +489,6 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	public TThis AddParam(string name, ParameterDirection direction)
 		=> AddParam(new(name, null, null, direction));
 
-	// Remembered names do not expire. They are read again when an argument matches none of them, and once before a member of an AddParams object that they do not declare is dropped (once per set of names: a second look that still lacks the member is remembered). Nothing else triggers a read, so an ambiguity, a collision and a less specific match are decided from the remembered names.
 	/// <summary>
 	/// Adds an input parameter whose name is taken from the argument expression: <c>AddParam(filter.AuthorId)</c> adds a parameter named for <c>AuthorId</c>.
 	/// </summary>
@@ -529,8 +528,8 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// when the names are known, what the procedure declares.
 	/// </para>
 	/// <para>
-	/// The names are remembered per connection factory, pool or connection, with no expiry: restart the application after a procedure's parameters change.
-	/// They are read again when an argument matches none of them; an ambiguity, a collision or a less specific match is decided from the remembered names.
+	/// A stored procedure's names are remembered per connection factory, pool or connection. They are read again when an argument matches none of them,
+	/// and on the call after one that failed.
 	/// </para>
 	/// <para>
 	/// Where the real names are not available (a text command with no
@@ -744,14 +743,14 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 
 	#region Derived parameter names
 
-	// Known names are kept with no expiry; an unknown answer only for a short while, so a procedure that could not be read is looked at again.
 	/// <summary>
 	/// Gets the names of the parameters a stored procedure declares, so a parameter added with <c>AddParam(value)</c> can be matched to the real one.
 	/// </summary>
 	/// <remarks>
 	/// A provider that can look this up overrides it (<see cref="ExpressiveDbCommand"/> and <see cref="ExpressiveCommand"/> ask the ADO.NET schema collection <c>ProcedureParameters</c>); the default returns nothing, and the last member of each argument is used as written.
 	/// Return the names exactly as the provider spells them: a leading <c>@</c> is ignored when matching, nothing else is changed, and the name that is sent is the one returned.
-	/// An empty or default array means "not known", which also covers a procedure that declares no parameters; that answer is remembered for a short time and replaces any older names of that procedure.
+	/// An empty or default array means "not known", which also covers a procedure that declares no parameters.
+	/// The answer, whatever it is, is remembered until a call that used it fails.
 	/// </remarks>
 	/// <param name="connection">An open connection to run the lookup on. A command that executes inside a transaction must use <see cref="Transaction"/>.</param>
 	/// <param name="procedure">The procedure name as given to the command.</param>
@@ -794,7 +793,8 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 
 			// Nothing is remembered, or the remembered names did not fit:
 			// the procedure may have changed since they were read.
-			return Remember(
+			return ProcedureNameCache.Set(
+				NameCacheOwner,
 				key,
 				GetProcedureParameterNames(connection, Command),
 				found);
@@ -844,7 +844,8 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		ProcedureKey key,
 		bool afterMiss,
 		CancellationToken cancellationToken)
-		=> Remember(
+		=> ProcedureNameCache.Set(
+			NameCacheOwner,
 			key,
 			await GetProcedureParameterNamesAsync(
 					connection,
@@ -852,11 +853,6 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 					cancellationToken)
 				.ConfigureAwait(false),
 			afterMiss);
-
-	TCommand PrepareResolved(TConnection connection)
-		=> _hasDerivedParams
-			? PrepareDerived(connection, ResolveDerivedNames(connection))
-			: PrepareWritten(connection);
 
 	NameSet? WrittenNames()
 	{
@@ -917,43 +913,6 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		}
 	}
 
-	// An unknown answer is remembered so an unreadable procedure is not read again in every run; it replaces an older entry, which the answer has outdated.
-	/// <summary>
-	/// Remembers the names a procedure reported and returns the set made from
-	/// them.
-	/// </summary>
-	/// <remarks>
-	/// An empty answer is "not known" (<see langword="null"/>): it is
-	/// remembered for a short while and replaces an older entry.
-	/// </remarks>
-	/// <param name="key">The server, database and procedure the names belong to.</param>
-	/// <param name="names">The names as the provider reported them.</param>
-	/// <param name="afterMiss">
-	/// <see langword="true"/> when the names were read again because the
-	/// remembered ones did not fit: the set made is a second look
-	/// (see <c>NameSet.Rechecked</c>).
-	/// </param>
-	/// <returns>
-	/// The set made from the names, or <see langword="null"/> for an empty answer.
-	/// </returns>
-	NameSet? Remember(
-		ProcedureKey key,
-		ImmutableArray<string> names,
-		bool afterMiss)
-	{
-		if (!names.IsDefaultOrEmpty)
-		{
-			return ProcedureNameCache.Set(
-				NameCacheOwner,
-				key,
-				names,
-				afterMiss);
-		}
-
-		ProcedureNameCache.SetUnknown(NameCacheOwner, key);
-		return null;
-	}
-
 	/// <summary>
 	/// Gets the object that remembered names belong to: the object commands
 	/// take connections from.
@@ -989,8 +948,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// </remarks>
 	/// <param name="real">
 	/// The remembered names.
-	/// It has no names when they are not known (<see langword="null"/>, or
-	/// the shared "not known" set) and for a text without markers:
+	/// It has no names when they are not known and for a text without markers:
 	/// each argument then keeps its last member as written.
 	/// </param>
 	/// <returns>
@@ -1199,8 +1157,25 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		// Take, open if needed, give back when done (the pool decides what that means).
 		var pool = (IDbConnectionPool<TConnection>)_poolOrConnection;
 		using var lease = pool.EnsureOpenScope();
-		using TCommand cmd = PrepareResolved(lease.Connection);
-		return func(cmd, lease.PriorState, state);
+		return ExecuteOn(lease.Connection, lease.PriorState, state, func);
+	}
+
+	// Builds the command and runs the function. A failure drops the procedure's remembered names (the filter never catches).
+	TResult ExecuteOn<TState, TResult>(TConnection connection, ConnectionState priorState, TState state, Func<TCommand, ConnectionState, TState, TResult> func)
+	{
+		NameSet? names = null;
+		try
+		{
+			if (_hasDerivedParams) names = ResolveDerivedNames(connection);
+			using TCommand cmd = _hasDerivedParams
+				? PrepareDerived(connection, names)
+				: PrepareWritten(connection);
+			return func(cmd, priorState, state);
+		}
+		catch when (ProcedureNameCache.Forget(names))
+		{
+			throw; // Never reached: Forget answers false.
+		}
 	}
 
 	/// <summary>
@@ -1260,18 +1235,25 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 				.ConfigureAwait(false);
 			await using var directDisposal = direct.ConfigureAwait(false);
 			NameSet? names = null;
-			if (_hasDerivedParams)
+			try
 			{
-				names = await ResolveDerivedNamesAsync(
-						single,
-						cancellationToken)
-					.ConfigureAwait(false);
-			}
+				if (_hasDerivedParams)
+				{
+					names = await ResolveDerivedNamesAsync(
+							single,
+							cancellationToken)
+						.ConfigureAwait(false);
+				}
 
-			using TCommand cmd = _hasDerivedParams
-				? PrepareDerived(single, names)
-				: PrepareWritten(single);
-			return await func(cmd, direct.PriorState, state).ConfigureAwait(false);
+				using TCommand cmd = _hasDerivedParams
+					? PrepareDerived(single, names)
+					: PrepareWritten(single);
+				return await func(cmd, direct.PriorState, state).ConfigureAwait(false);
+			}
+			catch when (ProcedureNameCache.Forget(names))
+			{
+				throw;
+			}
 		}
 
 		var pool = (IDbConnectionPool<TConnection>)_poolOrConnection;
@@ -1282,16 +1264,23 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 			.ConfigureAwait(false);
 		await using var leaseDisposal = lease.ConfigureAwait(false);
 		NameSet? leaseNames = null;
-		if (_hasDerivedParams)
+		try
 		{
-			leaseNames = await ResolveDerivedNamesAsync(lease.Connection, cancellationToken)
-				.ConfigureAwait(false);
-		}
+			if (_hasDerivedParams)
+			{
+				leaseNames = await ResolveDerivedNamesAsync(lease.Connection, cancellationToken)
+					.ConfigureAwait(false);
+			}
 
-		using TCommand leaseCommand = _hasDerivedParams
-			? PrepareDerived(lease.Connection, leaseNames)
-			: PrepareWritten(lease.Connection);
-		return await func(leaseCommand, lease.PriorState, state).ConfigureAwait(false);
+			using TCommand leaseCommand = _hasDerivedParams
+				? PrepareDerived(lease.Connection, leaseNames)
+				: PrepareWritten(lease.Connection);
+			return await func(leaseCommand, lease.PriorState, state).ConfigureAwait(false);
+		}
+		catch when (ProcedureNameCache.Forget(leaseNames))
+		{
+			throw;
+		}
 	}
 
 	// An open connection (the usual case) needs no awaiting at all.
@@ -1327,8 +1316,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	{
 		using Busy busy = EnterDirect();
 		using var direct = single.EnsureOpenScope();
-		using TCommand cmd = PrepareResolved(single);
-		return func(cmd, direct.PriorState, state);
+		return ExecuteOn(single, direct.PriorState, state, func);
 	}
 
 	// The guard is what the run holds while it uses the connection, and disposing it lets the next run in; a connection that was closed when the run began is closed again by its own scope, before this lets go.

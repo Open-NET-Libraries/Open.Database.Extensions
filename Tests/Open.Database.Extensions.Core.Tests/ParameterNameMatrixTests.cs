@@ -241,13 +241,13 @@ public static class ParameterNameMatrixTests
 	}
 
 	[Fact]
-	public static void Ambiguous_IsReportedAgainWhenTheNamesComeFromMemory()
+	public static void Ambiguous_IsReportedAgain_FromNamesReadAgainAfterTheFailure()
 	{
 		var run = new SyncNameRun("@Author", "@AUTHOR");
 
 		Assert.Throws<InvalidOperationException>(() => run.Add("author"));
 		Assert.Throws<InvalidOperationException>(() => run.Add("author"));
-		Assert.Equal(1, run.Lookups);
+		Assert.Equal(2, run.Lookups); // the failed call dropped the names
 	}
 
 	// ---- two arguments that resolve to one parameter ----

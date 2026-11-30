@@ -47,7 +47,7 @@ posts = await connectionFactory
     .ToArrayAsync();
 ```
 
-Parameter names are looked up once per connection factory and remembered (a connection or factory you create for each call looks them up for every command). After you change a procedure's parameters, restart the application. The return value of a procedure is readable with `ExecuteReturn<int>()`; output parameters can be sent, but their values cannot be read back. See [Expressive commands](https://open-net-libraries.github.io/Open.Database.Extensions/articles/expressive-commands.html) for the rules and limits.
+Parameter names are looked up once per connection factory and remembered until a call fails (a connection or factory you create for each call looks them up for every command). Restart the application after adding a parameter that has a default to a procedure. The return value of a procedure is readable with `ExecuteReturn<int>()`; output parameters can be sent, but their values cannot be read back. See [Expressive commands](https://open-net-libraries.github.io/Open.Database.Extensions/articles/expressive-commands.html) for the rules and limits.
 
 ## The packages
 

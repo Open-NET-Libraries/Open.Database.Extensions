@@ -1,14 +1,11 @@
-using System.Collections;
 using System.Data.Common;
-using System.Diagnostics;
-using System.Reflection;
 
 namespace Open.Database.Extensions.Tests;
 
 #nullable enable
 
-// What the remembered names of a procedure do, and do not do. The names are read once and kept; these tests pin the outcomes the docs describe,
-// so that a change to any of them is a decision: a stale list, a transaction that rolls back, and what a name is remembered under.
+// What the remembered names of a procedure do, and do not do. One rule: what the lookup answered is remembered, a call that fails drops it, and the next
+// call looks again; nothing is retried. Beside it, an argument the remembered names do not match reads them again before the call is sent.
 [ExcludeFromCodeCoverage]
 public static class ParameterNameMemoryTests
 {
@@ -19,16 +16,18 @@ public static class ParameterNameMemoryTests
 
 		public ConnectionProbe Probe { get; private init; } = new(ConnectionState.Open);
 
-		public void Age(TimeSpan by) => NameCacheAging.Age(Probe.Connection, by);
-
 		public int Lookups { get; private set; }
 
-		public string[] Run(string[] declared, Action<ExpressiveCommand> add)
+		public string[] Run(string[] declared, Action<ExpressiveCommand> add, Exception? failure = null)
 		{
 			Probe.Parameters.Clear();
 			var command = new DerivedParameterNameTests.ProcCommand(Probe.Connection, CommandType.StoredProcedure, name, declared);
 			add(command);
-			try { command.ExecuteNonQuery(); }
+			try
+			{
+				if (failure is null) command.ExecuteNonQuery();
+				else ((IExecuteCommandSync)command).Execute(_ => throw failure);
+			}
 			finally { Lookups += command.Lookups; }
 
 			return [.. Probe.Parameters.Select(p => p.ParameterName)];
@@ -75,10 +74,9 @@ public static class ParameterNameMemoryTests
 
 		public int SyncLookups { get; private set; }
 
-		public void Age(TimeSpan by) => NameCacheAging.Age(_connection, by);
-
-		public async Task<string[]> RunAsync(string[] declared, Action<ExpressiveDbCommand> add)
+		public async Task<string[]> RunAsync(string[] declared, Action<ExpressiveDbCommand> add, Exception? failure = null)
 		{
+			_db.Failure = failure;
 			_db.Sent.Clear();
 			var command = new Command(_connection, _name, declared);
 			add(command);
@@ -103,7 +101,7 @@ public static class ParameterNameMemoryTests
 
 	static void TwoRegions(ExpressiveCommand c) => c.AddParam(value: 1, expression: "filter.Region").AddParam(value: 2, expression: "other.Region");
 
-	// ---- the outcomes of a remembered list that went stale (the procedure changed after its names were read) ----
+	// ---- an argument the remembered names do not match, while calls succeed ----
 
 	[Fact]
 	public static void AStaleList_ANewParameterForAnAddParamsMember_IsFoundByOneRead_AndSent()
@@ -160,7 +158,7 @@ public static class ParameterNameMemoryTests
 	}
 
 	[Fact]
-	public static void AfterTheSecondLook_AParameterTheProcedureGainsLater_IsNotSent_HoweverLongTheEntryIsKept()
+	public static void AfterTheSecondLook_AParameterTheProcedureGainsLater_IsNotSent_WhileCallsSucceed()
 	{
 		var procedure = new Procedure("dbo.gained_late");
 		var args = new { A = 1, B = 2 };
@@ -169,36 +167,14 @@ public static class ParameterNameMemoryTests
 		Assert.Equal(["@a"], procedure.Run(["@a"], c => c.AddParams(args))); // the second look: B is still not declared
 		Assert.Equal(2, procedure.Lookups);
 
-		// The procedure gains @b after that look. The second look is remembered, so B is dropped from memory and this call reads
-		// nothing, now or a day later.
-		Assert.Equal(["@a"], procedure.Run(["@a", "@b"], c => c.AddParams(args)));
-		procedure.Age(TimeSpan.FromDays(1));
+		// The procedure gains @b with a default: no call fails, so nothing is read and B is left out.
 		Assert.Equal(["@a"], procedure.Run(["@a", "@b"], c => c.AddParams(args)));
 		Assert.Equal(2, procedure.Lookups);
 
-		// The same procedure on another connection starts with nothing remembered.
-		var restarted = new Procedure("dbo.gained_late");
-		Assert.Equal(["@a", "@b"], restarted.Run(["@a", "@b"], c => c.AddParams(args)));
-		Assert.Equal(1, restarted.Lookups);
-	}
-
-	[Fact]
-	public static async Task KnownNames_DoNotExpire_OnEitherPath()
-	{
-		var procedure = new Procedure("dbo.kept");
-		var asynchronous = new AsyncProcedure("dbo.kept_async");
-
-		Assert.Equal(["@region"], procedure.Run(["@region"], Region));
-		Assert.Equal(["@region"], await asynchronous.RunAsync(["@region"], c => c.AddParam(value: 1, expression: "filter.Region")));
-
-		procedure.Age(TimeSpan.FromDays(10_000));
-		asynchronous.Age(TimeSpan.FromDays(10_000));
-
-		// What the provider would report now is not asked for: the argument fits the remembered names.
-		Assert.Equal(["@region"], procedure.Run(["@in_region"], Region));
-		Assert.Equal(["@region"], await asynchronous.RunAsync(["@in_region"], c => c.AddParam(value: 1, expression: "filter.Region")));
-		Assert.Equal(1, procedure.Lookups);
-		Assert.Equal(1, asynchronous.Lookups);
+		// A failed call drops the names: the next one reads them and sends B.
+		Assert.Throws<TimeoutException>(() => procedure.Run(["@a", "@b"], c => c.AddParams(args), new TimeoutException()));
+		Assert.Equal(["@a", "@b"], procedure.Run(["@a", "@b"], c => c.AddParams(args)));
+		Assert.Equal(3, procedure.Lookups);
 	}
 
 	[Fact]
@@ -214,31 +190,28 @@ public static class ParameterNameMemoryTests
 		Assert.Equal(1, procedure.Lookups);
 	}
 
+	// The remembered names decide, and the failure that follows drops them: the next call sees what the procedure declares now.
 	[Fact]
-	public static void AStaleList_AnAmbiguity_IsReportedFromMemory_EvenThoughTheProcedureNoLongerHasIt()
+	public static void AnAmbiguity_FromRememberedNames_FailsOnce_ThenTheNamesAreReadAgain()
 	{
 		var procedure = new Procedure("dbo.stale_ambiguous");
 
 		Assert.Throws<InvalidOperationException>(() => procedure.Run(["@p_author", "@in_author"], Author));
 		Assert.Equal(1, procedure.Lookups);
 
-		var ex = Assert.Throws<InvalidOperationException>(() => procedure.Run(["@p_author"], Author));
-		Assert.Contains("matches both '@p_author' and '@in_author'", ex.Message); // what the remembered names say, not what the procedure declares now
-		Assert.Equal(1, procedure.Lookups);
+		Assert.Equal(["@p_author"], procedure.Run(["@p_author"], Author));
+		Assert.Equal(2, procedure.Lookups);
 	}
 
 	[Fact]
-	public static void AStaleList_ACollision_IsReportedFromMemory_EvenThoughTheProcedureNowHasASecondParameter()
+	public static void ACollision_FromRememberedNames_FailsOnce_ThenTheNamesAreReadAgain()
 	{
 		var procedure = new Procedure("dbo.stale_collision");
 
 		Assert.Throws<InvalidOperationException>(() => procedure.Run(["@region"], TwoRegions));
-		Assert.Equal(1, procedure.Lookups);
-
-		// With a fresh read other.Region would find @other_region first; from memory both arguments still resolve to @region.
-		var ex = Assert.Throws<InvalidOperationException>(() => procedure.Run(["@region", "@other_region"], TwoRegions));
-		Assert.StartsWith("Two parameters resolve to '@region': the argument 'filter.Region' and the argument 'other.Region'.", ex.Message);
-		Assert.Equal(1, procedure.Lookups);
+		var ex = Record.Exception(() => procedure.Run(["@region", "@other_region"], TwoRegions));
+		Assert.Null(ex); // read again: other.Region finds @other_region
+		Assert.Equal(2, procedure.Lookups);
 	}
 
 	[Fact]
@@ -251,12 +224,12 @@ public static class ParameterNameMemoryTests
 
 		// filter.Company matches none of the remembered names, so the names are read once more. The provider now answers "not known" (the procedure is not visible
 		// to the login, or it takes no parameters any more): the argument is sent as written, and the old entry, which the answer has outdated, is replaced
-		// by the short "not known" entry.
+		// by "not known".
 		Assert.Equal(["Company"], procedure.Run([], Company));
 		Assert.Equal(2, procedure.Lookups);
 
 		Assert.Equal(["Company"], procedure.Run([], Company));
-		Assert.Equal(2, procedure.Lookups); // not read again: "not known" is remembered for a short while
+		Assert.Equal(2, procedure.Lookups); // not read again: "not known" is remembered too
 
 		// The old {@region} is gone: it would have sent @region to a procedure that declares nothing.
 		Assert.Equal(["Region"], procedure.Run([], Region));
@@ -264,7 +237,7 @@ public static class ParameterNameMemoryTests
 	}
 
 	// The second read of an AddParams member that the remembered names lack can also find nothing (the procedure is not visible to the login any more, or it
-	// declares nothing): the answer is "not known", it replaces the old entry and is remembered for a short while, so the runs after it do not read again, and
+	// declares nothing): the answer is "not known", it replaces the old entry and is remembered, so the runs after it do not read again, and
 	// the members are sent as written.
 	[Fact]
 	public static void AStaleList_ForAnAddParamsMember_WhenTheSecondReadFindsNothing_IsRemembered_SoLaterRunsDoNotReadAgain()
@@ -289,7 +262,7 @@ public static class ParameterNameMemoryTests
 	// ---- an answer of "not known" (an unreadable procedure, or one that declares nothing) ----
 
 	[Fact]
-	public static void AnUnknownAnswer_IsRemembered_SoARepeatRunDoesNotReadAgain_UntilTheShortLifetimeEnds()
+	public static void AnUnknownAnswer_IsRemembered_UntilACallFails()
 	{
 		var procedure = new Procedure("dbo.unreadable");
 
@@ -298,19 +271,10 @@ public static class ParameterNameMemoryTests
 
 		Assert.Equal(1, procedure.Lookups); // one read, not one per run
 
-		// Five seconds of room for a slow machine between the ageing and the run.
-		procedure.Age(NameCacheAging.UnknownLifetime - TimeSpan.FromSeconds(5));
-		Assert.Equal(["Region"], procedure.Run([], Region));
-		Assert.Equal(1, procedure.Lookups); // before the end: still remembered
-
-		procedure.Age(TimeSpan.FromSeconds(6));
-		Assert.Equal(["@region"], procedure.Run(["@region"], Region));
-		Assert.Equal(2, procedure.Lookups); // past the end: read again, and now the procedure answers
+		Assert.Throws<TimeoutException>(() => procedure.Run([], Region, new TimeoutException()));
+		Assert.Equal(["@region"], procedure.Run(["@region"], Region)); // read again, and now the procedure answers
+		Assert.Equal(2, procedure.Lookups);
 	}
-
-	[Fact]
-	public static void AnUnknownAnswer_LastsFifteenSeconds()
-		=> Assert.Equal(15, NameCacheAging.UnknownLifetime.TotalSeconds, 3);
 
 	[Fact]
 	public static void AnUnknownAnswer_ForOneProcedure_DoesNotTouchAnother()
@@ -322,85 +286,132 @@ public static class ParameterNameMemoryTests
 
 		var other = new Procedure("dbo.unknown_beside_known", procedure.Probe);
 		Assert.Equal(["Region"], other.Run([], Region));
+		Assert.Throws<TimeoutException>(() => other.Run([], Region, new TimeoutException()));
 		Assert.Equal(["@region"], procedure.Run([], Region));
 
-		Assert.Equal(1, procedure.Lookups);
+		Assert.Equal(1, procedure.Lookups); // the other procedure's failure dropped only its own entry
 		Assert.Equal(1, other.Lookups);
 	}
 
-	[Fact]
-	public static async Task AnUnknownAnswer_OnTheAsyncPath_IsRememberedToo()
+	// ---- a call that fails ----
+
+	[Theory]
+	[InlineData(typeof(TimeoutException))]
+	[InlineData(typeof(OperationCanceledException))]
+	[InlineData(typeof(InvalidCastException))]
+	public static void AFailedCall_DropsTheNames_IsNotRetried_AndPassesItsException(Type kind)
 	{
-		var procedure = new AsyncProcedure("dbo.async_unreadable");
+		var procedure = new Procedure("dbo.fails_" + kind.Name);
+		var failure = (Exception)Activator.CreateInstance(kind)!;
 
-		for (int i = 0; i < 3; i++)
-			Assert.Equal(["Region"], await procedure.RunAsync([], c => c.AddParam(value: 1, expression: "filter.Region")));
+		procedure.Run(["@region"], Region);
+		var thrown = Assert.ThrowsAny<Exception>(() => procedure.Run(["@region"], Region, failure));
 
+		Assert.Same(failure, thrown);
+		Assert.Equal(1, procedure.Lookups); // the failed call used what was remembered and was not run again
+		procedure.Run(["@region"], Region);
+		procedure.Run(["@region"], Region);
+		Assert.Equal(2, procedure.Lookups); // read once more, then remembered
+	}
+
+	[Fact]
+	public static void ARenamedParameter_FailsOnce_AndTheNextCallSendsTheNewName()
+	{
+		var procedure = new Procedure("dbo.renamed");
+		var rejected = new InvalidOperationException("@region is not a parameter");
+
+		Assert.Equal(["@region"], procedure.Run(["@region"], Region));
+
+		// The remembered name still matches, so it is sent; the server rejects it.
+		Assert.Same(rejected, Assert.Throws<InvalidOperationException>(() => procedure.Run(["@in_region"], Region, rejected)));
 		Assert.Equal(1, procedure.Lookups);
 
-		procedure.Age(NameCacheAging.UnknownLifetime + TimeSpan.FromSeconds(1));
-		Assert.Equal(["@region"], await procedure.RunAsync(["@region"], c => c.AddParam(value: 1, expression: "filter.Region")));
+		Assert.Equal(["@in_region"], procedure.Run(["@in_region"], Region));
 		Assert.Equal(2, procedure.Lookups);
 	}
 
 	[Fact]
-	public static async Task AStaleList_OnTheAsyncPath_WhenTheSecondReadFindsNothing_TheOldEntryGoes()
+	public static async Task AFailedCall_OnTheAsyncPath_DropsTheNames()
 	{
-		var procedure = new AsyncProcedure("dbo.async_stale_empty");
+		var procedure = new AsyncProcedure("dbo.async_fails");
+		static void Add(ExpressiveDbCommand c) => c.AddParam(value: 1, expression: "filter.Region");
 
-		Assert.Equal(["@region"], await procedure.RunAsync(["@region"], c => c.AddParam(value: 1, expression: "filter.Region")));
-		Assert.Equal(["Company"], await procedure.RunAsync([], c => c.AddParam(value: 1, expression: "filter.Company")));
-		Assert.Equal(2, procedure.Lookups);
+		await procedure.RunAsync(["@region"], Add);
+		await Assert.ThrowsAsync<TimeoutException>(() => procedure.RunAsync(["@region"], Add, new TimeoutException()));
+		Assert.Equal(1, procedure.Lookups);
 
-		Assert.Equal(["Region"], await procedure.RunAsync([], c => c.AddParam(value: 1, expression: "filter.Region")));
+		Assert.Equal(["@in_region"], await procedure.RunAsync(["@in_region"], Add));
 		Assert.Equal(2, procedure.Lookups);
+		Assert.Equal(0, procedure.SyncLookups);
 	}
 
-	// Moves the clock the cache reads forward, for one source only, by shortening what its entries have left: the assembly has no InternalsVisibleTo for tests, so this
-	// reaches the cache by reflection (by private names: a rename breaks it with a null reference, not a named failure). Only the entries of the source given are touched, so the tests
-	// that run beside this one are not aged.
-	static class NameCacheAging
+	[Fact]
+	public static void AFailedCall_OnAFactorysCommand_DropsTheNames()
 	{
-		const BindingFlags Any = BindingFlags.Static | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+		var db = new DerivedParameterNameTests.RecordingDbCommand();
+		var factory = DbConnectionFactory.Create<DbConnection>(() => new ServerConnection("alpha", "sales", db));
 
-		static readonly Type Cache = typeof(ExpressiveCommand).Assembly.GetType("Open.Database.Extensions.ProcedureNameCache")!;
+		Assert.Equal(1, Lookups(factory, "dbo.pooled_fails"));
+		db.Failure = new TimeoutException();
+		Assert.Throws<TimeoutException>(() => Lookups(factory, "dbo.pooled_fails"));
+		db.Failure = null;
 
-		public static TimeSpan UnknownLifetime
-			=> TimeSpan.FromSeconds((long)Cache.GetField("UnknownLifetimeTicks", Any)!.GetValue(null)! / (double)Stopwatch.Frequency);
+		Assert.Equal(1, Lookups(factory, "dbo.pooled_fails"));
+		Assert.Equal(0, Lookups(factory, "dbo.pooled_fails"));
+	}
 
-		public static void Age(object source, TimeSpan by)
+	[Fact]
+	public static async Task AFailedCall_OnAFactorysCommand_OnTheAsyncPath_DropsTheNames()
+	{
+		var db = new DerivedParameterNameTests.RecordingDbCommand();
+		var factory = DbConnectionFactory.Create<DbConnection>(() => new ServerConnection("alpha", "sales", db));
+
+		async Task<int> Reads()
 		{
-			object sources = Cache.GetField("Sources", Any)!.GetValue(null)!;
-			object?[] args = [source, null];
-			if (!(bool)sources.GetType().GetMethod("TryGetValue")!.Invoke(sources, args)!) return;
-
-			object entries = args[1]!;
-			var byProcedure = (IDictionary)entries.GetType().GetField("ByProcedure", Any)!.GetValue(entries)!;
-			long ticks = (long)(by.TotalSeconds * Stopwatch.Frequency);
-			foreach (object? entry in byProcedure.Values)
-			{
-				FieldInfo expires = entry!.GetType().GetField("Expires", Any)!;
-				expires.SetValue(entry, (long)expires.GetValue(entry)! - ticks);
-			}
+			var command = new FactoryCommand(factory, "dbo.pooled_async_fails");
+			await command.AddParam(value: 1, expression: "filter.Region").ExecuteNonQueryAsync(cancellationToken: TestContext.Current.CancellationToken);
+			return command.Lookups;
 		}
+
+		Assert.Equal(1, await Reads());
+		db.Failure = new TimeoutException();
+		await Assert.ThrowsAsync<TimeoutException>(Reads);
+		db.Failure = null;
+
+		Assert.Equal(1, await Reads());
+		Assert.Equal(0, await Reads());
+	}
+
+	// A failure drops what the failed call used, not what has replaced it since.
+	[Fact]
+	public static void AFailure_LeavesNamesReadSinceTheCallBegan()
+	{
+		var procedure = new Procedure("dbo.replaced_meanwhile");
+		procedure.Run(["@region"], Region);
+
+		var failing = new DerivedParameterNameTests.ProcCommand(procedure.Probe.Connection, CommandType.StoredProcedure, "dbo.replaced_meanwhile", "@region");
+		failing.AddParam(value: 1, expression: "filter.Region");
+		var elsewhere = new Procedure("dbo.replaced_meanwhile", procedure.Probe);
+		Assert.Throws<TimeoutException>(() => ((IExecuteCommandSync)failing).Execute(_ =>
+		{
+			elsewhere.Run(["@company"], Company); // another call finds a miss and reads the names again while this one runs
+			throw new TimeoutException();
+		}));
+
+		var after = new Procedure("dbo.replaced_meanwhile", procedure.Probe);
+		after.Run(["@company"], Company);
+		Assert.Equal(0, after.Lookups);
 	}
 
 	[Fact]
-	public static async Task AStaleList_OnTheAsyncPath_IsReadAgainOnce_ForAnArgumentItDoesNotFit_ButNeverForAnAmbiguity()
+	public static async Task AnArgumentTheNamesDoNotMatch_OnTheAsyncPath_ReadsThemAgainBeforeTheCallIsSent()
 	{
-		var procedure = new AsyncProcedure("dbo.async_stale");
+		var procedure = new AsyncProcedure("dbo.async_miss");
 
 		Assert.Equal(["@region"], await procedure.RunAsync(["@region"], c => c.AddParam(value: 1, expression: "filter.Region")));
-		Assert.Equal(1, procedure.Lookups);
-
 		Assert.Equal(["@company_serial_num"], await procedure.RunAsync(["@company_serial_num"], c => c.AddParam(value: 1, expression: "filter.CompanySerialNum")));
-		Assert.Equal(2, procedure.Lookups); // the argument fitted none of the remembered names: one more read
-
-		var ambiguous = new AsyncProcedure("dbo.async_ambiguous");
-		await Assert.ThrowsAsync<InvalidOperationException>(() => ambiguous.RunAsync(["@p_author", "@in_author"], c => c.AddParam(value: 1, expression: "search.Author")));
-		var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => ambiguous.RunAsync(["@p_author"], c => c.AddParam(value: 1, expression: "search.Author")));
-		Assert.Contains("matches both '@p_author' and '@in_author'", ex.Message);
-		Assert.Equal(1, ambiguous.Lookups);
+		Assert.Equal(2, procedure.Lookups);
+		Assert.Equal(0, procedure.SyncLookups);
 	}
 
 	// ---- a transaction that rolls back ----

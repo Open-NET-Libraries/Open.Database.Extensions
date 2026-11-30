@@ -378,13 +378,13 @@ public static class ParameterNamePrefixTests
 	}
 
 	[Fact]
-	public static void AmbiguityInThePrefixTier_IsReportedAgainFromMemory_AndANameFoundEarlierIsNeverAmbiguous()
+	public static void AmbiguityInThePrefixTier_IsReportedAgain_AndANameFoundEarlierIsNeverAmbiguous()
 	{
 		var run = new SyncNameRun("@p_author", "@i_author");
 
 		Assert.Throws<InvalidOperationException>(() => run.Add("author"));
 		Assert.Throws<InvalidOperationException>(() => run.Add("author"));
-		Assert.Equal(1, run.Lookups);
+		Assert.Equal(2, run.Lookups); // the failed call dropped the names
 
 		// Tiers 1 to 3 found one: the two prefixed names are never compared.
 		Assert.Equal(["@AUTHOR"], new SyncNameRun("@p_author", "@i_author", "@AUTHOR").Add("author"));

@@ -1,5 +1,3 @@
-using System.Diagnostics;
-
 namespace Open.Database.Extensions;
 
 /// <summary>
@@ -61,100 +59,43 @@ readonly struct ProcedureKey : IEquatable<ProcedureKey>
 /// An entry belongs to the object commands take their connections from (the connection factory, the pool, or the bare connection), held weakly,
 /// so the application's own objects decide how long names are remembered and nothing here keeps anything alive.
 /// An entry is a <see cref="NameSet"/>: the names, and the real name each argument expression has matched so far, so a repeat execution matches nothing again.
-/// Names do not expire: they are read again when they do not fit what is asked of them (the matches go with them), and one object remembers a limited number of procedures.
-/// An empty answer ("not known": an unreadable procedure, or one that declares nothing) is remembered too, as an entry with no names and for a short while only
-/// (<see cref="UnknownLifetimeTicks"/>), and it replaces any older entry of that procedure.
+/// Whatever the lookup answered is remembered, no names too (none could be read: each argument is used as written).
+/// A call that fails drops its entry (<see cref="Forget"/>), so the next call looks again. One object remembers a limited number of procedures.
 /// </remarks>
 static class ProcedureNameCache
 {
-	/// <summary>
-	/// The expiry of an entry that is kept: the names of a procedure.
-	/// </summary>
-	const long NeverExpires = long.MaxValue;
-
-	/// <summary>
-	/// How long "not known" is trusted, in stopwatch ticks.
-	/// </summary>
-	// 15 seconds. Without a short memory, a procedure the login cannot read is looked up on every run,
-	// which is one extra schema query per execute while the connection is open; a long memory would hide a procedure that is created,
-	// granted or changed. A short one takes that cost down to one lookup per period and still shows the procedure soon.
-	internal static readonly long UnknownLifetimeTicks = 15 * Stopwatch.Frequency;
-
-	/// <summary>
-	/// What an entry of "not known" holds: no names, so every argument is used
-	/// as written (as for a text without markers).
-	/// </summary>
-	/// <remarks>
-	/// Nothing is matched against it, so one instance serves every entry.
-	/// </remarks>
-	static readonly NameSet Unknown = new([]);
-
 	/// <summary>
 	/// How many procedures one source remembers.
 	/// </summary>
 	const int MaxProcedures = 1024;
 
 	/// <summary>
-	/// The entries of each source, held weakly.
+	/// The entries of each source, held weakly, by procedure.
 	/// </summary>
-	static readonly ConditionalWeakTable<object, Entries> Sources = new();
-
-	/// <summary>
-	/// The names of one procedure and when they stop being trusted
-	/// (<see cref="NeverExpires"/> for names that are kept).
-	/// </summary>
-	sealed class Entry(long expires, NameSet names)
-	{
-		public readonly long Expires = expires;
-		public readonly NameSet Names = names;
-	}
-
-	/// <summary>
-	/// The entries of one source, by procedure.
-	/// </summary>
-	sealed class Entries
-	{
-		public readonly Dictionary<ProcedureKey, Entry> ByProcedure = [];
-	}
+	static readonly ConditionalWeakTable<object, Dictionary<ProcedureKey, NameSet>> Sources = new();
 
 	/// <summary>
 	/// Gets the remembered names of a procedure.
 	/// </summary>
-	/// <remarks>
-	/// An expired entry is dropped when it is read.
-	/// </remarks>
 	/// <param name="source">The object commands take their connections from.</param>
 	/// <param name="key">The server, database and procedure.</param>
 	/// <param name="names">The remembered set; <see langword="null"/> when none is remembered.</param>
-	/// <returns><see langword="true"/> if an entry that is still trusted exists; otherwise, <see langword="false"/>.</returns>
+	/// <returns><see langword="true"/> if a set is remembered; otherwise, <see langword="false"/>.</returns>
 	internal static bool TryGet(object source, ProcedureKey key, out NameSet? names)
 	{
-		if (Sources.TryGetValue(source, out Entries? entries))
+		if (Sources.TryGetValue(source, out Dictionary<ProcedureKey, NameSet>? byProcedure))
 		{
-			lock (entries)
-			{
-				if (entries.ByProcedure.TryGetValue(key, out Entry? entry))
-				{
-					// Names that are kept need no clock read.
-					if (entry.Expires == NeverExpires || Stopwatch.GetTimestamp() < entry.Expires)
-					{
-						names = entry.Names;
-						return true;
-					}
-
-					entries.ByProcedure.Remove(key);
-				}
-			}
+			lock (byProcedure) return byProcedure.TryGetValue(key, out names);
 		}
 
 		names = null;
 		return false;
 	}
 
-	/// <summary>Remembers the names and returns the set made from them.</summary>
+	/// <summary>Remembers what the lookup answered and returns the set made from it.</summary>
 	/// <param name="source">The object commands take their connections from.</param>
 	/// <param name="key">The server, database and procedure the names belong to.</param>
-	/// <param name="names">The names as the provider reported them; never empty.</param>
+	/// <param name="names">The names as the provider reported them; empty or the default array when none could be read.</param>
 	/// <param name="rechecked"><see langword="true"/> if the names were read again because the set they replace did not fit; otherwise, <see langword="false"/>.</param>
 	/// <returns>The set made from the names.</returns>
 	internal static NameSet Set(
@@ -163,52 +104,39 @@ static class ProcedureNameCache
 		ImmutableArray<string> names,
 		bool rechecked = false)
 	{
-		Debug.Assert(!names.IsDefaultOrEmpty, "An empty answer is remembered with SetUnknown.");
+		Dictionary<ProcedureKey, NameSet> byProcedure = Sources.GetValue(source, static _ => new Dictionary<ProcedureKey, NameSet>());
+		var set = new NameSet(names.IsDefault ? [] : names, rechecked, byProcedure, key);
+		lock (byProcedure)
+		{
+			// At the limit they all go and are read again when needed (as the row-map layouts do).
+			if (byProcedure.Count >= MaxProcedures && !byProcedure.ContainsKey(key)) byProcedure.Clear();
+			byProcedure[key] = set;
+		}
 
-		var set = new NameSet(names, rechecked);
-		Store(source, key, set, NeverExpires);
 		return set;
 	}
 
-	/// <summary>Remembers that the names of the procedure are not known, for a short while, in place of any older entry.</summary>
-	/// <param name="source">The object commands take their connections from.</param>
-	/// <param name="key">The server, database and procedure.</param>
-	// It replaces any older entry, so a list the procedure has outgrown is not served on.
-	internal static void SetUnknown(object source, ProcedureKey key)
-		=> Store(source, key, Unknown, Stopwatch.GetTimestamp() + UnknownLifetimeTicks);
-
-	/// <summary>Stores an entry, making room first when the source is at its limit.</summary>
-	/// <param name="source">The object commands take their connections from.</param>
-	/// <param name="key">The server, database and procedure.</param>
-	/// <param name="set">The set to remember.</param>
-	/// <param name="expires">The stopwatch timestamp it is trusted until, or <see cref="NeverExpires"/>.</param>
-	static void Store(object source, ProcedureKey key, NameSet set, long expires)
-	{
-		Entries entries = Sources.GetValue(source, static _ => new Entries());
-		lock (entries)
-		{
-			Dictionary<ProcedureKey, Entry> byProcedure = entries.ByProcedure;
-			if (byProcedure.Count >= MaxProcedures && !byProcedure.ContainsKey(key)) Trim(byProcedure);
-			byProcedure[key] = new Entry(expires, set);
-		}
-	}
-
 	/// <summary>
-	/// Makes room for another procedure.
+	/// Drops a set after a call that used it failed, so the next call reads the names again.
 	/// </summary>
-	/// <param name="byProcedure">The entries of the source.</param>
-	static void Trim(Dictionary<ProcedureKey, Entry> byProcedure)
+	/// <remarks>
+	/// For an exception filter: it answers <see langword="false"/>, so the exception is never caught and passes untouched,
+	/// and a call that succeeds does nothing for it.
+	/// A set that has since been replaced leaves its successor alone; a set that is not a procedure's is ignored.
+	/// </remarks>
+	/// <param name="names">The set the failed call used, or <see langword="null"/>.</param>
+	/// <returns><see langword="false"/>.</returns>
+	internal static bool Forget(NameSet? names)
 	{
-		// An expired entry is dropped when it is read again, so a source used with a stream of different procedures would keep every one of them.
-		// At the limit the expired entries go; if every entry is still trusted, they all go and are read again when needed (as the row-map layouts do).
-		long now = Stopwatch.GetTimestamp();
-		List<ProcedureKey> expired = [];
-		foreach (KeyValuePair<ProcedureKey, Entry> pair in byProcedure)
+		if (names?.Home is { } byProcedure)
 		{
-			if (now >= pair.Value.Expires) expired.Add(pair.Key);
+			lock (byProcedure)
+			{
+				if (byProcedure.TryGetValue(names.Key, out NameSet? current) && ReferenceEquals(current, names))
+					byProcedure.Remove(names.Key);
+			}
 		}
 
-		foreach (ProcedureKey key in expired) byProcedure.Remove(key);
-		if (byProcedure.Count >= MaxProcedures) byProcedure.Clear();
+		return false;
 	}
 }

@@ -4,8 +4,8 @@ namespace Open.Database.Extensions.Tests;
 
 #nullable enable
 
-// D2 probe: a stored procedure whose parameter names the provider answers with nothing is remembered as unknown by a command, so a repeat run does
-// not ask the provider again until the short lifetime ends. A DbQuery remembers it the same way.
+// A stored procedure whose parameter names the provider answers with nothing is remembered as unknown, so a repeat run does not ask again; a run that
+// fails drops what was remembered. A DbQuery, a DbNonQuery and a command follow the same rule.
 [ExcludeFromCodeCoverage]
 public static class DbQueryProcedureNamesTests
 {
@@ -57,36 +57,55 @@ public static class DbQueryProcedureNamesTests
 	}
 
 	[Fact]
-	public static void ADbQuery_RemembersAnEmptyAnswer_SoARepeatRunDoesNotAskTheProviderAgain()
+	public static async Task ADbNonQuery_RemembersAnEmptyAnswer_UntilARunFails()
+	{
+		var connection = new Counting();
+		var write = DbNonQuery.Procedure(ParameterNameHarness.NewProcedure());
+		const int orderId = 1; // a name to derive the parameter name from
+		ValueTask<int> Run()
+		{
+			connection.Command.Parameters.Clear(); // the fake hands out one command
+			return write.Using(connection).AddParam(orderId).ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+		}
+
+		await Run();
+		await Run();
+		Assert.Equal(1, connection.SchemaCalls);
+
+		connection.Command.Failure = new TimeoutException();
+		await Assert.ThrowsAsync<TimeoutException>(async () => await Run());
+		Assert.Equal(1, connection.SchemaCalls); // used what was remembered, and was not run again
+
+		connection.Command.Failure = null;
+		await Run();
+		await Run();
+		Assert.Equal(2, connection.SchemaCalls);
+	}
+
+	// The fake command cannot open a reader: every run fails after its names were resolved, so every run reads them again.
+	[Fact]
+	public static void ADbQuery_WhoseReaderFails_ReadsTheNamesOnEveryRun()
 	{
 		var connection = new Counting();
 		var query = DbQuery.Procedure(ParameterNameHarness.NewProcedure());
-		const int orderId = 1; // a name to derive the parameter name from
+		const int orderId = 1;
 
 		for (int i = 0; i < 2; i++)
-		{
-			// The fake command cannot read rows: the run ends in an exception after the names were resolved, which is all this probe needs.
-			try { query.Map<int>().Using(connection).AddParam(orderId).FirstOrDefault(); }
-			catch (Exception ex) when (ex is NotSupportedException or NotImplementedException or InvalidOperationException) { }
-		}
+			Assert.ThrowsAny<Exception>(() => query.Map<int>().Using(connection).AddParam(orderId).FirstOrDefault());
 
-		// As a command: one ask for two runs (the empty answer is remembered as unknown).
-		Assert.Equal(1, connection.SchemaCalls);
+		Assert.Equal(2, connection.SchemaCalls);
 	}
 
 	[Fact]
-	public static async Task ADbQuery_RemembersAnEmptyAnswer_OnTheAsyncPathToo()
+	public static async Task ADbQuery_WhoseReaderFails_OnTheAsyncPath_ReadsTheNamesOnEveryRun()
 	{
 		var connection = new Counting();
 		var query = DbQuery.Procedure(ParameterNameHarness.NewProcedure());
-		const int orderId = 1; // a name to derive the parameter name from
+		const int orderId = 1;
 
 		for (int i = 0; i < 2; i++)
-		{
-			try { await query.Map<int>().Using(connection).AddParam(orderId).FirstOrDefaultAsync(TestContext.Current.CancellationToken); }
-			catch (Exception ex) when (ex is NotSupportedException or NotImplementedException or InvalidOperationException) { }
-		}
+			await Assert.ThrowsAnyAsync<Exception>(async () => await query.Map<int>().Using(connection).AddParam(orderId).FirstOrDefaultAsync(TestContext.Current.CancellationToken));
 
-		Assert.Equal(1, connection.SchemaCalls);
+		Assert.Equal(2, connection.SchemaCalls);
 	}
 }

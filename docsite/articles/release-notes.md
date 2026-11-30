@@ -6,7 +6,7 @@ Version 11 is `11.0.0-rc.15`. For moving a 10.x codebase, read [Coming from earl
 
 ### Changes since rc.15
 
-- **Stored-procedure parameter names are no longer read again every five minutes.** They are read once and kept. They are still read again when an `AddParam(value)` argument matches none of them, and for the first member of an `AddParams` object that they do not declare (once per set of names); an unreadable procedure is still tried again after 15 seconds. **After you change a procedure's parameters, restart the application:** until then an added parameter can be left out without an error, and a renamed or removed one can still be sent. See [Remembered names](expressive-commands.md#remembered-names).
+- **Stored-procedure parameter names are read again after a call fails, not on a timer.** The five-minute and 15-second timers are gone. After adding a parameter that has a default to a procedure, restart the application. See [Remembered names](expressive-commands.md#remembered-names).
 - **Loop over a pooled buffer while it reads.** `AsAsyncEnumerable()` on what `ToPooledBuffer` returns gives its rows as a stream while the query is still running; each loop starts at the first row, and the rows can be looped over again until the buffer is disposed. Rows arrive an array at a time (16 rows, then 32, and so on). `Items` is unchanged. See [looping over the buffer](async-buffers.md#looping-over-the-buffer).
 
 ### Changes since rc.14

@@ -13,8 +13,8 @@ sealed class NameSet
 	/// matches nothing), by the expression as the caller wrote it.
 	/// </summary>
 	/// <remarks>
-	/// The set is replaced when its procedure's names are read again.
-	/// The shared "not known" set (no names) is never asked to match: callers
+	/// A procedure's set is replaced when its names are read again.
+	/// A set with no names (none could be read) is never asked to match: callers
 	/// check that a set has names first.
 	/// </remarks>
 	// Bounded by the call sites and member names that run against this set, so no limit is needed.
@@ -23,8 +23,12 @@ sealed class NameSet
 	/// <summary>Initializes a new instance from the names as the provider reported them (a leading <c>@</c> is fine); never the default array, but may be empty (a text without markers).</summary>
 	/// <param name="names">The names.</param>
 	/// <param name="rechecked">Whether the names were read again because an earlier set did not fit (see <see cref="Rechecked"/>).</param>
-	internal NameSet(ImmutableArray<string> names, bool rechecked = false)
+	/// <param name="home">Where a procedure's set is remembered (see <see cref="Home"/>).</param>
+	/// <param name="key">What it is remembered under.</param>
+	internal NameSet(ImmutableArray<string> names, bool rechecked = false, Dictionary<ProcedureKey, NameSet>? home = null, ProcedureKey key = default)
 	{
+		Home = home;
+		Key = key;
 		Debug.Assert(!names.IsDefault, "A set is made from names, not from 'not known'.");
 		Names = names;
 		BareNames = ParameterNames.BareNames(names);
@@ -39,6 +43,12 @@ sealed class NameSet
 	/// </remarks>
 	// The procedure was just asked about it, so a member it never takes costs one extra read, not one per run.
 	internal bool Rechecked { get; }
+
+	/// <summary>Where a procedure's set is remembered; <see langword="null"/> for a text's, which is never dropped.</summary>
+	public Dictionary<ProcedureKey, NameSet>? Home { get; }
+
+	/// <summary>What it is remembered under in <see cref="Home"/>.</summary>
+	public ProcedureKey Key { get; }
 
 	/// <summary>The names as the provider reported them.</summary>
 	internal ImmutableArray<string> Names { get; }

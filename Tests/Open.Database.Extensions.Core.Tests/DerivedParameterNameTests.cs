@@ -438,6 +438,9 @@ public static class DerivedParameterNameTests
 	{
 		public List<DbParameter> Sent { get; } = [];
 
+		// What the next non-query or scalar run throws, as a server rejecting it does.
+		public Exception? Failure { get; set; }
+
 		[AllowNull]
 		public override string CommandText { get; set; } = "";
 		public override int CommandTimeout { get; set; }
@@ -450,8 +453,8 @@ public static class DerivedParameterNameTests
 		RecordedParameters? _parameters;
 
 		public override void Cancel() { }
-		public override int ExecuteNonQuery() => 1;
-		public override object? ExecuteScalar() => null;
+		public override int ExecuteNonQuery() => Failure is { } failure ? throw failure : 1;
+		public override object? ExecuteScalar() => Failure is { } failure ? throw failure : null;
 		public override void Prepare() { }
 		protected override DbParameter CreateDbParameter() => new Parameter();
 		protected override DbDataReader ExecuteDbDataReader(CommandBehavior behavior) => throw new NotSupportedException();
