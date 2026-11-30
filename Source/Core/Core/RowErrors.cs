@@ -70,6 +70,14 @@ static class RowErrors
 		|| ex is not (DbException or OperationCanceledException) && source is RowMap<T> { IsGenerated: true };
 
 	/// <summary>
+	/// Returns <paramref name="map"/> if <paramref name="source"/> is a generated map; otherwise, <see langword="null"/>.
+	/// </summary>
+	// Only a generated reader's failure needs the reader to be known. A synchronous loop keeps this in a local of its own for its handler,
+	// so the handler does not read the loop's mapper (see RowReader.Fill).
+	public static Func<TReader, T>? GeneratedReader<TReader, T>(IRowSource<T> source, Func<TReader, T> map)
+		=> source is RowMap<T> { IsGenerated: true } ? map : null;
+
+	/// <summary>
 	/// Returns the exception a read loop throws for a failure <see cref="IsRowFailure{T}"/> accepted, or <see langword="null"/> to rethrow it unchanged.
 	/// </summary>
 	/// <remarks>
@@ -81,12 +89,12 @@ static class RowErrors
 	/// <typeparam name="TReader">The type of the reader.</typeparam>
 	/// <typeparam name="T">The type of a mapped row.</typeparam>
 	/// <param name="ex">What the loop caught.</param>
-	/// <param name="map">The row reader the loop was calling.</param>
+	/// <param name="map">The row reader the loop was calling; may be <see langword="null"/> when the map is not generated.</param>
 	/// <param name="row">The 0-based row in the result set.</param>
 	/// <returns>The exception to throw, or <see langword="null"/>.</returns>
-	public static Exception? Report<TReader, T>(Exception ex, Func<TReader, T> map, int row)
+	public static Exception? Report<TReader, T>(Exception ex, Func<TReader, T>? map, int row)
 		=> ex is RowMappingFailure failure ? failure.At(row)
-		: ThrownBy(ex, map.Method) ? Create(ex, typeof(T), false, row)
+		: map is not null && ThrownBy(ex, map.Method) ? Create(ex, typeof(T), false, row)
 		: null;
 
 	// Best effort, on the failure path only: the loop's try region also holds its Read and its Add, and only the row reader's own failure is

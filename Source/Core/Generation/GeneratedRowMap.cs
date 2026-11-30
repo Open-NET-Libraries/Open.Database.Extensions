@@ -27,6 +27,11 @@ public static class GeneratedRowMap
 	/// <typeparamref name="T"/> and the 0-based row (skipped rows counted), the exception inside; a <see cref="DbException"/> or a cancellation passes through.
 	/// A reader that is not a <see cref="DbDataReader"/>, <c>object[]</c> rows and a map made from this one (<c>Convert</c>) use the runtime map.
 	/// </para>
+	/// <para>
+	/// A failure is reported that way when the row reader's own method is on the exception's stack trace: make the row reader a compiled method
+	/// marked <see cref="MethodImplOptions.NoInlining"/>. One that is inlined, or emitted at run time, can let the exception through unchanged.
+	/// Where a stack trace carries no method data (trimmed NativeAOT), a failure of the loop itself is reported for the row too.
+	/// </para>
 	/// </remarks>
 	/// <typeparam name="T">The model type.</typeparam>
 	/// <param name="binder">

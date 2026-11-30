@@ -103,6 +103,9 @@ internal static class RowReader
 		if (!SkipRows(db, skip) || !db.Read()) return;
 
 		Func<DbDataReader, T> map = source.Mapper(db);
+		// The handler's own reference to the reader (null unless generated). A handler that read map would keep it in the frame,
+		// and the loop would load it from there once per row.
+		Func<DbDataReader, T>? generated = RowErrors.GeneratedReader(source, map);
 		int n = 0;
 		try
 		{
@@ -121,7 +124,7 @@ internal static class RowReader
 		{
 			// The handler reads the sink's count, not n: a local the handler
 			// reads is stored to the frame on every update, once per row.
-			if (RowErrors.Report(ex, map, skip + sink.Count) is { } report) throw report;
+			if (RowErrors.Report(ex, generated, skip + sink.Count) is { } report) throw report;
 			throw;
 		}
 	}
@@ -149,6 +152,7 @@ internal static class RowReader
 		if (!SkipRows(db, skip) || !db.Read()) return list;
 
 		Func<DbDataReader, T> map = source.Mapper(db);
+		Func<DbDataReader, T>? generated = RowErrors.GeneratedReader(source, map); // See Fill.
 		int n = 0;
 		try
 		{
@@ -166,7 +170,7 @@ internal static class RowReader
 		catch (Exception ex) when (RowErrors.IsRowFailure(source, ex))
 		{
 			// The list's count, not n (see Fill).
-			if (RowErrors.Report(ex, map, skip + list.Count) is { } report) throw report;
+			if (RowErrors.Report(ex, generated, skip + list.Count) is { } report) throw report;
 			throw;
 		}
 
@@ -245,6 +249,7 @@ internal static class RowReader
 		if (!SkipRows(db, skip) || !db.Read()) return [];
 
 		Func<DbDataReader, T> map = source.Mapper(db);
+		Func<DbDataReader, T>? generated = RowErrors.GeneratedReader(source, map); // See Fill.
 		var buffer = new ArraySink<T>(config);
 		try
 		{
@@ -264,7 +269,7 @@ internal static class RowReader
 		catch (Exception ex) when (RowErrors.IsRowFailure(source, ex))
 		{
 			// The buffer's count, not n (see Fill).
-			if (RowErrors.Report(ex, map, skip + buffer.Count) is { } report) throw report;
+			if (RowErrors.Report(ex, generated, skip + buffer.Count) is { } report) throw report;
 			throw;
 		}
 		finally

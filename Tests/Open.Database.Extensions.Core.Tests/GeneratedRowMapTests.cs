@@ -321,6 +321,34 @@ public class GeneratedRowMapTests
 			Catch(() => _ = Core.RowReader.Stream<HookRow>(binder.Map, new HookReader(Columns, rows), 1, -1, token: Ct).ToList()));
 	}
 
+	// Fully optimized from its first call, as a reader in a hot loop becomes: its frame must still be on the stack trace.
+	[MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
+	static HookRow ThirdRowFails(DbDataReader r)
+	{
+		int id = r.GetInt32(0);
+		return id == 3 ? throw new FormatException("bad value") : new() { Id = id };
+	}
+
+	[Fact]
+	public void An_optimized_reader_is_still_named_by_every_synchronous_collecting_loop()
+	{
+		RowMap<HookRow> map = GeneratedRowMap.Create<HookRow>(static _ => ThirdRowFails);
+		FakeExecuteReader q = Query(5);
+
+		// The list, the array, and the shared sink loop (the set), each after a skip.
+		foreach (Action read in new Action[]
+		{
+			() => _ = q.Map(map).Skip(1).ToList(),
+			() => _ = q.Map(map).Skip(1).ToArray(),
+			() => _ = q.Map(map).Skip(1).ToHashSet(),
+		})
+		{
+			var e = Assert.IsType<ValueMappingException>(Catch(read));
+			Assert.StartsWith("Unable to map row 2 to 'HookRow'", e.Message, StringComparison.Ordinal);
+			Assert.IsType<FormatException>(e.InnerException);
+		}
+	}
+
 	[Fact]
 	public void Nothing_is_read_from_the_reader_after_the_row_reader_failed()
 	{
