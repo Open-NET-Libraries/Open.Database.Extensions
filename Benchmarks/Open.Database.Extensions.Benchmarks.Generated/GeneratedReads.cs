@@ -47,7 +47,13 @@ public static class GeneratedReads
 	/// <summary>Gen_T at width 10: as <see cref="GenT20"/>, on the first ten of its members.</summary>
 	public static object GenT10(IExecuteReader command) => command.Map<GenRowT10>().ToList();
 
-	/// <summary>How many Map&lt;T&gt;() calls of this assembly the generator intercepted: the methods of its generated interceptor class (12 when it ran).</summary>
+	/// <summary>GenD_T: <see cref="GenT20"/> on the decorated twin, so the reader is trusted: constant ordinals, nothing about the result checked.</summary>
+	public static object GenDT20(IExecuteReader command) => command.Map<GenRowDT20>().ToList();
+
+	/// <summary>GenD_T at width 10: as <see cref="GenDT20"/>, on the first ten of its members.</summary>
+	public static object GenDT10(IExecuteReader command) => command.Map<GenRowDT10>().ToList();
+
+	/// <summary>How many Map&lt;T&gt;() calls of this assembly the generator intercepted: the methods of its generated interceptor class (14 when it ran).</summary>
 	public static int InterceptedCallSites()
 	{
 		foreach (Type type in typeof(GeneratedReads).Assembly.GetTypes())

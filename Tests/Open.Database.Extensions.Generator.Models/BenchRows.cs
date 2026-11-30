@@ -185,4 +185,47 @@ public sealed class GenRowT20
 	public string? Summary { get; set; }
 }
 
+/// <summary><see cref="GenRowT10"/> decorated: every member declares its column and ordinal, so its generated reader is trusted.</summary>
+public sealed class GenRowDT10
+{
+	[Column("Id", Order = 0)] public int Id { get; set; }
+	[Column("Created", Order = 1)] public DateTime Created { get; set; }
+	[Column("Title", Order = 2)] public string Title { get; set; }
+	[Column("Price", Order = 3)] public decimal Price { get; set; }
+	[Column("Qty", Order = 4)] public int? Qty { get; set; }
+	[Column("IsActive", Order = 5)] public bool IsActive { get; set; }
+	[Column("Key", Order = 6)] public Guid Key { get; set; }
+	[Column("Score", Order = 7)] public double Score { get; set; }
+	[Column("Note", Order = 8)] public string? Note { get; set; }
+	[Column("Blob", Order = 9)] public byte[] Blob { get; set; }
+}
+
+/// <summary>
+/// <see cref="GenRowT20"/> decorated (GenD_T): the member types V2's selector assumes, every ordinal declared, so the generated reader reads the same
+/// cells the same way at constant ordinals and looks at nothing else: the same assumptions as a hand-written selector.
+/// </summary>
+public sealed class GenRowDT20
+{
+	[Column("Id", Order = 0)] public int Id { get; set; }
+	[Column("Created", Order = 1)] public DateTime Created { get; set; }
+	[Column("Title", Order = 2)] public string Title { get; set; }
+	[Column("Price", Order = 3)] public decimal Price { get; set; }
+	[Column("Qty", Order = 4)] public int? Qty { get; set; }
+	[Column("IsActive", Order = 5)] public bool IsActive { get; set; }
+	[Column("Key", Order = 6)] public Guid Key { get; set; }
+	[Column("Score", Order = 7)] public double Score { get; set; }
+	[Column("Note", Order = 8)] public string? Note { get; set; }
+	[Column("Blob", Order = 9)] public byte[] Blob { get; set; }
+	[Column("Big", Order = 10)] public long Big { get; set; }
+	[Column("Body", Order = 11)] public string Body { get; set; }
+	[Column("Amount", Order = 12)] public decimal? Amount { get; set; }
+	[Column("Stamp", Order = 13)] public DateTime? Stamp { get; set; }
+	[Column("Tag", Order = 14)] public string Tag { get; set; }
+	[Column("Ratio", Order = 15)] public double Ratio { get; set; }
+	[Column("Flag", Order = 16)] public bool? Flag { get; set; }
+	[Column("Link", Order = 17)] public Guid? Link { get; set; }
+	[Column("Count", Order = 18)] public long Count { get; set; }
+	[Column("Summary", Order = 19)] public string? Summary { get; set; }
+}
+
 #pragma warning restore CS8618

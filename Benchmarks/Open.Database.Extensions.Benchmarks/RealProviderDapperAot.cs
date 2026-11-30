@@ -16,4 +16,7 @@ public static class RealProviderDapperAot
 
 	/// <summary>The same call building the generated rung's row type (<see cref="GenRowT20"/>); width 20.</summary>
 	public static List<GenRowT20> V7aT(DbConnection connection) => connection.Query<GenRowT20>(RealProviderVariants.Sql).AsList();
+
+	/// <summary><see cref="V7aT"/> at width 10, building <see cref="GenRowT10"/>.</summary>
+	public static List<GenRowT10> V7aT10(DbConnection connection) => connection.Query<GenRowT10>(RealProviderVariants.Sql).AsList();
 }
