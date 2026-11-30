@@ -87,7 +87,7 @@ public static class GeneratedControl
 
 	// CtlH_T: the same reads as ReadT20, written by hand on DbDataReader as a `static` lambda (a closed delegate, as the generated reader is), entering through
 	// the GeneratedRowMap hook, so the entry (Map(RowMap)), the access mode and the delegate form are Gen_T's and only the generated code differs.
-	static readonly Func<System.Data.Common.DbDataReader, GenRowT20> s_readT20Db = static r => new()
+	static readonly Func<System.Data.Common.DbDataReader, GenRowT20> ReadT20Db = static r => new()
 	{
 		Id = r.GetInt32(0),
 		Created = r.GetDateTime(1),
@@ -111,10 +111,10 @@ public static class GeneratedControl
 		Summary = r.IsDBNull(19) ? null : r.GetString(19),
 	};
 
-	static readonly RowMap<GenRowT20> s_hookedT20 = Generation.GeneratedRowMap.Create<GenRowT20>(static _ => s_readT20Db);
+	static readonly RowMap<GenRowT20> HookedT20 = Generation.GeneratedRowMap.Create<GenRowT20>(static _ => ReadT20Db);
 
 	public static object ControlHookedT20(IExecuteReader command)
-		=> command.Map(s_hookedT20).ToList();
+		=> command.Map(HookedT20).ToList();
 
 	// Width 10: the same two controls of Gen_T on GenRowT10 (V2's Read10 cell for cell).
 	public static object ControlT10(IExecuteReader command)
@@ -134,7 +134,7 @@ public static class GeneratedControl
 		Blob = (byte[])r.GetValue(9),
 	};
 
-	static readonly Func<System.Data.Common.DbDataReader, GenRowT10> s_readT10Db = static r => new()
+	static readonly Func<System.Data.Common.DbDataReader, GenRowT10> ReadT10Db = static r => new()
 	{
 		Id = r.GetInt32(0),
 		Created = r.GetDateTime(1),
@@ -148,8 +148,8 @@ public static class GeneratedControl
 		Blob = (byte[])r.GetValue(9),
 	};
 
-	static readonly RowMap<GenRowT10> s_hookedT10 = Generation.GeneratedRowMap.Create<GenRowT10>(static _ => s_readT10Db);
+	static readonly RowMap<GenRowT10> HookedT10 = Generation.GeneratedRowMap.Create<GenRowT10>(static _ => ReadT10Db);
 
 	public static object ControlHookedT10(IExecuteReader command)
-		=> command.Map(s_hookedT10).ToList();
+		=> command.Map(HookedT10).ToList();
 }
