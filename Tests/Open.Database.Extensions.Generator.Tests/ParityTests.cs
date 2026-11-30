@@ -249,50 +249,85 @@ public partial class ParityTests
 		Assert.All(generated, p => Assert.Equal("kept", p.Display));
 	}
 
-	[Fact]
-	public void Decorated_column_out_of_its_order_throws_the_runtime_exception()
+	// ---- every ordinal declared: the declaration is trusted, nothing about the result is checked ----
+	// The runtime map still checks it, so these results differ with the generator on and off. Both behaviours are pinned here.
+
+	// PostRows[0] in the decorated columns, with a different text in each of the two members the swap tests tell apart.
+	static object?[] TrustedRow()
+	{
+		object?[] row = [.. PostRows[0]];
+		row[2] = "the title";
+		row[12] = "the label";
+		return row;
+	}
+
+	static TableQuery Swapped(int first, int second)
 	{
 		Col[] columns = [.. DecoratedColumns];
-		(columns[0], columns[2]) = (columns[2], columns[0]);
-		object?[][] rows = [.. PostRows.Select(r => { object?[] x = [.. r]; (x[0], x[2]) = (x[2], x[0]); return x; })];
-		var q = new TableQuery(columns, rows);
-
-		var start = Counts.Now();
-		SameThrow(
-			() => q.Map(RowMap<DecoratedPost>.Default).ToList(),
-			() => q.Map<DecoratedPost>().ToList());
-		Counts c = Counts.Now().Since(start);
-
-		Declined(c);
+		(columns[first], columns[second]) = (columns[second], columns[first]);
+		object?[] row = TrustedRow();
+		(row[first], row[second]) = (row[second], row[first]);
+		return new TableQuery(columns, row);
 	}
 
 	[Fact]
-	public void Decorated_missing_columns_throw_the_runtime_exception()
+	public void Decorated_same_type_columns_swapped_give_swapped_values_without_an_error()
+	{
+		TableQuery q = Swapped(2, 12);
+		Assert.Contains("declared", Assert.ThrowsAny<Exception>(() => q.Map(RowMap<DecoratedPost>.Default).ToList()).Message, StringComparison.Ordinal);
+
+		var start = Counts.Now();
+		DecoratedPost post = Assert.Single(q.Map<DecoratedPost>().ToList());
+		Counts c = Counts.Now().Since(start);
+
+		Served(c);
+		Assert.Equal(1, c.Literal);
+		Assert.Equal("the label", post.Title);
+		Assert.Equal("the title", post.Label);
+	}
+
+	[Fact]
+	public void Decorated_different_type_columns_swapped_fail_in_the_typed_read()
+	{
+		TableQuery q = Swapped(0, 2);
+		Assert.Contains("declared", Assert.ThrowsAny<Exception>(() => q.Map(RowMap<DecoratedPost>.Default).ToList()).Message, StringComparison.Ordinal);
+
+		Assert.Throws<ValueMappingException>(() => q.Map<DecoratedPost>().ToList());
+	}
+
+	// Not a rare case: with no look at the result there is no converting read either, as in a hand-written reader.
+	[Fact]
+	public void Decorated_column_of_another_type_is_not_converted()
+	{
+		Col[] columns = [.. DecoratedColumns];
+		columns[0] = Col.Of<long>("post_id");
+		object?[] row = TrustedRow();
+		row[0] = 1L;
+		var q = new TableQuery(columns, row);
+		Assert.Equal(1, Assert.Single(q.Map(RowMap<DecoratedPost>.Default).ToList()).Id);
+
+		Assert.Throws<ValueMappingException>(() => q.Map<DecoratedPost>().ToList());
+	}
+
+	[Fact]
+	public void Decorated_missing_columns_fail_in_the_read()
 	{
 		var q = new TableQuery([.. DecoratedColumns.Take(5)], [1, Day, "t", 1m, 2]);
+		Assert.Contains("declared", Assert.ThrowsAny<Exception>(() => q.Map(RowMap<DecoratedPost>.Default).ToList()).Message, StringComparison.Ordinal);
 
-		var start = Counts.Now();
-		SameThrow(
-			() => q.Map(RowMap<DecoratedPost>.Default).ToList(),
-			() => q.Map<DecoratedPost>().ToList());
-		Counts c = Counts.Now().Since(start);
-
-		Declined(c);
+		Assert.Throws<ValueMappingException>(() => q.Map<DecoratedPost>().ToList());
 	}
 
 	[Fact]
-	public void Decorated_underscore_spelling_is_not_a_declared_name()
+	public void Decorated_column_names_are_not_looked_at()
 	{
-		// "postid" is not "post_id": a declared name is matched exactly or ignoring case, never ignoring underscores.
+		// "postid" is not the declared "post_id": the runtime throws, the generated reader reads the position.
 		Col[] columns = [.. DecoratedColumns];
 		columns[0] = Col.Of<int>("postid");
 		var q = new TableQuery(columns, PostRows[0]);
+		Assert.Contains("declared", Assert.ThrowsAny<Exception>(() => q.Map(RowMap<DecoratedPost>.Default).ToList()).Message, StringComparison.Ordinal);
 
-		var start = Counts.Now();
-		SameThrow(
-			() => q.Map(RowMap<DecoratedPost>.Default).ToList(),
-			() => q.Map<DecoratedPost>().ToList());
-		Declined(Counts.Now().Since(start));
+		Assert.Equal((int)PostRows[0][0]!, Assert.Single(q.Map<DecoratedPost>().ToList()).Id);
 	}
 
 	[Fact]

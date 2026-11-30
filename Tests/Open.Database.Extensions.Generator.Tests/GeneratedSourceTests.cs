@@ -113,7 +113,7 @@ public partial class GeneratedSourceTests
 		return binder[start..];
 	}
 
-	public static TheoryData<string> Models() => ["GenRowT20", "GenRow20", "GenRowD20", "PlainPost", "DecoratedPost", "PlainRecord", "PlainInit", "CheckedInit", "PlainStruct"];
+	public static TheoryData<string> Models() => ["GenRowT20", "GenRow20", "GenRowD20", "PlainPost", "DecoratedPost", "PlainRecord", "PlainInit", "CheckedInit", "PlainStruct", "DecoratedRecord", "DecoratedInit", "OrderedStruct", "OrderedGapPost", "OrderedDatePost", "OrderedUnsignedPost", "OrderedKindsPost", "PartlyOrderedPost"];
 
 	[Theory]
 	[MemberData(nameof(Models))]
@@ -128,7 +128,36 @@ public partial class GeneratedSourceTests
 		// The literal reader is a static lambda (nothing captured: a closed delegate with no thunk); every row reader is NoInlining, so its frame is on
 		// the stack trace of what it throws (how Core's loop tells it from its own Read).
 		Assert.Matches(@"ReadLiteral = \[global::System\.Runtime\.CompilerServices\.MethodImpl\(global::System\.Runtime\.CompilerServices\.MethodImplOptions\.NoInlining\)\] static \(", readers);
-		Assert.Equal(3, LayoutReader().Count(readers));
+		// A model that declares every ordinal has the literal reader alone; the others also have the three that read a layout's ordinals.
+		bool trusted = model is "GenRowD20" or "DecoratedPost" or "DecoratedRecord" or "DecoratedInit" or "OrderedStruct" or "OrderedGapPost" or "OrderedDatePost" or "OrderedUnsignedPost" or "OrderedKindsPost";
+		Assert.Equal(trusted ? 0 : 3, LayoutReader().Count(readers));
+		Assert.Equal(!trusted, Binder(GeneratedSource(), model).Contains("Matches(r)", StringComparison.Ordinal));
+	}
+
+	[Fact]
+	public void A_trusted_member_is_read_by_its_own_type()
+	{
+		string source = GeneratedSource();
+		Assert.Contains("r.GetFieldValue<global::System.DateOnly>(1)", Binder(source, "OrderedDatePost"), StringComparison.Ordinal);
+		Assert.Contains("r.GetFieldValue<uint>(0)", Binder(source, "OrderedUnsignedPost"), StringComparison.Ordinal);
+		Assert.Contains("r.GetFieldValue<ushort>(1)", Binder(source, "OrderedUnsignedPost"), StringComparison.Ordinal);
+
+		string kinds = Binder(source, "OrderedKindsPost");
+		foreach (string read in new[]
+		{
+			"r.GetBoolean(0)", "r.GetInt64(1)", "r.GetFloat(2)", "r.GetDecimal(3)", "r.GetGuid(4)", "(byte[])r.GetValue(5)",
+			"(global::System.IComparable)c", "r.GetFieldValue<global::System.TimeSpan>(7)",
+			"(global::Open.Database.Extensions.Generator.Models.ByteState)r.GetByte(8)",
+			"(global::Open.Database.Extensions.Generator.Models.LongState)r.GetInt64(9)", "r.IsDBNull(10)",
+		})
+		{
+			Assert.Contains(read, kinds, StringComparison.Ordinal);
+		}
+
+		// Nothing about the result is looked at.
+		foreach (string check in new[] { "FieldCount", "GetName", "GetOrdinal", "GetFieldType", "GetDataTypeName", "Matches" })
+			Assert.DoesNotContain(check, kinds, StringComparison.Ordinal);
+		Assert.Contains("r.GetInt32(2)", Binder(source, "OrderedGapPost"), StringComparison.Ordinal); // an int enum
 	}
 
 	[Theory]

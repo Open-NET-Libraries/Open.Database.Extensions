@@ -329,3 +329,111 @@ public sealed class InitializedNullableTwin
 
 	public int? Qty { get; set; } = 5;
 }
+
+// ---- every ordinal declared: trusted, each member read by its own type ----
+
+/// <summary>Trusted: a struct.</summary>
+public struct OrderedStruct
+{
+	[Column(Order = 0)]
+	public int Id { get; set; }
+
+	[Column(Order = 1)]
+	public string? Title { get; set; }
+}
+
+/// <summary>Trusted: a gap in the ordinals, a member not mapped between them, and enum and unannotated-object members.</summary>
+public sealed class OrderedGapPost
+{
+	[Column(Order = 0)]
+	public int Id { get; set; }
+
+	[NotMapped]
+	public string Display { get; set; } = "kept";
+
+	[Column(Order = 2)]
+	public PostState State { get; set; }
+
+	[Column(Order = 3)]
+	public object? Extra { get; set; }
+}
+
+/// <summary>Trusted: a member type with no getter of its own, read with GetFieldValue.</summary>
+public sealed class OrderedDatePost
+{
+	[Column(Order = 0)]
+	public int Id { get; set; }
+
+	[Column(Order = 1)]
+	public DateOnly Day { get; set; }
+}
+
+/// <summary>Trusted: unsigned members, read with GetFieldValue.</summary>
+public sealed class OrderedUnsignedPost
+{
+	[Column(Order = 0)]
+	public uint Id { get; set; }
+
+	[Column(Order = 1)]
+	public ushort Rank { get; set; }
+}
+
+public enum ByteState : byte { None, On }
+
+public enum LongState : long { None, On }
+
+/// <summary>Trusted: one member of each kind of read.</summary>
+public sealed class OrderedKindsPost
+{
+	[Column(Order = 0)]
+	public bool Flag { get; set; }
+
+	[Column(Order = 1)]
+	public long Big { get; set; }
+
+	[Column(Order = 2)]
+	public float Ratio { get; set; }
+
+	[Column(Order = 3)]
+	public decimal Amount { get; set; }
+
+	[Column(Order = 4)]
+	public Guid Key { get; set; }
+
+	[Column(Order = 5)]
+	public byte[] Blob { get; set; } = [];
+
+	[Column(Order = 6)]
+	public IComparable? Any { get; set; }
+
+	[Column(Order = 7)]
+	public TimeSpan Span { get; set; }
+
+	[Column(Order = 8)]
+	public ByteState Small { get; set; }
+
+	[Column(Order = 9)]
+	public LongState Wide { get; set; }
+
+	[Column(Order = 10)]
+	public int? Maybe { get; set; }
+}
+
+/// <summary>Not trusted: one member declares no ordinal.</summary>
+public sealed class PartlyOrderedPost
+{
+	[Column(Order = 0)]
+	public int Id { get; set; }
+
+	public string? Title { get; set; }
+}
+
+/// <summary>Not intercepted: a char member.</summary>
+public sealed class OrderedCharPost
+{
+	[Column(Order = 0)]
+	public int Id { get; set; }
+
+	[Column(Order = 1)]
+	public char Grade { get; set; }
+}

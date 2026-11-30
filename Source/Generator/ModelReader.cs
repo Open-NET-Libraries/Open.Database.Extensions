@@ -231,7 +231,31 @@ static class ModelReader
 			nonNullable, CastRejectsNull(type, dbNull), initBound, required,
 			declared.Column, declared.Order, declared.NotMapped,
 			fallback,
+			Direct(underlying),
 			new EquatableArray<ReadCase>(cases));
+	}
+
+	// The read a hand-written reader makes for a member of this type, whatever the column is: the typed getter; an enum over its underlying type's
+	// getter, cast; a cast of GetValue for byte[], object and the interfaces; GetFieldValue<T> for any other type (DateOnly, TimeSpan, unsigned and
+	// so on). The provider converts or throws.
+	static ReadCase Direct(ITypeSymbol target)
+	{
+		string type = target.ToDisplayString(Fq);
+		if (target is INamedTypeSymbol { TypeKind: TypeKind.Enum, EnumUnderlyingType: { } underlying })
+			return new ReadCase(type, "(" + type + ")" + Direct(underlying).Expression, false);
+
+		bool guid = target.SpecialType == SpecialType.None && FullName(target) == "System.Guid";
+		foreach ((SpecialType source, string getter) in Getters)
+		{
+			if (guid ? getter == "GetGuid" : source != SpecialType.None && source == target.SpecialType)
+				return new ReadCase(type, "r." + getter + "({0})", false);
+		}
+
+		bool general = target.SpecialType == SpecialType.System_Object || target.TypeKind is TypeKind.Interface or TypeKind.Dynamic
+			|| target is IArrayTypeSymbol { Rank: 1, ElementType.SpecialType: SpecialType.System_Byte };
+		return general
+			? new ReadCase(type, "(" + type + "){0}", true)
+			: new ReadCase(type, "r.GetFieldValue<" + type + ">({0})", false);
 	}
 
 	// Whether a cast of DBNull to the reference type throws: anything but object, dynamic, DBNull itself and the interfaces DBNull implements
@@ -319,6 +343,9 @@ static class ModelReader
 	// the general path's exact case (ConvertValue returns a value that already is the type as it is). Anything else is the general path: not generated.
 	static ImmutableArray<ReadCase> Cases(ITypeSymbol target)
 	{
+		// No generated read for a char: providers differ (SqlClient's GetChar always throws), so the model is left to the runtime map.
+		if (target.SpecialType == SpecialType.System_Char) return [];
+
 		string targetFq = target.ToDisplayString(Fq);
 		bool targetIsGuid = target.SpecialType == SpecialType.None && FullName(target) == "System.Guid";
 		SpecialType targetSpecial = targetIsGuid ? SpecialType.None : target.SpecialType;

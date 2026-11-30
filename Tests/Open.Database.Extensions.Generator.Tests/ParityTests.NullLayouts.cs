@@ -131,7 +131,7 @@ public partial class ParityTests
 	[Fact]
 	public void Null_late_in_a_long_result_reports_its_row()
 	{
-		// Identity read (5), and constant ordinals (3): the row index in the message is the row's, however far into the result it is.
+		// An identity read (5), and a trusted model's constant ordinals: the row index in the message is the row's, however far into the result it is.
 		const int Rows = 3000, At = 2741;
 		object?[][] post = [.. Enumerable.Range(0, Rows).Select(i => i == At ? PostRowWithNull(0) : PostRows[i % 3])];
 		var identity = new TableQuery(PostColumns, post);
