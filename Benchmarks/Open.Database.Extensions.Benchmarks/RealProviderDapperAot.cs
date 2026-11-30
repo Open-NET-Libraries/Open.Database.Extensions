@@ -1,5 +1,6 @@
 using System.Data.Common;
 using Dapper;
+using Open.Database.Extensions.Generator.Models;
 
 namespace Open.Database.Extensions.Benchmarks;
 
@@ -12,4 +13,7 @@ namespace Open.Database.Extensions.Benchmarks;
 public static class RealProviderDapperAot
 {
 	public static List<SynRow> V7a(DbConnection connection) => connection.Query<SynRow>(RealProviderVariants.Sql).AsList();
+
+	/// <summary>The same call building the generated rung's row type (<see cref="GenRowT20"/>); width 20.</summary>
+	public static List<GenRowT20> V7aT(DbConnection connection) => connection.Query<GenRowT20>(RealProviderVariants.Sql).AsList();
 }
