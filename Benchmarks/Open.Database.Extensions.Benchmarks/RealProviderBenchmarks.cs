@@ -4,6 +4,7 @@ using BenchmarkDotNet.Attributes;
 using BenchmarkDotNet.Configs;
 using Microsoft.Data.SqlClient;
 using Microsoft.Data.Sqlite;
+using Open.Database.Extensions.Benchmarks.Generated;
 
 namespace Open.Database.Extensions.Benchmarks;
 
@@ -414,6 +415,26 @@ public class RealProviderBenchmarks
 	// V7a: the V7 call through Dapper.AOT's intercepted path (RealProviderDapperAot.cs)
 	[Benchmark]
 	public List<SynRow> V7a_Sync() { _label = nameof(V7a_Sync); return RealProviderDapperAot.V7a(Case.Timed); }
+
+	// The plain read loop: every cell read, no object (RealProviderPlainReadLoop.cs). A method's own time is its time minus this.
+	[Benchmark]
+	public int PlainReadLoop_Sync() { _label = nameof(PlainReadLoop_Sync); return RealProviderPlainReadLoop.Read(Case.Timed, Width); }
+
+	// The generated reader, the hand-written selector of the same row type, and Dapper.AOT building it: all on GenRowT20, whose members have the
+	// table's nullability. Width 20 only (ODX_RP_WIDTHS=20).
+	[Benchmark]
+	public object Gen_T_Sync() { _label = nameof(Gen_T_Sync); WidthTwenty(); return GeneratedReads.GenT20(Case.Timed.Command(RealProviderVariants.Sql)); }
+
+	[Benchmark]
+	public object Ctl_T_Sync() { _label = nameof(Ctl_T_Sync); WidthTwenty(); return GeneratedControl.ControlT20(Case.Timed.Command(RealProviderVariants.Sql)); }
+
+	[Benchmark]
+	public object V7a_T_Sync() { _label = nameof(V7a_T_Sync); WidthTwenty(); return RealProviderDapperAot.V7aT(Case.Timed); }
+
+	void WidthTwenty()
+	{
+		if (Width != 20) throw new NotSupportedException("This method reads the 20-column row type only.");
+	}
 
 	// V_best: the slot for the best BS-C candidate. EMPTY until the planning session names it (nothing is wired, nothing is guessed).
 

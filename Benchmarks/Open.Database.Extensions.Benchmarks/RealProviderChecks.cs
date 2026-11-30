@@ -67,10 +67,18 @@ public static partial class SyntheticChecks
 			Console.WriteLine("reason: " + skipped);
 		}
 
+		if (GeneratorCounters is null)
+			Console.WriteLine("*** NOT CHECKED: that Gen_T_Sync is served by generated code. Build with -p:OdxGeneratorCounters=true to check it. ***");
+
 		string scope = skipped is null ? "both providers" : "SQLite ONLY, SQL SERVER NOT VERIFIED (skipped, see above)";
 		Console.WriteLine(report.Failures == 0 ? $"VERIFY-RP PASS ({report.Checks} checks; {scope})" : $"VERIFY-RP FAIL ({report.Failures} of {report.Checks} checks failed; {scope})");
 		return report.Failures == 0 ? 0 : 1;
 	}
+
+	// Present only in a build with -p:OdxGeneratorCounters=true (the generator's call counters, never in a timed run).
+	static readonly Type? GeneratorCounters = typeof(Generated.GeneratedReads).Assembly.GetType("Open.Database.Extensions.Generated.OdxGeneratedCounters");
+
+	static long Counter(string name) => (long)GeneratorCounters!.GetField(name)!.GetValue(null)!;
 
 	// Returns the reason when the provider cannot be used (the caller decides what that means); null when the cell ran.
 	static string? VerifyRpCell(Report report, string provider, int width, int rows, List<RpTiming> timings, List<RpSetup> setup)
@@ -111,7 +119,11 @@ public static partial class SyntheticChecks
 			List<SynRow>? v2Rows = null, v7aRows = null, v10Rows = null, v10rRows = null, v10iRows = null, v10LRows = null, v10riRows = null, v10rnRows = null;
 			foreach (var method in typeof(RealProviderBenchmarks).GetMethods().Where(static m => m.GetCustomAttributes(typeof(BenchmarkAttribute), false).Length > 0))
 			{
+				// The rungs on the 20-column row type run at width 20 only.
+				if (width != 20 && method.Name is "Gen_T_Sync" or "Ctl_T_Sync" or "V7a_T_Sync") continue;
 				recorder.Reset();
+				bool generated = method.Name == "Gen_T_Sync" && GeneratorCounters is not null;
+				long served = generated ? Counter("Served") : 0, declined = generated ? Counter("Declined") : 0;
 				object? result;
 				try { result = method.Invoke(bench, null); }
 				catch (Exception ex)
@@ -121,6 +133,12 @@ public static partial class SyntheticChecks
 				}
 
 				invoked++;
+				if (generated)
+				{
+					report.Check(Counter("Served") > served && Counter("Declined") == declined,
+						$"Gen_T_Sync {where}: the generated reader did not serve the rows (served {Counter("Served") - served}, declined {Counter("Declined") - declined}): this rung would measure the runtime map");
+				}
+
 				switch (result)
 				{
 					case List<SynRow> typed:
@@ -136,6 +154,13 @@ public static partial class SyntheticChecks
 						break;
 					case List<SynItem> domain:
 						CompareItems(report, method.Name, where, expectedItems, domain);
+						break;
+					case System.Collections.IList twin:
+						CompareGenerated(report, method.Name, where, expectedRows, twin);
+						break;
+					case int read:
+						// The plain read loop builds nothing: it is held to the number of rows.
+						report.Check(read == rows, $"{method.Name} {where}: {read} rows read, expected {rows}");
 						break;
 					default:
 						report.Fail($"{where} {method.Name}: unexpected result {result?.GetType().Name ?? "null"}");

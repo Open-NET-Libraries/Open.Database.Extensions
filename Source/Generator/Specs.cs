@@ -74,6 +74,8 @@ sealed record SlotSpec(
 	bool NotMapped,
 	// The C# expression a constructor parameter receives when no column feeds it; null for a property.
 	string? Fallback,
+	// The read by the member's type alone, as a hand-written reader makes it (ModelReader.Direct): what a trusted model uses.
+	ReadCase Direct,
 	// The reads, the exact one first (the one Full mode needs).
 	EquatableArray<ReadCase> Cases);
 
@@ -87,7 +89,7 @@ sealed record ModelSpec(
 	string Create,
 	int ParameterCount,
 	bool Decorated,
-	// Every mappable slot declares its ordinal, so a passing result set is read at constant ordinals.
+	// Every mappable slot declares its ordinal: the model is trusted (constant ordinals, no look at the result).
 	bool AllOrdered,
 	EquatableArray<SlotSpec> Slots);
 

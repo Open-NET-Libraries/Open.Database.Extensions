@@ -44,7 +44,10 @@ public static class GeneratedReads
 	/// <summary>Gen_T: the width-20 twin whose member types are V2's assumptions (non-nullable Title, Body, Tag, Blob): the generated reads are V2's reads.</summary>
 	public static object GenT20(IExecuteReader command) => command.Map<GenRowT20>().ToList();
 
-	/// <summary>How many Map&lt;T&gt;() calls of this assembly the generator intercepted: the methods of its generated interceptor class (11 when it ran).</summary>
+	/// <summary>Gen_T at width 10: as <see cref="GenT20"/>, on the first ten of its members.</summary>
+	public static object GenT10(IExecuteReader command) => command.Map<GenRowT10>().ToList();
+
+	/// <summary>How many Map&lt;T&gt;() calls of this assembly the generator intercepted: the methods of its generated interceptor class (12 when it ran).</summary>
 	public static int InterceptedCallSites()
 	{
 		foreach (Type type in typeof(GeneratedReads).Assembly.GetTypes())
