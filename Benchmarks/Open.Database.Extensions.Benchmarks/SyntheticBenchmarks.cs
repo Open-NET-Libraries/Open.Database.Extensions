@@ -349,6 +349,11 @@ public class SyntheticBenchmarks
 	[Benchmark]
 	public object Gen_T_Sync() { _label = nameof(Gen_T_Sync); TenOrTwenty(); return SyntheticGenerated.GenT(Connection, Width); }
 
+	// GenD_T: Gen_T's twin decorated, so its reader is trusted (constant ordinals, no look at the result), the assumptions a hand-written selector makes.
+	// Its bar is CtlH_T; Gen_T beside it shows what the per-result-set name and type check of an undecorated model costs.
+	[Benchmark]
+	public object GenD_T_Sync() { _label = nameof(GenD_T_Sync); TenOrTwenty(); return SyntheticGenerated.GenDT(Connection, Width); }
+
 	[Benchmark]
 	public object Ctl_T_Sync() { _label = nameof(Ctl_T_Sync); TenOrTwenty(); return SyntheticGenerated.CtlT(Connection, Width); }
 

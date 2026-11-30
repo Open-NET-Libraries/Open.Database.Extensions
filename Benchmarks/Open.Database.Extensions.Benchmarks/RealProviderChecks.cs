@@ -68,7 +68,7 @@ public static partial class SyntheticChecks
 		}
 
 		if (GeneratorCounters is null)
-			Console.WriteLine("*** NOT CHECKED: that Gen_T_Sync is served by generated code. Build with -p:OdxGeneratorCounters=true to check it. ***");
+			Console.WriteLine("*** NOT CHECKED: that Gen_T_Sync and GenD_T_Sync are served by generated code. Build with -p:OdxGeneratorCounters=true to check it. ***");
 
 		string scope = skipped is null ? "both providers" : "SQLite ONLY, SQL SERVER NOT VERIFIED (skipped, see above)";
 		Console.WriteLine(report.Failures == 0 ? $"VERIFY-RP PASS ({report.Checks} checks; {scope})" : $"VERIFY-RP FAIL ({report.Failures} of {report.Checks} checks failed; {scope})");
@@ -120,9 +120,10 @@ public static partial class SyntheticChecks
 			foreach (var method in typeof(RealProviderBenchmarks).GetMethods().Where(static m => m.GetCustomAttributes(typeof(BenchmarkAttribute), false).Length > 0))
 			{
 				// The rungs on the 20-column row type run at width 20 only.
-				if (width != 20 && method.Name is "Gen_T_Sync" or "Ctl_T_Sync" or "V7a_T_Sync") continue;
+				if (width != 20 && method.Name is "Gen_T_Sync" or "GenD_T_Sync" or "Ctl_T_Sync" or "V7a_T_Sync") continue;
+				if (provider == RealProviderParams.Sqlite && method.Name == "Gen_T_Sync") continue; // Not a generated rung there (see the method).
 				recorder.Reset();
-				bool generated = method.Name == "Gen_T_Sync" && GeneratorCounters is not null;
+				bool generated = method.Name is "Gen_T_Sync" or "GenD_T_Sync" && GeneratorCounters is not null;
 				long served = generated ? Counter("Served") : 0, declined = generated ? Counter("Declined") : 0;
 				object? result;
 				try { result = method.Invoke(bench, null); }
@@ -136,7 +137,7 @@ public static partial class SyntheticChecks
 				if (generated)
 				{
 					report.Check(Counter("Served") > served && Counter("Declined") == declined,
-						$"Gen_T_Sync {where}: the generated reader did not serve the rows (served {Counter("Served") - served}, declined {Counter("Declined") - declined}): this rung would measure the runtime map");
+						$"{method.Name} {where}: the generated reader did not serve the rows (served {Counter("Served") - served}, declined {Counter("Declined") - declined}): this rung would measure the runtime map");
 				}
 
 				switch (result)

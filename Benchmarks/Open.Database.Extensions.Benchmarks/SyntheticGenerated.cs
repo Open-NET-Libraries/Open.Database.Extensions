@@ -37,6 +37,12 @@ public static class SyntheticGenerated
 			? GeneratedReads.GenT10(connection.Command(SyntheticVariants.Sql))
 			: GeneratedReads.GenT20(connection.Command(SyntheticVariants.Sql));
 
+	/// <summary>GenD_T (widths 10 and 20): Gen_T's twin decorated, read by the trusted generated reader. Its bar is CtlH_T: hand-written reads, same entry.</summary>
+	public static object GenDT(SyntheticConnection connection, int width)
+		=> width == 10
+			? GeneratedReads.GenDT10(connection.Command(SyntheticVariants.Sql))
+			: GeneratedReads.GenDT20(connection.Command(SyntheticVariants.Sql));
+
 	/// <summary>The control of Gen_T: the hand-written selector of Gen_T's twin, compiled beside it; its reads are V2's Read20 cell for cell (only the row type differs).</summary>
 	public static object CtlT(SyntheticConnection connection, int width)
 		=> width == 10
@@ -94,7 +100,7 @@ public static partial class SyntheticChecks
 	static void VerifyGenerated(Report report, SyntheticConnection conn, int width, List<SynRow> v2, string where)
 	{
 		int sites = GeneratedReads.InterceptedCallSites();
-		report.Check(sites == 12, $"Gen/GenD: {sites} intercepted call sites, expected the 12 of GeneratedReads (is the generator referenced there?)");
+		report.Check(sites == 14, $"Gen/GenD: {sites} intercepted call sites, expected the 14 of GeneratedReads (is the generator referenced there?)");
 
 		// And none here: V1 (the baseline) and every other runtime variant of this project stay the runtime map.
 		bool interceptedHere = typeof(SyntheticChecks).Assembly.GetTypes().Any(static t => t.Name.EndsWith("OdxInterceptors", StringComparison.Ordinal));
@@ -106,6 +112,7 @@ public static partial class SyntheticChecks
 		if (HasTypedTwin(width))
 		{
 			CompareGenerated(report, "Gen_T vs V2", where, v2, (IList)SyntheticGenerated.GenT(conn, width));
+			CompareGenerated(report, "GenD_T vs V2", where, v2, (IList)SyntheticGenerated.GenDT(conn, width));
 			CompareGenerated(report, "Ctl_T vs V2", where, v2, (IList)SyntheticGenerated.CtlT(conn, width));
 			CompareGenerated(report, "CtlH_T vs V2", where, v2, (IList)SyntheticGenerated.CtlHT(conn, width));
 			CompareGenerated(report, "V7a_T vs V2", where, v2, (IList)SyntheticDapperAot.T(conn, width));
@@ -149,7 +156,7 @@ public static partial class SyntheticChecks
 	static bool HasTypedTwin(int width) => width is 10 or 20;
 
 	// Gen_T, its controls and Dapper.AOT on the same twin: widths 10 and 20.
-	static bool TypedTwinOnly(string method) => method is "Gen_T_Sync" or "Ctl_T_Sync" or "CtlH_T_Sync" or "V7a_T_Sync";
+	static bool TypedTwinOnly(string method) => method is "Gen_T_Sync" or "GenD_T_Sync" or "Ctl_T_Sync" or "CtlH_T_Sync" or "V7a_T_Sync";
 
 	// The NULL policy twins (SynRowPolicy.cs) against V1, member by member. A narrower table has no column for some members: SynRow leaves a reference-typed
 	// one null, a twin keeps its initializer ("" or an empty array). That tolerance holds ONLY for a member whose column is missing from the table (not in
