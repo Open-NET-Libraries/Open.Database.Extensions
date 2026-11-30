@@ -13,7 +13,7 @@ sealed class NameSet
 	/// matches nothing), by the expression as the caller wrote it.
 	/// </summary>
 	/// <remarks>
-	/// The set is replaced when its procedure's names expire or are read again.
+	/// The set is replaced when its procedure's names are read again.
 	/// The shared "not known" set (no names) is never asked to match: callers
 	/// check that a set has names first.
 	/// </remarks>

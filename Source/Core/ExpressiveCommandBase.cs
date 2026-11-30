@@ -489,7 +489,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	public TThis AddParam(string name, ParameterDirection direction)
 		=> AddParam(new(name, null, null, direction));
 
-	// Remembered names live for a limited time. They are also read again once before a member of an AddParams object that they do not declare is dropped (once per set of names: a second look that still lacks the member is remembered). Nothing else triggers a read, so an ambiguity, a collision and a less specific match are decided from the remembered names.
+	// Remembered names do not expire. They are read again when an argument matches none of them, and once before a member of an AddParams object that they do not declare is dropped (once per set of names: a second look that still lacks the member is remembered). Nothing else triggers a read, so an ambiguity, a collision and a less specific match are decided from the remembered names.
 	/// <summary>
 	/// Adds an input parameter whose name is taken from the argument expression: <c>AddParam(filter.AuthorId)</c> adds a parameter named for <c>AuthorId</c>.
 	/// </summary>
@@ -529,8 +529,8 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// when the names are known, what the procedure declares.
 	/// </para>
 	/// <para>
-	/// The names are remembered per connection factory, pool or connection, and read again when an argument matches none of them.
-	/// Nothing else triggers a read, so an ambiguity, a collision or a less specific match is decided from the remembered names.
+	/// The names are remembered per connection factory, pool or connection, with no expiry: restart the application after a procedure's parameters change.
+	/// They are read again when an argument matches none of them; an ambiguity, a collision or a less specific match is decided from the remembered names.
 	/// </para>
 	/// <para>
 	/// Where the real names are not available (a text command with no
@@ -744,7 +744,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 
 	#region Derived parameter names
 
-	// Known names are remembered for longer than an unknown answer, so a procedure that could not be read is looked at again sooner.
+	// Known names are kept with no expiry; an unknown answer only for a short while, so a procedure that could not be read is looked at again.
 	/// <summary>
 	/// Gets the names of the parameters a stored procedure declares, so a parameter added with <c>AddParam(value)</c> can be matched to the real one.
 	/// </summary>

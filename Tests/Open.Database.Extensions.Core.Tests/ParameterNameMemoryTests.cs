@@ -7,7 +7,7 @@ namespace Open.Database.Extensions.Tests;
 
 #nullable enable
 
-// What the remembered names of a procedure do, and do not do. The names are read once and trusted for five minutes; these tests pin the outcomes the docs describe,
+// What the remembered names of a procedure do, and do not do. The names are read once and kept; these tests pin the outcomes the docs describe,
 // so that a change to any of them is a decision: a stale list, a transaction that rolls back, and what a name is remembered under.
 [ExcludeFromCodeCoverage]
 public static class ParameterNameMemoryTests
@@ -103,7 +103,7 @@ public static class ParameterNameMemoryTests
 
 	static void TwoRegions(ExpressiveCommand c) => c.AddParam(value: 1, expression: "filter.Region").AddParam(value: 2, expression: "other.Region");
 
-	// ---- the four outcomes of a remembered list that went stale (the procedure changed, the five minutes have not passed) ----
+	// ---- the outcomes of a remembered list that went stale (the procedure changed after its names were read) ----
 
 	[Fact]
 	public static void AStaleList_ANewParameterForAnAddParamsMember_IsFoundByOneRead_AndSent()
@@ -160,7 +160,7 @@ public static class ParameterNameMemoryTests
 	}
 
 	[Fact]
-	public static void AfterTheSecondLook_AParameterTheProcedureGainsLater_IsNotSent_UntilTheEntryExpires()
+	public static void AfterTheSecondLook_AParameterTheProcedureGainsLater_IsNotSent_HoweverLongTheEntryIsKept()
 	{
 		var procedure = new Procedure("dbo.gained_late");
 		var args = new { A = 1, B = 2 };
@@ -169,10 +169,36 @@ public static class ParameterNameMemoryTests
 		Assert.Equal(["@a"], procedure.Run(["@a"], c => c.AddParams(args))); // the second look: B is still not declared
 		Assert.Equal(2, procedure.Lookups);
 
-		// The procedure gains @b after that look. The second look is remembered, so B is dropped from memory and nothing is read
-		// until the entry expires (five minutes: there is no clock to move here, so only the part before the expiry is pinned).
+		// The procedure gains @b after that look. The second look is remembered, so B is dropped from memory and this call reads
+		// nothing, now or a day later.
+		Assert.Equal(["@a"], procedure.Run(["@a", "@b"], c => c.AddParams(args)));
+		procedure.Age(TimeSpan.FromDays(1));
 		Assert.Equal(["@a"], procedure.Run(["@a", "@b"], c => c.AddParams(args)));
 		Assert.Equal(2, procedure.Lookups);
+
+		// The same procedure on another connection starts with nothing remembered.
+		var restarted = new Procedure("dbo.gained_late");
+		Assert.Equal(["@a", "@b"], restarted.Run(["@a", "@b"], c => c.AddParams(args)));
+		Assert.Equal(1, restarted.Lookups);
+	}
+
+	[Fact]
+	public static async Task KnownNames_DoNotExpire_OnEitherPath()
+	{
+		var procedure = new Procedure("dbo.kept");
+		var asynchronous = new AsyncProcedure("dbo.kept_async");
+
+		Assert.Equal(["@region"], procedure.Run(["@region"], Region));
+		Assert.Equal(["@region"], await asynchronous.RunAsync(["@region"], c => c.AddParam(value: 1, expression: "filter.Region")));
+
+		procedure.Age(TimeSpan.FromDays(10_000));
+		asynchronous.Age(TimeSpan.FromDays(10_000));
+
+		// What the provider would report now is not asked for: the argument fits the remembered names.
+		Assert.Equal(["@region"], procedure.Run(["@in_region"], Region));
+		Assert.Equal(["@region"], await asynchronous.RunAsync(["@in_region"], c => c.AddParam(value: 1, expression: "filter.Region")));
+		Assert.Equal(1, procedure.Lookups);
+		Assert.Equal(1, asynchronous.Lookups);
 	}
 
 	[Fact]
@@ -272,21 +298,19 @@ public static class ParameterNameMemoryTests
 
 		Assert.Equal(1, procedure.Lookups); // one read, not one per run
 
-		procedure.Age(NameCacheAging.UnknownLifetime - TimeSpan.FromSeconds(1));
+		// Five seconds of room for a slow machine between the ageing and the run.
+		procedure.Age(NameCacheAging.UnknownLifetime - TimeSpan.FromSeconds(5));
 		Assert.Equal(["Region"], procedure.Run([], Region));
-		Assert.Equal(1, procedure.Lookups); // just before the end: still remembered
+		Assert.Equal(1, procedure.Lookups); // before the end: still remembered
 
-		procedure.Age(TimeSpan.FromSeconds(2));
+		procedure.Age(TimeSpan.FromSeconds(6));
 		Assert.Equal(["@region"], procedure.Run(["@region"], Region));
 		Assert.Equal(2, procedure.Lookups); // past the end: read again, and now the procedure answers
 	}
 
 	[Fact]
-	public static void AnUnknownAnswer_LastsAFractionOfTheLifetimeOfKnownNames()
-		=> Assert.InRange(
-			NameCacheAging.UnknownLifetime,
-			TimeSpan.FromSeconds(1),
-			NameCacheAging.KnownLifetime / 4);
+	public static void AnUnknownAnswer_LastsFifteenSeconds()
+		=> Assert.Equal(15, NameCacheAging.UnknownLifetime.TotalSeconds, 3);
 
 	[Fact]
 	public static void AnUnknownAnswer_ForOneProcedure_DoesNotTouchAnother()
@@ -341,12 +365,8 @@ public static class ParameterNameMemoryTests
 
 		static readonly Type Cache = typeof(ExpressiveCommand).Assembly.GetType("Open.Database.Extensions.ProcedureNameCache")!;
 
-		public static TimeSpan KnownLifetime => Lifetime("LifetimeTicks");
-
-		public static TimeSpan UnknownLifetime => Lifetime("UnknownLifetimeTicks");
-
-		static TimeSpan Lifetime(string field)
-			=> TimeSpan.FromSeconds((long)Cache.GetField(field, Any)!.GetValue(null)! / (double)Stopwatch.Frequency);
+		public static TimeSpan UnknownLifetime
+			=> TimeSpan.FromSeconds((long)Cache.GetField("UnknownLifetimeTicks", Any)!.GetValue(null)! / (double)Stopwatch.Frequency);
 
 		public static void Age(object source, TimeSpan by)
 		{

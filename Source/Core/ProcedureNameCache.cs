@@ -61,24 +61,24 @@ readonly struct ProcedureKey : IEquatable<ProcedureKey>
 /// An entry belongs to the object commands take their connections from (the connection factory, the pool, or the bare connection), held weakly,
 /// so the application's own objects decide how long names are remembered and nothing here keeps anything alive.
 /// An entry is a <see cref="NameSet"/>: the names, and the real name each argument expression has matched so far, so a repeat execution matches nothing again.
-/// Names expire so that a procedure whose parameters change is read again (the matches go with them), and one object remembers a limited number of procedures.
+/// Names do not expire: they are read again when they do not fit what is asked of them (the matches go with them), and one object remembers a limited number of procedures.
 /// An empty answer ("not known": an unreadable procedure, or one that declares nothing) is remembered too, as an entry with no names and for a short while only
 /// (<see cref="UnknownLifetimeTicks"/>), and it replaces any older entry of that procedure.
 /// </remarks>
 static class ProcedureNameCache
 {
-	/// <summary>How long the names of a procedure are trusted, in stopwatch ticks.</summary>
-	// 5 minutes.
-	internal static readonly long LifetimeTicks = 5 * 60 * Stopwatch.Frequency;
+	/// <summary>
+	/// The expiry of an entry that is kept: the names of a procedure.
+	/// </summary>
+	const long NeverExpires = long.MaxValue;
 
 	/// <summary>
-	/// How long "not known" is trusted, in stopwatch ticks: much shorter than
-	/// <see cref="LifetimeTicks"/>.
+	/// How long "not known" is trusted, in stopwatch ticks.
 	/// </summary>
-	// 15 seconds (a twentieth of LifetimeTicks). Without a short memory, a procedure the login cannot read is looked up on every run,
+	// 15 seconds. Without a short memory, a procedure the login cannot read is looked up on every run,
 	// which is one extra schema query per execute while the connection is open; a long memory would hide a procedure that is created,
 	// granted or changed. A short one takes that cost down to one lookup per period and still shows the procedure soon.
-	internal static readonly long UnknownLifetimeTicks = LifetimeTicks / 20;
+	internal static readonly long UnknownLifetimeTicks = 15 * Stopwatch.Frequency;
 
 	/// <summary>
 	/// What an entry of "not known" holds: no names, so every argument is used
@@ -100,7 +100,8 @@ static class ProcedureNameCache
 	static readonly ConditionalWeakTable<object, Entries> Sources = new();
 
 	/// <summary>
-	/// The names of one procedure and when they stop being trusted.
+	/// The names of one procedure and when they stop being trusted
+	/// (<see cref="NeverExpires"/> for names that are kept).
 	/// </summary>
 	sealed class Entry(long expires, NameSet names)
 	{
@@ -125,7 +126,7 @@ static class ProcedureNameCache
 	/// <param name="source">The object commands take their connections from.</param>
 	/// <param name="key">The server, database and procedure.</param>
 	/// <param name="names">The remembered set; <see langword="null"/> when none is remembered.</param>
-	/// <returns><see langword="true"/> if a fresh entry exists; otherwise, <see langword="false"/>.</returns>
+	/// <returns><see langword="true"/> if an entry that is still trusted exists; otherwise, <see langword="false"/>.</returns>
 	internal static bool TryGet(object source, ProcedureKey key, out NameSet? names)
 	{
 		if (Sources.TryGetValue(source, out Entries? entries))
@@ -134,7 +135,8 @@ static class ProcedureNameCache
 			{
 				if (entries.ByProcedure.TryGetValue(key, out Entry? entry))
 				{
-					if (Stopwatch.GetTimestamp() < entry.Expires)
+					// Names that are kept need no clock read.
+					if (entry.Expires == NeverExpires || Stopwatch.GetTimestamp() < entry.Expires)
 					{
 						names = entry.Names;
 						return true;
@@ -164,7 +166,7 @@ static class ProcedureNameCache
 		Debug.Assert(!names.IsDefaultOrEmpty, "An empty answer is remembered with SetUnknown.");
 
 		var set = new NameSet(names, rechecked);
-		Store(source, key, set, LifetimeTicks);
+		Store(source, key, set, NeverExpires);
 		return set;
 	}
 
@@ -173,21 +175,21 @@ static class ProcedureNameCache
 	/// <param name="key">The server, database and procedure.</param>
 	// It replaces any older entry, so a list the procedure has outgrown is not served on.
 	internal static void SetUnknown(object source, ProcedureKey key)
-		=> Store(source, key, Unknown, UnknownLifetimeTicks);
+		=> Store(source, key, Unknown, Stopwatch.GetTimestamp() + UnknownLifetimeTicks);
 
 	/// <summary>Stores an entry, making room first when the source is at its limit.</summary>
 	/// <param name="source">The object commands take their connections from.</param>
 	/// <param name="key">The server, database and procedure.</param>
 	/// <param name="set">The set to remember.</param>
-	/// <param name="lifetime">How long to trust it, in stopwatch ticks.</param>
-	static void Store(object source, ProcedureKey key, NameSet set, long lifetime)
+	/// <param name="expires">The stopwatch timestamp it is trusted until, or <see cref="NeverExpires"/>.</param>
+	static void Store(object source, ProcedureKey key, NameSet set, long expires)
 	{
 		Entries entries = Sources.GetValue(source, static _ => new Entries());
 		lock (entries)
 		{
 			Dictionary<ProcedureKey, Entry> byProcedure = entries.ByProcedure;
 			if (byProcedure.Count >= MaxProcedures && !byProcedure.ContainsKey(key)) Trim(byProcedure);
-			byProcedure[key] = new Entry(Stopwatch.GetTimestamp() + lifetime, set);
+			byProcedure[key] = new Entry(expires, set);
 		}
 	}
 
@@ -198,7 +200,7 @@ static class ProcedureNameCache
 	static void Trim(Dictionary<ProcedureKey, Entry> byProcedure)
 	{
 		// An expired entry is dropped when it is read again, so a source used with a stream of different procedures would keep every one of them.
-		// At the limit the expired entries go; if every entry is still fresh, they all go and are read again when needed (as the row-map layouts do).
+		// At the limit the expired entries go; if every entry is still trusted, they all go and are read again when needed (as the row-map layouts do).
 		long now = Stopwatch.GetTimestamp();
 		List<ProcedureKey> expired = [];
 		foreach (KeyValuePair<ProcedureKey, Entry> pair in byProcedure)

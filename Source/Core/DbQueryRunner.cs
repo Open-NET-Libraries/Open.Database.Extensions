@@ -328,7 +328,7 @@ static class DbQueryRunner
 	/// <param name="call">The call whose parameters are matched.</param>
 	/// <returns>The set of names, or <see langword="null"/> when they are not known.</returns>
 	// The same rules as a command (ExpressiveCommandBase). A procedure's names
-	// are remembered per source (ProcedureNameCache) for five minutes, so a hit
+	// are remembered per source (ProcedureNameCache) with no expiry, so a hit
 	// costs no schema lookup.
 	static NameSet? Resolve(
 		DbQuery definition,
