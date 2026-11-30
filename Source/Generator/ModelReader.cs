@@ -147,6 +147,7 @@ static class ModelReader
 			constructor?.Parameters.Length ?? 0,
 			decorated,
 			allOrdered,
+			allOrdered && slots.TrueForAll(s => s.NotMapped || s.SelfTyped),
 			new EquatableArray<SlotSpec>([.. slots]));
 	}
 
@@ -231,7 +232,28 @@ static class ModelReader
 			nonNullable, CastRejectsNull(type, dbNull), initBound, required,
 			declared.Column, declared.Order, declared.NotMapped,
 			fallback,
+			ReadsWithoutLooking(underlying),
 			new EquatableArray<ReadCase>(cases));
+	}
+
+	// A trusted model is read without looking at the result, so each member's read must not depend on the column's type: its own typed getter, a
+	// byte[] or object cast of GetValue, or an enum over a type with a typed getter. Left out: char (SqlClient has no GetChar), the types providers
+	// hand back as something else or in more than one way (DateOnly, TimeOnly, TimeSpan, DateTimeOffset), the unsigned types and sbyte (no getter, and
+	// no provider boxes them), and anything else. A model with such a member keeps the look at the result.
+	static bool ReadsWithoutLooking(ITypeSymbol target)
+	{
+		if (target is INamedTypeSymbol { TypeKind: TypeKind.Enum, EnumUnderlyingType: { } underlying })
+			return underlying.SpecialType is SpecialType.System_Byte or SpecialType.System_Int16 or SpecialType.System_Int32 or SpecialType.System_Int64;
+
+		if (target is IArrayTypeSymbol { Rank: 1, ElementType.SpecialType: SpecialType.System_Byte }) return true;
+
+		return target.SpecialType switch
+		{
+			SpecialType.System_Object or SpecialType.System_Boolean or SpecialType.System_Byte or SpecialType.System_Int16 or SpecialType.System_Int32
+				or SpecialType.System_Int64 or SpecialType.System_Single or SpecialType.System_Double or SpecialType.System_Decimal
+				or SpecialType.System_DateTime or SpecialType.System_String => true,
+			_ => FullName(target) == "System.Guid",
+		};
 	}
 
 	// Whether a cast of DBNull to the reference type throws: anything but object, dynamic, DBNull itself and the interfaces DBNull implements

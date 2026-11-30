@@ -329,3 +329,51 @@ public sealed class InitializedNullableTwin
 
 	public int? Qty { get; set; } = 5;
 }
+
+// ---- every ordinal declared: trusted only when every member reads the same whatever the column's type ----
+
+/// <summary>Trusted: a struct.</summary>
+public struct OrderedStruct
+{
+	[Column(Order = 0)]
+	public int Id { get; set; }
+
+	[Column(Order = 1)]
+	public string? Title { get; set; }
+}
+
+/// <summary>Trusted: a gap in the ordinals, a member not mapped between them, and enum and unannotated-object members.</summary>
+public sealed class OrderedGapPost
+{
+	[Column(Order = 0)]
+	public int Id { get; set; }
+
+	[NotMapped]
+	public string Display { get; set; } = "kept";
+
+	[Column(Order = 2)]
+	public PostState State { get; set; }
+
+	[Column(Order = 3)]
+	public object? Extra { get; set; }
+}
+
+/// <summary>Not trusted: a provider hands a date column back as a DateTime, so the column's type must be looked at.</summary>
+public sealed class OrderedDatePost
+{
+	[Column(Order = 0)]
+	public int Id { get; set; }
+
+	[Column(Order = 1)]
+	public DateOnly Day { get; set; }
+}
+
+/// <summary>Not trusted: no provider boxes a uint, and there is no GetChar everywhere.</summary>
+public sealed class OrderedUnsignedPost
+{
+	[Column(Order = 0)]
+	public uint Id { get; set; }
+
+	[Column(Order = 1)]
+	public char Grade { get; set; }
+}

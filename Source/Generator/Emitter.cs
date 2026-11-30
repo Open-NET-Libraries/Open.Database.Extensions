@@ -4,8 +4,9 @@ namespace Open.Database.Extensions.Generator;
 
 // Writes the one generated file. Shape (SG.md section 2), through Core's one hidden entry, GeneratedRowMap.Create:
 //   - per call site, an interceptor: Map_n(this <receiver> x) => CoreExtensions.Map<T>(x, M_T.Map), the existing Map(RowMap<T>?) overload;
-//   - a model that declares every column's ordinal ([Column(Order = n)] on every mapped member) is trusted: Bind returns the literal reader and
-//     looks at nothing in the result (EmitTrusted). What follows about layouts is for every other model.
+//   - a model that declares every column's ordinal ([Column(Order = n)] on every mapped member), all of types read without looking
+//     (ModelReader.ReadsWithoutLooking), is trusted: Bind returns the literal reader and looks at nothing in the result (EmitTrusted).
+//     What follows about layouts is for every other model.
 //   - per model type, one class M_T holding one RowMap<T> made by GeneratedRowMap.Create<T>(Bind). Core's read loop calls Bind once per result
 //     set, after its first row is read and before it is mapped (a set with no row to map calls nothing): Bind compares the reader's names and types with the layouts met lately (a small static cache of immutable layouts,
 //     swapped atomically) or resolves a new one, and returns that layout's row reader, or null for a layout it does not serve (the runtime map then
@@ -354,7 +355,7 @@ static class Emitter
 		sb.AppendLine($"\t\tpublic static {Ns}.RowMap<{T}> Map => s_map ??= {Ns}.Generation.GeneratedRowMap.Create<{T}>(Bind);");
 		sb.AppendLine();
 
-		if (m.AllOrdered)
+		if (m.Trusted)
 		{
 			EmitTrusted(sb, m, options, styleB, literal, reader);
 			sb.AppendLine("\t}");
@@ -455,14 +456,17 @@ static class Emitter
 		}
 
 		sb.AppendLine("\t\t\tl.Ordinals = o;");
-		// Every slot fed: constant ordinals when each sits at its declaration position (5, the identity: read in slot order, which is column order);
-		// else, in ascending column order, exact reads (1) or a converting read chosen per column (4). Anything else is guarded (2), read in column order.
-		sb.AppendLine("\t\t\tl.Mode = !full || !ascending ? 2 : exact ? literal ? 5 : 1 : 4;");
+		// Every slot fed: constant ordinals when each sits at its declared Order (3, read in Order, which is column order) or, for a model that does not
+		// declare its ordinals, at its declaration position (5, the identity: read in slot order, which is column order); else, in ascending column order,
+		// exact reads (1) or a converting read chosen per column (4). Anything else is guarded (2), read in column order.
+		sb.AppendLine(m.AllOrdered
+			? "\t\t\tl.Mode = !full ? 2 : exact && literal ? 3 : !ascending ? 2 : exact ? 1 : 4;"
+			: "\t\t\tl.Mode = !full || !ascending ? 2 : exact ? literal ? 5 : 1 : 4;");
 		sb.AppendLine("\t\t\tif (l.Mode == 2) l.Sequence = OdxMatch.Sequence(o, Slots);");
 		sb.AppendLine("\t\t\t// The row reader of the mode, chosen here once: the rows never ask which mode they are in.");
 		sb.AppendLine("\t\t\tswitch (l.Mode)");
 		sb.AppendLine("\t\t\t{");
-		sb.AppendLine("\t\t\t\tcase 5: l.Row = ReadLiteral; break;");
+		sb.AppendLine($"\t\t\t\tcase {(m.AllOrdered ? 3 : 5)}: l.Row = ReadLiteral; break;");
 		sb.AppendLine($"\t\t\t\tcase 1: l.Row = l.ReadFull; break;");
 		sb.AppendLine($"\t\t\t\tcase 2: l.Row = l.ReadGuarded; break;");
 		sb.AppendLine($"\t\t\t\tcase 4: l.Row = l.ReadConverting; break;");
@@ -510,7 +514,7 @@ static class Emitter
 		sb.AppendLine();
 	}
 
-	// Every mapped member declares its ordinal ([Column(Order = n)]): the declaration is trusted, as a hand-written reader trusts its ordinals.
+	// Every mapped member declares its ordinal ([Column(Order = n)]) and reads the same whatever the column's type: the declaration is trusted, as a hand-written reader trusts its ordinals.
 	// Nothing about the result set is checked (no name, type or count), so there is one reader and Bind has nothing to choose. A result that does
 	// not match gives what the typed getters give: their exception, or, where the types agree, the value at that position.
 	static void EmitTrusted(StringBuilder sb, ModelSpec m, Options options, bool styleB, int[] literal, string reader)

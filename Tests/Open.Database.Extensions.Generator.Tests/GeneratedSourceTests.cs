@@ -113,7 +113,7 @@ public partial class GeneratedSourceTests
 		return binder[start..];
 	}
 
-	public static TheoryData<string> Models() => ["GenRowT20", "GenRow20", "GenRowD20", "PlainPost", "DecoratedPost", "PlainRecord", "PlainInit", "CheckedInit", "PlainStruct"];
+	public static TheoryData<string> Models() => ["GenRowT20", "GenRow20", "GenRowD20", "PlainPost", "DecoratedPost", "PlainRecord", "PlainInit", "CheckedInit", "PlainStruct", "DecoratedRecord", "DecoratedInit", "OrderedStruct", "OrderedGapPost", "OrderedDatePost", "OrderedUnsignedPost"];
 
 	[Theory]
 	[MemberData(nameof(Models))]
@@ -129,7 +129,7 @@ public partial class GeneratedSourceTests
 		// the stack trace of what it throws (how Core's loop tells it from its own Read).
 		Assert.Matches(@"ReadLiteral = \[global::System\.Runtime\.CompilerServices\.MethodImpl\(global::System\.Runtime\.CompilerServices\.MethodImplOptions\.NoInlining\)\] static \(", readers);
 		// A model that declares every ordinal has the literal reader alone; the others also have the three that read a layout's ordinals.
-		bool trusted = model is "GenRowD20" or "DecoratedPost";
+		bool trusted = model is "GenRowD20" or "DecoratedPost" or "DecoratedRecord" or "DecoratedInit" or "OrderedStruct" or "OrderedGapPost";
 		Assert.Equal(trusted ? 0 : 3, LayoutReader().Count(readers));
 		Assert.Equal(!trusted, Binder(GeneratedSource(), model).Contains("Matches(r)", StringComparison.Ordinal));
 	}
