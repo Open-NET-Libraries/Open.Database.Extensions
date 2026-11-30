@@ -3,6 +3,8 @@
 - name: API reference
   href: api/
   homepage: api/index.md
+- name: Presentation
+  href: presentation/index.html
 - name: GitHub
   href: https://github.com/Open-NET-Libraries/Open.Database.Extensions
 - name: NuGet
