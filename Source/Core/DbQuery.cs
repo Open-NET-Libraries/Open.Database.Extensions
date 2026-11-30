@@ -51,7 +51,7 @@ public sealed class DbQuery : IEquatable<DbQuery>
 	/// </summary>
 	// A definition is a static field, so a call that derives names scans
 	// nothing. A procedure's names are remembered per source
-	// (ProcedureNameCache). A set with no names means "not known": each
+	// (ProcedureParameterNames). A set with no names means "not known": each
 	// argument is sent as written.
 	internal NameSet? TextNames { get; }
 

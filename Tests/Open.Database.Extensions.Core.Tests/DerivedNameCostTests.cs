@@ -532,7 +532,7 @@ public static class DerivedNameCostTests
 
 	// The remembered names no longer fit: they are read again and the call succeeds, and what the old set answered is not used for the new one.
 	[Fact]
-	public static void StaleNames_AreReadAgain_AndTheOldSetsAnswersAreNotReused()
+	public static void StaleNames_FailOnce_AndTheOldSetsAnswersAreNotReused()
 	{
 		var rig = new ProcRig("@order_id");
 		const int orderId = 1, customerId = 2;
@@ -541,6 +541,7 @@ public static class DerivedNameCostTests
 		Assert.Equal(1, rig.Lookups);
 
 		rig.Names = ["@orderid", "@customer_id"]; // the procedure changed after the first read
+		Assert.Throws<InvalidOperationException>(() => rig.Run(c => c.AddParam(orderId).AddParam(customerId))); // forgotten
 		Assert.Equal(["@orderid", "@customer_id"], rig.Run(c => c.AddParam(orderId).AddParam(customerId)));
 		Assert.Equal(2, rig.Lookups);
 

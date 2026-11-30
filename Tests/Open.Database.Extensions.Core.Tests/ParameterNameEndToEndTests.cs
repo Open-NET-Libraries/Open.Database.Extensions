@@ -334,9 +334,9 @@ public static class ParameterNameEndToEndTests
 		Assert.Equal(Expected(real), run.Values);
 		Assert.Equal(6, run.Probe.Parameters.Count);
 
-		run.Run(c => source.Sync(c)); // the second look at Unrelated (only the third run is from memory)
+		run.Run(c => source.Sync(c)); // from memory
 		Assert.Equal(Expected(real), run.Values);
-		Assert.Equal(2, run.Lookups); // the first read, and one second look at Unrelated, which the procedure does not declare: that look is remembered
+		Assert.Equal(1, run.Lookups); // a member the procedure does not declare (Unrelated) is left out, and nothing is read again
 	}
 
 	[Theory]
@@ -352,7 +352,7 @@ public static class ParameterNameEndToEndTests
 
 		await run.RunAsync(c => source.Async(c));
 		Assert.Equal(Expected(real), run.Values);
-		Assert.Equal(2, run.Lookups); // the first read, and one second look at Unrelated, which the procedure does not declare: that look is remembered
+		Assert.Equal(1, run.Lookups); // a member the procedure does not declare (Unrelated) is left out, and nothing is read again
 		Assert.Equal(0, run.SyncLookups);
 	}
 

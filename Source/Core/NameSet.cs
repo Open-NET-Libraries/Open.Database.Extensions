@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 
 namespace Open.Database.Extensions;
@@ -13,41 +14,33 @@ sealed class NameSet
 	/// matches nothing), by the expression as the caller wrote it.
 	/// </summary>
 	/// <remarks>
-	/// A procedure's set is replaced when its names are read again.
+	/// A procedure's set is dropped when a call that used it fails, and a new one made.
 	/// A set with no names (none could be read) is never asked to match: callers
 	/// check that a set has names first.
 	/// </remarks>
 	// Bounded by the call sites and member names that run against this set, so no limit is needed.
-	readonly Dictionary<string, string?> _matches = new(StringComparer.Ordinal);
+	// One write lock: a match is written once, then only read, and a lock per processor would be most of what a set takes.
+	readonly ConcurrentDictionary<string, string?> _matches = new(concurrencyLevel: 1, capacity: 4, StringComparer.Ordinal);
 
-	/// <summary>Initializes a new instance from the names as the provider reported them (a leading <c>@</c> is fine); never the default array, but may be empty (a text without markers).</summary>
+	/// <summary>Initializes a new instance from the names as the provider reported them (a leading <c>@</c> is fine); never the default array, but may be empty.</summary>
 	/// <param name="names">The names.</param>
-	/// <param name="rechecked">Whether the names were read again because an earlier set did not fit (see <see cref="Rechecked"/>).</param>
-	/// <param name="home">Where a procedure's set is remembered (see <see cref="Home"/>).</param>
-	/// <param name="key">What it is remembered under.</param>
-	internal NameSet(ImmutableArray<string> names, bool rechecked = false, Dictionary<ProcedureKey, NameSet>? home = null, ProcedureKey key = default)
+	/// <param name="home">Where a procedure's set is kept (see <see cref="Home"/>).</param>
+	/// <param name="key">What it is kept under.</param>
+	// Everything is set here, before the set is published, and never changes.
+	internal NameSet(ImmutableArray<string> names, WeakReference<ProcedureParameterNames.Entries>? home = null, ProcedureKey key = default)
 	{
+		Debug.Assert(!names.IsDefault, "A set is made from names, not from 'not known'.");
 		Home = home;
 		Key = key;
-		Debug.Assert(!names.IsDefault, "A set is made from names, not from 'not known'.");
 		Names = names;
 		BareNames = ParameterNames.BareNames(names);
-		Rechecked = rechecked;
 	}
 
-	/// <summary>
-	/// Whether this set is the answer of a second look: the names were read again because the set before did not fit.
-	/// </summary>
-	/// <remarks>
-	/// A member of an <c>AddParams</c> object that such a set does not declare is dropped without another read.
-	/// </remarks>
-	// The procedure was just asked about it, so a member it never takes costs one extra read, not one per run.
-	internal bool Rechecked { get; }
+	/// <summary>Where a procedure's set is kept; <see langword="null"/> for a text's, which is never forgotten.</summary>
+	// Weak: sets are also held by caches that live as long as the process.
+	public WeakReference<ProcedureParameterNames.Entries>? Home { get; }
 
-	/// <summary>Where a procedure's set is remembered; <see langword="null"/> for a text's, which is never dropped.</summary>
-	public Dictionary<ProcedureKey, NameSet>? Home { get; }
-
-	/// <summary>What it is remembered under in <see cref="Home"/>.</summary>
+	/// <summary>What it is kept under in <see cref="Home"/>.</summary>
 	public ProcedureKey Key { get; }
 
 	/// <summary>The names as the provider reported them.</summary>
@@ -137,20 +130,14 @@ sealed class NameSet
 	/// <exception cref="InvalidOperationException">The expression fits more than one name equally well.</exception>
 	internal string? Match(string expression, string procedure)
 	{
-		lock (_matches)
-		{
-			if (_matches.TryGetValue(expression, out string? remembered)) return remembered;
-		}
+		if (_matches.TryGetValue(expression, out string? remembered)) return remembered;
 
 		// An argument of AddParam(value) was described when it was added; the member of an AddParams object is not derivable if it is a verbatim keyword, which Candidates reports.
 		ImmutableArray<string> candidates = ParameterNames.Describe(expression)?.Candidates ?? ParameterNames.Candidates(expression);
 
 		// Two threads may both match and store: the answer is the same.
 		string? found = ParameterNames.MatchBare(candidates, Names, BareNames, expression, procedure);
-		lock (_matches)
-		{
-			_matches[expression] = found;
-		}
+		_matches[expression] = found;
 
 		return found;
 	}

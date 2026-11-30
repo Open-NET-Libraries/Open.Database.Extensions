@@ -306,7 +306,7 @@ public static class DerivedParameterNameTests
 	}
 
 	[Fact]
-	public static void RealNames_ARememberedListThatNoLongerFits_IsReadAgainOnceBeforeFailing()
+	public static void RealNames_AKeptListThatNoLongerFits_FailsOnce_ThenTheNamesAreReadAgain()
 	{
 		var filter = new Filter();
 		var probe = new ConnectionProbe(ConnectionState.Open);
@@ -316,17 +316,21 @@ public static class DerivedParameterNameTests
 			.AddParam(filter.Region)
 			.ExecuteNonQuery(); // remembers [@region]
 
-		// The procedure now takes @company_serial_num instead: the remembered list does not fit, is read again once, and the call succeeds.
+		// The procedure now takes @company_serial_num instead: the kept names do not match, so the call fails before it is sent and they are forgotten.
 		var after = new ProcCommand(probe.Connection, CommandType.StoredProcedure, Procedure, "@company_serial_num");
-		after.AddParam(filter.CompanySerialNum).ExecuteNonQuery();
+		after.AddParam(filter.CompanySerialNum);
+		Assert.Throws<InvalidOperationException>(() => after.ExecuteNonQuery());
+		Assert.Equal(0, after.Lookups);
+
+		// The next call reads them again.
+		after.ExecuteNonQuery();
 		Assert.Equal(1, after.Lookups);
 		Assert.Equal(["@region", "@company_serial_num"], SentNames(probe));
 
-		// A name that still matches nothing after the re-read throws, and says what the procedure declares now.
+		// A name that matches nothing throws, and says what the procedure declares.
 		var wrong = new ProcCommand(probe.Connection, CommandType.StoredProcedure, Procedure, "@company_serial_num");
 		wrong.AddParam(filter.Region);
 		var ex = Assert.Throws<InvalidOperationException>(() => wrong.ExecuteNonQuery());
-		Assert.Equal(1, wrong.Lookups);
 		Assert.Contains("@company_serial_num", ex.Message);
 	}
 
@@ -398,6 +402,9 @@ public static class DerivedParameterNameTests
 
 	// ---- async ----
 
+	// What a server's rejection looks like.
+	internal sealed class ServerError(string message = "rejected by the server") : DbException(message);
+
 	internal sealed class OpenDbConnection(DbCommand command) : DbConnection
 	{
 		[AllowNull]
@@ -457,7 +464,11 @@ public static class DerivedParameterNameTests
 		public override object? ExecuteScalar() => Failure is { } failure ? throw failure : null;
 		public override void Prepare() { }
 		protected override DbParameter CreateDbParameter() => new Parameter();
-		protected override DbDataReader ExecuteDbDataReader(CommandBehavior behavior) => throw new NotSupportedException();
+		// What opening a reader gives: Failure when set; else the table, when there is one.
+		public DataTable? Rows { get; set; }
+
+		protected override DbDataReader ExecuteDbDataReader(CommandBehavior behavior)
+			=> Failure is { } failure ? throw failure : Rows?.CreateDataReader() ?? throw new NotSupportedException();
 
 		sealed class Parameter : DbParameter
 		{

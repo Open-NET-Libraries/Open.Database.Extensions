@@ -4,8 +4,8 @@ namespace Open.Database.Extensions.Tests;
 
 #nullable enable
 
-// A stored procedure whose parameter names the provider answers with nothing is remembered as unknown, so a repeat run does not ask again; a run that
-// fails drops what was remembered. A DbQuery, a DbNonQuery and a command follow the same rule.
+// A DbQuery and a DbNonQuery keep a procedure's parameter names as a command does (ParameterNameMemoryTests): an answer of no names too; a call the
+// database rejects forgets them; reading its rows, converting them or stopping early does not.
 [ExcludeFromCodeCoverage]
 public static class DbQueryProcedureNamesTests
 {
@@ -25,7 +25,12 @@ public static class DbQueryProcedureNamesTests
 		public override void Open() { }
 		public override void Close() { }
 		protected override DbTransaction BeginDbTransaction(IsolationLevel isolationLevel) => throw new NotSupportedException();
-		protected override DbCommand CreateDbCommand() => Command;
+
+		protected override DbCommand CreateDbCommand()
+		{
+			Command.Parameters.Clear(); // the fake hands out one command
+			return Command;
+		}
 
 		public override DataTable GetSchema(string collectionName, string?[] restrictionValues)
 		{
@@ -39,17 +44,26 @@ public static class DbQueryProcedureNamesTests
 		}
 	}
 
+	static DataTable Rows(params object?[] values)
+	{
+		var table = new DataTable();
+		table.Columns.Add("v", typeof(string));
+		foreach (object? value in values) table.Rows.Add(value);
+		return table;
+	}
+
+	const int OrderId = 1; // a name to derive the parameter name from
+
 	[Fact]
-	public static void ACommand_RemembersAnEmptyAnswer_SoARepeatRunDoesNotAskTheProviderAgain()
+	public static void ACommand_KeepsAnEmptyAnswer_SoARepeatRunDoesNotAskTheProviderAgain()
 	{
 		var connection = new Counting();
 		string procedure = ParameterNameHarness.NewProcedure();
-		const int orderId = 1; // a name to derive the parameter name from
 
 		for (int i = 0; i < 2; i++)
 		{
 			var command = new ExpressiveDbCommand(connection, CommandType.StoredProcedure, procedure);
-			command.AddParam(orderId);
+			command.AddParam(OrderId);
 			command.ExecuteNonQuery();
 		}
 
@@ -57,24 +71,19 @@ public static class DbQueryProcedureNamesTests
 	}
 
 	[Fact]
-	public static async Task ADbNonQuery_RemembersAnEmptyAnswer_UntilARunFails()
+	public static async Task ADbNonQuery_ForgetsTheNames_WhenTheDatabaseRejectsTheCall()
 	{
 		var connection = new Counting();
 		var write = DbNonQuery.Procedure(ParameterNameHarness.NewProcedure());
-		const int orderId = 1; // a name to derive the parameter name from
-		ValueTask<int> Run()
-		{
-			connection.Command.Parameters.Clear(); // the fake hands out one command
-			return write.Using(connection).AddParam(orderId).ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
-		}
+		ValueTask<int> Run() => write.Using(connection).AddParam(OrderId).ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
 
 		await Run();
 		await Run();
 		Assert.Equal(1, connection.SchemaCalls);
 
-		connection.Command.Failure = new TimeoutException();
-		await Assert.ThrowsAsync<TimeoutException>(async () => await Run());
-		Assert.Equal(1, connection.SchemaCalls); // used what was remembered, and was not run again
+		connection.Command.Failure = new DerivedParameterNameTests.ServerError();
+		await Assert.ThrowsAsync<DerivedParameterNameTests.ServerError>(async () => await Run());
+		Assert.Equal(1, connection.SchemaCalls); // used what was kept, and was not run again
 
 		connection.Command.Failure = null;
 		await Run();
@@ -82,30 +91,60 @@ public static class DbQueryProcedureNamesTests
 		Assert.Equal(2, connection.SchemaCalls);
 	}
 
-	// The fake command cannot open a reader: every run fails after its names were resolved, so every run reads them again.
 	[Fact]
-	public static void ADbQuery_WhoseReaderFails_ReadsTheNamesOnEveryRun()
+	public static void ADbQuery_ForgetsTheNames_WhenOpeningTheReaderIsRejected()
 	{
 		var connection = new Counting();
 		var query = DbQuery.Procedure(ParameterNameHarness.NewProcedure());
-		const int orderId = 1;
+		connection.Command.Failure = new DerivedParameterNameTests.ServerError();
 
 		for (int i = 0; i < 2; i++)
-			Assert.ThrowsAny<Exception>(() => query.Map<int>().Using(connection).AddParam(orderId).FirstOrDefault());
+			Assert.Throws<DerivedParameterNameTests.ServerError>(() => query.Map<int>().Using(connection).AddParam(OrderId).FirstOrDefault());
 
 		Assert.Equal(2, connection.SchemaCalls);
 	}
 
 	[Fact]
-	public static async Task ADbQuery_WhoseReaderFails_OnTheAsyncPath_ReadsTheNamesOnEveryRun()
+	public static async Task ADbQuery_ForgetsTheNames_WhenOpeningTheReaderIsRejected_OnTheAsyncPath()
 	{
 		var connection = new Counting();
 		var query = DbQuery.Procedure(ParameterNameHarness.NewProcedure());
-		const int orderId = 1;
+		connection.Command.Failure = new DerivedParameterNameTests.ServerError();
 
 		for (int i = 0; i < 2; i++)
-			await Assert.ThrowsAnyAsync<Exception>(async () => await query.Map<int>().Using(connection).AddParam(orderId).FirstOrDefaultAsync(TestContext.Current.CancellationToken));
+			await Assert.ThrowsAsync<DerivedParameterNameTests.ServerError>(async () => await query.Map<int>().Using(connection).AddParam(OrderId).FirstOrDefaultAsync(TestContext.Current.CancellationToken));
 
 		Assert.Equal(2, connection.SchemaCalls);
+	}
+
+	// The call was accepted: what goes wrong with its rows is not about the parameter names.
+	[Fact]
+	public static void ADbQuery_KeepsTheNames_WhenItsRowsCannotBeConverted_OrThereAreNone()
+	{
+		var connection = new Counting();
+		var query = DbQuery.Procedure(ParameterNameHarness.NewProcedure());
+
+		connection.Command.Rows = Rows("not a number");
+		Assert.ThrowsAny<Exception>(() => query.Map<int>().Using(connection).AddParam(OrderId).First());
+		connection.Command.Rows = Rows();
+		Assert.ThrowsAny<Exception>(() => query.Map<int>().Using(connection).AddParam(OrderId).First());
+
+		Assert.Equal(1, connection.SchemaCalls);
+	}
+
+	[Fact]
+	public static async Task AStreamStoppedEarly_KeepsTheNames()
+	{
+		var connection = new Counting();
+		var query = DbQuery.Procedure(ParameterNameHarness.NewProcedure());
+		connection.Command.Rows = Rows("1", "2", "3");
+
+		for (int i = 0; i < 3; i++)
+		{
+			await foreach (int _ in query.Map<int>().Using(connection).AddParam(OrderId).Stream(Timeout.InfiniteTimeSpan, TestContext.Current.CancellationToken))
+				break;
+		}
+
+		Assert.Equal(1, connection.SchemaCalls);
 	}
 }
