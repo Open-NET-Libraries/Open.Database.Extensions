@@ -409,6 +409,9 @@ public sealed class SyntheticReader : DbDataReader
 	readonly long _openStart, _refillTicks;
 	readonly bool _sequential;
 
+	// Diagnostic control (ODX_SYN_NOSEQ=1): the reader ignores SequentialAccess, so the per-cell order check never runs and an access-mode difference between two variants disappears.
+	static readonly bool s_ignoreSequential = Environment.GetEnvironmentVariable("ODX_SYN_NOSEQ") == "1";
+
 	int _row = -1, _set, _lastOrdinal = -1;
 	bool _closed;
 	long _drainTicks, _rows, _rowCostCharges, _nextResultCalls, _nextResultCostCharges, _refillsBlocked, _refillsAsync;
@@ -420,7 +423,7 @@ public sealed class SyntheticReader : DbDataReader
 		_rowCost = options.RowCostIterations;
 		_nextResultCost = options.NextResultCostIterations;
 		_extraSets = (behavior & CommandBehavior.SingleResult) != 0 ? 0 : options.ExtraResultSets;
-		_sequential = (behavior & CommandBehavior.SequentialAccess) != 0;
+		_sequential = (behavior & CommandBehavior.SequentialAccess) != 0 && !s_ignoreSequential;
 		_openStart = openStart;
 		_bufferRows = Math.Max(0, options.BufferRows);
 		_boundaryInGetter = options.BoundaryInGetter;

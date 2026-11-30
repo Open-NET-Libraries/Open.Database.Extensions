@@ -1,4 +1,5 @@
 using Dapper;
+using Open.Database.Extensions.Generator.Models;
 
 namespace Open.Database.Extensions.Benchmarks;
 
@@ -10,6 +11,15 @@ namespace Open.Database.Extensions.Benchmarks;
 public static class SyntheticDapperAot
 {
 	const string Sql = SyntheticVariants.Sql;
+
+	/// <summary>
+	/// V7a_T: the same buffered Query building Gen_T's row types (<see cref="GenRowT10"/>, <see cref="GenRowT20"/>), so Dapper.AOT and Gen_T build the
+	/// same rows member for member. Widths 10 and 20.
+	/// </summary>
+	public static object T(SyntheticConnection connection, int width)
+		=> width == 10
+			? connection.Query<GenRowT10>(Sql).AsList()
+			: connection.Query<GenRowT20>(Sql).AsList();
 
 	/// <summary>V7a_V1: buffered Query of the typed row, the same call as V7_V1.</summary>
 	public static List<SynRow> V1(SyntheticConnection connection) => connection.Query<SynRow>(Sql).AsList();

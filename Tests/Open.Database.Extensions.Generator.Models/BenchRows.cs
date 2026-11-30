@@ -146,6 +146,20 @@ public sealed class GenRowD20
 /// Amount, Stamp, Flag, Link and Summary only, the other thirteen trusted. It builds a GenRowT20 (its own class, the same members as SynRow and, like it,
 /// no initializers), not V2's SynRow. <see cref="GenRow20"/> stays as it was (string? members, tested), so earlier numbers stay comparable.
 /// </summary>
+public sealed class GenRowT10
+{
+	public int Id { get; set; }
+	public DateTime Created { get; set; }
+	public string Title { get; set; }
+	public decimal Price { get; set; }
+	public int? Qty { get; set; }
+	public bool IsActive { get; set; }
+	public Guid Key { get; set; }
+	public double Score { get; set; }
+	public string? Note { get; set; }
+	public byte[] Blob { get; set; }
+}
+
 public sealed class GenRowT20
 {
 	public int Id { get; set; }

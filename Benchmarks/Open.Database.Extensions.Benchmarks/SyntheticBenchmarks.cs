@@ -310,6 +310,13 @@ public class SyntheticBenchmarks
 	// columns and they cannot run: each throws NotSupportedException (WidthTwenty) there, which BenchmarkDotNet reports as a failed case. Run them as
 	//   ODX_SYN_WIDTHS=20 and a method filter (the names above), e.g. --filter "*SyntheticBenchmarks.Gen_T_Sync" "*SyntheticBenchmarks.Ctl_T_Sync"
 	// (GenParity.cs, "Running these", has the list). The verify sweep (--verify) skips them at the other widths on its own.
+	// Gen_T and its two controls (Ctl_T, CtlH_T) have a twin of the row type at widths 10 and 20.
+	void TenOrTwenty()
+	{
+		if (Width is not (10 or 20))
+			throw new NotSupportedException($"This method has a row type for widths 10 and 20 only (this case has width {Width}). Run with ODX_SYN_WIDTHS=10,20 and a method filter.");
+	}
+
 	void WidthTwenty()
 	{
 		if (Width != 20)
@@ -339,10 +346,14 @@ public class SyntheticBenchmarks
 	// build a GenRowT20, not a SynRow. Gen_T enters through Map(RowMap) (the GeneratedRowMap hook: one bind per result set, SequentialAccess), Ctl_T through
 	// Map(Func) (Default). Expected: Gen_T = Ctl_T = V2, up to the row type, the access mode and interface (IDataRecord) versus virtual (DbDataReader) calls.
 	[Benchmark]
-	public object Gen_T_Sync() { _label = nameof(Gen_T_Sync); WidthTwenty(); return SyntheticGenerated.GenT(Connection); }
+	public object Gen_T_Sync() { _label = nameof(Gen_T_Sync); TenOrTwenty(); return SyntheticGenerated.GenT(Connection, Width); }
 
 	[Benchmark]
-	public object Ctl_T_Sync() { _label = nameof(Ctl_T_Sync); WidthTwenty(); return SyntheticGenerated.CtlT(Connection); }
+	public object Ctl_T_Sync() { _label = nameof(Ctl_T_Sync); TenOrTwenty(); return SyntheticGenerated.CtlT(Connection, Width); }
+
+	// CtlH_T: Ctl_T's reads, hand-written as a static lambda and entered through the hook, like Gen_T (diagnostic: separates the access mode and entry from the generated code).
+	[Benchmark]
+	public object CtlH_T_Sync() { _label = nameof(CtlH_T_Sync); TenOrTwenty(); return SyntheticGenerated.CtlHT(Connection, Width); }
 
 	// V2 with its selector a `static` lambda in a static readonly field (SyntheticVariants.Hand20L) instead of V2's method group: the delegate form the
 	// generator emits for its literal-ordinal reader. Same body as V2's Read20; V2_Sync against V2L_Sync is the cost of the lambda form alone.
@@ -502,6 +513,10 @@ public class SyntheticBenchmarks
 	// V7a: the V7_V1 call through Dapper.AOT's intercepted path (SyntheticDapperAot.cs)
 	[Benchmark]
 	public List<SynRow> V7a_V1_Sync() { _label = nameof(V7a_V1_Sync); return SyntheticDapperAot.V1(Connection); }
+
+	// V7a_T: Dapper.AOT building Gen_T's row type, to compare with Gen_T (V7a_V1 builds a SynRow).
+	[Benchmark]
+	public object V7a_T_Sync() { _label = nameof(V7a_T_Sync); TenOrTwenty(); return SyntheticDapperAot.T(Connection, Width); }
 
 	[Benchmark]
 	public Task<List<SynRow>> V7_V1_Async() { _label = nameof(V7_V1_Async); return SyntheticDapper.V1Async(Connection); }

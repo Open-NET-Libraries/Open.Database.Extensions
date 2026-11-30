@@ -32,12 +32,22 @@ public static class SyntheticGenerated
 		=> GeneratedControl.Control20(connection.Command(SyntheticVariants.Sql));
 
 	/// <summary>Gen_T (width 20): the twin whose Title, Body, Tag and Blob are non-nullable, as V2 assumes: read as V2 reads them (Blob a plain cast of GetValue).</summary>
-	public static object GenT(SyntheticConnection connection)
-		=> GeneratedReads.GenT20(connection.Command(SyntheticVariants.Sql));
+	public static object GenT(SyntheticConnection connection, int width)
+		=> width == 10
+			? GeneratedReads.GenT10(connection.Command(SyntheticVariants.Sql))
+			: GeneratedReads.GenT20(connection.Command(SyntheticVariants.Sql));
 
 	/// <summary>The control of Gen_T: the hand-written selector of Gen_T's twin, compiled beside it; its reads are V2's Read20 cell for cell (only the row type differs).</summary>
-	public static object CtlT(SyntheticConnection connection)
-		=> GeneratedControl.ControlT20(connection.Command(SyntheticVariants.Sql));
+	public static object CtlT(SyntheticConnection connection, int width)
+		=> width == 10
+			? GeneratedControl.ControlT10(connection.Command(SyntheticVariants.Sql))
+			: GeneratedControl.ControlT20(connection.Command(SyntheticVariants.Sql));
+
+	/// <summary>CtlH_T: the hand-written reads of Ctl_T as a static lambda on DbDataReader, entered through the GeneratedRowMap hook (the same entry, access mode and delegate form as Gen_T).</summary>
+	public static object CtlHT(SyntheticConnection connection, int width)
+		=> width == 10
+			? GeneratedControl.ControlHookedT10(connection.Command(SyntheticVariants.Sql))
+			: GeneratedControl.ControlHookedT20(connection.Command(SyntheticVariants.Sql));
 
 	/// <summary>CtlS: Ctl's selector and row type and assembly, with the delegate a static readonly field instead of a method group at each call. Isolates delegate creation.</summary>
 	public static object CtlS(SyntheticConnection connection)
@@ -84,7 +94,7 @@ public static partial class SyntheticChecks
 	static void VerifyGenerated(Report report, SyntheticConnection conn, int width, List<SynRow> v2, string where)
 	{
 		int sites = GeneratedReads.InterceptedCallSites();
-		report.Check(sites == 11, $"Gen/GenD: {sites} intercepted call sites, expected the 11 of GeneratedReads (is the generator referenced there?)");
+		report.Check(sites == 12, $"Gen/GenD: {sites} intercepted call sites, expected the 12 of GeneratedReads (is the generator referenced there?)");
 
 		// And none here: V1 (the baseline) and every other runtime variant of this project stay the runtime map.
 		bool interceptedHere = typeof(SyntheticChecks).Assembly.GetTypes().Any(static t => t.Name.EndsWith("OdxInterceptors", StringComparison.Ordinal));
@@ -92,12 +102,19 @@ public static partial class SyntheticChecks
 		CompareGenerated(report, "Gen vs V2", where, v2, (IList)SyntheticGenerated.Gen(conn, width));
 		CompareGenerated(report, "GenD vs V2", where, v2, (IList)SyntheticGenerated.GenD(conn, width));
 
+		// Gen_T and its two controls have a twin at widths 10 and 20.
+		if (HasTypedTwin(width))
+		{
+			CompareGenerated(report, "Gen_T vs V2", where, v2, (IList)SyntheticGenerated.GenT(conn, width));
+			CompareGenerated(report, "Ctl_T vs V2", where, v2, (IList)SyntheticGenerated.CtlT(conn, width));
+			CompareGenerated(report, "CtlH_T vs V2", where, v2, (IList)SyntheticGenerated.CtlHT(conn, width));
+			CompareGenerated(report, "V7a_T vs V2", where, v2, (IList)SyntheticDapperAot.T(conn, width));
+		}
+
 		// The control and the decomposition (GenParity.cs) read the 20 catalog columns at fixed ordinals: width 20 only.
 		if (width != 20) return;
 
 		CompareGenerated(report, "Ctl vs V2", where, v2, (IList)SyntheticGenerated.Ctl(conn));
-		CompareGenerated(report, "Gen_T vs V2", where, v2, (IList)SyntheticGenerated.GenT(conn));
-		CompareGenerated(report, "Ctl_T vs V2", where, v2, (IList)SyntheticGenerated.CtlT(conn));
 		CompareGenerated(report, "CtlS vs V2", where, v2, (IList)SyntheticGenerated.CtlS(conn));
 		CompareGenerated(report, "CtlB vs V2", where, v2, SyntheticGenerated.CtlB(conn));
 		KeyValuePair<string, Func<List<SynRow>>>[] parity =
@@ -120,7 +137,12 @@ public static partial class SyntheticChecks
 
 	// The benchmark methods that read the 20 catalog columns at fixed ordinals (GenParity.cs, GeneratedControl.cs): they run at width 20 only.
 	static bool WidthTwentyOnly(string method)
-		=> method is "Ctl_Sync" or "Ctl_T_Sync" or "CtlB_Sync" or "CtlS_Sync" or "V2b_Sync" or "V2L_Sync" or "V2I_Sync" or "Gen_T_Sync" or "V2n_Sync" or "V2_Throw_Sync" or "V2_Default_Sync" || method.StartsWith("GP", StringComparison.Ordinal);
+		=> method is "Ctl_Sync" or "CtlB_Sync" or "CtlS_Sync" or "V2b_Sync" or "V2L_Sync" or "V2I_Sync" or "V2n_Sync" or "V2_Throw_Sync" or "V2_Default_Sync" || method.StartsWith("GP", StringComparison.Ordinal);
+
+	static bool HasTypedTwin(int width) => width is 10 or 20;
+
+	// Gen_T, its controls and Dapper.AOT on the same twin: widths 10 and 20.
+	static bool TypedTwinOnly(string method) => method is "Gen_T_Sync" or "Ctl_T_Sync" or "CtlH_T_Sync" or "V7a_T_Sync";
 
 	// The NULL policy twins (SynRowPolicy.cs) against V1, member by member. A narrower table has no column for some members: SynRow leaves a reference-typed
 	// one null, a twin keeps its initializer ("" or an empty array). That tolerance holds ONLY for a member whose column is missing from the table (not in
