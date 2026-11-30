@@ -1,6 +1,6 @@
 # Open.Database.Extensions (ODX)
 
-[![Open.Database.Extensions: You write the SQL. ODX writes the other twenty lines.](https://raw.githubusercontent.com/Open-NET-Libraries/Open.Database.Extensions/master/docsite/images/hero-core.svg)](https://open-net-libraries.github.io/Open.Database.Extensions/)
+[![The features of ODX v11, one slide at a time.](https://raw.githubusercontent.com/Open-NET-Libraries/Open.Database.Extensions/master/docsite/images/feature-slideshow.svg)](https://open-net-libraries.github.io/Open.Database.Extensions/presentation/index.html)
 
 [![NuGet](https://img.shields.io/nuget/vpre/Open.Database.Extensions.Core.svg?style=flat)](https://www.nuget.org/packages/Open.Database.Extensions.Core/)
 [![Docs](https://github.com/Open-NET-Libraries/Open.Database.Extensions/actions/workflows/docs.yml/badge.svg)](https://github.com/Open-NET-Libraries/Open.Database.Extensions/actions/workflows/docs.yml)
@@ -58,8 +58,6 @@ Post[] posts = await connectionFactory
 ```
 
 `AddParam(author)` names the parameter after the variable. `connectionFactory` is created once per application, for example `new DbConnectionFactory<SqliteConnection>(() => new SqliteConnection(connectionString))`. Or start from a connection you already have: the command opens it only if it is closed, and closes only what it opened.
-
-[![The features of ODX v11, one slide at a time.](https://raw.githubusercontent.com/Open-NET-Libraries/Open.Database.Extensions/master/docsite/images/feature-slideshow.svg)](https://open-net-libraries.github.io/Open.Database.Extensions/presentation/index.html)
 
 ## Install
 
