@@ -6,7 +6,7 @@ namespace Open.Database.Extensions.Benchmarks.Generated;
 
 /// <summary>
 /// The controls of Gen and Gen_T: the selector the generator would write for each twin, written by hand and compiled in this assembly, through V2's
-/// public <c>Map(Func)</c> entry (width 20 only). The generated reader enters through <c>Map(RowMap)</c> (Core's hidden GeneratedRowMap hook, the same
+/// public <c>Map(Func)</c> entry (the Ctl_T pair also at width 10; the CtlH_T pair through the generated reader's own entry). The generated reader enters through <c>Map(RowMap)</c> (Core's hidden GeneratedRowMap hook, the same
 /// loop, its row delegate invoked the same way). Each reads with the NULL tests the generator makes for that twin's member types, so each IS the
 /// control of its generated reader:
 /// <list type="bullet">
@@ -86,7 +86,9 @@ public static class GeneratedControl
 	};
 
 	// CtlH_T: the same reads as ReadT20, written by hand on DbDataReader as a `static` lambda (a closed delegate, as the generated reader is), entering through
-	// the GeneratedRowMap hook, so the entry (Map(RowMap)), the access mode and the delegate form are Gen_T's and only the generated code differs.
+	// the GeneratedRowMap hook, so the entry (Map(RowMap)), the access mode and the delegate form are Gen_T's and only the generated code differs. The generated
+	// code also has two things this control leaves out, both read as part of a gap between them: its row reader is NoInlining, and its bind checks the
+	// result's columns once per result set (a fixed cost per query, visible with few rows).
 	static readonly Func<System.Data.Common.DbDataReader, GenRowT20> ReadT20Db = static r => new()
 	{
 		Id = r.GetInt32(0),

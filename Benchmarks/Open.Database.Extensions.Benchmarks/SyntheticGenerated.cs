@@ -12,7 +12,7 @@ namespace Open.Database.Extensions.Benchmarks;
 //
 // Gen and GenD against V2: not like-for-like even at width 20. GenRow20 and GenRowD20 declare Title, Body, Tag and Blob nullable, so the generated reader
 // tests those four for NULL where V2 reads them with no test. The like-for-like bars are Gen_T and Ctl_T (the twin with V2's member types, Ctl_T's reads
-// V2's Read20 cell for cell) against V2, and Gen against Ctl. Gen enters through Map(RowMap) (Core's GeneratedRowMap hook), the controls and V2 through
+// V2's Read20 cell for cell) against V2, and Gen against Ctl. Gen and CtlH_T enter through Map(RowMap) (Core's GeneratedRowMap hook), the other controls and V2 through
 // Map(Func): the same loop and the same per-row delegate invoke, but a RowMap query opens the reader with SequentialAccess and a selector with Default.
 // The twins of widths 1, 3, 5 and 10 have only that many members, while V2's Hand(width) builds a full SynRow, so at those widths the twin also allocates less
 // (fewer members) and nothing compares with V2 in time or in allocation.
@@ -31,7 +31,7 @@ public static class SyntheticGenerated
 	public static object Ctl(SyntheticConnection connection)
 		=> GeneratedControl.Control20(connection.Command(SyntheticVariants.Sql));
 
-	/// <summary>Gen_T (width 20): the twin whose Title, Body, Tag and Blob are non-nullable, as V2 assumes: read as V2 reads them (Blob a plain cast of GetValue).</summary>
+	/// <summary>Gen_T (widths 10 and 20): the twin whose Title, Body, Tag and Blob are non-nullable, as V2 assumes: read as V2 reads them (Blob a plain cast of GetValue).</summary>
 	public static object GenT(SyntheticConnection connection, int width)
 		=> width == 10
 			? GeneratedReads.GenT10(connection.Command(SyntheticVariants.Sql))
@@ -109,6 +109,8 @@ public static partial class SyntheticChecks
 			CompareGenerated(report, "Ctl_T vs V2", where, v2, (IList)SyntheticGenerated.CtlT(conn, width));
 			CompareGenerated(report, "CtlH_T vs V2", where, v2, (IList)SyntheticGenerated.CtlHT(conn, width));
 			CompareGenerated(report, "V7a_T vs V2", where, v2, (IList)SyntheticDapperAot.T(conn, width));
+			Type twin = width == 10 ? typeof(GenRowT10) : typeof(GenRowT20);
+			report.Check(HasDapperAotReader(twin), $"V7a_T: no Dapper.AOT row reader for {twin.Name}: the rung would be plain Dapper");
 		}
 
 		// The control and the decomposition (GenParity.cs) read the 20 catalog columns at fixed ordinals: width 20 only.
@@ -138,6 +140,11 @@ public static partial class SyntheticChecks
 	// The benchmark methods that read the 20 catalog columns at fixed ordinals (GenParity.cs, GeneratedControl.cs): they run at width 20 only.
 	static bool WidthTwentyOnly(string method)
 		=> method is "Ctl_Sync" or "CtlB_Sync" or "CtlS_Sync" or "V2b_Sync" or "V2L_Sync" or "V2I_Sync" or "V2n_Sync" or "V2_Throw_Sync" or "V2_Default_Sync" || method.StartsWith("GP", StringComparison.Ordinal);
+
+	// Dapper.AOT's interceptor brings a Dapper.RowFactory<T> of its own for each type it reads.
+	static bool HasDapperAotReader(Type row)
+		=> typeof(SyntheticChecks).Assembly.GetTypes().Any(t => t.BaseType is { IsGenericType: true, Namespace: "Dapper" } b
+			&& b.Name.StartsWith("RowFactory", StringComparison.Ordinal) && b.GetGenericArguments()[0] == row);
 
 	static bool HasTypedTwin(int width) => width is 10 or 20;
 

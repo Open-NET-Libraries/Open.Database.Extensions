@@ -305,12 +305,12 @@ public class SyntheticBenchmarks
 	[Benchmark]
 	public object GenD_Sync() { _label = nameof(GenD_Sync); return SyntheticGenerated.GenD(Connection, Width); }
 
-	// ---- The control and the decomposition of Gen against V2 (WIDTH 20 ONLY; GenParity.cs) ----
-	// Ctl, Ctl_T, Gen_T, V2n and GP2 to GP7c read the 20 catalog columns at fixed ordinals, so at the catalog's other widths (1, 3, 5, 10) the provider has fewer
+	// ---- The control and the decomposition of Gen against V2 (GenParity.cs) ----
+	// Ctl, V2n and GP2 to GP7c read the 20 catalog columns at fixed ordinals (width 20 only), so at the catalog's other widths (1, 3, 5, 10) the provider has fewer
 	// columns and they cannot run: each throws NotSupportedException (WidthTwenty) there, which BenchmarkDotNet reports as a failed case. Run them as
-	//   ODX_SYN_WIDTHS=20 and a method filter (the names above), e.g. --filter "*SyntheticBenchmarks.Gen_T_Sync" "*SyntheticBenchmarks.Ctl_T_Sync"
+	//   ODX_SYN_WIDTHS=20 and a method filter (the names above), e.g. --filter "*SyntheticBenchmarks.Ctl_Sync" "*SyntheticBenchmarks.V2n_Sync"
 	// (GenParity.cs, "Running these", has the list). The verify sweep (--verify) skips them at the other widths on its own.
-	// Gen_T and its two controls (Ctl_T, CtlH_T) have a twin of the row type at widths 10 and 20.
+	// Gen_T, its two controls (Ctl_T, CtlH_T) and V7a_T have a twin of the row type at widths 10 and 20.
 	void TenOrTwenty()
 	{
 		if (Width is not (10 or 20))
@@ -341,10 +341,11 @@ public class SyntheticBenchmarks
 	[Benchmark]
 	public object CtlS_Sync() { _label = nameof(CtlS_Sync); WidthTwenty(); return SyntheticGenerated.CtlS(Connection); }
 
-	// The ladder at width 20: Gen_T is the generated reader on the twin with V2's member types (Title, Body, Tag and Blob non-nullable, read without a NULL
-	// test, as V2 reads them), Ctl_T is the hand-written selector of that twin in the same assembly (GeneratedControl.cs), V2's Read20 cell for cell. They
+	// The ladder at widths 10 and 20: Gen_T is the generated reader on the twin with V2's member types (Title, Body, Tag and Blob non-nullable, read without a NULL
+	// test, as V2 reads them), Ctl_T is the hand-written selector of that twin in the same assembly (GeneratedControl.cs), V2's reads cell for cell. They
 	// build a GenRowT20, not a SynRow. Gen_T enters through Map(RowMap) (the GeneratedRowMap hook: one bind per result set, SequentialAccess), Ctl_T through
 	// Map(Func) (Default). Expected: Gen_T = Ctl_T = V2, up to the row type, the access mode and interface (IDataRecord) versus virtual (DbDataReader) calls.
+	// At width 10 do not compare them with V2: V2 builds the 20-member SynRow there, the twin has ten members.
 	[Benchmark]
 	public object Gen_T_Sync() { _label = nameof(Gen_T_Sync); TenOrTwenty(); return SyntheticGenerated.GenT(Connection, Width); }
 

@@ -15,6 +15,8 @@ public static class SyntheticDapperAot
 	/// <summary>
 	/// V7a_T: the same buffered Query building Gen_T's row types (<see cref="GenRowT10"/>, <see cref="GenRowT20"/>), so Dapper.AOT and Gen_T build the
 	/// same rows member for member. Widths 10 and 20.
+	/// The reading differs: Dapper.AOT runs its own command path, looks at the columns once per query and chooses per cell between a typed read and a
+	/// converting one. Its CommandBehavior is its own: do not state it has the generated rung's access mode.
 	/// </summary>
 	public static object T(SyntheticConnection connection, int width)
 		=> width == 10

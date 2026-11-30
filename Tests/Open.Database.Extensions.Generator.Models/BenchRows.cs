@@ -139,13 +139,7 @@ public sealed class GenRowD20
 
 #pragma warning disable CS8618 // The non-nullable strings are always set by the reader (a NULL there throws); no initializer, so new() stores nothing, as SynRow's.
 
-/// <summary>
-/// Width 20, undecorated, with the member types V2's hand-written selector assumes: Title, Body, Tag and Blob are non-nullable (V2 reads the strings
-/// with GetString alone and casts Blob's GetValue alone), the rest as <see cref="GenRow20"/>. The generator reads a non-nullable member without a NULL
-/// test (a typed getter alone, or a plain cast of GetValue), so this twin's generated reader reads V2's cells exactly as V2 does: IsDBNull on Qty, Note,
-/// Amount, Stamp, Flag, Link and Summary only, the other thirteen trusted. It builds a GenRowT20 (its own class, the same members as SynRow and, like it,
-/// no initializers), not V2's SynRow. <see cref="GenRow20"/> stays as it was (string? members, tested), so earlier numbers stay comparable.
-/// </summary>
+/// <summary>The first ten members of <see cref="GenRowT20"/>, with the same types and nullability.</summary>
 public sealed class GenRowT10
 {
 	public int Id { get; set; }
@@ -160,6 +154,13 @@ public sealed class GenRowT10
 	public byte[] Blob { get; set; }
 }
 
+/// <summary>
+/// Width 20, undecorated, with the member types V2's hand-written selector assumes: Title, Body, Tag and Blob are non-nullable (V2 reads the strings
+/// with GetString alone and casts Blob's GetValue alone), the rest as <see cref="GenRow20"/>. The generator reads a non-nullable member without a NULL
+/// test (a typed getter alone, or a plain cast of GetValue), so this twin's generated reader reads V2's cells exactly as V2 does: IsDBNull on Qty, Note,
+/// Amount, Stamp, Flag, Link and Summary only, the other thirteen trusted. It builds a GenRowT20 (its own class, the same members as SynRow and, like it,
+/// no initializers), not V2's SynRow. <see cref="GenRow20"/> stays as it was (string? members, tested), so earlier numbers stay comparable.
+/// </summary>
 public sealed class GenRowT20
 {
 	public int Id { get; set; }

@@ -35,7 +35,7 @@ namespace Open.Database.Extensions.Benchmarks;
 //        the loop placement. Only GP7 against GP7c isolates the try.
 //   GP7c GP7 with no try: the bar of the loop placement (SequentialAccess too).
 //
-// WIDTH 20 ONLY. V2n, GP2 to GP7c and (SyntheticBenchmarks.cs) Ctl, Ctl_T and Gen_T read the 20 catalog columns at fixed ordinals. At widths 1, 3, 5 and 10
+// WIDTH 20 ONLY. V2n, GP2 to GP7c and (SyntheticBenchmarks.cs) Ctl read the 20 catalog columns at fixed ordinals. At widths 1, 3, 5 and 10
 // the provider has fewer columns, so each of these methods throws NotSupportedException from its own width check, and BenchmarkDotNet reports the case as
 // failed. Running these: set ODX_SYN_WIDTHS=20 and filter to the methods, as the diagnostic run does:
 //   $env:ODX_SYN_WIDTHS = '20'; $env:ODX_SYN_ROWS = '1000'
