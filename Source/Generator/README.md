@@ -26,6 +26,14 @@ Core's hidden entry `GeneratedRowMap.Create<T>(Bind)` (for this generator only; 
 
 ## Known differences from the runtime map
 
+- **A model that declares every column's ordinal is trusted.** When every mapped member has `[Column(Order = n)]`, the generated reader reads those
+  positions and looks at nothing else in the result: no name, type or count, as a hand-written reader trusts its ordinals. The runtime map checks the
+  declarations and throws when one is untrue. The generated reader instead:
+  - gives the value at that position, with no error, where another column of the same type sits there (a swapped or inserted column);
+  - fails in the typed read (`ValueMappingException`) where the type differs or the column is missing. There is no converting read: the column's type
+    must be the member's (a provider whose typed getters convert, such as SQLite for integers, still converts).
+
+  So a result for such a model must have its columns at the declared positions, with the member's types. Pinned by tests.
 - **A NULL into a non-nullable reference a cast of `DBNull` does not fit, read by `GetValue`** (`byte[]`, a class, an interface `DBNull`
   does not implement): the runtime map reports `SqlNullValueException` inside, with its NULL message; the generated reader, a plain cast as a
   hand-written reader casts, reports the cast's `InvalidCastException` (same row, same model). Agreeing would cost the generated hot path a NULL
@@ -49,7 +57,7 @@ and no parameterless one, overridden or hidden properties, a required member fed
 A model that declares a NULL policy is not intercepted either, so the policy is never silently ignored: `NullPolicy` on the type or a base type, `NullPolicy`
 or `NullValue` on a property or on a constructor or positional record parameter.
 
-Per result set, handed to the runtime map: a column whose type has no exact or converting typed read, declared columns that do not match (the runtime then throws its own exception),
+Per result set, handed to the runtime map (never for a model that declares every ordinal, which is always served): a column whose type has no exact or converting typed read, declared columns that do not match (the runtime then throws its own exception),
 and a layout that leaves an init-only or required member without a column. Such a result set reports a failed row as the runtime map does, with its row.
 
 ## Tests
