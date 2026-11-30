@@ -330,7 +330,7 @@ public sealed class InitializedNullableTwin
 	public int? Qty { get; set; } = 5;
 }
 
-// ---- every ordinal declared: trusted only when every member reads the same whatever the column's type ----
+// ---- every ordinal declared: trusted, each member read by its own type ----
 
 /// <summary>Trusted: a struct.</summary>
 public struct OrderedStruct
@@ -358,7 +358,7 @@ public sealed class OrderedGapPost
 	public object? Extra { get; set; }
 }
 
-/// <summary>Not trusted: a provider hands a date column back as a DateTime, so the column's type must be looked at.</summary>
+/// <summary>Trusted: a member type with no getter of its own, read with GetFieldValue.</summary>
 public sealed class OrderedDatePost
 {
 	[Column(Order = 0)]
@@ -368,7 +368,7 @@ public sealed class OrderedDatePost
 	public DateOnly Day { get; set; }
 }
 
-/// <summary>Not trusted: no provider boxes a uint, and there is no GetChar everywhere.</summary>
+/// <summary>Trusted: an unsigned member (GetFieldValue) and a char (GetChar).</summary>
 public sealed class OrderedUnsignedPost
 {
 	[Column(Order = 0)]

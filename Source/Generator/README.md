@@ -26,18 +26,18 @@ Core's hidden entry `GeneratedRowMap.Create<T>(Bind)` (for this generator only; 
 
 ## Known differences from the runtime map
 
-- **A model that declares every column's ordinal is trusted.** When every mapped member has `[Column(Order = n)]`, and every one is a `bool`, `byte`,
-  `short`, `int`, `long`, `float`, `double`, `decimal`, `DateTime`, `Guid`, `string`, `byte[]` or `object` (or a nullable of one, or an enum over
-  `byte`, `short`, `int` or `long`), the generated reader reads those positions and looks at nothing else in the result: no name, type or count, as
-  a hand-written reader trusts its ordinals. A model with any other member type (`DateOnly`, `char`, `uint` and so on) is still checked. The runtime map checks the
-  declarations and throws when one is untrue. The generated reader instead:
-  - gives the value at that position, with no error, where another column of the same type sits there (a swapped or inserted column);
-  - fails in the typed read where the column is missing or its type is not the member's (`ValueMappingException`; a provider's own `DbException`
-    passes through). There is no converting read (a provider whose typed getters convert, such as SQLite for integers, still converts). A nullable
-    member over a NULL cell reads null whatever the column's type, and an `object` member takes any type.
+- **A model that declares every column's ordinal is trusted.** When every mapped member has `[Column(Order = n)]`, the generated reader reads those
+  positions with each member's own getter and looks at nothing else in the result: no name, type or count, as a hand-written reader reads. A member
+  with a typed getter uses it (`GetInt32`, `GetString` and so on), an enum its underlying type's getter, `byte[]` and `object` a cast of `GetValue`,
+  and any other type (`DateOnly`, `TimeSpan`, `uint` and so on) `GetFieldValue<T>`. The runtime map checks the declarations and converts. The
+  generated reader instead:
+  - gives the value at that position, with no error, where another column the getter accepts sits there (a swapped or inserted column);
+  - converts only what the provider's getter converts. Where the column is missing or the getter refuses its type, the read fails
+    (`ValueMappingException`; a provider's own `DbException` passes through): with SqlClient an `int` member over a `smallint` or `bigint` column
+    fails on every row, and `char` has no getter there at all. SQLite's getters convert more, and without an error.
 
-  So a result for such a model must have its columns at the declared positions, with the member's types. A reader that is not a `DbDataReader`,
-  `object[]` rows and a converted map use the runtime map, which checks. Pinned by tests.
+  So a result for such a model must have its columns at the declared positions, with types the members' getters accept. A reader that is not a
+  `DbDataReader`, `object[]` rows and a converted map use the runtime map, which checks. Pinned by tests.
 - **A NULL into a non-nullable reference a cast of `DBNull` does not fit, read by `GetValue`** (`byte[]`, a class, an interface `DBNull`
   does not implement): the runtime map reports `SqlNullValueException` inside, with its NULL message; the generated reader, a plain cast as a
   hand-written reader casts, reports the cast's `InvalidCastException` (same row, same model). Agreeing would cost the generated hot path a NULL

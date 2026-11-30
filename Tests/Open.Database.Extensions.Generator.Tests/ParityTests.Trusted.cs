@@ -6,7 +6,7 @@ namespace Open.Database.Extensions.Generator.Tests;
 
 public partial class ParityTests
 {
-	// ---- trusted models: every ordinal declared, every member read without looking at the result ----
+	// ---- trusted models: every ordinal declared, every member read by its own type, the result not looked at ----
 
 	// The columns swapped under their members: the runtime throws, a trusted reader reads the positions.
 	static TableQuery Misnamed(params object?[][] rows) => new([Col.Of<int>("other"), Col.Of<string>("names")], rows);
@@ -64,22 +64,41 @@ public partial class ParityTests
 	}
 
 	[Fact]
-	public void A_model_with_a_member_whose_read_depends_on_the_column_is_still_checked()
+	public void A_trusted_member_with_no_getter_of_its_own_is_read_as_its_type()
 	{
-		var dates = new TableQuery([Col.Of<int>("Id"), Col.Of<DateTime>("Day")], [1, new DateTime(2026, 11, 30)]);
-		var unsigned = new TableQuery([Col.Of<int>("Id"), Col.Of<string>("Grade")], [1, "A"]);
+		var day = new DateOnly(2026, 11, 30);
+		var dates = new TableQuery([Col.Of<int>("a"), Col.Of<DateOnly>("b")], [1, day]);
+		var others = new TableQuery([Col.Of<uint>("a"), Col.Of<char>("b")], [7u, 'A']);
 
 		var start = Counts.Now();
-		Parity.SameRows(dates.Map(RowMap<OrderedDatePost>.Default).ToList(), dates.Map<OrderedDatePost>().ToList());
-		SameOutcome(
-			() => unsigned.Map(RowMap<OrderedUnsignedPost>.Default).ToList(),
-			() => unsigned.Map<OrderedUnsignedPost>().ToList());
+		Assert.Equal(day, Assert.Single(dates.Map<OrderedDatePost>().ToList()).Day);
+		OrderedUnsignedPost post = Assert.Single(others.Map<OrderedUnsignedPost>().ToList());
 		Counts c = Counts.Now().Since(start);
 
-		Assert.Equal(2, c.Intercepted);
-		// A wrong name is still an error for such a model.
-		var renamed = new TableQuery([Col.Of<int>("nope"), Col.Of<DateTime>("Day")], [1, new DateTime(2026, 11, 30)]);
-		Assert.ThrowsAny<Exception>(() => renamed.Map<OrderedDatePost>().ToList());
+		Assert.Equal((7u, 'A'), (post.Id, post.Grade));
+		Assert.Equal(2, c.Literal);
+		Assert.Equal(0, c.Declined);
 	}
 
+	// What the runtime map converts, the member's getter refuses: the row fails, named as any mapping failure.
+	[Fact]
+	public void A_trusted_member_over_a_column_its_getter_refuses_fails_as_a_mapping_failure()
+	{
+		var wider = new TableQuery([Col.Of<long>("Id"), Col.Of<string>("Title")], [1L, "one"]);
+		var date = new TableQuery([Col.Of<int>("Id"), Col.Of<DateTime>("Day")], [1, new DateTime(2026, 11, 30)]);
+		var narrower = new TableQuery([Col.Of<int>("a"), Col.Of<Guid>("unused"), Col.Of<byte>("b"), Col.Of<double>("c")], [7, Guid.NewGuid(), (byte)2, 1.5]);
+
+		Assert.Equal(1, Assert.Single(wider.Map(RowMap<OrderedStruct>.Default).ToList()).Id);
+		Assert.Throws<ValueMappingException>(() => wider.Map<OrderedStruct>().ToList());
+		Assert.Throws<ValueMappingException>(() => date.Map<OrderedDatePost>().ToList());
+		Assert.Throws<ValueMappingException>(() => narrower.Map<OrderedGapPost>().ToList());
+	}
+
+	[Fact]
+	public void A_NULL_in_a_trusted_non_nullable_member_with_no_getter_fails_as_a_mapping_failure()
+	{
+		var q = new TableQuery([Col.Of<int>("Id"), Col.Of<DateOnly>("Day")], [1, null]);
+
+		Assert.Throws<ValueMappingException>(() => q.Map<OrderedDatePost>().ToList());
+	}
 }

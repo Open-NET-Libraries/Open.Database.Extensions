@@ -129,9 +129,19 @@ public partial class GeneratedSourceTests
 		// the stack trace of what it throws (how Core's loop tells it from its own Read).
 		Assert.Matches(@"ReadLiteral = \[global::System\.Runtime\.CompilerServices\.MethodImpl\(global::System\.Runtime\.CompilerServices\.MethodImplOptions\.NoInlining\)\] static \(", readers);
 		// A model that declares every ordinal has the literal reader alone; the others also have the three that read a layout's ordinals.
-		bool trusted = model is "GenRowD20" or "DecoratedPost" or "DecoratedRecord" or "DecoratedInit" or "OrderedStruct" or "OrderedGapPost";
+		bool trusted = model is "GenRowD20" or "DecoratedPost" or "DecoratedRecord" or "DecoratedInit" or "OrderedStruct" or "OrderedGapPost" or "OrderedDatePost" or "OrderedUnsignedPost";
 		Assert.Equal(trusted ? 0 : 3, LayoutReader().Count(readers));
 		Assert.Equal(!trusted, Binder(GeneratedSource(), model).Contains("Matches(r)", StringComparison.Ordinal));
+	}
+
+	[Fact]
+	public void A_trusted_member_is_read_by_its_own_type()
+	{
+		string source = GeneratedSource();
+		Assert.Contains("r.GetFieldValue<global::System.DateOnly>(1)", Binder(source, "OrderedDatePost"), StringComparison.Ordinal);
+		Assert.Contains("r.GetFieldValue<uint>(0)", Binder(source, "OrderedUnsignedPost"), StringComparison.Ordinal);
+		Assert.Contains("r.GetChar(1)", Binder(source, "OrderedUnsignedPost"), StringComparison.Ordinal);
+		Assert.Contains("r.GetInt32(2)", Binder(source, "OrderedGapPost"), StringComparison.Ordinal); // an int enum
 	}
 
 	[Theory]
