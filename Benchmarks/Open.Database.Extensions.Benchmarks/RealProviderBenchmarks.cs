@@ -416,9 +416,9 @@ public class RealProviderBenchmarks
 	[Benchmark]
 	public List<SynRow> V7a_Sync() { _label = nameof(V7a_Sync); return RealProviderDapperAot.V7a(Case.Timed); }
 
-	// The floor: every cell read with IsDBNull and its typed getter, no object (RealProviderFloor.cs). A method's own time is its time minus this.
+	// The plain read loop: every cell read, no object (RealProviderPlainReadLoop.cs). A method's own time is its time minus this.
 	[Benchmark]
-	public int Floor_Sync() { _label = nameof(Floor_Sync); return RealProviderFloor.Read(Case.Timed, Width); }
+	public int PlainReadLoop_Sync() { _label = nameof(PlainReadLoop_Sync); return RealProviderPlainReadLoop.Read(Case.Timed, Width); }
 
 	// The generated reader, the hand-written selector of the same row type, and Dapper.AOT building it: all on GenRowT20, whose members have the
 	// table's nullability. Width 20 only (ODX_RP_WIDTHS=20).
