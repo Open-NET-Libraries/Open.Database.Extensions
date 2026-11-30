@@ -161,7 +161,7 @@ Every mapped overload takes one `RowMap<T>? map` where 10.x took key/value pairs
 
 ## Known limitations
 
-- The library is not marked trimmable and does not support native AOT. A trimmed app keeps its model types and the provider's reader type: the recipe is in the [Core README](https://github.com/Open-NET-Libraries/Open.Database.Extensions/blob/master/Source/Core/README.md#trimming-and-native-aot).
+- The library is not marked trimmable and does not support native AOT. The runtime map builds its row readers as expression trees; under native AOT, .NET interprets them instead of compiling them, so every row it reads is slower. A trimmed app keeps its model types and the provider's reader type: the recipe is in the [Core README](https://github.com/Open-NET-Libraries/Open.Database.Extensions/blob/master/Source/Core/README.md#trimming-and-native-aot).
 - Output parameters can be sent, but their values cannot be read back after the call. On providers other than SQL Server, which report no procedure parameter names, `AddParam(search.Author)` sends the last member of the expression, `Author`, as the name.
 - A missing column for a `required` property is reported by `Map` at the first row, so an empty result does not report it.
 - The unmapped `ToChannel` overloads can lose the row that was in flight when a read fails while the target is full. The cause is in the underlying channel library.

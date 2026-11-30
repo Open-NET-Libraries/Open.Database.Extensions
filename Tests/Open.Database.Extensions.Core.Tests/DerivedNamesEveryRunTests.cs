@@ -550,7 +550,7 @@ public static class DerivedNamesEveryRunTests
 	}
 
 	[Fact]
-	public static void StaleNames_AreReadAgain_AndTheRunSendsTheNewOnes()
+	public static void StaleNames_FailOnce_AndTheNextRunSendsTheNewOnes()
 	{
 		var rig = new Rig();
 		var declared = new Dictionary<string, string[]>
@@ -571,6 +571,9 @@ public static class DerivedNamesEveryRunTests
 		const int customerId = 7;
 		command.AddParam(customerId);
 
+		rig.Use("a");
+		Assert.Throws<InvalidOperationException>(() => command.ExecuteNonQuery()); // not in the kept names: they are forgotten
+
 		Slot second = rig.Use("a");
 		command.ExecuteNonQuery();
 
@@ -580,7 +583,7 @@ public static class DerivedNamesEveryRunTests
 	}
 
 	[Fact]
-	public static async Task StaleNames_AreReadAgain_Async()
+	public static async Task StaleNames_FailOnce_Async()
 	{
 		var rig = new Rig();
 		var declared = new Dictionary<string, string[]>
@@ -597,6 +600,9 @@ public static class DerivedNamesEveryRunTests
 		declared["a"] = ["@order_id", "@customer_id"];
 		const int customerId = 7;
 		command.AddParam(customerId);
+
+		rig.Use("a");
+		await Assert.ThrowsAsync<InvalidOperationException>(async () => await command.ExecuteNonQueryAsync(Token));
 
 		Slot second = rig.Use("a");
 		await command.ExecuteNonQueryAsync(Token);

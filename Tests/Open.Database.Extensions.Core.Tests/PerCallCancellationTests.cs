@@ -399,7 +399,7 @@ public static class PerCallCancellationTests
 
 	// The names remembered from an earlier call do not fit this one, so they are read again; that lookup is on the call's token as well.
 	[Fact]
-	public static async Task TheSecondNameLookup_GetsTheCombinedToken()
+	public static async Task TheLookupAfterAFailedCall_GetsTheCombinedToken()
 	{
 		var rig = new TokenRig();
 		var connection = new TokenConnection(rig, ConnectionState.Open);
@@ -412,10 +412,12 @@ public static class PerCallCancellationTests
 		await new TokenProcCommand(rig, connection, procedure).AddParam(id).UseCancellationToken(commandSource.Token).Map<TokenItem>().ToListAsync(callSource.Token); // remembers @id
 		rig.Lookup.Clear();
 
-		await Assert.ThrowsAsync<InvalidOperationException>(async () =>
-			await new TokenProcCommand(rig, connection, procedure).AddParam(other).UseCancellationToken(commandSource.Token).Map<TokenItem>().ToListAsync(callSource.Token));
+		async Task Other() => await new TokenProcCommand(rig, connection, procedure).AddParam(other).UseCancellationToken(commandSource.Token).Map<TokenItem>().ToListAsync(callSource.Token);
+		await Assert.ThrowsAsync<InvalidOperationException>(Other); // not in the kept names: they are forgotten
+		Assert.Empty(rig.Lookup);
+		await Assert.ThrowsAsync<InvalidOperationException>(Other);
 
-		CancellationToken seen = Assert.Single(rig.Lookup); // the remembered names were tried first; only the second reading goes to the provider
+		CancellationToken seen = Assert.Single(rig.Lookup);
 		Assert.True(seen.CanBeCanceled);
 		Assert.NotEqual(callSource.Token, seen);
 		Assert.NotEqual(commandSource.Token, seen);

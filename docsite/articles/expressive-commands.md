@@ -55,7 +55,7 @@ List<Post> posts = await PostsByAuthor.Using(db)
     .ToListAsync(cancellationToken);
 ```
 
-A procedure's parameter names are read through the ADO.NET schema collection `ProcedureParameters` (`DbConnection.GetSchema`) the first time a call needs them, and remembered; a provider that answers nothing is remembered as unknown for a short while, so a repeat call does not ask again.
+A procedure's parameter names are read through the ADO.NET schema collection `ProcedureParameters` (`DbConnection.GetSchema`) the first time a call needs them, and kept (see [Parameter names are read once](#parameter-names-are-read-once)).
 
 To have the values checked at compile time, declare their type once. It is a `struct` that implements `IEquatable<TParams>` (a `readonly record struct` is the intended shape, and does) whose public properties and fields are the parameters, given in one call that the compiler checks:
 
@@ -91,7 +91,7 @@ A parameter added after `Using` is added to a query that `Using` made from a def
 
 Everything after `Using` is what a command does: `Map<T>()` is the same extension, every terminal and `SingleResult()` apply, the connection is opened late and closed again only if the call opened it, a factory's connection is disposed and a pool's is given back. `SetTimeout(seconds)` on a definition returns a new definition. A `DbQuery` takes the same sources as `Using` does for a command, but only the typed ones: a connection (`DbConnection`), a transaction, an `IDbConnectionPool<TConnection>` or an `IDbConnectionFactory<TConnection>`; a bare `Func<TConnection>` is not one (wrap it in `new DbConnectionFactory<TConnection>(func)`).
 
-A call allocates less than the command builder and within 7 bytes of ADO.NET written by hand (within 23 bytes at a single value). Names are resolved as a command resolves them (see [Name a parameter from its argument](#name-a-parameter-from-its-argument)): `AddParam(authorId)` finds `@author_id`, and the typed form matches each member of the values type the same way and, when the names are known, does not send a member the query does not declare. A text definition finds its `@name` markers once, when it is made; a procedure's names are remembered for five minutes per connection source (the factory, the pool or the connection, also for a transaction) and per server and database, and read again only when they do not fit.
+A call allocates less than the command builder and within 7 bytes of ADO.NET written by hand (within 23 bytes at a single value). Names are resolved as a command resolves them (see [Name a parameter from its argument](#name-a-parameter-from-its-argument)): `AddParam(authorId)` finds `@author_id`, and the typed form matches each member of the values type the same way and, when the names are known, does not send a member the query does not declare. A text definition finds its `@name` markers once, when it is made; a procedure's names are kept per connection source (the factory, the pool or the connection, also for a transaction) and per server and database (see [Parameter names are read once](#parameter-names-are-read-once)).
 
 ### Writes and scalars
 
@@ -127,7 +127,7 @@ For a stored procedure the name is settled when the command runs. The provider r
 
 For example `AddParam(search.Author)` sends `@p_author` when the procedure declares that, `@Author` or `@author` when it declares one of those, and throws when it declares none of them. The prefix step (rule 2) can bind a parameter whose name only starts like a prefix: `Stock` finds `@in_stock`, `Value` finds `@par_value` and `Progress` finds `@in_progress`. When that is not the parameter you mean, name it yourself: `AddParam("stock", stock)`.
 
-When the real names are not available, as with a text command or another provider, the last member is used as written, without an `@`: `Author`. The names are read once and then remembered: see [Remembered names](#remembered-names).
+When the real names are not available, as with a text command or another provider, the last member is used as written, without an `@`: `Author`. The names are read once and then kept: see [Parameter names are read once](#parameter-names-are-read-once).
 
 A `null` value is sent as a database NULL. A NULL also carries the database type of its argument (`string?` as `String`, `int?` as `Int32`, `byte[]?` as `Binary`), which SQL Server needs to accept a NULL for a typed parameter such as `varbinary`: `AddParam(note)` takes it from the argument, and `AddParam("note", (int?)null)` from the overload. A value of type `object`, or a call that gives the direction by position, has no type to use, so pass one:
 
@@ -141,18 +141,19 @@ The members are those of the static type of the argument, not of the object's ru
 
 An argument that is not a plain member chain (a call, an index, an operator, a literal) throws `ArgumentException` where you wrote it: name the parameter with `AddParam("name", value)`. A name that matches no parameter, or more than one, or two arguments that resolve to the same parameter, throws `InvalidOperationException` that says what you wrote and, when the names are known, what the procedure declares.
 
-#### Remembered names
+#### Parameter names are read once
 
-Known names are read once and remembered for five minutes (an empty answer for 15 seconds, see below), per server, database and procedure name, on the connection factory (or on the connection itself when you start from a connection). Register the factory once: a connection or a factory you create for each call starts with nothing remembered, so its names are read for every command. Names read inside a transaction are remembered too, even if the transaction rolls back.
+The first call to a stored procedure asks the database for the procedure's parameter names. Later calls reuse them. The names are kept with the object your connections come from: the connection factory, the pool, or the connection itself when you start from one. They go when that object goes. **Keep one factory for the application (static or a singleton):** a factory or a connection you create for each scope or call asks the database every time.
 
-A procedure that changes can show its old names for up to five minutes. Two cases read again before they fail or drop anything: an argument from `AddParam(value)` that matches none of the remembered names, and a member of an `AddParams` object that the remembered names do not declare. Either makes the library read the names once more. A read that follows a miss is itself remembered together with the fact that it was a second look, so a member the procedure never declares costs one extra read per five minutes, not one per run. Everything else uses the remembered names as they are until they expire:
+Names are kept per server, database and procedure name. One factory keeps the names of up to 1024 procedures; past that it starts over.
 
-- a member of an `AddParams` object that the second read still does not find is skipped, so a parameter added to the procedure after that read is not sent until the names expire;
-- a less specific match is kept while a more specific new parameter exists (`@id` for `order.Customer.Id` although `@customer_id` now exists);
-- an ambiguity, or two arguments that resolve to the same parameter, is reported from the remembered names;
-- when the second read finds nothing (the procedure is not visible to the login, or it now declares no parameters), the argument is sent as written, and the old names are dropped.
+A call forgets the names when it cannot be built (for example, an argument matches no parameter, or two match one), or when a `DbException` is thrown once it is built: the database rejecting it, a command timeout, an error while the rows are read, or one from your own code inside the call. The next call reads them again, so an `AddParam(value)` argument the kept names lack fails once and the call after it uses the new names. The failed call is not retried, and its exception reaches you unchanged. A cancellation reported as `OperationCanceledException`, and failures in reading or converting a value, keep them; SQL Server reports a cancel while a command runs as `SqlException`, which forgets them. So when a parameter is renamed, removed or becomes required while the application runs, calls using the old names fail, with `InvalidOperationException` before they are sent (an argument that matches nothing) or with the database's own error, and calls after a failure use the new names.
 
-A read that finds nothing (an unreadable procedure, one that does not exist, or one that declares no parameters) is remembered too, but for 15 seconds only, so a procedure that cannot be read costs one lookup in 15 seconds, not one in every run, and a procedure that appears or changes is picked up soon. Until then its derived names are sent as written.
+One change causes no failure and is therefore not noticed: a new parameter that has a default. A member of an `AddParams` object that would fill it is still not sent, and the procedure uses its default, until the names are read again: after a call that used them fails, or when the application restarts. Change the procedure before you deploy the code that passes the value, or restart the application.
+
+When the database reports no names (the login cannot see the procedure, it declares no parameters, the name has a database part, or the provider cannot report names), that answer is kept the same way, and each argument is sent under the name as written.
+
+Names read inside a transaction are kept even if the transaction rolls back. Give the procedure its schema (`dbo.get_author`) when logins with different default schemas share one factory.
 
 #### What was sent?
 

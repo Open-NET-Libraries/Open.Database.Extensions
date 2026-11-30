@@ -300,57 +300,31 @@ static class DbQueryRunner
 	static ProcedureKey KeyOf(DbConnection connection, DbQuery definition)
 		=> new(connection.DataSource, connection.Database, definition.CommandText);
 
-	static NameSet? Remember(
-		object owner,
-		ProcedureKey key,
-		ImmutableArray<string> names,
-		bool afterMiss)
-	{
-		if (!names.IsDefaultOrEmpty) return ProcedureNameCache.Set(owner, key, names, afterMiss);
-
-		// An empty answer is remembered as unknown for a short while, as a command remembers it (ExpressiveCommandBase.Remember),
-		// so a repeat run does not ask the provider again.
-		ProcedureNameCache.SetUnknown(owner, key);
-		return null;
-	}
-
 	/// <summary>
 	/// Finds the real names that the derived parameters are matched to.
 	/// </summary>
 	/// <remarks>
 	/// A text definition has the <c>@name</c> markers it found when it was made;
-	/// a procedure's names are remembered per source and read again once when they
-	/// do not fit what is asked of them.
+	/// a procedure's names are read once per source and kept until a call that used
+	/// them cannot be built or the database rejects it.
 	/// </remarks>
 	/// <param name="definition">The query definition.</param>
 	/// <param name="source">The connection, transaction, pool or factory.</param>
 	/// <param name="connection">The connection of the run.</param>
-	/// <param name="call">The call whose parameters are matched.</param>
 	/// <returns>The set of names, or <see langword="null"/> when they are not known.</returns>
-	// The same rules as a command (ExpressiveCommandBase). A procedure's names
-	// are remembered per source (ProcedureNameCache) for five minutes, so a hit
-	// costs no schema lookup.
+	// The same rules as a command (ExpressiveCommandBase): a procedure's names are read once and kept (ProcedureParameterNames).
 	static NameSet? Resolve(
 		DbQuery definition,
 		object source,
-		DbConnection connection,
-		ParamList call)
+		DbConnection connection)
 	{
 		if (definition.Kind != CommandType.StoredProcedure)
 			return definition.TextNames;
 
 		object owner = NameCacheOwner(source, connection);
 		ProcedureKey key = KeyOf(connection, definition);
-		bool found = ProcedureNameCache.TryGet(owner, key, out NameSet? remembered);
-		if (found && Fits(remembered, call, definition)) return remembered;
-
-		// Nothing is remembered, or the remembered names did not fit: the
-		// procedure may have changed since they were read.
-		return Remember(
-			owner,
-			key,
-			ProcedureSchemaNames.Get(connection, definition.CommandText),
-			found);
+		return ProcedureParameterNames.Find(owner, key)
+			?? ProcedureParameterNames.Remember(owner, key, ProcedureSchemaNames.Get(connection, definition.CommandText));
 	}
 
 	/// <summary>
@@ -360,7 +334,6 @@ static class DbQueryRunner
 	/// <param name="definition">The query definition.</param>
 	/// <param name="source">The connection, transaction, pool or factory.</param>
 	/// <param name="connection">The connection of the run.</param>
-	/// <param name="call">The call whose parameters are matched.</param>
 	/// <param name="cancellationToken">The token that governs the call.</param>
 	/// <returns>A task that represents the asynchronous operation; its result is the set of names, or <see langword="null"/> when they are not known.</returns>
 	// Not an async method itself: when the names are remembered (the usual
@@ -370,7 +343,6 @@ static class DbQueryRunner
 		DbQuery definition,
 		object source,
 		DbConnection connection,
-		ParamList call,
 		CancellationToken cancellationToken)
 	{
 		if (definition.Kind != CommandType.StoredProcedure)
@@ -378,26 +350,18 @@ static class DbQueryRunner
 
 		object owner = NameCacheOwner(source, connection);
 		ProcedureKey key = KeyOf(connection, definition);
-		bool found = ProcedureNameCache.TryGet(owner, key, out NameSet? remembered);
-		return found && Fits(remembered, call, definition)
-			? new(remembered)
-			: ReadNamesAsync(
-				owner,
-				key,
-				found,
-				connection,
-				definition,
-				cancellationToken);
+		return ProcedureParameterNames.Find(owner, key) is { } kept
+			? new(kept)
+			: ReadNamesAsync(owner, key, connection, definition, cancellationToken);
 	}
 
 	static async ValueTask<NameSet?> ReadNamesAsync(
 		object owner,
 		ProcedureKey key,
-		bool afterMiss,
 		DbConnection connection,
 		DbQuery definition,
 		CancellationToken cancellationToken)
-		=> Remember(
+		=> ProcedureParameterNames.Remember(
 			owner,
 			key,
 			await ProcedureSchemaNames
@@ -405,25 +369,7 @@ static class DbQueryRunner
 					connection,
 					definition.CommandText,
 					cancellationToken)
-				.ConfigureAwait(false),
-			afterMiss);
-
-	/// <summary>
-	/// Determines whether the remembered names fit the call.
-	/// </summary>
-	/// <remarks>
-	/// "Not known" (no names) fits anything: each argument keeps its last
-	/// member as written.
-	/// </remarks>
-	/// <param name="remembered">The remembered names, or <see langword="null"/>.</param>
-	/// <param name="call">The call.</param>
-	/// <param name="definition">The query definition.</param>
-	/// <returns>
-	/// <see langword="true"/> if the names fit; otherwise,
-	/// <see langword="false"/>.
-	/// </returns>
-	static bool Fits(NameSet? remembered, ParamList call, DbQuery definition)
-		=> remembered is null || call.Fits(remembered, definition.CommandText);
+				.ConfigureAwait(false));
 
 	/// <summary>
 	/// Runs the query and passes the reader to a function.
@@ -450,19 +396,37 @@ static class DbQueryRunner
 		Contract.EndContractBlock();
 
 		using var lease = Lease.Open(source);
-		NameSet? names = call.NeedsNames
-			? Resolve(definition, source, lease.Connection, call)
-			: null;
-		using DbCommand command = Make(
-			lease.Connection,
-			lease.Transaction,
-			definition,
-			call,
-			names);
-		ReaderAbandon.ArmFor(transform, command);
-		using DbDataReader reader = command.ExecuteReader(
-			lease.Behavior(behavior));
-		return transform(reader, state);
+		NameSet? names = null;
+		DbCommand built;
+		try
+		{
+			names = call.NeedsNames
+				? Resolve(definition, source, lease.Connection)
+				: null;
+			built = Make(
+				lease.Connection,
+				lease.Transaction,
+				definition,
+				call,
+				names);
+		}
+		catch (Exception ex) when (ProcedureParameterNames.ForgetUnlessCanceled(names, ex))
+		{
+			throw; // Never reached: the filter answers false.
+		}
+
+		using DbCommand command = built;
+		try
+		{
+			ReaderAbandon.ArmFor(transform, command);
+			using DbDataReader reader = command.ExecuteReader(
+				lease.Behavior(behavior));
+			return transform(reader, state);
+		}
+		catch (DbException) when (ProcedureParameterNames.Forget(names))
+		{
+			throw;
+		}
 	}
 
 	/// <summary>
@@ -499,44 +463,56 @@ static class DbQueryRunner
 			.OpenAsync(source, cancellationToken)
 			.ConfigureAwait(false);
 		await using var leaseDisposal = lease.ConfigureAwait(false);
-		NameSet? names = call.NeedsNames
-			? await ResolveAsync(
-					definition,
-					source,
-					lease.Connection,
-					call,
-					cancellationToken)
-				.ConfigureAwait(false)
-			: null;
+		NameSet? names = null;
+		DbCommand built;
+		try
+		{
+			names = call.NeedsNames
+				? await ResolveAsync(
+						definition,
+						source,
+						lease.Connection,
+						cancellationToken)
+					.ConfigureAwait(false)
+				: null;
+			built = Make(
+				lease.Connection,
+				lease.Transaction,
+				definition,
+				call,
+				names);
+		}
+		catch (Exception ex) when (ProcedureParameterNames.ForgetUnlessCanceled(names, ex))
+		{
+			throw;
+		}
+
 #if NETSTANDARD2_0
-		using DbCommand command = Make(
-			lease.Connection,
-			lease.Transaction,
-			definition,
-			call,
-			names);
+		using DbCommand command = built;
 #else
-		DbCommand command = Make(
-			lease.Connection,
-			lease.Transaction,
-			definition,
-			call,
-			names);
+		DbCommand command = built;
 		await using var commandDisposal = command.ConfigureAwait(false);
 #endif
-		ReaderAbandon.ArmFor(transform, command);
-		CommandBehavior b = lease.Behavior(behavior);
+		try
+		{
+			ReaderAbandon.ArmFor(transform, command);
+			CommandBehavior b = lease.Behavior(behavior);
 #if NETSTANDARD2_0
-		using DbDataReader reader = await command
-			.ExecuteReaderAsync(b, cancellationToken)
-			.ConfigureAwait(false);
+			using DbDataReader reader = await command
+				.ExecuteReaderAsync(b, cancellationToken)
+				.ConfigureAwait(false);
 #else
-		DbDataReader reader = await command
-			.ExecuteReaderAsync(b, cancellationToken)
-			.ConfigureAwait(false);
-		await using var readerDisposal = reader.ConfigureAwait(false);
+			DbDataReader reader = await command
+				.ExecuteReaderAsync(b, cancellationToken)
+				.ConfigureAwait(false);
+			await using var readerDisposal = reader.ConfigureAwait(false);
 #endif
-		return await transform(reader, state).ConfigureAwait(false);
+			return await transform(reader, state).ConfigureAwait(false);
+		}
+		catch (DbException) when (ProcedureParameterNames.Forget(names))
+		{
+			throw;
+		}
 	}
 
 	// ---- a scalar and a write: the same run, with no reader ----
@@ -609,33 +585,45 @@ static class DbQueryRunner
 				.OpenAsync(source, cancellationToken)
 				.ConfigureAwait(false);
 			await using var leaseDisposal = lease.ConfigureAwait(false);
-			NameSet? names = call.NeedsNames
-				? await ResolveAsync(
-						definition,
-						source,
-						lease.Connection,
-						call,
-						cancellationToken)
-					.ConfigureAwait(false)
-				: null;
+			NameSet? names = null;
+			DbCommand built;
+			try
+			{
+				names = call.NeedsNames
+					? await ResolveAsync(
+							definition,
+							source,
+							lease.Connection,
+							cancellationToken)
+						.ConfigureAwait(false)
+					: null;
+				built = Make(
+					lease.Connection,
+					lease.Transaction,
+					definition,
+					call,
+					names);
+			}
+			catch (Exception ex) when (ProcedureParameterNames.ForgetUnlessCanceled(names, ex))
+			{
+				throw;
+			}
+
 #if NETSTANDARD2_0
-			using DbCommand command = Make(
-				lease.Connection,
-				lease.Transaction,
-				definition,
-				call,
-				names);
+			using DbCommand command = built;
 #else
-			DbCommand command = Make(
-				lease.Connection,
-				lease.Transaction,
-				definition,
-				call,
-				names);
+			DbCommand command = built;
 			await using var commandDisposal = command.ConfigureAwait(false);
 #endif
-			value = await execute(command, cancellationToken)
-				.ConfigureAwait(false);
+			try
+			{
+				value = await execute(command, cancellationToken)
+					.ConfigureAwait(false);
+			}
+			catch (DbException) when (ProcedureParameterNames.Forget(names))
+			{
+				throw;
+			}
 		}
 
 		return convert(value);

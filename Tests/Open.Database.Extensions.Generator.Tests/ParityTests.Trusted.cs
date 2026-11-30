@@ -8,7 +8,7 @@ public partial class ParityTests
 {
 	// ---- trusted models: every ordinal declared, every member read by its own type, the result not looked at ----
 
-	// The columns swapped under their members: the runtime throws, a trusted reader reads the positions.
+	// The columns renamed under their members: the runtime throws, a trusted reader reads the positions.
 	static TableQuery Misnamed(params object?[][] rows) => new([Col.Of<int>("other"), Col.Of<string>("names")], rows);
 
 	[Fact]

@@ -164,8 +164,8 @@ public static class LeakRetentionTests
 		return uniqueNames;
 	}
 
-	// The names of a procedure are remembered for five minutes, per connection factory. Before a bound, a factory that was used with 10,000 different
-	// procedure names kept all 10,000 until it was collected: an entry expired but was only dropped when the same procedure was read again.
+	// The names of a procedure are remembered per connection factory. Before a bound, a factory that was used with 10,000 different
+	// procedure names kept all 10,000 until it was collected: an entry was only ever dropped when the same procedure was read again.
 	[Fact]
 	public static void ProcedureNames_StayBounded_With10000DistinctProcedures()
 	{

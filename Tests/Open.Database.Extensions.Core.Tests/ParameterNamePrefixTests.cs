@@ -160,9 +160,9 @@ public static class ParameterNamePrefixTests
 		Assert.Equal(ParameterNameEndToEndTests.Expected(real), run.Values);
 		Assert.Equal(6, run.Probe.Parameters.Count);
 
-		run.Run(c => source.Sync(c)); // the second look at Unrelated (only the third run is from memory)
+		run.Run(c => source.Sync(c)); // from memory
 		Assert.Equal(ParameterNameEndToEndTests.Expected(real), run.Values);
-		Assert.Equal(2, run.Lookups); // the first read, and one second look at Unrelated, which the procedure does not declare: that look is remembered
+		Assert.Equal(1, run.Lookups); // a member the procedure does not declare (Unrelated) is left out, and nothing is read again
 	}
 
 	[Theory]
@@ -177,7 +177,7 @@ public static class ParameterNamePrefixTests
 		Assert.Equal(ParameterNameEndToEndTests.Expected(real), run.Values);
 
 		await run.RunAsync(c => source.Async(c));
-		Assert.Equal(2, run.Lookups); // the first read, and one second look at Unrelated, which the procedure does not declare: that look is remembered
+		Assert.Equal(1, run.Lookups); // a member the procedure does not declare (Unrelated) is left out, and nothing is read again
 		Assert.Equal(0, run.SyncLookups);
 	}
 
@@ -378,13 +378,13 @@ public static class ParameterNamePrefixTests
 	}
 
 	[Fact]
-	public static void AmbiguityInThePrefixTier_IsReportedAgainFromMemory_AndANameFoundEarlierIsNeverAmbiguous()
+	public static void AmbiguityInThePrefixTier_IsReportedAgain_AndANameFoundEarlierIsNeverAmbiguous()
 	{
 		var run = new SyncNameRun("@p_author", "@i_author");
 
 		Assert.Throws<InvalidOperationException>(() => run.Add("author"));
 		Assert.Throws<InvalidOperationException>(() => run.Add("author"));
-		Assert.Equal(1, run.Lookups);
+		Assert.Equal(2, run.Lookups); // the failed call dropped the names
 
 		// Tiers 1 to 3 found one: the two prefixed names are never compared.
 		Assert.Equal(["@AUTHOR"], new SyncNameRun("@p_author", "@i_author", "@AUTHOR").Add("author"));
@@ -534,7 +534,7 @@ public static class ParameterNamePrefixTests
 	// ---- the remembered names ----
 
 	[Fact]
-	public static void ARememberedListThatNoLongerFits_IsReadAgainOnce_AndThePrefixTierMatchesTheNewNames()
+	public static void AKeptListThatNoLongerFits_FailsOnce_ThenThePrefixTierMatchesTheNewNames()
 	{
 		var probe = new ConnectionProbe(ConnectionState.Open);
 		const string Procedure = "dbo.prefix_changed_procedure";
@@ -544,7 +544,9 @@ public static class ParameterNamePrefixTests
 			.ExecuteNonQuery(); // remembers [@region]
 
 		var after = new DerivedParameterNameTests.ProcCommand(probe.Connection, CommandType.StoredProcedure, Procedure, "@p_region", "@p_author");
-		after.AddParam(value: 2, expression: "m_author").ExecuteNonQuery();
+		after.AddParam(value: 2, expression: "m_author");
+		Assert.Throws<InvalidOperationException>(() => after.ExecuteNonQuery()); // not in the kept names: they are forgotten
+		after.ExecuteNonQuery();
 
 		Assert.Equal(1, after.Lookups);
 		Assert.Equal(["@region", "@p_author"], probe.Parameters.Select(p => p.ParameterName));

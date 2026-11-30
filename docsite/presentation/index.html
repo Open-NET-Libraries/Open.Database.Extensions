@@ -876,12 +876,12 @@ public ValueTask&lt;List&lt;Post&gt;&gt; ByAuthorAsync(
           <g class="pk cn mv f" style="--t:0.3s;--d:.4s"><rect x="0" y="384" width="400" height="26" rx="12"/><text x="200" y="402" text-anchor="middle">no match: throws and says what it declares</text></g>
         </g>
       </svg>
-      <p class="fine" style="margin-top:2px">Names remembered five minutes per factory.</p>
+      <p class="fine" style="margin-top:2px">Names read once per factory.</p>
     </div>
   </div>
   <aside class="notes">
     <p><code>AddParam</code> takes the name from the argument: a variable or a chain of members such as <code>search.Author</code>. A literal or any other expression needs a name you write yourself.</p>
-    <p>For a stored procedure the name is settled when the command runs: the provider reports the real parameter names, and the argument is matched exactly, then ignoring case, then ignoring case and underscores. Known names are remembered for five minutes per factory and procedure name, so register the factory once.</p>
+    <p>For a stored procedure the name is settled when the command runs: the provider reports the real parameter names, and the argument is matched exactly, then ignoring case, then ignoring case and underscores. Names are read once per factory and procedure, and again after a call that cannot be built or that the database rejects, so register the factory once.</p>
   </aside>
 </section>
 

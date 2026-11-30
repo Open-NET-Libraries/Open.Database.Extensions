@@ -181,48 +181,6 @@ readonly struct ParamList
 	}
 
 	/// <summary>
-	/// Determines whether the remembered names fit the entries.
-	/// </summary>
-	/// <remarks>
-	/// <see langword="false"/> when an entry that needs a name matches none of
-	/// the remembered names.
-	/// </remarks>
-	/// <param name="names">The remembered names.</param>
-	/// <param name="command">The command text or procedure name.</param>
-	/// <returns><see langword="true"/> if the names fit; otherwise, <see langword="false"/>.</returns>
-	public bool Fits(NameSet names, string command)
-	{
-		if (names.Names.Length == 0) return true;
-
-		for (int i = 0; i < Count; i++)
-		{
-			Get(i, out object key, out object value);
-			switch (key)
-			{
-				case ParameterNames.DerivedExpression derived:
-					if (names.Match(derived.Expression, command) is null) return false;
-					break;
-
-				case string or NameSet.Entry:
-					break;
-
-				default:
-					// A second look drops a member the command does not take
-					// without reading again.
-					if (!names.Rechecked
-						&& !((MemberValues)value).Fits(names, command))
-					{
-						return false;
-					}
-
-					break;
-			}
-		}
-
-		return true;
-	}
-
-	/// <summary>
 	/// Determines whether an entry claims a name with a name of its own.
 	/// </summary>
 	/// <param name="name">The real name.</param>
@@ -388,14 +346,6 @@ static class NullOf<T>
 abstract class MemberValues
 {
 	/// <summary>
-	/// Determines whether every member is one the remembered names match.
-	/// </summary>
-	/// <param name="names">The remembered names.</param>
-	/// <param name="command">The command text or procedure name.</param>
-	/// <returns><see langword="true"/> if every member matches; otherwise, <see langword="false"/>.</returns>
-	public abstract bool Fits(NameSet names, string command);
-
-	/// <summary>
 	/// Adds the members as parameters.
 	/// </summary>
 	/// <param name="command">The command to add the parameters to.</param>
@@ -425,16 +375,6 @@ abstract class MemberValues
 sealed class MemberValues<T>(T value) : MemberValues
 {
 	internal T Value => value;
-
-	public override bool Fits(NameSet names, string command)
-	{
-		foreach (string member in DbQueryBinding.MemberNames(value))
-		{
-			if (names.Match(member, command) is null) return false;
-		}
-
-		return true;
-	}
 
 	public override void Bind(
 		DbCommand command,

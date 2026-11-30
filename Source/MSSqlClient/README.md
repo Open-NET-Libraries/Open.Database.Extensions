@@ -47,7 +47,7 @@ posts = await connectionFactory
     .ToArrayAsync();
 ```
 
-Parameter names are looked up once per connection factory and remembered for five minutes (a connection or factory you create for each call looks them up for every command). The return value of a procedure is readable with `ExecuteReturn<int>()`; output parameters can be sent, but their values cannot be read back. See [Expressive commands](https://open-net-libraries.github.io/Open.Database.Extensions/articles/expressive-commands.html) for the rules and limits.
+Parameter names are read once per connection factory, and again after a call that cannot be built or that the database rejects (keep one factory: a connection or factory you create for each call reads them for every command). The return value of a procedure is readable with `ExecuteReturn<int>()`; output parameters can be sent, but their values cannot be read back. See [Expressive commands](https://open-net-libraries.github.io/Open.Database.Extensions/articles/expressive-commands.html) for the rules and limits.
 
 ## The packages
 
