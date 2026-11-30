@@ -200,7 +200,7 @@ The constructor also takes the pairs as arguments, with no brackets: `Map(new Ro
 
 ## Decorated models
 
-A model can say where its columns are, with the attributes of `System.ComponentModel.DataAnnotations.Schema`. A declaration is a hard instruction: when the result does not say the same, reading it throws, so a query that changed shape fails loudly instead of mapping the wrong column. A model that declares nothing is read by name, as above, and so is every undeclared member of a model that does.
+A model can say where its columns are, with the attributes of `System.ComponentModel.DataAnnotations.Schema`. A declaration is a hard instruction: when the result does not say the same, reading it throws, so a query that changed shape fails loudly instead of mapping the wrong column. A model that declares nothing is read by name, as above, and so is every undeclared member of a model that does. One case differs: a [generated reader](#generated-readers) for a model that declares every ordinal trusts the declarations and does not check them.
 
 [!code-csharp[](../samples/Models.cs#decorated_model)]
 
@@ -216,6 +216,25 @@ A model can say where its columns are, with the attributes of `System.ComponentM
 The check runs once per result set, when its row reader is built, and costs nothing per row. A result set that fails is not remembered as good: it throws every time it comes back, and a good one after it maps. A NULL follows [the same rules](#a-missing-column-and-a-null) for a declared member as for any other. A [`RowMap<T>` pair](#columns-named-differently) overrides the declarations of the member it names, for that map: the pair's column is read (a converter's column the same), a `null` column leaves the member unread, and a `[NotMapped]` member a pair names is mapped. Its own name and order checks do not apply (a type error, above, still throws whatever the map says), and the other members keep their declarations.
 
 The attributes are read by their full name, so a model's own copy of them counts. On netstandard2.0 the package `System.ComponentModel.Annotations` provides them.
+
+## Generated readers
+
+The Core package carries a source generator. With C# 12 or later and the .NET 9.0.300 SDK or Visual Studio 17.14, or newer, a plain `Map<T>()` on a command or a reader gets its row reader written at build time. The call and its terminals are the same, and so are the results except as below. Where the generator cannot describe a model or a result exactly, and with an older compiler, the runtime map described on this page reads the rows. A `Map<T>()` on a `DbQuery` definition, or with a map or selector, is not generated.
+
+Two differences:
+
+- A model whose mapped members **all** declare `[Column(Order = n)]` is trusted. Its reader takes those positions with each member's own getter and looks at nothing else in the result, as a hand-written reader does: no declared name or column count is checked, and only what the provider's getter converts is converted.
+- A NULL in a non-nullable `byte[]` or class member can be reported with `InvalidCastException` inside the `ValueMappingException`, where the runtime map reports `SqlNullValueException`.
+
+To switch the generator off for a project (the setting applies to the project it is in: a library built with the generator keeps its generated readers):
+
+```xml
+<PropertyGroup>
+  <OdxGenerateMaps>false</OdxGenerateMaps>
+</PropertyGroup>
+```
+
+The [generator's README](https://github.com/Open-NET-Libraries/Open.Database.Extensions/blob/master/Source/Generator/README.md) lists what is left to the runtime map.
 
 ## Types and NULL
 

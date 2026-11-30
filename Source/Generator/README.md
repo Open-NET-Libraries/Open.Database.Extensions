@@ -1,7 +1,7 @@
-# Open.Database.Extensions.Generator (unpackaged prototype)
+# Open.Database.Extensions.Generator
 
 A Roslyn incremental source generator that serves a plain `Map<T>()` with generated row readers, through C# interceptors.
-It is an **unpackaged prototype**: not packaged, not referenced by Core, and Core builds, tests and ships without it.
+It ships inside the `Open.Database.Extensions.Core` package, on by default; it is not a package of its own.
 
 ## What it does
 
@@ -45,15 +45,19 @@ Core's hidden entry `GeneratedRowMap.Create<T>(Bind)` (for this generator only; 
   check, or cost the runtime map its clear NULL message for these types. Pinned by tests.
 - **NULL policies are not generated.** A model with `NullPolicy` or `NullValue` is declined to the runtime map (below).
 
-## Use (in this repository)
+## Use
+
+A project that references Core, directly or through another Open.Database.Extensions package, has it; there is nothing to add.
+`<OdxGenerateMaps>false</OdxGenerateMaps>` switches it off for the project it is set in. It needs C# 12 or later and a compiler of Roslyn 4.14 or
+later (.NET SDK 9.0.300, Visual Studio 17.14); an older compiler does not load it.
+
+In this repository, a project uses it as an analyzer:
 
 ```xml
 <ProjectReference Include="..\..\Source\Generator\Open.Database.Extensions.Generator.csproj"
                   OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
 <Import Project="..\..\Source\Generator\build\Open.Database.Extensions.Generator.targets" />
 ```
-
-`<OdxGenerateMaps>false</OdxGenerateMaps>` switches it off. It needs C# 12 or later.
 
 ## Declines to the runtime
 
@@ -64,6 +68,12 @@ a file-local or extern-alias type, a constructor with an `OverloadResolutionPrio
 A `dynamic` member is read as an `object` member. A model with a `char` member is not intercepted. A model that declares a NULL policy is not intercepted either, so the policy is never silently ignored: `NullPolicy` on the type or a base type, `NullPolicy`
 or `NullValue` on a property or on a constructor or positional record parameter.
 
+A partial model (it or a base type declared `partial`) is checked once, when first read, against the built type: if another source generator added
+constructors or settable properties that this one could not see, the runtime map reads that model. The check runs in the built program, so it cannot
+help the build: where another generator gives a constructor to a partial model that declares none, or adds a `required` property, the generated file
+does not compile (CS1729, CS7036 or CS9035). Declare the constructor in your part of the model, or switch the generator off. Attributes another
+generator puts on a partial member are not seen either.
+
 Per result set, handed to the runtime map (never for a trusted model, above): a column whose type has no exact or converting typed read, declared columns that do not match (the runtime then throws its own exception),
 and a layout that leaves an init-only or required member without a column. Such a result set reports a failed row as the runtime map does, with its row.
 
@@ -71,3 +81,6 @@ and a layout that leaves an init-only or required member without a column. Such 
 
 `Tests/Open.Database.Extensions.Generator.Tests` compares every intercepted call with `Map(RowMap<T>.Default)` on the same data, on the twin models of
 `Tests/Open.Database.Extensions.Generator.Models` (another assembly), and the policy models of its own assembly (the models library references nothing of ODX).
+
+`Tests/Open.Database.Extensions.PackageConsumer.Tests` references only the packed packages and runs with the generator on and off; its project file
+says how to run it.

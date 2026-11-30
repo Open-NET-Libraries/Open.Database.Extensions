@@ -9,7 +9,8 @@
 	</PropertyGroup>
 
 	<ItemGroup>
-    <ProjectReference Include="..\Core\Open.Database.Extensions.Core.csproj" />
+    <!-- PrivateAssets: Core's source generator and build targets reach this package's consumers too (NuGet keeps them back by default). -->
+    <ProjectReference Include="..\Core\Open.Database.Extensions.Core.csproj" PrivateAssets="contentfiles" />
   </ItemGroup>
 	
 </Project>

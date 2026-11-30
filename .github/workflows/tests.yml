@@ -3,7 +3,8 @@ name: Tests
 # Runs the Core test suite on every pull request and every push to master, and checks the packages for known vulnerabilities.
 # The suite runs on net10.0 and net11.0 in Release, and on net11.0 in Debug (Debug.Assert is live there).
 # A separate job runs the LegacyCompiler tests, which compile the public call shapes with older C# language versions.
-# Another runs the source generator prototype's tests: each intercepted Map<T>() against the runtime map on the same data.
+# Another runs the source generator's tests: each intercepted Map<T>() against the runtime map on the same data, then a consumer of the
+# packed packages, with the generator on and off.
 # Another job builds the Benchmarks project (it is not in the solution), so a change to the public API cannot leave its call sites behind.
 # Another runs `dotnet format` style and analyzers at info severity on every project, which is what the IDE shows.
 # SQL Server LocalDB is part of the runner image. ODX_REQUIRE_SQL=1 makes the tests that need it fail, instead of skip, when it is missing.
@@ -117,7 +118,7 @@ jobs:
           path: TestResults/legacy-compiler/*.trx
 
   generator:
-    name: Test the source generator prototype
+    name: Test the source generator
     runs-on: windows-latest
     timeout-minutes: 30
     defaults:
@@ -132,17 +133,59 @@ jobs:
             10.0.x
             11.0.x
 
+      # As in the test job: both steps below read from a real SQL Server.
+      - name: Start SQL Server LocalDB
+        run: |
+          $exe = (Get-Command SqlLocalDB.exe -ErrorAction SilentlyContinue)?.Source
+          if (-not $exe) {
+            $exe = Get-ChildItem "$env:ProgramFiles\Microsoft SQL Server\*\Tools\Binn\SqlLocalDB.exe" -ErrorAction SilentlyContinue |
+              Sort-Object FullName | Select-Object -Last 1 -ExpandProperty FullName
+          }
+          if (-not $exe) { throw 'SqlLocalDB.exe was not found on this runner image, so the SQL Server tests cannot run.' }
+          & $exe start MSSQLLocalDB
+          if ($LASTEXITCODE -ne 0) { throw "SqlLocalDB start MSSQLLocalDB failed with exit code $LASTEXITCODE" }
+          & $exe info MSSQLLocalDB
+
       # The generator runs as an analyzer of the test project and intercepts its Map<T>() calls on the models of another assembly;
       # each test compares those rows, or that exception, with the runtime map's on the same data. No -f: net10.0 and net11.0.
       - name: Run the generator tests
+        env:
+          ODX_REQUIRE_SQL: 1
         run: dotnet test Tests/Open.Database.Extensions.Generator.Tests -c Release --logger "trx;LogFilePrefix=generator" --results-directory TestResults/generator
+
+      # What a NuGet user gets: the packages are packed, and a project that references only them is built and run with the generator on,
+      # arriving through MSSqlClient alone, switched off, and with C# 12. It runs on net472, net10.0 and net11.0, against LocalDB and SQLite.
+      - name: Run the package consumer tests
+        env:
+          ODX_REQUIRE_SQL: 1
+        run: |
+          $suffix = "ci.${{ github.run_id }}.${{ github.run_attempt }}"
+          $feed = Join-Path $env:RUNNER_TEMP 'feed'
+          foreach ($project in 'Source/Core', 'Source/MSSqlClient') {
+            # GeneratePackageOnBuild (Source/Directory.Build.props) stops `dotnet pack` building first, which a clean checkout needs.
+            dotnet pack $project -c Release -o $feed -p:VersionSuffix=$suffix -p:GeneratePackageOnBuild=false
+            if ($LASTEXITCODE -ne 0) { throw "dotnet pack $project failed" }
+          }
+          $variants = [ordered]@{ core = @(); mssqlclient = @('-p:OdxVia=MSSqlClient'); off = @('-p:OdxGenerateMaps=false'); csharp12 = @('-p:LangVersion=12') }
+          $failed = @()
+          foreach ($variant in $variants.Keys) {
+            $options = @("-p:OdxFeed=$feed", "-p:OdxPackageVersion=11.0.0-$suffix") + $variants[$variant]
+            $consumer = 'Tests/Open.Database.Extensions.PackageConsumer.Tests'
+            dotnet build $consumer -c Release --no-incremental @options
+            if ($LASTEXITCODE -ne 0) { $failed += "$variant (build)"; continue }
+            dotnet test $consumer -c Release --no-build @options --logger "trx;LogFilePrefix=$variant" --results-directory TestResults/consumer
+            if ($LASTEXITCODE -ne 0) { $failed += $variant }
+          }
+          if ($failed.Count -gt 0) { throw "Package consumer tests failed: $($failed -join ', ')" }
 
       - name: Upload the TRX files
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: trx-generator
-          path: TestResults/generator/*.trx
+          path: |
+            TestResults/generator/*.trx
+            TestResults/consumer/*.trx
 
   benchmarks-build:
     name: Build the Benchmarks project

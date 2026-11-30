@@ -1,4 +1,9 @@
 using System.ComponentModel.DataAnnotations.Schema;
+using System.Data.SqlTypes;
+using System.Diagnostics.CodeAnalysis;
+using System.Runtime.CompilerServices;
+
+#pragma warning disable IDE0290 // Explicit constructors are the shapes under test.
 
 namespace Open.Database.Extensions.Generator.Tests;
 
@@ -128,6 +133,111 @@ internal sealed class GenericHolder<T>
 	public int Id { get; set; }
 }
 
+internal sealed class SpanConstructorPost
+{
+	public SpanConstructorPost(int id, ReadOnlySpan<byte> data = default)
+	{
+		Id = id;
+		Length = data.Length;
+	}
+
+	public int Id { get; }
+	public int Length { get; }
+}
+
+internal sealed class PriorityPost
+{
+	public PriorityPost()
+	{
+	}
+
+	[OverloadResolutionPriority(1)]
+	internal PriorityPost(int unused = 0) => Id = unused;
+
+	public int Id { get; set; }
+}
+
+internal sealed class SecondConstructorPost
+{
+	public SecondConstructorPost()
+	{
+	}
+
+	internal SecondConstructorPost(int id) => Id = id;
+
+	public int Id { get; set; }
+}
+
+internal sealed class SetsRequiredPost
+{
+	[SetsRequiredMembers]
+	public SetsRequiredPost() => Tag = "kept";
+
+	public int Id { get; set; }
+	internal required string Tag { get; set; }
+}
+
+internal sealed class PublicRequiredPost
+{
+	public required int Id { get; set; }
+}
+
+internal sealed class RetiredArrayPost
+{
+	public int Id { get; set; }
+
+	[Obsolete("Retired.")]
+	public RetiredState[]? States { get; set; }
+}
+
+internal sealed class RetiredListPost
+{
+	public int Id { get; set; }
+
+	[Obsolete("Retired.")]
+	public List<RetiredState>? States { get; set; }
+}
+
+internal sealed class RetiredParameterPost
+{
+	[Obsolete("Retired.")]
+	public RetiredParameterPost(int id, RetiredState state = default) => Id = id;
+
+	public int Id { get; }
+}
+
+internal sealed class ParamsPost
+{
+	public ParamsPost(int id, params string[] tags)
+	{
+		Id = id;
+		Tags = tags;
+	}
+
+	public int Id { get; }
+	public string[]? Tags { get; }
+}
+
+internal sealed class TuplePost
+{
+	public int Id { get; set; }
+	public (int Left, string Right)? Pair { get; set; }
+}
+
+#pragma warning disable ODXEXP001
+[Experimental("ODXEXP001")]
+internal enum ExperimentalState
+{
+	None,
+}
+
+internal sealed class ExperimentalTypePost
+{
+	public int Id { get; set; }
+	public ExperimentalState State { get; set; }
+}
+#pragma warning restore ODXEXP001
+
 file sealed class HiddenArgument
 {
 }
@@ -182,7 +292,7 @@ public partial class ParityTests
 	[Fact]
 	public void A_settable_ref_struct_member_leaves_the_model_to_the_runtime()
 	{
-		var q = new TableQuery([Col.Of<int>("Id")], [1]);
+		var q = new TableQuery([Col.Of<int>("Id"), Col.Of<byte[]>("Data")], [1, new byte[] { 2 }]);
 
 		var start = Counts.Now();
 		SameOutcome(
@@ -214,6 +324,54 @@ public partial class ParityTests
 		Assert.Equal(1, q.Map<RetiredTypePost>().Single().Id);
 		Assert.Equal(1, q.Map<RetiredConstructorPost>().Single().Id);
 		Assert.Equal(0, Counts.Now().Since(start).Intercepted);
+	}
+
+	[Fact]
+	public void A_NULL_or_another_column_type_for_a_dynamic_member_gives_what_the_runtime_gives()
+	{
+		var nulls = new TableQuery([Col.Of<int>("Id"), Col.Of<object>("Value")], [1, null]);
+		SameRowError<SqlNullValueException>(
+			() => nulls.Map(RowMap<DynamicPost>.Default).ToList(),
+			() => nulls.Map<DynamicPost>().ToList(),
+			typeof(DynamicPost), 0);
+
+		// An int column: no generated read for it, so the runtime map serves the result set.
+		var numbers = new TableQuery([Col.Of<int>("Id"), Col.Of<int>("Value")], [1, 5]);
+		var start = Counts.Now();
+		var generated = numbers.Map<DynamicRecord>().ToList();
+		Declined(Counts.Now().Since(start));
+		Parity.SameRows(numbers.Map(RowMap<DynamicRecord>.Default).ToList(), generated);
+	}
+
+	[Fact]
+	public void A_ref_struct_parameter_a_priority_or_a_retired_type_inside_another_leaves_the_model_to_the_runtime()
+	{
+		var q = new TableQuery([Col.Of<int>("Id")], [1]);
+
+		var start = Counts.Now();
+		_ = Catch(() => q.Map<SpanConstructorPost>().ToList());
+		Assert.Equal(1, q.Map<PriorityPost>().Single().Id);
+		Assert.Equal(1, q.Map<RetiredArrayPost>().Single().Id);
+		Assert.Equal(1, q.Map<RetiredListPost>().Single().Id);
+		Assert.Equal(1, q.Map<RetiredParameterPost>().Single().Id);
+
+		Assert.Equal(0, Counts.Now().Since(start).Intercepted);
+	}
+
+	[Fact]
+	public void Shapes_near_the_declined_ones_are_still_served()
+	{
+		var q = new TableQuery([Col.Of<int>("Id")], [1]);
+
+		var start = Counts.Now();
+		Assert.Equal(1, q.Map<SecondConstructorPost>().Single().Id);
+		Assert.Equal("kept", q.Map<SetsRequiredPost>().Single().Tag);
+		Assert.Equal(1, q.Map<PublicRequiredPost>().Single().Id);
+		Assert.Null(q.Map<ParamsPost>().Single().Tags);
+		Assert.Null(q.Map<TuplePost>().Single().Pair);
+		Assert.Equal(1, q.Map<ExperimentalTypePost>().Single().Id);
+
+		Served(Counts.Now().Since(start), sets: 6);
 	}
 
 	[Fact]

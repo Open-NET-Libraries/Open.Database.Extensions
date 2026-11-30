@@ -172,6 +172,12 @@ public partial class ParityTests
 
 		Assert.Equal([(1, "one", 3, PostState.Active, "kept"), (2, "two", null, PostState.Draft, "kept")], rows.Select(p => (p.Id, p.Title, p.Qty, p.State, p.Note)));
 
+		// Under the declared names, the runtime map reads the same rows.
+		var named = new TableQuery(
+			[Col.Of<int>("post_id"), Col.Of<string>("title"), Col.Of<int>("qty"), Col.Of<int>("state")],
+			[1, "one", 3, (int)PostState.Active], [2, "two", null, (int)PostState.Draft]);
+		Parity.SameRows(named.Map(RowMap<DecoratedRecord>.Default).ToList(), named.Map<DecoratedRecord>().ToList());
+
 		static TableQuery Misnamed4(params object?[][] rows)
 			=> new([Col.Of<int>("a"), Col.Of<string>("b"), Col.Of<int>("c"), Col.Of<int>("d")], rows);
 	}
@@ -180,24 +186,29 @@ public partial class ParityTests
 	public void A_trusted_nullable_enum_and_Guid_take_their_value_or_null()
 	{
 		var key = Guid.NewGuid();
-		var q = new TableQuery([Col.Of<int>("a"), Col.Of<Guid>("b")], [(int)PostState.Archived, key], [null, null]);
+		var q = new TableQuery([Col.Of<int>("State"), Col.Of<Guid>("Key")], [(int)PostState.Archived, key], [null, null]);
 
 		var start = Counts.Now();
 		List<TrustedNullables> rows = q.Map<TrustedNullables>().ToList();
 		Assert.Equal(1, Counts.Now().Since(start).Literal);
 
 		Assert.Equal([(PostState.Archived, key), (null, null)], rows.Select(p => (p.State, p.Key)));
+		Parity.SameRows(q.Map(RowMap<TrustedNullables>.Default).ToList(), rows);
 	}
 
 	[Fact]
 	public void A_NULL_in_a_trusted_non_nullable_byte_array_or_object_fails_as_a_mapping_failure()
 	{
-		Col[] columns = [Col.Of<byte[]>("a"), Col.Of<object>("b")];
+		Col[] columns = [Col.Of<byte[]>("Blob"), Col.Of<object>("Any")];
 		var blob = new TableQuery(columns, [new byte[] { 1 }, "x"], [null, "y"]);
 		var any = new TableQuery(columns, [new byte[] { 1 }, "x"], [new byte[] { 2 }, null]);
 
+		// A NULL byte[] is the documented difference: the generated read is a plain cast.
 		RowError<InvalidCastException>(Catch(() => blob.Map<TrustedReferences>().ToList()), typeof(TrustedReferences), 1);
-		RowError<SqlNullValueException>(Catch(() => any.Map<TrustedReferences>().ToList()), typeof(TrustedReferences), 1);
+		SameRowError<SqlNullValueException>(
+			() => any.Map(RowMap<TrustedReferences>.Default).ToList(),
+			() => any.Map<TrustedReferences>().ToList(),
+			typeof(TrustedReferences), 1);
 	}
 
 	[Fact]
