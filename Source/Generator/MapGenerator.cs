@@ -9,8 +9,8 @@ namespace Open.Database.Extensions.Generator;
 
 /// <summary>
 /// PROTOTYPE (SG phase A). Intercepts each plain <c>x.Map&lt;T&gt;()</c> call bound to <c>Open.Database.Extensions.CoreExtensions</c>
-/// (receivers <c>IExecuteReader</c>, <c>IDbCommand</c>, <c>IDataReader</c>) and serves it with a generated row reader through the
-/// existing <c>Map(Func&lt;IDataRecord, T&gt;)</c> overload. Emits nothing (the call keeps running today's code) when:
+/// (receivers <c>IExecuteReader</c>, <c>IDbCommand</c>, <c>IDataReader</c>) and serves it with generated row readers through the
+/// existing <c>Map(RowMap&lt;T&gt;?)</c> overload, the map made by Core's hidden <c>GeneratedRowMap.Create</c>. Emits nothing (the call keeps running today's code) when:
 /// C# is below 12, the interceptors feature is not enabled for <c>Open.Database.Extensions.Generated</c>, <c>OdxGenerateMaps</c> is false,
 /// or T is a shape the generated code does not describe exactly.
 /// </summary>

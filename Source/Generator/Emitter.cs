@@ -2,35 +2,36 @@ using System.Text;
 
 namespace Open.Database.Extensions.Generator;
 
-// Writes the one generated file. Shape (SG.md section 2, through the existing public overloads only: no hook in Core):
-//   - per call site, an interceptor: Map_n(this <receiver> x) => CoreExtensions.Map<T>(x, new M_T().Row), the existing Map(Func<IDataRecord, T>) overload;
-//   - per model type, a binder class M_T: its Row method is the selector. It binds once per reader (and again when the column count changes),
-//     against a small static cache of the layouts met lately, and then reads every row with typed getters in one of five read modes.
-//   - errors: each row reader (one per read mode) is ONE try region around the whole row (reads, construction, sets), entered once per row; its
-//     handler is cold and does no reader work. Anything but a DbException or an OperationCanceledException (RowMap.Guard's filter: those pass
-//     through untouched) is thrown as a ValueMappingException naming the model type and the row (its 0-based index among the rows this binding
-//     mapped: Bound.Rows, one increment per row), the exception inside, in Core's words (RowErrors). No member or column is named, as the runtime
-//     names none, and the report is the same on a SequentialAccess reader. A layout the runtime serves (mode 0) reports the same way.
-//     The one difference: after Skip(n) the runtime counts the skipped rows and the generated reader cannot see them (Core skips without calling
-//     the selector), so its row is n lower.
-//   - the row index and a next result set: the binding is per reader and is renewed when the column count changes, which is the only change a row
-//     reader can see without a per-row check (a check per row would cost every row). A next result set (NextResult on the same reader) with the SAME
-//     column count keeps the previous binding, so (1) it reads the new set at the FIRST set's ordinals: WRONG VALUES, silently (or a cast error), where
-//     the runtime map re-checks the layout per result set; and (2) the row index continues from the first set instead of restarting at 0.
-//     Pinned by tests; closing it needs a per-result-set hook in Core, which this generator does not use.
+// Writes the one generated file. Shape (SG.md section 2), through Core's one hidden entry, GeneratedRowMap.Create:
+//   - per call site, an interceptor: Map_n(this <receiver> x) => CoreExtensions.Map<T>(x, M_T.Map), the existing Map(RowMap<T>?) overload;
+//   - per model type, one class M_T holding one RowMap<T> made by GeneratedRowMap.Create<T>(Bind). Core's read loop calls Bind once per result
+//     set, after its first row is read and before it is mapped (a set with no row to map calls nothing): Bind compares the reader's names and types with the layouts met lately (a small static cache of immutable layouts,
+//     swapped atomically) or resolves a new one, and returns that layout's row reader, or null for a layout it does not serve (the runtime map then
+//     serves it, exactly as the default map: its rows, its exceptions). A next result set is bound again, so it is always read at its own ordinals.
+//   - the row reader is the reads and nothing else: typed getters, a NULL test only on a nullable member, the model built and set. No try region,
+//     no row counter, no layout check, no mode switch: Bind chose the reader for the mode once per result set.
+//       * identity and declared-ordinal layouts (modes 5 and 3): a static lambda reading literal ordinals (a closed delegate on the compiler's
+//         singleton: no state, no argument-shuffling thunk);
+//       * the other modes (full 1, guarded 2, converting 4): an instance method of the layout (a delegate closed over it, no thunk), reading the
+//         layout's ordinals from it;
+//     each is NoInlining, so its own frame is on the stack trace of anything it throws: that is how Core's loop tells a failure of the row reader
+//     from a failure of its own Read (best effort, on the failure path only).
+//   - errors: Core's loop catches around the whole loop and reports a failure of the row reader as it reports a failure of the runtime's typed read:
+//     a ValueMappingException naming the model type and the 0-based row (skipped rows counted), the exception inside; a DbException or a
+//     cancellation passes through. Nothing is read from the reader after a failure.
 //   - NULL, by the member's type: a member declared non-nullable (a value type other than Nullable<T>, a reference annotated non-nullable) is read
-//     with its typed getter alone, as a hand-written selector and the runtime map read it; a NULL there is exceptional: the provider's getter throws
-//     (ProviderNullTests) and the row's handler reports it. A general read (GetValue) of such a member checks for NULL as the runtime does and throws
-//     SqlNullValueException. A nullable member (int?, string?, a reference in code with nullable annotations off) is tested with IsDBNull and gets
-//     null. A model that declares NullPolicy or NullValue is not intercepted (ModelReader): the runtime map applies the policy.
-//   - a layout the generated code does not serve is mapped by the runtime RowMap<T> (through its public, hidden ArrayMapper, the route to its
-//     object[] row reader), so the rows, and the exceptions, are the runtime's.
+//     with its typed getter alone, or by a plain cast of GetValue, as a hand-written reader reads it; a NULL there throws (the getter, or the cast).
+//     Only a value type read by GetValue, or a type a cast of DBNull fits (object, an interface DBNull implements), makes the runtime's check and
+//     throws SqlNullValueException; a NULL in any other non-nullable reference read by GetValue fails the cast (InvalidCastException).
+//     A nullable member (int?, string?, a reference in code with nullable annotations off) is tested with IsDBNull and gets null, which is stored
+//     (IsDBNull ? default : value) whatever the created model holds there, as the runtime map calls the setter of every property a column feeds.
+//     A model that declares NullPolicy or NullValue is not intercepted (ModelReader): the runtime map applies the policy.
 static class Emitter
 {
 	const string Ns = "global::Open.Database.Extensions";
 	const string DbReader = "global::System.Data.Common.DbDataReader";
-	const string Record = "global::System.Data.IDataRecord";
 	const string TypeT = "global::System.Type";
+	const string NoInlining = "[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]";
 
 	public static string Emit(IReadOnlyList<Site> sites, Options options)
 	{
@@ -51,7 +52,7 @@ static class Emitter
 
 		if (options.Counters) EmitCounters(sb);
 
-		// One binder per model type, in a stable order.
+		// One class per model type, in a stable order.
 		var models = new List<ModelSpec>();
 		var ids = new Dictionary<ModelSpec, string>();
 		foreach (Site s in sites)
@@ -85,6 +86,7 @@ static class Emitter
 	static void EmitCounters(StringBuilder sb)
 	{
 		sb.AppendLine("\t/// <summary>Test-only counters (OdxGeneratorCounters=true): how often the generated code was called and what it did. Never in a shipped build.</summary>");
+		sb.AppendLine("\t/// <remarks>Counted per call and per result set only: a row reader counts nothing.</remarks>");
 		sb.AppendLine("\tpublic static class OdxGeneratedCounters");
 		sb.AppendLine("\t{");
 		sb.AppendLine("\t\t/// <summary>Interceptor calls (a Map&lt;T&gt;() call that ran the generated code).</summary>");
@@ -93,8 +95,6 @@ static class Emitter
 		sb.AppendLine("\t\tpublic static long Served;");
 		sb.AppendLine("\t\t/// <summary>Result sets bound and declined to the runtime map.</summary>");
 		sb.AppendLine("\t\tpublic static long Declined;");
-		sb.AppendLine("\t\t/// <summary>Rows read by generated row readers.</summary>");
-		sb.AppendLine("\t\tpublic static long RowsServed;");
 		sb.AppendLine("\t\t/// <summary>Result sets bound, by read mode: 0 runtime, 1 full, 2 guarded, 3 constant ordinals, 4 full with converting reads, 5 identity (constant ordinals).</summary>");
 		sb.AppendLine("\t\tpublic static readonly long[] Modes = new long[6];");
 		sb.AppendLine("\t}");
@@ -109,11 +109,20 @@ static class Emitter
 		{
 			Site s = sites[i];
 			sb.AppendLine($"\t\t[global::System.Runtime.CompilerServices.InterceptsLocation({s.Version}, \"{s.Data}\")]");
-			sb.AppendLine($"\t\tpublic static {s.ReturnType} Map_{i}(this {s.ReceiverType} source)");
-			sb.AppendLine("\t\t{");
-			if (options.Counters) sb.AppendLine("\t\t\tglobal::System.Threading.Interlocked.Increment(ref OdxGeneratedCounters.Intercepted);");
-			sb.AppendLine($"\t\t\treturn {Ns}.CoreExtensions.Map<{s.Model.Type}>(source, (global::System.Func<{Record}, {s.Model.Type}>)new {ids[s.Model]}().Row);");
-			sb.AppendLine("\t\t}");
+			if (options.Counters)
+			{
+				sb.AppendLine($"\t\tpublic static {s.ReturnType} Map_{i}(this {s.ReceiverType} source)");
+				sb.AppendLine("\t\t{");
+				sb.AppendLine("\t\t\tglobal::System.Threading.Interlocked.Increment(ref OdxGeneratedCounters.Intercepted);");
+				sb.AppendLine($"\t\t\treturn {Ns}.CoreExtensions.Map<{s.Model.Type}>(source, {ids[s.Model]}.Map);");
+				sb.AppendLine("\t\t}");
+			}
+			else
+			{
+				sb.AppendLine($"\t\tpublic static {s.ReturnType} Map_{i}(this {s.ReceiverType} source)");
+				sb.AppendLine($"\t\t\t=> {Ns}.CoreExtensions.Map<{s.Model.Type}>(source, {ids[s.Model]}.Map);");
+			}
+
 			sb.AppendLine();
 		}
 
@@ -318,29 +327,6 @@ static class Emitter
 				return hash;
 			}
 		}
-
-		// RowMap.Guard's filter: the provider's own failures and cancellation propagate untouched; everything else is attributed, a ValueMappingException
-		// the model's own code throws included (the runtime wraps it too).
-		public static bool Wraps(global::System.Exception ex)
-			=> ex is not global::System.Data.Common.DbException
-				&& ex is not global::System.OperationCanceledException;
-
-		// The report of a row the generated reader could not map (cold, no reader work): the model type and the row (0-based), worded by the TYPE of
-		// the exception inside, which is kept. The text is Core's RowErrors.Create for a model, word for word (Core's is internal: a parity test pins
-		// the two together): SqlNullValueException is a NULL read (SqlClient's getters, and the general read's own check), InvalidCastException is a
-		// NULL or a column of another type, anything else is not classified. Never a member or column.
-		public static global::System.Exception RowError(global::System.Exception ex, global::System.Type model, string name, int row)
-		{
-			string message = ex switch
-			{
-				global::System.Data.SqlTypes.SqlNullValueException
-					=> $"A NULL was read into a non-nullable member of {name} at row {row}. Declare the member nullable (int?, string?).",
-				global::System.InvalidCastException
-					=> $"Unable to map row {row} to '{name}': a NULL was read into a non-nullable member, or a column's type does not convert to its member's. Declare the member nullable (int?, string?), or match the member's type to the column's.",
-				_ => $"Unable to map row {row} to '{name}'.",
-			};
-			return new global::Open.Database.Extensions.ValueMappingException(message, "", "", model, ex);
-		}
 	}
 
 """);
@@ -351,10 +337,20 @@ static class Emitter
 		var slots = m.Slots.Items;
 		bool styleB = m.UseConstructor || slots.Any(s => s.InitBound && !s.NotMapped);
 		int[] literal = LiteralOrdinals(m);
+		string reader = $"global::System.Func<{DbReader}, {T}>";
 
 		sb.AppendLine($"\t// {T}");
 		sb.AppendLine($"\tfile sealed class {id}");
 		sb.AppendLine("\t{");
+
+		// ---- the map ----
+		// Made on first use, not by a static initializer: a model the runtime cannot map throws at the call, as Map<T>() throws, not a TypeInitializationException.
+		// A race makes two maps, each correct; the last one stays.
+		sb.AppendLine($"\t\t// The map every intercepted call of {m.Name} passes to Map(RowMap<T>?): Core calls Bind once per result set.");
+		sb.AppendLine($"\t\tstatic {Ns}.RowMap<{T}> s_map;");
+		sb.AppendLine();
+		sb.AppendLine($"\t\tpublic static {Ns}.RowMap<{T}> Map => s_map ??= {Ns}.Generation.GeneratedRowMap.Create<{T}>(Bind);");
+		sb.AppendLine();
 
 		// ---- the slot table ----
 		sb.AppendLine("\t\tstatic readonly OdxSlot[] Slots =");
@@ -362,9 +358,6 @@ static class Emitter
 		foreach (SlotSpec s in slots)
 			sb.AppendLine($"\t\t\tnew({Str(s.Name)}, {Str(s.Column)}, {s.Order}, {Bool(s.NotMapped)}, {Bool(s.Required)}),");
 		sb.AppendLine("\t\t];");
-		sb.AppendLine();
-		sb.AppendLine($"\t\tstatic readonly {TypeT}[] SlotTypes = [{string.Join(", ", slots.Select(s => "typeof(" + s.Type + ")"))}];");
-		sb.AppendLine($"\t\tstatic readonly string[] SlotParameters = [{string.Join(", ", slots.Select(s => Str(s.Parameter)))}];");
 		sb.AppendLine();
 
 		// ---- the read cases of each slot ----
@@ -382,25 +375,41 @@ static class Emitter
 
 		sb.AppendLine();
 
-		// ---- the layout ----
-		sb.AppendLine("\t\tsealed class Layout : OdxLayout");
-		sb.AppendLine("\t\t{");
-		if (slots.Length > 0)
-		{
-			sb.AppendLine($"\t\t\tpublic int {string.Join(", ", Enumerable.Range(0, slots.Length).Select(k => "O" + k))};");
-			sb.AppendLine($"\t\t\tpublic int {string.Join(", ", Enumerable.Range(0, slots.Length).Select(k => "C" + k))};");
-		}
-
-		sb.AppendLine($"\t\t\tpublic Layout({Record} r) : base(r) {{ }}");
-		sb.AppendLine("\t\t}");
-		sb.AppendLine();
-
-		// The layouts met lately (a few, as queries over one model with different column lists alternate); a slot is replaced in turn. References are swapped atomically.
+		// The layouts met lately (a few, as queries over one model with different column lists alternate); a slot is replaced in turn. A layout is
+		// complete before it is published, and references are swapped atomically, so concurrent queries share them safely.
 		sb.AppendLine("\t\tstatic readonly Layout[] s_layouts = new Layout[8];");
 		sb.AppendLine("\t\tstatic int s_next;");
 		sb.AppendLine();
 
-		// Resolve: once per new result-set layout.
+		// ---- Bind: once per result set ----
+		sb.AppendLine("\t\t// Once per result set (Core's loop, after its first row is read): the row reader of this layout, or null for the runtime map.");
+		sb.AppendLine($"\t\tstatic {reader} Bind({DbReader} r)");
+		sb.AppendLine("\t\t{");
+		sb.AppendLine("\t\t\tLayout[] layouts = s_layouts;");
+		sb.AppendLine("\t\t\tfor (int i = 0; i < layouts.Length; i++)");
+		sb.AppendLine("\t\t\t{");
+		sb.AppendLine("\t\t\t\tLayout known = global::System.Threading.Volatile.Read(ref layouts[i]);");
+		sb.AppendLine($"\t\t\t\tif (known != null && known.Matches(r)) return {(options.Counters ? "Count(known)" : "known.Row")};");
+		sb.AppendLine("\t\t\t}");
+		sb.AppendLine();
+		sb.AppendLine("\t\t\tLayout l = Resolve(r);");
+		sb.AppendLine("\t\t\tglobal::System.Threading.Volatile.Write(ref layouts[(int)((uint)global::System.Threading.Interlocked.Increment(ref s_next) % (uint)layouts.Length)], l);");
+		sb.AppendLine($"\t\t\treturn {(options.Counters ? "Count(l)" : "l.Row")};");
+		sb.AppendLine("\t\t}");
+		sb.AppendLine();
+
+		if (options.Counters)
+		{
+			sb.AppendLine($"\t\tstatic {reader} Count(Layout l)");
+			sb.AppendLine("\t\t{");
+			sb.AppendLine("\t\t\tglobal::System.Threading.Interlocked.Increment(ref l.Row == null ? ref OdxGeneratedCounters.Declined : ref OdxGeneratedCounters.Served);");
+			sb.AppendLine("\t\t\tglobal::System.Threading.Interlocked.Increment(ref OdxGeneratedCounters.Modes[l.Mode]);");
+			sb.AppendLine("\t\t\treturn l.Row;");
+			sb.AppendLine("\t\t}");
+			sb.AppendLine();
+		}
+
+		// ---- Resolve: once per new layout ----
 		sb.AppendLine($"\t\tstatic Layout Resolve({DbReader} r)");
 		sb.AppendLine("\t\t{");
 		sb.AppendLine("\t\t\tvar l = new Layout(r);");
@@ -443,124 +452,47 @@ static class Emitter
 			? "\t\t\tl.Mode = !full ? 2 : exact && literal ? 3 : !ascending ? 2 : exact ? 1 : 4;"
 			: "\t\t\tl.Mode = !full || !ascending ? 2 : exact ? literal ? 5 : 1 : 4;");
 		sb.AppendLine("\t\t\tif (l.Mode == 2) l.Sequence = OdxMatch.Sequence(o, Slots);");
+		sb.AppendLine("\t\t\t// The row reader of the mode, chosen here once: the rows never ask which mode they are in.");
+		sb.AppendLine("\t\t\tswitch (l.Mode)");
+		sb.AppendLine("\t\t\t{");
+		sb.AppendLine($"\t\t\t\tcase {(m.AllOrdered ? 3 : 5)}: l.Row = ReadLiteral; break;");
+		sb.AppendLine($"\t\t\t\tcase 1: l.Row = l.ReadFull; break;");
+		sb.AppendLine($"\t\t\t\tcase 2: l.Row = l.ReadGuarded; break;");
+		sb.AppendLine($"\t\t\t\tcase 4: l.Row = l.ReadConverting; break;");
+		sb.AppendLine("\t\t\t}");
+		sb.AppendLine();
 		sb.AppendLine("\t\t\treturn l;");
 		sb.AppendLine("\t\t}");
 		sb.AppendLine();
 
-		// The runtime's row reader for object[] rows: the default RowMap<T>'s array mapper (public, hidden from IntelliSense).
-		sb.AppendLine("\t\tstatic class Runtime");
+		// ---- the literal row reader: a static lambda over the reader alone ----
+		sb.AppendLine("\t\t// Every member at its constant ordinal: the reads, and nothing else.");
+		sb.AppendLine($"\t\tstatic readonly {reader} ReadLiteral = {NoInlining} static ({DbReader} r) =>");
 		sb.AppendLine("\t\t{");
-		sb.AppendLine($"\t\t\tpublic static global::System.Func<object[], {T}> For(string[] names) => {Ns}.RowMap<{T}>.Default.ArrayMapper(global::System.Collections.Immutable.ImmutableArray.Create(names));");
-		sb.AppendLine("\t\t}");
+		EmitRead(sb, m, styleB, ReadMode.Literal, literal, "\t\t\t");
+		sb.AppendLine("\t\t};");
 		sb.AppendLine();
 
-		// The binding of one reader (one result set).
-		sb.AppendLine("\t\tsealed class Bound");
+		// ---- the layout and its row readers ----
+		sb.AppendLine("\t\t// One result-set layout and, for a mode that reads the layout's ordinals, its row readers (delegates closed over the layout).");
+		sb.AppendLine("\t\tsealed class Layout : OdxLayout");
 		sb.AppendLine("\t\t{");
-		sb.AppendLine($"\t\t\tpublic readonly {Record} Record;");
-		sb.AppendLine($"\t\t\tpublic readonly {DbReader} Reader;");
-		sb.AppendLine("\t\t\tpublic readonly Layout Layout;");
-		sb.AppendLine($"\t\t\tglobal::System.Func<object[], {T}> _runtime;");
-		sb.AppendLine("\t\t\tobject[] _row;");
-		sb.AppendLine();
-		sb.AppendLine("\t\t\t// The rows this binding has started (Row counts each before reading it): the row in flight is Rows - 1, the index a failure reports.");
-		sb.AppendLine("\t\t\t// A new binding (another reader, a new execution of the same query, or a next result set with another column count) starts at 0.");
-		sb.AppendLine("\t\t\t// A next result set with the SAME column count is not seen (see the header): the count continues, and the first set's ordinals are kept.");
-		sb.AppendLine("\t\t\tpublic int Rows;");
-		sb.AppendLine();
-		sb.AppendLine($"\t\t\tpublic Bound({Record} record, {DbReader} reader, Layout layout)");
-		sb.AppendLine("\t\t\t{");
-		sb.AppendLine("\t\t\t\tRecord = record;");
-		sb.AppendLine("\t\t\t\tReader = reader;");
-		sb.AppendLine("\t\t\t\tLayout = layout;");
-		if (options.Counters)
+		if (slots.Length > 0)
 		{
-			sb.AppendLine("\t\t\t\tglobal::System.Threading.Interlocked.Increment(ref layout.Mode == 0 ? ref OdxGeneratedCounters.Declined : ref OdxGeneratedCounters.Served);");
-			sb.AppendLine("\t\t\t\tglobal::System.Threading.Interlocked.Increment(ref OdxGeneratedCounters.Modes[layout.Mode]);");
+			sb.AppendLine($"\t\t\tpublic int {string.Join(", ", Enumerable.Range(0, slots.Length).Select(k => "O" + k))};");
+			sb.AppendLine($"\t\t\tpublic int {string.Join(", ", Enumerable.Range(0, slots.Length).Select(k => "C" + k))};");
 		}
 
-		sb.AppendLine("\t\t\t\t// A declined layout builds the runtime's reader now, at the first row, where the runtime builds (or throws) its own.");
-		sb.AppendLine("\t\t\t\tif (layout.Mode == 0) _runtime = Runtime.For(layout.Names);");
-		sb.AppendLine("\t\t\t}");
 		sb.AppendLine();
-		sb.AppendLine($"\t\t\tpublic {T} ByRuntime()");
-		sb.AppendLine("\t\t\t{");
-		sb.AppendLine("\t\t\t\tvar map = _runtime ??= Runtime.For(Layout.Names);");
-		sb.AppendLine("\t\t\t\tvar row = _row ??= new object[Layout.Names.Length];");
-		// The array mapper reports a failed row without its number (its caller owns the loop): the report it wraps is rebuilt here with the row,
-		// so a declined layout reports as the runtime map does. A report with nothing inside (a null policy's own, which a declined model never
-		// reaches here with) is left as it is; a failure of the row read itself is attributed as the runtime's guard attributes it.
-		sb.AppendLine("\t\t\t\ttry");
-		sb.AppendLine("\t\t\t\t{");
-		sb.AppendLine("\t\t\t\t\tRecord.GetValues(row);");
-		sb.AppendLine("\t\t\t\t\treturn map(row);");
-		sb.AppendLine("\t\t\t\t}");
-		sb.AppendLine($"\t\t\t\tcatch ({Ns}.ValueMappingException ex) when (ex.InnerException != null)");
-		sb.AppendLine("\t\t\t\t{");
-		sb.AppendLine("\t\t\t\t\tthrow Fail(ex.InnerException, this);");
-		sb.AppendLine("\t\t\t\t}");
-		sb.AppendLine($"\t\t\t\tcatch (global::System.Exception ex) when (ex is not {Ns}.ValueMappingException && OdxMatch.Wraps(ex))");
-		sb.AppendLine("\t\t\t\t{");
-		sb.AppendLine("\t\t\t\t\tthrow Fail(ex, this);");
-		sb.AppendLine("\t\t\t\t}");
-		sb.AppendLine("\t\t\t}");
+		sb.AppendLine("\t\t\t// The row reader Bind returns for this layout; null when the runtime serves it.");
+		sb.AppendLine($"\t\t\tpublic {reader} Row;");
+		sb.AppendLine();
+		sb.AppendLine($"\t\t\tpublic Layout({DbReader} r) : base(r) {{ }}");
+		sb.AppendLine();
+		EmitMethod(sb, m, "ReadFull", styleB, ReadMode.Full, literal);
+		EmitMethod(sb, m, "ReadGuarded", styleB, ReadMode.Guarded, literal);
+		EmitMethod(sb, m, "ReadConverting", styleB, ReadMode.Converting, literal);
 		sb.AppendLine("\t\t}");
-		sb.AppendLine();
-
-		sb.AppendLine("\t\tBound _bound;");
-		sb.AppendLine();
-
-		// Row: the selector.
-		sb.AppendLine($"\t\tpublic {T} Row({Record} record)");
-		sb.AppendLine("\t\t{");
-		sb.AppendLine("\t\t\tBound b = _bound;");
-		// Bound once per reader, and again when the reader's column count changes: a reader view run again after NextResult (same reader) meets the new set.
-		// A new set with the same column count on the same reader keeps the binding: it reads at the first set's ordinals (wrong values, silently) and the
-		// row index continues. Neither is detectable here without a check per row, which every row would pay (see the header).
-		sb.AppendLine("\t\t\tif (b == null || !ReferenceEquals(b.Record, record) || record.FieldCount != b.Layout.Names.Length) _bound = b = Bind(record);");
-		if (options.Counters) sb.AppendLine("\t\t\tif (b.Layout.Mode != 0) global::System.Threading.Interlocked.Increment(ref OdxGeneratedCounters.RowsServed);");
-		sb.AppendLine("\t\t\tb.Rows++;");
-		sb.AppendLine("\t\t\tswitch (b.Layout.Mode)");
-		sb.AppendLine("\t\t\t{");
-		sb.AppendLine(m.AllOrdered ? "\t\t\t\tcase 3: return ReadLiteral(b);" : "\t\t\t\tcase 5: return ReadLiteral(b);");
-		sb.AppendLine("\t\t\t\tcase 1: return ReadFull(b);");
-		sb.AppendLine("\t\t\t\tcase 2: return ReadGuarded(b);");
-		sb.AppendLine("\t\t\t\tcase 4: return ReadConverting(b);");
-		sb.AppendLine("\t\t\t\tdefault: return b.ByRuntime();");
-		sb.AppendLine("\t\t\t}");
-		sb.AppendLine("\t\t}");
-		sb.AppendLine();
-
-		sb.AppendLine($"\t\tstatic Bound Bind({Record} record)");
-		sb.AppendLine("\t\t{");
-		sb.AppendLine($"\t\t\tif (record is {DbReader} r)");
-		sb.AppendLine("\t\t\t{");
-		sb.AppendLine("\t\t\t\tLayout[] layouts = s_layouts;");
-		sb.AppendLine("\t\t\t\tfor (int i = 0; i < layouts.Length; i++)");
-		sb.AppendLine("\t\t\t\t{");
-		sb.AppendLine("\t\t\t\t\tLayout known = global::System.Threading.Volatile.Read(ref layouts[i]);");
-		sb.AppendLine("\t\t\t\t\tif (known != null && known.Matches(r)) return new Bound(record, r, known);");
-		sb.AppendLine("\t\t\t\t}");
-		sb.AppendLine();
-		sb.AppendLine("\t\t\t\tLayout l = Resolve(r);");
-		sb.AppendLine("\t\t\t\tglobal::System.Threading.Volatile.Write(ref layouts[(int)((uint)global::System.Threading.Interlocked.Increment(ref s_next) % (uint)layouts.Length)], l);");
-		sb.AppendLine("\t\t\t\treturn new Bound(record, r, l);");
-		sb.AppendLine("\t\t\t}");
-		sb.AppendLine();
-		sb.AppendLine("\t\t\treturn new Bound(record, null, new Layout(record)); // Not a DbDataReader: the runtime serves it.");
-		sb.AppendLine("\t\t}");
-		sb.AppendLine();
-
-		// The error for a row that failed (cold: only the row reader's one handler calls it, and it does no reader work): the model type and the row,
-		// the provider's (or the model's) exception inside. No member or column: the row has one try region, so which cell failed is not tracked
-		// (the runtime map does not track it either: the hot path stays free of that bookkeeping). The same on every reader, SequentialAccess too.
-		sb.AppendLine($"\t\tstatic global::System.Exception Fail(global::System.Exception ex, Bound b) => OdxMatch.RowError(ex, typeof({T}), {Str(m.Name)}, b.Rows - 1);");
-		sb.AppendLine();
-
-		EmitRead(sb, m, "ReadLiteral", styleB, ReadMode.Literal, literal);
-		EmitRead(sb, m, "ReadFull", styleB, ReadMode.Full, literal);
-		EmitRead(sb, m, "ReadGuarded", styleB, ReadMode.Guarded, literal);
-		EmitRead(sb, m, "ReadConverting", styleB, ReadMode.Converting, literal);
 
 		sb.AppendLine("\t}");
 		sb.AppendLine();
@@ -599,22 +531,22 @@ static class Emitter
 	static string Code(string name)
 		=> Microsoft.CodeAnalysis.CSharp.SyntaxFacts.GetKeywordKind(name) != Microsoft.CodeAnalysis.CSharp.SyntaxKind.None ? "@" + name : name;
 
-	// A row reader: the whole row (reads, construction, sets) in one try region, entered once per row, whose cold handler names what failed (Fail).
-	// RowMap.Guard's filter: the provider's DbException and a cancellation pass through untouched.
-	static void EmitRead(StringBuilder sb, ModelSpec m, string name, bool styleB, ReadMode mode, int[] literal)
+	// A row reader of the layout: an instance method (the delegate is closed over the layout, so no thunk), reading the layout's ordinals.
+	static void EmitMethod(StringBuilder sb, ModelSpec m, string name, bool styleB, ReadMode mode, int[] literal)
+	{
+		sb.AppendLine($"\t\t\t{NoInlining}");
+		sb.AppendLine($"\t\t\tpublic {m.Type} {name}({DbReader} r)");
+		sb.AppendLine("\t\t\t{");
+		EmitRead(sb, m, styleB, mode, literal, "\t\t\t\t");
+		sb.AppendLine("\t\t\t}");
+		sb.AppendLine();
+	}
+
+	// The body of a row reader: the reads, the construction, the sets, and return. No try region: Core's loop reports a failure.
+	static void EmitRead(StringBuilder sb, ModelSpec m, bool styleB, ReadMode mode, int[] literal, string I)
 	{
 		string T = m.Type;
 		var slots = m.Slots.Items;
-
-		const string I = "\t\t\t\t";
-
-		sb.AppendLine($"\t\tstatic {T} {name}(Bound b)");
-		sb.AppendLine("\t\t{");
-		sb.AppendLine($"\t\t\t{DbReader} r = b.Reader;");
-		// The literal mode reads at constant ordinals: no layout in its rows.
-		if (mode != ReadMode.Literal) sb.AppendLine("\t\t\tLayout l = b.Layout;");
-		sb.AppendLine("\t\t\ttry");
-		sb.AppendLine("\t\t\t{");
 
 		if (!styleB)
 		{
@@ -686,13 +618,6 @@ static class Emitter
 		}
 
 		sb.AppendLine($"{I}return item;");
-		sb.AppendLine("\t\t\t}");
-		sb.AppendLine("\t\t\tcatch (global::System.Exception ex) when (OdxMatch.Wraps(ex))");
-		sb.AppendLine("\t\t\t{");
-		sb.AppendLine("\t\t\t\tthrow Fail(ex, b);");
-		sb.AppendLine("\t\t\t}");
-		sb.AppendLine("\t\t}");
-		sb.AppendLine();
 	}
 
 	// One slot's read: at a constant ordinal (Literal), the layout's (Full), or the layout's when the slot is fed, by the read case of its column
@@ -702,7 +627,7 @@ static class Emitter
 		var cases = s.Cases.Items;
 		if (mode is ReadMode.Literal or ReadMode.Full || mode == ReadMode.Converting && cases.Length == 1)
 		{
-			string o = mode == ReadMode.Literal ? literal.ToString(System.Globalization.CultureInfo.InvariantCulture) : "l.O" + k;
+			string o = mode == ReadMode.Literal ? literal.ToString(System.Globalization.CultureInfo.InvariantCulture) : "O" + k;
 			ReadCase c = cases[0];
 			sb.AppendLine(indent + statement(c.General ? c.Expression : c.Expression.Replace("{0}", o), c.General).Replace("{O}", o));
 			return;
@@ -723,13 +648,13 @@ static class Emitter
 		}
 	}
 
-	// A slot's read by the case its column's type chose: { int o = l.O{k}; switch (l.C{k}) { ... } }.
+	// A slot's read by the case its column's type chose: { int o = O{k}; switch (C{k}) { ... } }.
 	static void EmitCase(StringBuilder sb, SlotSpec s, int k, string indent, Func<string, bool, string> statement)
 	{
 		var cases = s.Cases.Items;
 		sb.AppendLine(indent + "{");
-		sb.AppendLine(indent + $"\tint o = l.O{k};");
-		sb.AppendLine(indent + $"\tswitch (l.C{k})");
+		sb.AppendLine(indent + $"\tint o = O{k};");
+		sb.AppendLine(indent + $"\tswitch (C{k})");
 		sb.AppendLine(indent + "\t{");
 		for (int i = 0; i < cases.Length; i++)
 		{
@@ -748,7 +673,7 @@ static class Emitter
 	{
 		if (mode != ReadMode.Guarded) return indent;
 
-		sb.AppendLine(indent + "foreach (int k in l.Sequence)");
+		sb.AppendLine(indent + "foreach (int k in Sequence)");
 		sb.AppendLine(indent + "{");
 		sb.AppendLine(indent + "\tswitch (k)");
 		sb.AppendLine(indent + "\t{");
@@ -764,15 +689,16 @@ static class Emitter
 	}
 
 	// The statement that reads a member's cell into its target (the property, or the local a constructor takes); {O} is the ordinal.
-	// A member its type declares non-nullable is read by its typed getter alone, as a hand-written selector reads it: no IsDBNull, since a NULL there
-	// is exceptional; the provider's typed getter throws on it (ProviderNullTests), and the row's handler reports it. A general read (GetValue) of such
-	// a member makes the runtime's ConvertRequired check: a NULL throws SqlNullValueException (the cast of DBNull may succeed: object, IConvertible),
-	// so the report is the runtime's. A nullable member is tested for NULL first and gets null.
+	// A member its type declares non-nullable is read as a hand-written reader reads it: its typed getter alone, or a plain cast of GetValue (a NULL makes
+	// the getter or the cast throw, and Core's loop reports it). Only where a cast of DBNull would succeed (object, an interface DBNull implements) or the member is a value type
+	// does a general read make the runtime's ConvertRequired check, so a NULL throws SqlNullValueException instead of passing as a value.
+	// A nullable member is tested for NULL first, and null is stored, so the setter sees it.
 	static string Statement(SlotSpec s, string target, string read, bool general)
 	{
 		if (s.NonNullable)
 		{
 			if (!general) return target + " = " + read + ";";
+			if (s.CastRejectsNull) return target + " = " + read.Replace("{0}", "r.GetValue({O})") + ";";
 
 			string required = read.Replace("{0}", "c");
 			return $"{{ object c = r.GetValue({{O}}); {target} = c is null || c is global::System.DBNull ? throw new global::System.Data.SqlTypes.SqlNullValueException() : {required}; }}";

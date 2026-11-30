@@ -160,16 +160,18 @@ public partial class ParityTests
 	}
 
 	[Fact]
-	public void A_non_nullable_interface_member_reports_a_NULL_read()
+	public void A_non_nullable_interface_member_DBNull_does_not_fit_reports_the_failed_cast()
 	{
-		// A general read (GetValue) of a non-nullable member checks for NULL as the runtime's does, so the report is the runtime's NULL report
-		// (SqlNullValueException inside), not a cast error. (A provider reports a column as the interface type itself only in a typed table like
-		// this one, which is what a generated read needs.)
+		// A general read (GetValue) of a non-nullable reference DBNull does not fit (IComparable) is a plain cast, as a hand-written reader casts:
+		// the NULL fails the cast, and the report is the cast error's (InvalidCastException inside). The runtime map checks for NULL itself and reports
+		// a NULL read (SqlNullValueException inside): the same row and model, another inner exception and wording. PINNED DIFFERENCE (README).
+		// (A provider reports a column as the interface type itself only in a typed table like this one, which is what a generated read needs.)
 		Col[] columns = [Col.Of<int>("Id"), Col.Of<IComparable>("Value"), Col.Of<IConvertible>("Other")];
 		var value = new TableQuery(columns, [1, "a", "x"], [2, null, "y"]);
 
 		var start = Counts.Now();
-		SameRowError<SqlNullValueException>(() => value.Map(RowMap<InterfacePost>.Default).ToList(), () => value.Map<InterfacePost>().ToList(), typeof(InterfacePost), 1);
+		RowError<SqlNullValueException>(Catch(() => value.Map(RowMap<InterfacePost>.Default).ToList()), typeof(InterfacePost), 1);
+		RowError<InvalidCastException>(Catch(() => value.Map<InterfacePost>().ToList()), typeof(InterfacePost), 1);
 		Counts c = Counts.Now().Since(start);
 		Served(c);
 	}

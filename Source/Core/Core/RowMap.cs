@@ -1108,8 +1108,42 @@ public sealed class RowMap<T> : IEnumerable<KeyValuePair<string, string?>>, IRow
 		}
 	}
 
+	/// <summary>
+	/// Initializes a new instance of the <see cref="RowMap{T}"/> class for <c>GeneratedRowMap.Create</c>: the default map of the model, whose
+	/// result sets a generated binder serves first.
+	/// </summary>
+	/// <param name="model">The default map of the model.</param>
+	/// <param name="binder">The generated binder.</param>
+	RowMap(RowMap<T> model, Func<DbDataReader, Func<DbDataReader, T>?> binder)
+	{
+		_slots = model._slots;
+		_slotIndex = model._slotIndex;
+		_columns = model._columns;
+		_named = model._named;
+		_binder = binder;
+	}
+
+	/// <summary>Returns a map whose result sets <paramref name="binder"/> serves first (see <c>GeneratedRowMap.Create</c>).</summary>
+	/// <param name="binder">The generated binder.</param>
+	/// <returns>The new map.</returns>
+	/// <exception cref="InvalidOperationException"><typeparamref name="T"/> cannot be mapped (see <see cref="Default"/>).</exception>
+	internal static RowMap<T> Generated(Func<DbDataReader, Func<DbDataReader, T>?> binder)
+		=> new(Default, binder);
+
+	// Only Mapper(DbDataReader) asks it: every other route (a reader that is not a DbDataReader, object[] rows, Convert, the pairs) is the
+	// runtime's, which this map is in every other respect: the default map of the model.
+	/// <summary>The generated binder (<c>GeneratedRowMap.Create</c>), or <see langword="null"/> for a map the library compiles alone.</summary>
+	readonly Func<DbDataReader, Func<DbDataReader, T>?>? _binder;
+
+	/// <summary>Gets whether a generated binder serves this map's result sets first.</summary>
+	internal bool IsGenerated => _binder is not null;
+
+	// Called once per result set by every read loop, so the binder is too: a query value run again after NextResult is bound again.
 	Func<DbDataReader, T> IRowSource<T>.Mapper(DbDataReader reader)
 	{
+		// A layout the generated code does not serve (null) is the runtime's, exactly as for the default map.
+		if (_binder?.Invoke(reader) is { } generated) return generated;
+
 		Layout? l = _last;
 		if (l?.Matches(reader) != true) l = Resolve(reader);
 		return l.Db ??= Build<DbDataReader>(l);

@@ -100,12 +100,11 @@ internal sealed class TableQuery(Col[] columns, params object?[][] rows) : IExec
 	}
 }
 
-/// <summary>What the generated code did between two points: read from the test-only counters it emits.</summary>
+/// <summary>What the generated code did between two points: read from the test-only counters it emits (per call and per result set: a row reader counts nothing).</summary>
 internal readonly record struct Counts(
 	long Intercepted,
 	long Served,
 	long Declined,
-	long RowsServed,
 	long Full,
 	long Guarded,
 	long Literal,
@@ -116,7 +115,6 @@ internal readonly record struct Counts(
 		Interlocked.Read(ref OdxGeneratedCounters.Intercepted),
 		Interlocked.Read(ref OdxGeneratedCounters.Served),
 		Interlocked.Read(ref OdxGeneratedCounters.Declined),
-		Interlocked.Read(ref OdxGeneratedCounters.RowsServed),
 		Interlocked.Read(ref OdxGeneratedCounters.Modes[1]),
 		Interlocked.Read(ref OdxGeneratedCounters.Modes[2]),
 		Interlocked.Read(ref OdxGeneratedCounters.Modes[3]),
@@ -127,7 +125,6 @@ internal readonly record struct Counts(
 		Intercepted - start.Intercepted,
 		Served - start.Served,
 		Declined - start.Declined,
-		RowsServed - start.RowsServed,
 		Full - start.Full,
 		Guarded - start.Guarded,
 		Literal - start.Literal,

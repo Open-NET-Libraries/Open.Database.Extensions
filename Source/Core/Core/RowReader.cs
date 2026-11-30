@@ -103,6 +103,9 @@ internal static class RowReader
 		if (!SkipRows(db, skip) || !db.Read()) return;
 
 		Func<DbDataReader, T> map = source.Mapper(db);
+		// The handler's own reference to the reader (null unless generated). A handler that read map would keep it in the frame,
+		// and the loop would load it from there once per row.
+		Func<DbDataReader, T>? generated = RowErrors.GeneratedReader(source, map);
 		int n = 0;
 		try
 		{
@@ -117,11 +120,12 @@ internal static class RowReader
 			}
 			while (db.Read());
 		}
-		catch (RowMappingFailure failure)
+		catch (Exception ex) when (RowErrors.IsRowFailure(source, ex))
 		{
 			// The handler reads the sink's count, not n: a local the handler
 			// reads is stored to the frame on every update, once per row.
-			throw failure.At(skip + sink.Count);
+			if (RowErrors.Report(ex, generated, skip + sink.Count) is { } report) throw report;
+			throw;
 		}
 	}
 
@@ -148,6 +152,7 @@ internal static class RowReader
 		if (!SkipRows(db, skip) || !db.Read()) return list;
 
 		Func<DbDataReader, T> map = source.Mapper(db);
+		Func<DbDataReader, T>? generated = RowErrors.GeneratedReader(source, map); // See Fill.
 		int n = 0;
 		try
 		{
@@ -162,10 +167,11 @@ internal static class RowReader
 			}
 			while (db.Read());
 		}
-		catch (RowMappingFailure failure)
+		catch (Exception ex) when (RowErrors.IsRowFailure(source, ex))
 		{
 			// The list's count, not n (see Fill).
-			throw failure.At(skip + list.Count);
+			if (RowErrors.Report(ex, generated, skip + list.Count) is { } report) throw report;
+			throw;
 		}
 
 		return list;
@@ -243,6 +249,7 @@ internal static class RowReader
 		if (!SkipRows(db, skip) || !db.Read()) return [];
 
 		Func<DbDataReader, T> map = source.Mapper(db);
+		Func<DbDataReader, T>? generated = RowErrors.GeneratedReader(source, map); // See Fill.
 		var buffer = new ArraySink<T>(config);
 		try
 		{
@@ -259,10 +266,11 @@ internal static class RowReader
 			while (db.Read());
 			return buffer.ToArray();
 		}
-		catch (RowMappingFailure failure)
+		catch (Exception ex) when (RowErrors.IsRowFailure(source, ex))
 		{
 			// The buffer's count, not n (see Fill).
-			throw failure.At(skip + buffer.Count);
+			if (RowErrors.Report(ex, generated, skip + buffer.Count) is { } report) throw report;
+			throw;
 		}
 		finally
 		{
@@ -279,7 +287,7 @@ internal static class RowReader
 		{
 			if (take != 0 && SkipRows(db, skip) && db.Read())
 			{
-				item = MapAt(source.Mapper(db), db, skip);
+				item = MapAt(source, source.Mapper(db), db, skip);
 				abandon?.CancelIfMore(db);
 				return true;
 			}
@@ -310,7 +318,7 @@ internal static class RowReader
 				return false;
 			}
 
-			item = MapAt(source.Mapper(db), db, skip);
+			item = MapAt(source, source.Mapper(db), db, skip);
 			if (take == 1) abandon?.CancelIfMore(db);
 			else if (db.Read()) throw MoreThanOne();
 			return true;
@@ -381,9 +389,10 @@ internal static class RowReader
 						{
 							item = dbMap(db);
 						}
-						catch (RowMappingFailure failure)
+						catch (Exception ex) when (RowErrors.IsRowFailure(source, ex))
 						{
-							throw failure.At(first + n);
+							if (RowErrors.Report(ex, dbMap, first + n) is { } report) throw report;
+							throw;
 						}
 
 						yield return item;
@@ -409,9 +418,10 @@ internal static class RowReader
 						{
 							item = map(reader);
 						}
-						catch (RowMappingFailure failure)
+						catch (Exception ex) when (RowErrors.IsRowFailure(source, ex))
 						{
-							throw failure.At(first + n);
+							if (RowErrors.Report(ex, map, first + n) is { } report) throw report;
+							throw;
 						}
 
 						yield return item;
@@ -473,19 +483,21 @@ internal static class RowReader
 	/// </summary>
 	/// <typeparam name="TReader">The type of the reader.</typeparam>
 	/// <typeparam name="T">The type of a mapped row.</typeparam>
+	/// <param name="source">The mapping the mapper came from.</param>
 	/// <param name="map">The mapper.</param>
 	/// <param name="reader">The reader positioned on the row.</param>
 	/// <param name="row">The 0-based row in the result set.</param>
 	/// <returns>The mapped row.</returns>
-	static T MapAt<TReader, T>(Func<TReader, T> map, TReader reader, int row)
+	static T MapAt<TReader, T>(IRowSource<T> source, Func<TReader, T> map, TReader reader, int row)
 	{
 		try
 		{
 			return map(reader);
 		}
-		catch (RowMappingFailure failure)
+		catch (Exception ex) when (RowErrors.IsRowFailure(source, ex))
 		{
-			throw failure.At(row);
+			if (RowErrors.Report(ex, map, row) is { } report) throw report;
+			throw;
 		}
 	}
 
@@ -548,10 +560,11 @@ internal static class RowReader
 			}
 			while (await ReadRowAsync(reader, useReadAsync, cancellationToken).ConfigureAwait(false));
 		}
-		catch (RowMappingFailure failure)
+		catch (Exception ex) when (RowErrors.IsRowFailure(source, ex))
 		{
 			// The sink's count, as in Fill.
-			throw failure.At(skip + sink.Count);
+			if (RowErrors.Report(ex, map, skip + sink.Count) is { } report) throw report;
+			throw;
 		}
 
 		return sink;
@@ -604,10 +617,11 @@ internal static class RowReader
 				}
 				while (await ReadRowAsync(reader, useReadAsync, cancellationToken).ConfigureAwait(false));
 			}
-			catch (RowMappingFailure failure)
+			catch (Exception ex) when (RowErrors.IsRowFailure(source, ex))
 			{
 				// The chain's count, as in Fill.
-				throw failure.At(skip + chain.Count);
+				if (RowErrors.Report(ex, map, skip + chain.Count) is { } report) throw report;
+				throw;
 			}
 		}
 
@@ -626,7 +640,7 @@ internal static class RowReader
 			return (false, default);
 		}
 
-		T item = MapAt(source.Mapper(reader), reader, skip);
+		T item = MapAt(source, source.Mapper(reader), reader, skip);
 		if (abandon is not null) await abandon.CancelIfMoreAsync(reader, useReadAsync, cancellationToken).ConfigureAwait(false);
 		return (true, item);
 	}
@@ -638,7 +652,7 @@ internal static class RowReader
 			&& await SkipRowsAsync(reader, skip, useReadAsync, cancellationToken).ConfigureAwait(false)
 			&& await ReadRowAsync(reader, useReadAsync, cancellationToken).ConfigureAwait(false))
 		{
-			T item = MapAt(source.Mapper(reader), reader, skip);
+			T item = MapAt(source, source.Mapper(reader), reader, skip);
 			if (take == 1)
 			{
 				if (abandon is not null) await abandon.CancelIfMoreAsync(reader, useReadAsync, cancellationToken).ConfigureAwait(false);
@@ -753,10 +767,11 @@ internal static class RowReader
 				{
 					item = map(reader);
 				}
-				catch (RowMappingFailure failure)
+				catch (Exception ex) when (RowErrors.IsRowFailure(source, ex))
 				{
 					// As in Stream: the handler reads the iterator's fields.
-					throw failure.At(skip + n);
+					if (RowErrors.Report(ex, map, skip + n) is { } report) throw report;
+					throw;
 				}
 
 				yield return item;

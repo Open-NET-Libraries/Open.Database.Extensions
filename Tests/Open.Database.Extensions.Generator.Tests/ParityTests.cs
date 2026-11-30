@@ -50,7 +50,7 @@ public partial class ParityTests
 			$"expected {sets} intercepted and served: {c}");
 
 	static void Declined(Counts c)
-		=> Assert.True(c.Intercepted == 1 && c.Served == 0 && c.Declined == 1 && c.RowsServed == 0, $"expected 1 intercepted and declined: {c}");
+		=> Assert.True(c.Intercepted == 1 && c.Served == 0 && c.Declined == 1, $"expected 1 intercepted and declined: {c}");
 
 	// ---- the undecorated twin: read by name ----
 
@@ -94,7 +94,7 @@ public partial class ParityTests
 		Served(c);
 		// The columns are the members in their declared order: the identity layout, read at constant ordinals (mode 5).
 		Assert.Equal(1, c.Identity);
-		Assert.Equal(PostRows.Length, c.RowsServed);
+		Assert.Equal(PostRows.Length, generated.Count);
 		Assert.Null(generated[1].Label);
 	}
 
@@ -532,7 +532,7 @@ public partial class ParityTests
 
 		Parity.SameRows(runtime, generated);
 		Served(c);
-		Assert.Equal(1, c.RowsServed);
+		Assert.Single(generated);
 	}
 
 	[Fact]

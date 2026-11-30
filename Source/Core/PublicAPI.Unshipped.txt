@@ -1,2 +1,4 @@
 #nullable enable
+Open.Database.Extensions.Generation.GeneratedRowMap
+static Open.Database.Extensions.Generation.GeneratedRowMap.Create<T>(System.Func<System.Data.Common.DbDataReader!, System.Func<System.Data.Common.DbDataReader!, T>?>! binder) -> Open.Database.Extensions.RowMap<T>!
 Open.Database.Extensions.PooledBuffer<T>.AsAsyncEnumerable(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<T>!

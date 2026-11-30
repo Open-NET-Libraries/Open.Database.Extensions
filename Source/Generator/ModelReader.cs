@@ -70,6 +70,7 @@ static class ModelReader
 		List<IPropertySymbol>? properties = PublicProperties(t);
 		if (properties is null) return null;
 
+		INamedTypeSymbol? dbNull = compilation.GetTypeByMetadataName("System.DBNull");
 		var slots = new List<SlotSpec>();
 		var seen = new HashSet<string>(StringComparer.Ordinal);
 
@@ -113,7 +114,7 @@ static class ModelReader
 				string? fallback = Fallback(parameter);
 				if (fallback is null) return null;
 
-				SlotSpec? slot = Slot(name, parameter.Name, i, parameter.Type, IsNonNullableReference(parameter), false, false, declared, fallback);
+				SlotSpec? slot = Slot(name, parameter.Name, i, parameter.Type, IsNonNullableReference(parameter), false, false, declared, fallback, dbNull);
 				if (slot is null) return null;
 				slots.Add(slot);
 			}
@@ -128,7 +129,7 @@ static class ModelReader
 			bool required = p.IsRequired && !setsRequired;
 			if (declared.Invalid || declared.NotMapped && (declared.HasColumnAttribute || required)) return null; // A type error at run time.
 
-			SlotSpec? slot = Slot(p.Name, null, -1, p.Type, IsNonNullableReference(p), setter.IsInitOnly || required, required, declared, null);
+			SlotSpec? slot = Slot(p.Name, null, -1, p.Type, IsNonNullableReference(p), setter.IsInitOnly || required, required, declared, null, dbNull);
 			if (slot is null) return null;
 			slots.Add(slot);
 		}
@@ -210,14 +211,15 @@ static class ModelReader
 		return list;
 	}
 
-	static SlotSpec? Slot(string name, string? parameter, int position, ITypeSymbol type, bool nonNullableReference, bool initBound, bool required, Decoration declared, string? fallback)
+	static SlotSpec? Slot(string name, string? parameter, int position, ITypeSymbol type, bool nonNullableReference, bool initBound, bool required, Decoration declared, string? fallback, INamedTypeSymbol? dbNull)
 	{
 		bool nullableValue = type.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T;
 		ITypeSymbol underlying = nullableValue ? ((INamedTypeSymbol)type).TypeArguments[0] : type;
 
 		// Slot.IsNonNullable: a value type other than Nullable<T>, or a reference type the source declares non-nullable (oblivious: nullable), object and
-		// the interfaces DBNull implements included. Such a member is read without a NULL test on a typed getter (the getter throws on a NULL), and with
-		// the runtime's ConvertRequired check on a general read (GetValue), where the cast of DBNull may succeed.
+		// the interfaces DBNull implements included. Such a member is read without a NULL test on a typed getter (the getter throws on a NULL), by a
+		// plain cast on a general read (GetValue: the cast of DBNull throws), and with the runtime's ConvertRequired check only where the cast of DBNull
+		// would succeed (CastRejectsNull false).
 		bool nonNullable = type.IsValueType ? !nullableValue : nonNullableReference;
 
 		ImmutableArray<ReadCase> cases = Cases(underlying);
@@ -226,11 +228,21 @@ static class ModelReader
 		return new SlotSpec(
 			name, parameter, position,
 			type.ToDisplayString(Fq), underlying.ToDisplayString(Fq), nullableValue,
-			nonNullable, initBound, required,
+			nonNullable, CastRejectsNull(type, dbNull), initBound, required,
 			declared.Column, declared.Order, declared.NotMapped,
 			fallback,
 			new EquatableArray<ReadCase>(cases));
 	}
+
+	// Whether a cast of DBNull to the reference type throws: anything but object, dynamic, DBNull itself and the interfaces DBNull implements
+	// (IConvertible, ISerializable). A value type keeps the NULL test (only reference members are cast plainly), and so does any type when DBNull is unknown.
+	static bool CastRejectsNull(ITypeSymbol type, INamedTypeSymbol? dbNull)
+		=> IsReference(type)
+		&& dbNull is not null
+		&& type.SpecialType != SpecialType.System_Object
+		&& type.TypeKind != TypeKind.Dynamic
+		&& !SymbolEqualityComparer.Default.Equals(type, dbNull)
+		&& !dbNull.AllInterfaces.Contains(type, SymbolEqualityComparer.Default);
 
 	// NullPolicyAttribute (Inherited: on the type or any base type, on a property, on a constructor parameter) or NullValueAttribute (a property or a
 	// parameter) anywhere the runtime map reads one. Over-inclusive on purpose (every public constructor, every property of the chain): declining costs

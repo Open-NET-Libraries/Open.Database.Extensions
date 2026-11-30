@@ -179,12 +179,11 @@ public partial class ParityTests
 	}
 
 	[Fact]
-	public void Known_limit_a_next_set_with_the_same_column_count_keeps_the_first_binding()
+	public void A_next_set_with_the_same_column_count_is_bound_again()
 	{
-		// THE KNOWN SILENT DIFFERENCE (README, "Known limits"; a ship blocker until Core has a per-result-set hook). Same reader, one query value
-		// run again after NextResult, the second set with the same column count in another order: the runtime reads it right, the generated
-		// reader keeps the first set's ordinals and swaps the values (WRONG VALUES, silently). A row-index restart cannot be detected either, without
-		// a check on every row: see the next test. When a hook closes this, this test fails: turn it into a parity test.
+		// Once a known difference (wrong values, silently): same reader, one query value run again after NextResult, the second set with the same
+		// column count in another order. Core calls the generated binder once per result set, so the second set is read at its own ordinals:
+		// the runtime's rows.
 		static DataSet Sets()
 		{
 			var set = new DataSet();
@@ -202,6 +201,7 @@ public partial class ParityTests
 			runtimeSecond = view.ToList().Single();
 		}
 
+		var start = Counts.Now();
 		using (DataTableReader reader = Sets().CreateDataReader())
 		{
 			MappedReader<PlainPost> view = reader.Map<PlainPost>();
@@ -210,15 +210,19 @@ public partial class ParityTests
 			generatedSecond = view.ToList().Single();
 		}
 
+		Counts c = Counts.Now().Since(start);
+
 		Assert.Equal((2, 20), (runtimeSecond.Id, runtimeSecond.Qty));
-		Assert.Equal((20, 2), (generatedSecond.Id, generatedSecond.Qty)); // Pinned: wrong, silently.
+		Assert.Equal((runtimeSecond.Id, runtimeSecond.Qty), (generatedSecond.Id, generatedSecond.Qty));
+		Assert.Equal(1, c.Intercepted);
+		Assert.Equal(2, c.Served); // Bound once per result set.
 	}
 
 	[Fact]
-	public void Known_limit_a_next_set_with_the_same_column_count_continues_the_row_count()
+	public void A_next_set_with_the_same_column_count_restarts_the_row_count()
 	{
-		// The second set has the layout of the first, so the binding is kept and so is its row counter: a NULL in the second set's first row is
-		// reported as row 2 (after the first set's two rows), not row 0. With another column count the binding is renewed and the count restarts.
+		// Once a known difference: the row index continued from the first set. Core's loop counts the rows of each result set, so a NULL in the
+		// second set's first row is row 0, as the runtime reports it, whatever the second set's column count.
 		static DataSet Sets(int secondColumns)
 		{
 			var set = new DataSet();
@@ -238,10 +242,7 @@ public partial class ParityTests
 			return Catch(() => view.ToList());
 		}
 
-		// The difference, pinned on both sides: the generated reader says row 2 where the runtime map says row 0.
-		RowError<InvalidCastException>(Report(2, generated: true), typeof(PlainPost), 2);
-		RowError<InvalidCastException>(Report(2, generated: false), typeof(PlainPost), 0);
-		// Another column count renews the binding: the same report as the runtime's.
+		Parity.SameError(Report(2, generated: false), RowError<InvalidCastException>(Report(2, generated: true), typeof(PlainPost), 0));
 		Parity.SameError(Report(3, generated: false), RowError<InvalidCastException>(Report(3, generated: true), typeof(PlainPost), 0));
 	}
 

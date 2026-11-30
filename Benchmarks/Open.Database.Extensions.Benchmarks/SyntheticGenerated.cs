@@ -11,7 +11,9 @@ namespace Open.Database.Extensions.Benchmarks;
 //   GenD  command.Map<GenRowDN>().ToList(): the decorated twin ([Column(Name, Order)] on every member), read at constant ordinals.
 //
 // Gen and GenD against V2: not like-for-like even at width 20. GenRow20 and GenRowD20 declare Title, Body, Tag and Blob nullable, so the generated reader
-// tests those four for NULL where V2 reads them with no test. The like-for-like bars are Gen_T and Ctl_T (the non-nullable twin) against V2, and Gen against Ctl.
+// tests those four for NULL where V2 reads them with no test. The like-for-like bars are Gen_T and Ctl_T (the twin with V2's member types, Ctl_T's reads
+// V2's Read20 cell for cell) against V2, and Gen against Ctl. Gen enters through Map(RowMap) (Core's GeneratedRowMap hook), the controls and V2 through
+// Map(Func): the same loop and the same per-row delegate invoke, but a RowMap query opens the reader with SequentialAccess and a selector with Default.
 // The twins of widths 1, 3, 5 and 10 have only that many members, while V2's Hand(width) builds a full SynRow, so at those widths the twin also allocates less
 // (fewer members) and nothing compares with V2 in time or in allocation.
 //
@@ -29,11 +31,11 @@ public static class SyntheticGenerated
 	public static object Ctl(SyntheticConnection connection)
 		=> GeneratedControl.Control20(connection.Command(SyntheticVariants.Sql));
 
-	/// <summary>Gen_T (width 20): the twin whose Title, Body and Tag are non-nullable, as V2 assumes (read alone, as V2 reads them); its Blob is tested for NULL, which V2's is not.</summary>
+	/// <summary>Gen_T (width 20): the twin whose Title, Body, Tag and Blob are non-nullable, as V2 assumes: read as V2 reads them (Blob a plain cast of GetValue).</summary>
 	public static object GenT(SyntheticConnection connection)
 		=> GeneratedReads.GenT20(connection.Command(SyntheticVariants.Sql));
 
-	/// <summary>The control of Gen_T: the hand-written selector of Gen_T's twin (the same Blob test as the generator makes), compiled beside it.</summary>
+	/// <summary>The control of Gen_T: the hand-written selector of Gen_T's twin, compiled beside it; its reads are V2's Read20 cell for cell (only the row type differs).</summary>
 	public static object CtlT(SyntheticConnection connection)
 		=> GeneratedControl.ControlT20(connection.Command(SyntheticVariants.Sql));
 
@@ -100,6 +102,8 @@ public static partial class SyntheticChecks
 		CompareGenerated(report, "CtlB vs V2", where, v2, SyntheticGenerated.CtlB(conn));
 		KeyValuePair<string, Func<List<SynRow>>>[] parity =
 		[
+			new("V2L vs V2", () => SyntheticVariants.V2(conn, SyntheticVariants.Hand20L)),
+			new("V2I vs V2", () => SyntheticVariants.V2(conn, SyntheticVariants.Hand20I)),
 			new("V2n vs V2", () => SyntheticVariants.V2(conn, GenParity.V2n)),
 			new("GP2 vs V2", () => SyntheticVariants.V2(conn, GenParity.GP2)),
 			new("GP3 vs V2", () => SyntheticVariants.V2(conn, GenParity.GP3)),
@@ -116,7 +120,7 @@ public static partial class SyntheticChecks
 
 	// The benchmark methods that read the 20 catalog columns at fixed ordinals (GenParity.cs, GeneratedControl.cs): they run at width 20 only.
 	static bool WidthTwentyOnly(string method)
-		=> method is "Ctl_Sync" or "Ctl_T_Sync" or "CtlB_Sync" or "CtlS_Sync" or "V2b_Sync" or "Gen_T_Sync" or "V2n_Sync" or "V2_Throw_Sync" or "V2_Default_Sync" || method.StartsWith("GP", StringComparison.Ordinal);
+		=> method is "Ctl_Sync" or "Ctl_T_Sync" or "CtlB_Sync" or "CtlS_Sync" or "V2b_Sync" or "V2L_Sync" or "V2I_Sync" or "Gen_T_Sync" or "V2n_Sync" or "V2_Throw_Sync" or "V2_Default_Sync" || method.StartsWith("GP", StringComparison.Ordinal);
 
 	// The NULL policy twins (SynRowPolicy.cs) against V1, member by member. A narrower table has no column for some members: SynRow leaves a reference-typed
 	// one null, a twin keeps its initializer ("" or an empty array). That tolerance holds ONLY for a member whose column is missing from the table (not in

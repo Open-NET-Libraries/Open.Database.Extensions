@@ -319,3 +319,13 @@ public sealed class ObliviousPost
 }
 
 #nullable restore
+
+/// <summary>Nullable members with initializers, compiled here (metadata to the generator): a NULL must give null, and the generator, seeing no source, stores it.</summary>
+public sealed class InitializedNullableTwin
+{
+	public int Id { get; set; }
+
+	public string? Note { get; set; } = "none";
+
+	public int? Qty { get; set; } = 5;
+}
