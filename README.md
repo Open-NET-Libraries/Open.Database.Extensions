@@ -10,7 +10,7 @@ Open.Database.Extensions handles the ADO.NET code around your own SQL with one f
 
 **[Documentation](https://open-net-libraries.github.io/Open.Database.Extensions/)** · [Getting started](https://open-net-libraries.github.io/Open.Database.Extensions/articles/getting-started.html) · [API reference](https://open-net-libraries.github.io/Open.Database.Extensions/api/index.html) · [Benchmarks](https://github.com/Open-NET-Libraries/Open.Database.Extensions/blob/master/Benchmarks/RESULTS.md) · [Presentation](https://open-net-libraries.github.io/Open.Database.Extensions/presentation/)
 
-[![The features of ODX v11, one slide at a time.](https://raw.githubusercontent.com/Open-NET-Libraries/Open.Database.Extensions/master/docsite/images/feature-slideshow.svg)](https://open-net-libraries.github.io/Open.Database.Extensions/)
+[![The features of ODX v11, one slide at a time.](https://raw.githubusercontent.com/Open-NET-Libraries/Open.Database.Extensions/master/docsite/images/feature-slideshow.svg)](https://open-net-libraries.github.io/Open.Database.Extensions/presentation/index.html)
 
 ## Before and after
 

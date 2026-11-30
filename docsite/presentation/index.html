@@ -118,6 +118,13 @@ table.t.txt th, table.t.txt td { text-align: left; vertical-align: top; }
 .gd-card span { font-size: 19px; line-height: 1.3; color: var(--ink2); text-wrap: pretty; }
 .gd-card:hover, .gd-card:focus-visible { border-color: var(--a); background: var(--glassT); transform: translateY(-2px); outline: none; }
 .gd-card:focus-visible { box-shadow: 0 0 0 3px var(--a2); }
+.gd-g5 { grid-template-columns: repeat(5, 1fr); gap: 12px 14px; }
+.gd-g5 .gd-grp { grid-column: 1 / -1; margin: 4px 0 -2px; font-size: 15px; font-weight: 600; letter-spacing: .5px; text-transform: uppercase; color: var(--mute); }
+.gd-g5 .gd-card { min-height: 0; padding: 12px 14px 10px; gap: 2px; }
+.gd-g5 .gd-card svg { width: 28px; height: 28px; margin-bottom: 2px; }
+.gd-g5 .gd-card em { display: none; }
+.gd-g5 .gd-card b { font-size: 18px; }
+.gd-g5 .gd-card span { font-size: 14px; line-height: 1.25; }
 .gd-back { position: absolute; top: 66px; right: 72px; font-size: 18px; font-weight: 600; color: var(--at); text-decoration: none; padding: 2px 4px; border-radius: 6px; }
 .gd-back:hover, .gd-back:focus-visible { text-decoration: underline; outline: none; }
 .gd-back:focus-visible { box-shadow: 0 0 0 3px var(--a2); }
@@ -529,25 +536,7 @@ pre.cs.su-cs { font-size: 16px; line-height: 1.3; padding: 10px 16px; margin: 0 
   <aside class="notes">
     <p>ODX is a set of extensions on the standard ADO.NET types. You keep your own SQL; the library writes the plumbing around it.</p>
     <p>This is ODX version 11.0. Everything in this deck comes from the public documentation, and every code sample is compiled in the samples project.</p>
-  </aside>
-</section>
-
-<!-- 1b: history -->
-<section class="slide">
-  <h2>Where ODX comes from</h2>
-  <p class="sub">Three steps.</p>
-  <div class="cards" style="margin-top:30px">
-    <div class="card"><b>1. The start</b>Unopinionated extensions on ADO.NET. Less boilerplate.</div>
-    <div class="card"><b>2. It grew</b>Bigger, and more opinionated.</div>
-    <div class="card"><b>3. Version 11</b>A full reset and reassessment of everything.</div>
-  </div>
-  <p class="lead" style="margin-top:36px">The aim of v11: the best possible performance,<br>with the simplest and most elegant expressive API.</p>
-  <ul class="pts sm">
-    <li>Each removed member has a shorter replacement. The old way is not kept beside it.</li>
-  </ul>
-  <aside class="notes">
-    <p>ODX began as a small, unopinionated core set of ADO.NET extensions that cut boilerplate. Over time it became bigger and more opinionated.</p>
-    <p>Version 11 is a full reset and reassessment. It improves on everything, aiming at the best possible performance with the simplest and most elegant expressive API. In practice it removes second ways outright: the migration guide says each member that is gone has a shorter replacement, and the old way is not kept beside it.</p>
+    <p>Where it comes from: it started as a few unopinionated ADO.NET helpers, grew bigger and more opinionated, and version 11 is a full reset. The aim: your SQL, none of the plumbing, nothing slower than writing it by hand, with the simplest and most elegant expressive API. Each removed member has a shorter replacement; the old way is not kept beside it.</p>
   </aside>
 </section>
 
@@ -633,38 +622,6 @@ Post[] posts = await connectionFactory
   </aside>
 </section>
 
-<!-- 4 -->
-<section class="slide">
-  <h2>How little code</h2>
-  <p class="sub">Four tasks, all async. Lines per method, signature to closing brace.<br>EF Core's context is not counted (next slide).</p>
-  <div class="lg" style="font-size:20px"><span style="--lc:var(--a)">ODX</span><span style="--lc:var(--a2)">Dapper</span><span class="efl" style="--lc:repeating-linear-gradient(135deg,var(--a2) 0 2px,transparent 2px 5px)">EF Core</span><span style="--lc:var(--gline)">ADO.NET</span></div>
-  <div class="gb gw sl"><em>1. Rows to a list</em><div class="gt" style="--tw:720px">
-    <div class="gr me g"><i style="--w:23.33%"></i><b>7</b></div>
-    <div class="gr g"><i style="--w:30.00%"></i><b>9</b></div>
-    <div class="gr ef g"><i style="--w:20.00%"></i><b>6</b></div>
-    <div class="gr ad g"><i style="--w:73.33%"></i><b>22</b></div></div></div>
-  <div class="gb gw sl"><em>2. Filter in SQL, project in C#,<br>async stream</em><div class="gt" style="--tw:720px">
-    <div class="gr me g"><i style="--w:33.33%"></i><b>10</b></div>
-    <div class="gr g"><i style="--w:46.67%"></i><b>14</b></div>
-    <div class="gr ef g"><i style="--w:26.67%"></i><b>8</b></div>
-    <div class="gr ad g"><i style="--w:73.33%"></i><b>22</b></div></div></div>
-  <div class="gb gw sl"><em>3. One author's rows in memory,<br>then LINQ</em><div class="gt" style="--tw:720px">
-    <div class="gr me g"><i style="--w:50.00%"></i><b>15</b></div>
-    <div class="gr g"><i style="--w:50.00%"></i><b>15</b></div>
-    <div class="gr ef g"><i style="--w:43.33%"></i><b>13</b></div>
-    <div class="gr ad g"><i style="--w:86.67%"></i><b>26</b></div></div></div>
-  <div class="gb gw sl"><em>4. A stored procedure,<br>two parameters</em><div class="gt" style="--tw:720px">
-    <div class="gr me g"><i style="--w:36.67%"></i><b>11</b></div>
-    <div class="gr g"><i style="--w:46.67%"></i><b>14</b></div>
-    <div class="gr ef g"><i style="--w:40.00%"></i><b>12</b></div>
-    <div class="gr ad g"><i style="--w:96.67%"></i><b>29</b></div></div></div>
-  <p class="fine">Per-call methods only. Blank lines and comments not counted. The ODX connection factory and the EF Core context are set up once:<br>see the next slide. Every snippet is compiled.</p>
-  <aside class="notes">
-    <p>All four versions of each task are compiled in the samples project, and the samples check that they return the same rows.</p>
-    <p>Be upfront: EF Core is shorter than ODX in the first three tasks, by 1, 2 and 2 lines, once its <code>DbContext</code> exists. ODX is shorter in task 4, and equal to Dapper in task 3. Where ODX saves is the plumbing: no connection to create, and no column copying.</p>
-  </aside>
-</section>
-
 <!-- 4a -->
 <section class="slide">
   <h2>Setup once, code per call</h2>
@@ -697,7 +654,8 @@ Post[] posts = await connectionFactory
   </div>
   <p class="fine">Dapper and ADO.NET create the connection in every call.</p>
   <aside class="notes">
-    <p>EF Core does need setup. There is a context class, a set for the model, configuration and registration, and writes also need a save call. After that, a query is short and clean, and the table on the previous slide shows it.</p>
+    <p>You may be thinking that an ORM such as EF Core is short too. It is, per call; the setup is just written somewhere else.</p>
+    <p>EF Core does need setup. There is a context class, a set for the model, configuration and registration, and writes also need a save call. After that, a query is short and clean, and the table on the bonus slide How little code shows it.</p>
     <p>ODX sets up differently, because it is not an ORM. There is no change tracking and no <code>SaveChanges</code>; you write the SQL. You define the query once, as a static value, with no context at all. Where it runs, the code is a few lines: bind the connection factory and the values, then pick the terminal.</p>
     <p>Counts: 5 lines for the sample context, 2 for the static query. The EF Core configuration and registration are not in the samples, so they have no number here.</p>
   </aside>
@@ -722,6 +680,7 @@ Post[] posts = await connectionFactory
     </div>
   </div>
   <aside class="notes">
+    <p>Less code usually costs speed. So first: what is the fastest this can possibly be?</p>
     <p>A hand-written selector is code you wrote for one known shape, so the column positions and types are in the code. Nothing is looked up, compared or converted while it runs. That is the fastest way to read rows with ADO.NET, and the ceiling every mapping library is measured against.</p>
     <p>The catch is the work: you write it for every query and keep it in step with the SQL. Numbers: synthetic reader, no database.</p>
   </aside>
@@ -841,30 +800,6 @@ Post[] posts = await connectionFactory
   </aside>
 </section>
 
-<!-- 6b -->
-<section class="slide">
-  <h2>Cost per column</h2>
-  <p class="sub">Nanoseconds for one more cell. Synthetic reader, 1,000 rows, 1 to 20 columns.</p>
-  <div class="cc-ch">
-    <div class="cc-h"><span></span><span class="cc-s">1 column</span><span class="cc-m">time for 1,000 rows, &micro;s</span><span>20 columns</span><span>cost per cell</span></div>
-    <!-- Lanes are placeholders: flat and dashed, so no slope or ranking is claimed. Filled state: x(c)=140+(c-1)*680/19 on a shared scale, y(v)=370-v/Vmax*330 with Vmax=dapper-20col-us*1.05; ODX --a 5px, hand-written --gline 3px, object[] --a2 dashed, Dapper --a2; lines draw with mv dr. -->
-    <!-- hw-1col-us and hw-20col-us: NEW slots; rc.15 reference for 20 columns: 49.4 us (cost-per-column.md:9), none for 1 column. hw-per-cell-ns: rc.15 published value, for reference: 1.98 ns -->
-    <div class="cc-r"><em class="cc-n">Hand-written selector</em><span class="cc-vs"><span class="pending" data-pending="hw-1col-us">[rc.16]</span></span><div class="cc-ln cc-hw"></div><span class="cc-ve"><span class="pending" data-pending="hw-20col-us">[rc.16]</span></span><span class="cc-pc"><span class="pending" data-pending="hw-per-cell-ns">[rc.16]</span> ns</span></div>
-    <!-- gen-1col-us: rc.15 runtime map, for reference: 13.1 us; gen-20col-us: 83.2 us; gen-per-cell-ns: 3.69 ns -->
-    <div class="cc-r me"><em class="cc-n">ODX Map&lt;T&gt;()</em><span class="cc-vs"><span class="pending" data-pending="gen-1col-us">[rc.16]</span></span><div class="cc-ln"></div><span class="cc-ve"><span class="pending" data-pending="gen-20col-us">[rc.16]</span></span><span class="cc-pc"><span class="pending" data-pending="gen-per-cell-ns">[rc.16]</span> ns</span></div>
-    <!-- objarr-1col-us: rc.15 published value, 10.5 us; objarr-20col-us: NEW, no value in the deck yet, to be supplied from the rc.15/rc.16 benchmark; objarr-per-cell-ns: 8.81 ns -->
-    <div class="cc-r"><em class="cc-n">object[] rows</em><span class="cc-vs"><span class="pending" data-pending="objarr-1col-us">[rc.16]</span></span><div class="cc-ln cc-ob"></div><span class="cc-ve"><span class="pending" data-pending="objarr-20col-us">[rc.16]</span></span><span class="cc-pc"><span class="pending" data-pending="objarr-per-cell-ns">[rc.16]</span> ns</span></div>
-    <!-- dapper-1col-us: rc.15 published value, 19.4 us; dapper-20col-us: 199.9 us; dapper-per-cell-ns: 9.50 ns -->
-    <div class="cc-r"><em class="cc-n">Dapper Query&lt;T&gt;</em><span class="cc-vs"><span class="pending" data-pending="dapper-1col-us">[rc.16]</span></span><div class="cc-ln"></div><span class="cc-ve"><span class="pending" data-pending="dapper-20col-us">[rc.16]</span></span><span class="cc-pc"><span class="pending" data-pending="dapper-per-cell-ns">[rc.16]</span> ns</span></div>
-  </div>
-  <!-- gen-vs-dapper-1col-x: rc.15 runtime map, for reference: 1.5 times; gen-vs-dapper-20col-x: 2.4 times -->
-  <p class="fine">ODX is <span class="pending" data-pending="gen-vs-dapper-1col-x">[rc.16]</span> times faster than Dapper at 1 column, <span class="pending" data-pending="gen-vs-dapper-20col-x">[rc.16]</span> times at 20.<br>Each line is straight: the cost per cell is the time at 20 columns minus the time at 1 column, divided by the cells added.</p>
-  <aside class="notes">
-    <p>Every approach grows in a nearly straight line, so each has a cost per cell. That is why the lead over Dapper grows with the width. For a narrow result the choice hardly shows.</p>
-    <p>This run is separate from the library comparison, so the 20-column figure here differs a little from the whole-call figure there. Where the generator cannot see the type, the runtime map is used instead.</p>
-  </aside>
-</section>
-
 <!-- 7 -->
 <section class="slide">
   <h2>Define once, bind where it runs</h2>
@@ -880,14 +815,15 @@ public ValueTask&lt;List&lt;Post&gt;&gt; ByAuthorAsync(
         .AddParam(author)
         .ToListAsync(cancellationToken);</pre>
   <p class="label" style="margin-top:6px">One-row call at 20 columns, &micro;s, runtime map. Shorter is better.</p>
-  <div class="gb gw"><em>Declared once, map reused</em><div class="gt" style="--tw:560px">
+  <div class="gb gw"><em>Map cached, reused</em><div class="gt" style="--tw:560px">
     <div class="gr me g"><i style="--w:3px"></i><b>0.28 <span class="chip chipin">about 3,100 times</span></b></div></div></div>
-  <div class="gb gw"><em>Map built on every call</em><div class="gt" style="--tw:560px">
+  <div class="gb gw"><em>New RowMap&lt;T&gt; at the call site</em><div class="gt" style="--tw:560px">
     <div class="gr g"><i style="--w:100%"></i><b>870</b></div></div></div>
   <p class="fine">Building the map: 190 to 870&nbsp;&micro;s for 1 to 20&nbsp;columns.<br>With the generator, at build time, except in a generic method.</p>
   <aside class="notes">
+    <p>That speed is for a map built once. In daily use the fast path is a query declared once, as a value.</p>
     <p>The SQL and the <code>Map&lt;Post&gt;()</code> are declared once, with no connection. Where the query runs, you bind the source and the values with <code>Using</code> and <code>AddParam</code>, then pick the terminal.</p>
-    <p>The mapping from the result's column names and types to <code>Post</code> is compiled once and cached. A map made at the call site is built again on every call, so declare one for anything that runs more than occasionally. 0.19 to 0.87 ms covers 1 to 20 columns, for the runtime map.</p>
+    <p>The mapping from the result's column names and types to <code>Post</code> is compiled once and cached. An inline <code>.Map&lt;Post&gt;()</code> is built once per result shape and cached. A <code>RowMap&lt;T&gt;</code> written at the call site is built again on every call (the 870 µs bar), so declare one for anything that runs more than occasionally. 0.19 to 0.87 ms covers 1 to 20 columns, for the runtime map.</p>
   </aside>
 </section>
 
@@ -943,6 +879,78 @@ public ValueTask&lt;List&lt;Post&gt;&gt; ByAuthorAsync(
   <aside class="notes">
     <p><code>AddParam</code> takes the name from the argument: a variable or a chain of members such as <code>search.Author</code>. A literal or any other expression needs a name you write yourself.</p>
     <p>For a stored procedure the name is settled when the command runs: the provider reports the real parameter names, and the argument is matched exactly, then ignoring case, then ignoring case and underscores. Known names are remembered for five minutes per factory and procedure name, so register the factory once.</p>
+  </aside>
+</section>
+
+<!-- 13 -->
+<section class="slide">
+  <h2>Correct by default</h2>
+  <p class="sub">Errors are loud. Declarations are hard rules.</p>
+  <div class="cols">
+    <div class="c1" style="flex:0 0 466px">
+<pre class="cs coB-code">public record Post
+{
+    [Column("id", Order = 0)]
+    public required int Id { get; init; }
+
+    [Column("title", Order = 1)]
+    public string Title { get; init; } = "";
+
+    // Not mapped: no column is ever
+    // read into it.
+    [NotMapped]
+    public string Slug { get; init; } = "unset";
+}</pre>
+<pre class="cs coB-code">var posts = await command.SingleResult()
+    .Map&lt;Post&gt;()
+    .ToListAsync(cancellationToken);</pre>
+    </div>
+    <div class="c1 coB-w"><i class="step coB-m coB-m1" data-step="2"></i><i class="step coB-m coB-m2" data-step="4"></i><i class="step coB-m coB-m3" data-step="6"></i><i class="step" hidden data-step="1"></i><i class="step" hidden data-step="3"></i><i class="step" hidden data-step="5"></i>
+<svg class="coB-svg" viewBox="0 0 720 480" role="img" aria-label="Four steps. One: a row with a null Id flows into a non-nullable int Id and stops; rows 0 and 1 arrive, row 2 throws ValueMappingException naming Post and row 2; int? gives null. Two: result set 1 is read, then ODX reads on through set 2 whose error is thrown, not lost. Three: SingleResult stops after set 1, set 2 is not read. Four: Column and NotMapped are read as declared; a declared column that is missing throws.">
+<defs><pattern id="coBHatch" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="10" height="10" fill="var(--connbg)"/><line x1="0" y1="0" x2="0" y2="10" stroke="var(--conn)" stroke-width="4" opacity=".45"/></pattern></defs><g class="coB-sc coB-s1"><text class="coB-ti" x="0" y="30"><tspan class="coB-mono">null</tspan> into a non-nullable member</text><circle class="coB-dot on" cx="634" cy="20" r="8"/><circle class="coB-dot" cx="658" cy="20" r="8"/><circle class="coB-dot" cx="682" cy="20" r="8"/><circle class="coB-dot" cx="706" cy="20" r="8"/>
+<rect class="coB-card" x="470" y="62" width="240" height="316" rx="16"/><text class="coB-tx coB-mono coB-b" x="490" y="96" style="font-size:26px">Post</text><text class="coB-tx" style="fill:var(--ink2)" x="0" y="137">row 0</text>
+<path class="coB-lane" d="M110 130 H476"/>
+<rect class="coB-sock" x="484" y="102" width="212" height="56" rx="12"/><text class="coB-tx coB-mono coB-b" x="504" y="138" style="font-size:24px">int Id</text>
+<g class="mv f" style="--t:1.4000000000000001s;--d:.4s"><rect class="coB-sock-ok" x="484" y="102" width="212" height="56" rx="12"/><text class="coB-tx coB-mono coB-b" x="504" y="138" style="font-size:24px">int Id</text><text class="coB-tx coB-b coB-ok" x="664" y="140" style="font-size:32px">&#10003;</text></g>
+<g class="mv cu" style="--cx:-226px;--t:0.3s;--d:1s"><rect class="coB-tok" x="336" y="106" width="90" height="48" rx="10"/><text class="coB-tx coB-mono coB-b" x="381" y="138" text-anchor="middle" style="font-size:24px;">1</text></g><text class="coB-tx" style="fill:var(--ink2)" x="0" y="227">row 1</text>
+<path class="coB-lane" d="M110 220 H476"/>
+<rect class="coB-sock" x="484" y="192" width="212" height="56" rx="12"/><text class="coB-tx coB-mono coB-b" x="504" y="228" style="font-size:24px">int Id</text>
+<g class="mv f" style="--t:2.6s;--d:.4s"><rect class="coB-sock-ok" x="484" y="192" width="212" height="56" rx="12"/><text class="coB-tx coB-mono coB-b" x="504" y="228" style="font-size:24px">int Id</text><text class="coB-tx coB-b coB-ok" x="664" y="230" style="font-size:32px">&#10003;</text></g>
+<g class="mv cu" style="--cx:-226px;--t:1.5s;--d:1s"><rect class="coB-tok" x="336" y="196" width="90" height="48" rx="10"/><text class="coB-tx coB-mono coB-b" x="381" y="228" text-anchor="middle" style="font-size:24px;">2</text></g><text class="coB-tx" style="fill:var(--ink2)" x="0" y="317">row 2</text>
+<path class="coB-lane" d="M110 310 H476"/>
+<rect class="coB-sock" x="484" y="282" width="212" height="56" rx="12"/><text class="coB-tx coB-mono coB-b" x="504" y="318" style="font-size:24px">int Id</text>
+<g class="mv f" style="--t:3.8s;--d:.4s"><rect class="coB-sock-bad" x="484" y="282" width="212" height="56" rx="12"/><text class="coB-tx coB-mono coB-b" x="504" y="318" style="font-size:24px">int Id</text><text class="coB-tx coB-b coB-cn" x="664" y="320" style="font-size:32px">&#10007;</text></g>
+<g class="mv cu" style="--cx:-206px;--t:2.7s;--d:1s"><rect class="coB-tokn" x="316" y="286" width="90" height="48" rx="10"/><text class="coB-tx coB-mono coB-b" x="361" y="318" text-anchor="middle" style="font-size:24px;fill:var(--conn)">null</text></g><g class="mv f" style="--t:3.7s;--d:.3s"><rect class="coB-wall" x="414" y="274" width="12" height="72" rx="4"/></g>
+<g class="coB-pk cn mv f" style="--t:4.3s;--d:.4s"><rect x="0" y="392" width="330" height="50" rx="22"/><text x="165" y="425" text-anchor="middle" class="coB-mono" style="font-size:22px">ValueMappingException</text></g>
+<g class="coB-pk cn mv f" style="--t:4.5s;--d:.4s"><rect x="342" y="392" width="150" height="50" rx="22"/><text x="417" y="425" text-anchor="middle" style="font-size:20px">Post, row 2</text></g>
+<g class="coB-pk ok mv f" style="--t:5.5s;--d:.4s"><rect x="506" y="392" width="204" height="50" rx="22"/><text x="608" y="425" text-anchor="middle" class="coB-mono" style="font-size:22px">int? gives null</text></g>
+</g><g class="coB-sc coB-s2"><text class="coB-ti" x="0" y="30">Later result sets: read through</text><circle class="coB-dot" cx="634" cy="20" r="8"/><circle class="coB-dot on" cx="658" cy="20" r="8"/><circle class="coB-dot" cx="682" cy="20" r="8"/><circle class="coB-dot" cx="706" cy="20" r="8"/>
+<text class="coB-tx coB-lg" x="0" y="136">result set 1</text><text class="coB-tx coB-lg coB-cn" x="360" y="136">result set 2</text>
+<rect class="coB-set" x="0" y="150" width="330" height="140" rx="12"/><rect class="coB-rowb" x="20" y="172" width="290" height="14" rx="5"/><rect class="coB-rowb" x="20" y="200" width="290" height="14" rx="5"/><rect class="coB-rowb" x="20" y="228" width="290" height="14" rx="5"/><rect class="coB-rowb" x="20" y="256" width="290" height="14" rx="5"/><rect class="coB-set2" x="360" y="150" width="330" height="140" rx="12"/><text class="coB-tx coB-b coB-cn" x="490" y="228" text-anchor="middle" style="font-size:30px">an error</text>
+<g class="mv cu" style="--cx:-630px;--t:.4s;--d:4s"><rect class="coB-cur" x="640" y="126" width="9" height="190" rx="3"/><path class="coB-cur" d="M650 206 L674 221 L650 236 Z"/></g>
+<text class="coB-tx coB-b" x="0" y="350" style="fill:var(--ink2)">ODX keeps reading</text>
+<g class="mv f" style="--t:3.6s;--d:.3s"><text class="coB-tx coB-b coB-cn" x="490" y="276" text-anchor="middle" style="font-size:40px">&#10007;</text></g>
+<g class="coB-pk ok mv f" style="--t:2.2s;--d:.4s"><rect x="0" y="380" width="200" height="50" rx="22"/><text x="100" y="413" text-anchor="middle" style="font-size:24px">set 1: read</text></g>
+<g class="coB-pk cn mv f" style="--t:4.6s;--d:.4s"><rect x="360" y="380" width="330" height="50" rx="22"/><text x="525" y="413" text-anchor="middle" style="font-size:26px">thrown, not lost</text></g>
+</g><g class="coB-sc coB-s3"><text class="coB-ti" x="0" y="30">First set only</text><circle class="coB-dot" cx="634" cy="20" r="8"/><circle class="coB-dot" cx="658" cy="20" r="8"/><circle class="coB-dot on" cx="682" cy="20" r="8"/><circle class="coB-dot" cx="706" cy="20" r="8"/>
+<rect class="coB-chip" x="0" y="52" width="250" height="42" rx="10"/><text class="coB-tx coB-mono coB-b" x="125" y="80" text-anchor="middle" style="font-size:22px">.SingleResult()</text>
+<text class="coB-tx coB-lg" x="0" y="136">result set 1</text><text class="coB-tx coB-lg coB-mu" x="360" y="136">result set 2</text>
+<rect class="coB-set" x="0" y="150" width="330" height="140" rx="12"/><rect class="coB-rowb" x="20" y="172" width="290" height="14" rx="5"/><rect class="coB-rowb" x="20" y="200" width="290" height="14" rx="5"/><rect class="coB-rowb" x="20" y="228" width="290" height="14" rx="5"/><rect class="coB-rowb" x="20" y="256" width="290" height="14" rx="5"/><rect class="coB-set2n" x="360" y="150" width="330" height="140" rx="12"/><text class="coB-tx coB-mu coB-b" x="525" y="228" text-anchor="middle" style="font-size:28px">not read</text>
+<g class="mv cu" style="--cx:-336px;--t:.4s;--d:2.6s"><rect class="coB-stop" x="338" y="126" width="12" height="190" rx="4"/></g>
+<g class="mv f" style="--t:3.0s;--d:.4s"><text class="coB-tx coB-b coB-mu" x="344" y="350" text-anchor="middle" style="font-size:22px">stop</text></g>
+<g class="coB-pk ok mv f" style="--t:3.2s;--d:.4s"><rect x="0" y="380" width="270" height="50" rx="22"/><text x="135" y="413" text-anchor="middle" style="font-size:24px">stops after set 1</text></g>
+<g class="coB-pk  mv f" style="--t:3.6s;--d:.4s"><rect x="290" y="380" width="220" height="50" rx="22"/><text x="400" y="413" text-anchor="middle" style="font-size:24px">set 2: not read</text></g>
+</g><g class="coB-sc coB-s4"><text class="coB-ti" x="0" y="30">Declarations are hard rules</text><circle class="coB-dot" cx="634" cy="20" r="8"/><circle class="coB-dot" cx="658" cy="20" r="8"/><circle class="coB-dot" cx="682" cy="20" r="8"/><circle class="coB-dot on" cx="706" cy="20" r="8"/>
+<g class="mv f" style="--t:0.2s;--d:.4s"><rect class="coB-mem" x="0" y="60" width="300" height="74" rx="12"/><text class="coB-tx coB-mono" x="16" y="88" style="font-size:18px;fill:var(--ink2)">[Column("id", Order = 0)]</text><text class="coB-tx coB-mono coB-b" x="16" y="119" style="font-size:24px">Id</text></g><path class="coB-arr mv dr" pathLength="1" style="--t:0.5s;--d:.4s" d="M310 97 H390"/><g class="mv f" style="--t:0.8s;--d:.4s"><rect class="coB-col" x="400" y="60" width="320" height="74" rx="12"/><text class="coB-tx coB-b coB-ok" x="420" y="106" style="font-size:22px">read as declared</text><text class="coB-tx coB-b coB-ok" x="694" y="108" style="font-size:32px">&#10003;</text></g>
+<g class="mv f" style="--t:1.4s;--d:.4s"><rect class="coB-mem" x="0" y="156" width="300" height="74" rx="12"/><text class="coB-tx coB-mono" x="16" y="184" style="font-size:18px;fill:var(--ink2)">[Column("title", Order = 1)]</text><text class="coB-tx coB-mono coB-b" x="16" y="215" style="font-size:24px">Title</text></g><path class="coB-arr mv dr" pathLength="1" style="--t:1.7s;--d:.4s" d="M310 193 H390"/><g class="mv f" style="--t:2s;--d:.4s"><rect class="coB-col" x="400" y="156" width="320" height="74" rx="12"/><text class="coB-tx coB-b coB-ok" x="420" y="202" style="font-size:22px">read as declared</text><text class="coB-tx coB-b coB-ok" x="694" y="204" style="font-size:32px">&#10003;</text></g>
+<g class="mv f" style="--t:2.6s;--d:.4s"><rect class="coB-mem" x="0" y="252" width="300" height="74" rx="12"/><text class="coB-tx coB-mono" x="16" y="280" style="font-size:18px;fill:var(--ink2)">[NotMapped]</text><text class="coB-tx coB-mono coB-b" x="16" y="311" style="font-size:24px">Slug</text></g><g class="mv f" style="--t:2.9s;--d:.4s"><rect class="coB-colno" x="400" y="252" width="320" height="74" rx="12"/><text class="coB-tx coB-b coB-mu" x="420" y="286" style="font-size:22px">no column is read</text><text class="coB-tx coB-mono coB-mu" x="420" y="314" style="font-size:20px">keeps "unset"</text></g>
+<g class="mv f" style="--t:3.8s;--d:.4s"><rect class="coB-mem" x="0" y="348" width="300" height="74" rx="12"/><text class="coB-tx coB-mono" x="16" y="376" style="font-size:18px;fill:var(--ink2)">[Column("title", Order = 1)]</text><text class="coB-tx coB-mono coB-b" x="16" y="407" style="font-size:24px">Title</text></g><path class="coB-arrbad mv dr" pathLength="1" style="--t:4.1s;--d:.4s" d="M310 385 H390"/><g class="mv f" style="--t:4.3999999999999995s;--d:.4s"><rect class="coB-colbad" x="400" y="348" width="320" height="74" rx="12"/><text class="coB-tx coB-b coB-cn" x="420" y="382" style="font-size:22px">declared, but missing</text><text class="coB-tx coB-b coB-cn" x="420" y="410" style="font-size:19px">throws ValueMappingException</text></g>
+</g></svg>
+    </div>
+  </div>
+  <aside class="notes">
+    <p>If the type says <code>int</code>, it is an <code>int</code>. A <code>null</code> into a member the C# type declares non-nullable throws <code>ValueMappingException</code>, naming the model and the 0-based row; declare <code>string?</code> or <code>int?</code> to get <code>null</code>.</p>
+    <p>Version 10 returned the rows and lost a failure in a later statement. Version 11 reads through later result sets and throws it. Caution from the docs: a later failure can follow a write that already committed, so a caller that retries can repeat the write. <code>SingleResult</code> reads only the first set.</p>
   </aside>
 </section>
 
@@ -1020,42 +1028,21 @@ await connection.Command("select 1")
   </aside>
 </section>
 
-<!-- 10 -->
+<!-- 14c -->
 <section class="slide">
-  <h2>Buffered results, no service layer</h2>
-  <p class="sub">The controller calls the query and returns the pooled rows.</p>
-  <div class="cols">
-    <div class="c2">
-<pre class="cs md">// Command factory: each query defined once.
-static readonly MappedDbQuery&lt;Post&gt; ByAuthorQuery
-    = DbQuery.Text(ListSql).Map&lt;Post&gt;();
-
-public MappedQuery&lt;Post&gt; ByAuthor(int author)
-    =&gt; ByAuthorQuery.Using(connectionFactory)
-        .AddParam(author)
-        .UsePool(pool, clearOnReturn: true);
-
-[HttpGet("by-author/{author}")]
-public Task&lt;PooledArray&lt;Post&gt;&gt; ByAuthorAsync(
-    int author)
-    =&gt; commands.ByAuthor(author)
-        .ToPooledBuffer(HttpContext.RequestAborted)
-        // The framework disposes it after the response,
-        // and awaits the rows, then writes them.
-        .RegisterForDispose(Response);</pre>
-    </div>
-    <div class="c1">
-      <ul class="pts sm">
-        <li><code>ToArrayAsync</code>: fastest to a&nbsp;finished array.<br>One exact copy.</li>
-        <li><code>ToPooledBuffer</code>: no final copy.<br>Readable while it fills.<br>Arrays back to the pool on dispose.</li>
-      </ul>
-      <!-- rc.15, for reference only: reader open 403.3 us (buffer) against 390.0 us (ToArrayAsync); total 434.2 against 391.2 us. Not published; replaced by the rc.16 values. -->
-    </div>
+  <h2>Why hold time matters</h2>
+  <p class="sub">A fixed number of connections. The same requests. Only the hold time differs.</p>
+  <span class="illus">Illustrative model: not measured</span>
+  <!-- model: arrivals a_k = 0.45 k, k = 0..17; 4 connections, first come first served; hold H = 1.6 s (left) or 2.8 s (right); loop 8 s, hold 1 s, fade, restart. At t = 8: left queue empty, right about 6 waiting. -->
+  <div style="display:flex;gap:40px">
+    <svg class="pan" id="pL" viewBox="0 0 548 360" role="img" aria-label="Short hold: four connections serve requests that arrive steadily, and the queue stays empty."></svg>
+    <svg class="pan" id="pR" viewBox="0 0 548 360" role="img" aria-label="Long hold: the same four connections and the same requests, but each is held longer, so a queue builds up."></svg>
   </div>
+  <p class="fine">Requests wait for a free connection. A connection pool has a maximum size, and a database a limited number of workers. Queueing at scale was not measured, and neither was the gain from releasing a thread.</p>
   <aside class="notes">
-    <p>Here the controller calls a query that a command factory defines once, takes the rows in a pooled buffer and returns them; the framework disposes the buffer after the response, so the arrays go back to the pool. <code>RegisterForDispose</code> is not part of the library: it is a short extension in the no-service-layer article, to copy into your app.</p>
-    <p>Each terminal is built for its job. <code>ToArrayAsync</code> is the fastest way to a finished array: it fills a chain of pooled chunks at full speed, closes the connection and copies once. <code>ToPooledBuffer</code> fills chunks of the same sizes from the same pool, but it returns at once while a background task reads the rows into them; the rows can be read chunk by chunk as each is published, while it still fills; <code>Items</code> waits for all of them.</p>
-    <p>Keep two clocks apart: how long the connection is held, and the total time. The buffer closes the connection when the read ends, however slowly you read it, so it holds the connection about as long as <code>ToArrayAsync</code>; the total differs because the rows stay pooled and are released at dispose. It has no final copy, which is why it suits handing rows to a controller.</p>
+    <p>ODX opens late and closes early. Here is why that is worth so much care.</p>
+    <p>An illustrative model, not a measurement: four connections, the same requests arriving at the same steady rate, and only the hold time differs. With the short hold the queue stays empty; with the long hold, a queue builds up.</p>
+    <p>Requests wait for a free connection. A connection pool has a maximum size, and a database a limited number of workers. Queueing at scale was not measured, and neither was the gain from releasing a thread.</p>
   </aside>
 </section>
 
@@ -1207,7 +1194,47 @@ public Task&lt;PooledArray&lt;Post&gt;&gt; ByAuthorAsync(
   <text class="nsl-caption" x="20" y="392">One set of row objects. The arrays are reused by later requests.</text>
 </svg>
   <aside class="notes">
+    <p>Two things are scarce in a request: the connection and the memory. The connection first, now the memory.</p>
     <p>The usual stack copies entities into DTOs and hands a list to the serializer. Two sets of row objects and two lists, against one set in pooled arrays that later requests reuse.</p>
+  </aside>
+</section>
+
+<!-- 10 -->
+<section class="slide">
+  <h2>Buffered results, no service layer</h2>
+  <p class="sub">The controller calls the query and returns the pooled rows.</p>
+  <div class="cols">
+    <div class="c2">
+<pre class="cs md">// Command factory: each query defined once.
+static readonly MappedDbQuery&lt;Post&gt; ByAuthorQuery
+    = DbQuery.Text(ListSql).Map&lt;Post&gt;();
+
+public MappedQuery&lt;Post&gt; ByAuthor(int author)
+    =&gt; ByAuthorQuery.Using(connectionFactory)
+        .AddParam(author)
+        .UsePool(pool, clearOnReturn: true);
+
+[HttpGet("by-author/{author}")]
+public Task&lt;PooledArray&lt;Post&gt;&gt; ByAuthorAsync(
+    int author)
+    =&gt; commands.ByAuthor(author)
+        .ToPooledBuffer(HttpContext.RequestAborted)
+        // The framework disposes it after the response,
+        // and awaits the rows, then writes them.
+        .RegisterForDispose(Response);</pre>
+    </div>
+    <div class="c1">
+      <ul class="pts sm">
+        <li><code>ToArrayAsync</code>: fastest to a&nbsp;finished array.<br>One exact copy.</li>
+        <li><code>ToPooledBuffer</code>: no final copy.<br>Readable while it fills.<br>Arrays back to the pool on dispose.</li>
+      </ul>
+      <!-- rc.15, for reference only: reader open 403.3 us (buffer) against 390.0 us (ToArrayAsync); total 434.2 against 391.2 us. Not published; replaced by the rc.16 values. -->
+    </div>
+  </div>
+  <aside class="notes">
+    <p>Here the controller calls a query that a command factory defines once, takes the rows in a pooled buffer and returns them; the framework disposes the buffer after the response, so the arrays go back to the pool. <code>RegisterForDispose</code> is not part of the library: it is a short extension in the no-service-layer article, to copy into your app.</p>
+    <p>Each terminal is built for its job. <code>ToArrayAsync</code> is the fastest way to a finished array: it fills a chain of pooled chunks at full speed, closes the connection and copies once. <code>ToPooledBuffer</code> fills chunks of the same sizes from the same pool, but it returns at once while a background task reads the rows into them; the rows can be read chunk by chunk as each is published, while it still fills; <code>Items</code> waits for all of them.</p>
+    <p>Keep two clocks apart: how long the connection is held, and the total time. The buffer closes the connection when the read ends, however slowly you read it, so it holds the connection about as long as <code>ToArrayAsync</code>; the total differs because the rows stay pooled and are released at dispose. It has no final copy, which is why it suits handing rows to a controller.</p>
   </aside>
 </section>
 
@@ -1416,7 +1443,7 @@ public Task&lt;PooledArray&lt;Post&gt;&gt; ByAuthorAsync(
   <p class="sub">Read each chunk as it is published. Dispose sends the chunks back.</p>
   <svg class="jw" viewBox="0 0 1136 464" role="img" aria-labelledby="jw-t jw-d">
 <title id="jw-t">While it fills</title>
-<desc id="jw-d">Two ToPooledBuffer flows. Top: the buffer is enumerated while it fills. The rows are read into pooled chunks in a background task; each whole chunk is handed to the controller as soon as it is published, so the controller serializes the first chunks while the read goes on; enumerating again replays the same rows until the buffer is disposed; the connection is released at the last row; dispose sends the chunks back to the pool. Bottom: the Items property waits for all rows before the controller starts. No measurements are shown.</desc>
+<desc id="jw-d">Two ToPooledBuffer flows. Top: the buffer is enumerated while it fills. The rows are read into pooled chunks in a background task; each whole chunk is handed to the controller as soon as it is published, so the controller serializes the first chunks while the read goes on; the connection is released at the last row; dispose sends the chunks back to the pool. Bottom: the Items property waits for all rows before the controller starts. No measurements are shown.</desc>
 <style>
 .jw{display:block;width:100%;height:auto;font-family:inherit}
 .jw text{fill:var(--ink);font-size:17px}
@@ -1553,11 +1580,11 @@ public Task&lt;PooledArray&lt;Post&gt;&gt; ByAuthorAsync(
 <marker id="jw-aa" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L10,5L0,10z" fill="var(--a)"/></marker>
 <marker id="jw-ag" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L10,5L0,10z" fill="var(--s)"/></marker>
 </defs>
-<g><text class="mono rt" x="0" y="22">await foreach (var post in buffer)</text><text class="rtag" x="1136" y="22" text-anchor="end">enumerated: each chunk</text><path class="db" d="M6 62v48a34 9 0 0 0 68 0v-48"/><ellipse class="db" cx="40" cy="62" rx="34" ry="9"/><text class="nodet" x="40" y="93" text-anchor="middle">DB</text><line class="lnk" x1="80" y1="86" x2="118" y2="86" marker-end="url(#jw-am)"/><g class="dyn L1_210"><line class="lnk-on flow" x1="80" y1="86" x2="118" y2="86" marker-end="url(#jw-aa)"/></g><g class="L210_660"><path class="xmark" d="M93 78l14 16M107 78l-14 16"/></g><rect class="poolbox" x="120" y="52" width="260" height="68" rx="10"/><rect class="slot" x="126" y="58" width="52" height="56" rx="6"/><rect class="slot" x="190" y="58" width="52" height="56" rx="6"/><rect class="slot" x="254" y="58" width="52" height="56" rx="6"/><rect class="slot" x="318" y="58" width="52" height="56" rx="6"/><rect class="ctrl" x="790" y="52" width="140" height="68" rx="10"/><text class="nodet" x="860" y="84" text-anchor="middle">controller</text><text class="mono sm" x="860" y="106" text-anchor="middle">serialize</text><rect class="dyn ctrl-on CA" x="790" y="52" width="140" height="68" rx="10"/><line class="ar" x1="930" y1="86" x2="966" y2="86" marker-end="url(#jw-am)"/><rect class="ctrl" x="970" y="52" width="166" height="68" rx="10"/><text class="mono sm b" x="982" y="71">JSON</text><g class="GA"><line class="gap flow" x1="384" y1="86" x2="786" y2="86" marker-end="url(#jw-aa)"/></g><rect class="noarr" x="462" y="52" width="268" height="68" rx="10"/><path class="ret" d="M860 52V26H250V50" marker-end="url(#jw-ag)"/><g class="dyn L470_620"><path class="ret-on flow" d="M860 52V26H250V50"/></g><rect x="540" y="15" width="240" height="22" fill="var(--glassT)"/><text class="mono sm" x="660" y="31" text-anchor="middle">dispose: back to the pool</text><rect class="jbar JA1" x="982" y="84" width="120" height="6" rx="3"/><rect class="jbar JA2" x="982" y="93" width="96" height="6" rx="3"/><rect class="jbar JA3" x="982" y="102" width="130" height="6" rx="3"/><rect class="jbar JA4" x="982" y="111" width="80" height="6" rx="3"/><g class="E0"><rect class="ck-body" x="126" y="58" width="52" height="56" rx="6"/><rect class="ck-cell L30_660" x="132" y="64" width="40" height="9" rx="2"/><rect class="ck-cell L42_660" x="132" y="77" width="40" height="9" rx="2"/><rect class="ck-cell L54_660" x="132" y="90" width="40" height="9" rx="2"/><rect class="ck-cell L66_660" x="132" y="103" width="40" height="9" rx="2"/></g><g class="E1"><rect class="ck-body" x="190" y="58" width="52" height="56" rx="6"/><rect class="ck-cell L75_660" x="196" y="64" width="40" height="9" rx="2"/><rect class="ck-cell L87_660" x="196" y="77" width="40" height="9" rx="2"/><rect class="ck-cell L99_660" x="196" y="90" width="40" height="9" rx="2"/><rect class="ck-cell L111_660" x="196" y="103" width="40" height="9" rx="2"/></g><g class="E2"><rect class="ck-body" x="254" y="58" width="52" height="56" rx="6"/><rect class="ck-cell L120_660" x="260" y="64" width="40" height="9" rx="2"/><rect class="ck-cell L132_660" x="260" y="77" width="40" height="9" rx="2"/><rect class="ck-cell L144_660" x="260" y="90" width="40" height="9" rx="2"/><rect class="ck-cell L156_660" x="260" y="103" width="40" height="9" rx="2"/></g><g class="E3"><rect class="ck-body" x="318" y="58" width="52" height="56" rx="6"/><rect class="ck-cell L165_660" x="324" y="64" width="40" height="9" rx="2"/><rect class="ck-cell L177_660" x="324" y="77" width="40" height="9" rx="2"/><rect class="ck-cell L189_660" x="324" y="90" width="40" height="9" rx="2"/><rect class="ck-cell L201_660" x="324" y="103" width="40" height="9" rx="2"/></g><rect class="stripline" x="0" y="130" width="1136" height="24" rx="12"/><rect class="striptot G1_560" x="0" y="130" width="1136" height="24" rx="12"/><rect class="stripconn G1_210" x="0" y="130" width="380" height="24" rx="12"/><text class="striptxt on" x="16" y="147">connection held</text><text class="striptxt" x="396" y="147">total time, until you are done with the rows</text><text class="cap" x="40" y="172" text-anchor="middle"><tspan class="cb">database</tspan></text><text class="cap" x="120" y="172"><tspan class="cb">Read</tspan>: all rows into pooled</text><text class="cap" x="120" y="191"><tspan class="cb"></tspan>chunks in the background;</text><text class="cap" x="120" y="210"><tspan class="cb"></tspan>connection released at last row</text><text class="cap" x="462" y="172"><tspan class="cb">Enumerate</tspan>: the controller takes</text><text class="cap" x="462" y="191"><tspan class="cb"></tspan>each chunk as it is published,</text><text class="cap" x="462" y="210"><tspan class="cb"></tspan>never a half-filled one</text><text class="cap" x="800" y="172"><tspan class="cb">Respond</tspan>: serializes each chunk</text><text class="cap" x="800" y="191"><tspan class="cb">End</tspan>: the buffer is disposed;</text><text class="cap" x="800" y="210"><tspan class="cb"></tspan>chunks go back to the pool</text></g><line x1="0" y1="222" x2="1136" y2="222" stroke="var(--edge)" stroke-width="1.5"/><g><g transform="translate(0,228)"><text class="mono rt" x="0" y="22">await buffer.Items</text><text class="rtag" x="1136" y="22" text-anchor="end">Items: waits for all rows</text><path class="db" d="M6 62v48a34 9 0 0 0 68 0v-48"/><ellipse class="db" cx="40" cy="62" rx="34" ry="9"/><text class="nodet" x="40" y="93" text-anchor="middle">DB</text><line class="lnk" x1="80" y1="86" x2="118" y2="86" marker-end="url(#jw-am)"/><g class="dyn L1_210"><line class="lnk-on flow" x1="80" y1="86" x2="118" y2="86" marker-end="url(#jw-aa)"/></g><g class="L210_660"><path class="xmark" d="M93 78l14 16M107 78l-14 16"/></g><rect class="poolbox" x="120" y="52" width="260" height="68" rx="10"/><rect class="slot" x="126" y="58" width="52" height="56" rx="6"/><rect class="slot" x="190" y="58" width="52" height="56" rx="6"/><rect class="slot" x="254" y="58" width="52" height="56" rx="6"/><rect class="slot" x="318" y="58" width="52" height="56" rx="6"/><rect class="ctrl" x="790" y="52" width="140" height="68" rx="10"/><text class="nodet" x="860" y="84" text-anchor="middle">controller</text><text class="mono sm" x="860" y="106" text-anchor="middle">serialize</text><rect class="dyn ctrl-on L310_490" x="790" y="52" width="140" height="68" rx="10"/><line class="ar" x1="930" y1="86" x2="966" y2="86" marker-end="url(#jw-am)"/><rect class="ctrl" x="970" y="52" width="166" height="68" rx="10"/><text class="mono sm b" x="982" y="71">JSON</text><g class="L240_500"><line class="gap flow" x1="384" y1="86" x2="786" y2="86" marker-end="url(#jw-aa)"/></g><rect class="noarr" x="462" y="52" width="268" height="68" rx="10"/><path class="ret" d="M860 52V26H250V50" marker-end="url(#jw-ag)"/><g class="dyn L470_620"><path class="ret-on flow" d="M860 52V26H250V50"/></g><rect x="540" y="15" width="240" height="22" fill="var(--glassT)"/><text class="mono sm" x="660" y="31" text-anchor="middle">dispose: back to the pool</text><rect class="jbar L340_660" x="982" y="84" width="120" height="6" rx="3"/><rect class="jbar L380_660" x="982" y="93" width="96" height="6" rx="3"/><rect class="jbar L420_660" x="982" y="102" width="130" height="6" rx="3"/><rect class="jbar L460_660" x="982" y="111" width="80" height="6" rx="3"/><g class="M0"><rect class="ck-body" x="126" y="58" width="52" height="56" rx="6"/><rect class="ck-cell L30_660" x="132" y="64" width="40" height="9" rx="2"/><rect class="ck-cell L42_660" x="132" y="77" width="40" height="9" rx="2"/><rect class="ck-cell L54_660" x="132" y="90" width="40" height="9" rx="2"/><rect class="ck-cell L66_660" x="132" y="103" width="40" height="9" rx="2"/></g><g class="M1"><rect class="ck-body" x="190" y="58" width="52" height="56" rx="6"/><rect class="ck-cell L75_660" x="196" y="64" width="40" height="9" rx="2"/><rect class="ck-cell L87_660" x="196" y="77" width="40" height="9" rx="2"/><rect class="ck-cell L99_660" x="196" y="90" width="40" height="9" rx="2"/><rect class="ck-cell L111_660" x="196" y="103" width="40" height="9" rx="2"/></g><g class="M2"><rect class="ck-body" x="254" y="58" width="52" height="56" rx="6"/><rect class="ck-cell L120_660" x="260" y="64" width="40" height="9" rx="2"/><rect class="ck-cell L132_660" x="260" y="77" width="40" height="9" rx="2"/><rect class="ck-cell L144_660" x="260" y="90" width="40" height="9" rx="2"/><rect class="ck-cell L156_660" x="260" y="103" width="40" height="9" rx="2"/></g><g class="M3"><rect class="ck-body" x="318" y="58" width="52" height="56" rx="6"/><rect class="ck-cell L165_660" x="324" y="64" width="40" height="9" rx="2"/><rect class="ck-cell L177_660" x="324" y="77" width="40" height="9" rx="2"/><rect class="ck-cell L189_660" x="324" y="90" width="40" height="9" rx="2"/><rect class="ck-cell L201_660" x="324" y="103" width="40" height="9" rx="2"/></g><rect class="stripline" x="0" y="130" width="1136" height="24" rx="12"/><rect class="striptot G1_560" x="0" y="130" width="1136" height="24" rx="12"/><rect class="stripconn G1_210" x="0" y="130" width="380" height="24" rx="12"/><text class="striptxt on" x="16" y="147">connection held</text><text class="striptxt" x="396" y="147">total time, until you are done with the rows</text><text class="cap" x="40" y="172" text-anchor="middle"><tspan class="cb">database</tspan></text><text class="cap" x="120" y="172"><tspan class="cb">Read</tspan>: all rows into pooled</text><text class="cap" x="120" y="191"><tspan class="cb"></tspan>chunks in a background task;</text><text class="cap" x="120" y="210"><tspan class="cb"></tspan>the call returns at once;</text><text class="cap" x="120" y="229"><tspan class="cb"></tspan>connection released at last row</text><text class="cap" x="462" y="172"><tspan class="cb">Hand over</tspan>: no copy and no extra</text><text class="cap" x="462" y="191"><tspan class="cb"></tspan>array, the controller reads</text><text class="cap" x="462" y="210"><tspan class="cb"></tspan>the chunks themselves</text><text class="cap" x="800" y="172"><tspan class="cb">Respond</tspan>: serializes the chunks</text><text class="cap" x="800" y="191"><tspan class="cb">End</tspan>: the buffer is disposed</text><text class="cap" x="800" y="210"><tspan class="cb"></tspan>after the response; chunks go</text><text class="cap" x="800" y="229"><tspan class="cb"></tspan>back to the pool, reused next</text></g></g><g><g class="pill winp"><rect x="430" y="92" width="332" height="26" rx="13"/><text x="596" y="111" text-anchor="middle">whole chunks, as each is published</text></g><g class="pill winp"><rect x="912" y="129" width="216" height="26" rx="13"/><text x="1020" y="148" text-anchor="middle">replay until disposed</text></g></g>
+<g><text class="mono rt" x="0" y="22">await foreach (var post in buffer)</text><text class="rtag" x="1136" y="22" text-anchor="end">enumerated: each chunk</text><path class="db" d="M6 62v48a34 9 0 0 0 68 0v-48"/><ellipse class="db" cx="40" cy="62" rx="34" ry="9"/><text class="nodet" x="40" y="93" text-anchor="middle">DB</text><line class="lnk" x1="80" y1="86" x2="118" y2="86" marker-end="url(#jw-am)"/><g class="dyn L1_210"><line class="lnk-on flow" x1="80" y1="86" x2="118" y2="86" marker-end="url(#jw-aa)"/></g><g class="L210_660"><path class="xmark" d="M93 78l14 16M107 78l-14 16"/></g><rect class="poolbox" x="120" y="52" width="260" height="68" rx="10"/><rect class="slot" x="126" y="58" width="52" height="56" rx="6"/><rect class="slot" x="190" y="58" width="52" height="56" rx="6"/><rect class="slot" x="254" y="58" width="52" height="56" rx="6"/><rect class="slot" x="318" y="58" width="52" height="56" rx="6"/><rect class="ctrl" x="790" y="52" width="140" height="68" rx="10"/><text class="nodet" x="860" y="84" text-anchor="middle">controller</text><text class="mono sm" x="860" y="106" text-anchor="middle">serialize</text><rect class="dyn ctrl-on CA" x="790" y="52" width="140" height="68" rx="10"/><line class="ar" x1="930" y1="86" x2="966" y2="86" marker-end="url(#jw-am)"/><rect class="ctrl" x="970" y="52" width="166" height="68" rx="10"/><text class="mono sm b" x="982" y="71">JSON</text><g class="GA"><line class="gap flow" x1="384" y1="86" x2="786" y2="86" marker-end="url(#jw-aa)"/></g><rect class="noarr" x="462" y="52" width="268" height="68" rx="10"/><path class="ret" d="M860 52V26H250V50" marker-end="url(#jw-ag)"/><g class="dyn L470_620"><path class="ret-on flow" d="M860 52V26H250V50"/></g><rect x="540" y="15" width="240" height="22" fill="var(--glassT)"/><text class="mono sm" x="660" y="31" text-anchor="middle">dispose: back to the pool</text><rect class="jbar JA1" x="982" y="84" width="120" height="6" rx="3"/><rect class="jbar JA2" x="982" y="93" width="96" height="6" rx="3"/><rect class="jbar JA3" x="982" y="102" width="130" height="6" rx="3"/><rect class="jbar JA4" x="982" y="111" width="80" height="6" rx="3"/><g class="E0"><rect class="ck-body" x="126" y="58" width="52" height="56" rx="6"/><rect class="ck-cell L30_660" x="132" y="64" width="40" height="9" rx="2"/><rect class="ck-cell L42_660" x="132" y="77" width="40" height="9" rx="2"/><rect class="ck-cell L54_660" x="132" y="90" width="40" height="9" rx="2"/><rect class="ck-cell L66_660" x="132" y="103" width="40" height="9" rx="2"/></g><g class="E1"><rect class="ck-body" x="190" y="58" width="52" height="56" rx="6"/><rect class="ck-cell L75_660" x="196" y="64" width="40" height="9" rx="2"/><rect class="ck-cell L87_660" x="196" y="77" width="40" height="9" rx="2"/><rect class="ck-cell L99_660" x="196" y="90" width="40" height="9" rx="2"/><rect class="ck-cell L111_660" x="196" y="103" width="40" height="9" rx="2"/></g><g class="E2"><rect class="ck-body" x="254" y="58" width="52" height="56" rx="6"/><rect class="ck-cell L120_660" x="260" y="64" width="40" height="9" rx="2"/><rect class="ck-cell L132_660" x="260" y="77" width="40" height="9" rx="2"/><rect class="ck-cell L144_660" x="260" y="90" width="40" height="9" rx="2"/><rect class="ck-cell L156_660" x="260" y="103" width="40" height="9" rx="2"/></g><g class="E3"><rect class="ck-body" x="318" y="58" width="52" height="56" rx="6"/><rect class="ck-cell L165_660" x="324" y="64" width="40" height="9" rx="2"/><rect class="ck-cell L177_660" x="324" y="77" width="40" height="9" rx="2"/><rect class="ck-cell L189_660" x="324" y="90" width="40" height="9" rx="2"/><rect class="ck-cell L201_660" x="324" y="103" width="40" height="9" rx="2"/></g><rect class="stripline" x="0" y="130" width="1136" height="24" rx="12"/><rect class="striptot G1_560" x="0" y="130" width="1136" height="24" rx="12"/><rect class="stripconn G1_210" x="0" y="130" width="380" height="24" rx="12"/><text class="striptxt on" x="16" y="147">connection held</text><text class="striptxt" x="396" y="147">total time, until you are done with the rows</text><text class="cap" x="40" y="172" text-anchor="middle"><tspan class="cb">database</tspan></text><text class="cap" x="120" y="172"><tspan class="cb">Read</tspan>: all rows into pooled</text><text class="cap" x="120" y="191"><tspan class="cb"></tspan>chunks in the background;</text><text class="cap" x="120" y="210"><tspan class="cb"></tspan>connection released at last row</text><text class="cap" x="462" y="172"><tspan class="cb">Enumerate</tspan>: the controller takes</text><text class="cap" x="462" y="191"><tspan class="cb"></tspan>each chunk as it is published,</text><text class="cap" x="462" y="210"><tspan class="cb"></tspan>never a half-filled one</text><text class="cap" x="800" y="172"><tspan class="cb">Respond</tspan>: serializes each chunk</text><text class="cap" x="800" y="191"><tspan class="cb">End</tspan>: the buffer is disposed;</text><text class="cap" x="800" y="210"><tspan class="cb"></tspan>chunks go back to the pool</text></g><line x1="0" y1="222" x2="1136" y2="222" stroke="var(--edge)" stroke-width="1.5"/><g><g transform="translate(0,228)"><text class="mono rt" x="0" y="22">await buffer.Items</text><text class="rtag" x="1136" y="22" text-anchor="end">Items: waits for all rows</text><path class="db" d="M6 62v48a34 9 0 0 0 68 0v-48"/><ellipse class="db" cx="40" cy="62" rx="34" ry="9"/><text class="nodet" x="40" y="93" text-anchor="middle">DB</text><line class="lnk" x1="80" y1="86" x2="118" y2="86" marker-end="url(#jw-am)"/><g class="dyn L1_210"><line class="lnk-on flow" x1="80" y1="86" x2="118" y2="86" marker-end="url(#jw-aa)"/></g><g class="L210_660"><path class="xmark" d="M93 78l14 16M107 78l-14 16"/></g><rect class="poolbox" x="120" y="52" width="260" height="68" rx="10"/><rect class="slot" x="126" y="58" width="52" height="56" rx="6"/><rect class="slot" x="190" y="58" width="52" height="56" rx="6"/><rect class="slot" x="254" y="58" width="52" height="56" rx="6"/><rect class="slot" x="318" y="58" width="52" height="56" rx="6"/><rect class="ctrl" x="790" y="52" width="140" height="68" rx="10"/><text class="nodet" x="860" y="84" text-anchor="middle">controller</text><text class="mono sm" x="860" y="106" text-anchor="middle">serialize</text><rect class="dyn ctrl-on L310_490" x="790" y="52" width="140" height="68" rx="10"/><line class="ar" x1="930" y1="86" x2="966" y2="86" marker-end="url(#jw-am)"/><rect class="ctrl" x="970" y="52" width="166" height="68" rx="10"/><text class="mono sm b" x="982" y="71">JSON</text><g class="L240_500"><line class="gap flow" x1="384" y1="86" x2="786" y2="86" marker-end="url(#jw-aa)"/></g><rect class="noarr" x="462" y="52" width="268" height="68" rx="10"/><path class="ret" d="M860 52V26H250V50" marker-end="url(#jw-ag)"/><g class="dyn L470_620"><path class="ret-on flow" d="M860 52V26H250V50"/></g><rect x="540" y="15" width="240" height="22" fill="var(--glassT)"/><text class="mono sm" x="660" y="31" text-anchor="middle">dispose: back to the pool</text><rect class="jbar L340_660" x="982" y="84" width="120" height="6" rx="3"/><rect class="jbar L380_660" x="982" y="93" width="96" height="6" rx="3"/><rect class="jbar L420_660" x="982" y="102" width="130" height="6" rx="3"/><rect class="jbar L460_660" x="982" y="111" width="80" height="6" rx="3"/><g class="M0"><rect class="ck-body" x="126" y="58" width="52" height="56" rx="6"/><rect class="ck-cell L30_660" x="132" y="64" width="40" height="9" rx="2"/><rect class="ck-cell L42_660" x="132" y="77" width="40" height="9" rx="2"/><rect class="ck-cell L54_660" x="132" y="90" width="40" height="9" rx="2"/><rect class="ck-cell L66_660" x="132" y="103" width="40" height="9" rx="2"/></g><g class="M1"><rect class="ck-body" x="190" y="58" width="52" height="56" rx="6"/><rect class="ck-cell L75_660" x="196" y="64" width="40" height="9" rx="2"/><rect class="ck-cell L87_660" x="196" y="77" width="40" height="9" rx="2"/><rect class="ck-cell L99_660" x="196" y="90" width="40" height="9" rx="2"/><rect class="ck-cell L111_660" x="196" y="103" width="40" height="9" rx="2"/></g><g class="M2"><rect class="ck-body" x="254" y="58" width="52" height="56" rx="6"/><rect class="ck-cell L120_660" x="260" y="64" width="40" height="9" rx="2"/><rect class="ck-cell L132_660" x="260" y="77" width="40" height="9" rx="2"/><rect class="ck-cell L144_660" x="260" y="90" width="40" height="9" rx="2"/><rect class="ck-cell L156_660" x="260" y="103" width="40" height="9" rx="2"/></g><g class="M3"><rect class="ck-body" x="318" y="58" width="52" height="56" rx="6"/><rect class="ck-cell L165_660" x="324" y="64" width="40" height="9" rx="2"/><rect class="ck-cell L177_660" x="324" y="77" width="40" height="9" rx="2"/><rect class="ck-cell L189_660" x="324" y="90" width="40" height="9" rx="2"/><rect class="ck-cell L201_660" x="324" y="103" width="40" height="9" rx="2"/></g><rect class="stripline" x="0" y="130" width="1136" height="24" rx="12"/><rect class="striptot G1_560" x="0" y="130" width="1136" height="24" rx="12"/><rect class="stripconn G1_210" x="0" y="130" width="380" height="24" rx="12"/><text class="striptxt on" x="16" y="147">connection held</text><text class="striptxt" x="396" y="147">total time, until you are done with the rows</text><text class="cap" x="40" y="172" text-anchor="middle"><tspan class="cb">database</tspan></text><text class="cap" x="120" y="172"><tspan class="cb">Read</tspan>: all rows into pooled</text><text class="cap" x="120" y="191"><tspan class="cb"></tspan>chunks in a background task;</text><text class="cap" x="120" y="210"><tspan class="cb"></tspan>the call returns at once;</text><text class="cap" x="120" y="229"><tspan class="cb"></tspan>connection released at last row</text><text class="cap" x="462" y="172"><tspan class="cb">Hand over</tspan>: no copy and no extra</text><text class="cap" x="462" y="191"><tspan class="cb"></tspan>array, the controller reads</text><text class="cap" x="462" y="210"><tspan class="cb"></tspan>the chunks themselves</text><text class="cap" x="800" y="172"><tspan class="cb">Respond</tspan>: serializes the chunks</text><text class="cap" x="800" y="191"><tspan class="cb">End</tspan>: the buffer is disposed</text><text class="cap" x="800" y="210"><tspan class="cb"></tspan>after the response; chunks go</text><text class="cap" x="800" y="229"><tspan class="cb"></tspan>back to the pool, reused next</text></g></g><g><g class="pill winp"><rect x="430" y="92" width="332" height="26" rx="13"/><text x="596" y="111" text-anchor="middle">whole chunks, as each is published</text></g></g>
 </svg>
   <p class="jres"><b>Full request, JSON response</b><span class="sep">|</span>total time: enumerated <span class="pending" data-pending="journey-buf-enum-total-us">[rc.16]</span> against <code>Items</code> <span class="pending" data-pending="journey-buf-total-us">[rc.16]</span></p>
   <aside class="notes">
-    <p>The buffer is an async stream of its chunks: the controller can start on the first chunk while the read goes on, whole chunks only, never a half-filled one. Enumerate it again and it replays the same rows until it is disposed; <code>Items</code> still waits for all rows. The connection is released at the last row either way, and dispose returns the chunks to the pool.</p>
+    <p>The buffer is an async stream of its chunks: the controller can start on the first chunk while the read goes on, whole chunks only, never a half-filled one. <code>Items</code> still waits for all rows. The connection is released at the last row either way, and dispose returns the chunks to the pool.</p>
   </aside>
 </section>
 
@@ -1609,6 +1636,7 @@ await foreach (Post post in connection
     </div>
   </div>
   <aside class="notes">
+    <p>Stream holds the connection while your loop runs.</p>
     <p><code>Stream</code> holds the reader and the connection open while your loop works on each row, so keep the loop fast. A fast loop: <code>Stream</code>. Slow or async work per row: <code>StreamBuffered</code>. To free the connection as soon as possible: <code>ToPooledStream</code>.</p>
     <p>The stall timeout is only about a slow consumer. A slow database read is bounded by the command timeout and your cancellation token. The docs say buffered terminals are the way to read all the rows.</p>
     <p>The chart: with a buffer the reader is held about 6.2 ms however slow the consumer is; with the loop inside the read, as long as the loop takes. It is a synthetic provider with a 50 µs refill every 100 rows, one run, not a real database.</p>
@@ -1661,142 +1689,9 @@ await foreach (Post post in connection
     </div>
   </div>
   <aside class="notes">
+    <p>Streaming stops when you break out of the loop. This is the other kind of stopping early: you have stopped reading, and the server is still sending. <code>CancelOnEarlyStop()</code> tells it to stop.</p>
     <p>SQL Server sends every row of a result, the ones you did not ask for included. <code>CancelOnEarlyStop</code> cancels the command when a terminal stops with rows left, so the rest are discarded: 202 ms down to 0.4 ms for the first row of 3 million, on SQL Server LocalDB.</p>
     <p>Do not use it for a <code>TOP 1</code> or a key lookup; there is nothing to save. After a cancel, a later statement of the batch may or may not run, and the command is refused with a transaction, an output parameter or an ambient <code>TransactionScope</code>. Its error is not reported either way, and a <code>BEGIN TRAN</code> in the SQL or <code>XACT_ABORT</code> is not detected: do not use it with them. It was verified on SQL Server LocalDB, and with SQLite for usability only.</p>
-  </aside>
-</section>
-
-<!-- 13 -->
-<section class="slide">
-  <h2>Correct by default</h2>
-  <p class="sub">Errors are loud. Declarations are hard rules.</p>
-  <div class="cols">
-    <div class="c1" style="flex:0 0 466px">
-<pre class="cs coB-code">public record Post
-{
-    [Column("id", Order = 0)]
-    public required int Id { get; init; }
-
-    [Column("title", Order = 1)]
-    public string Title { get; init; } = "";
-
-    // Not mapped: no column is ever
-    // read into it.
-    [NotMapped]
-    public string Slug { get; init; } = "unset";
-}</pre>
-<pre class="cs coB-code">var posts = await command.SingleResult()
-    .Map&lt;Post&gt;()
-    .ToListAsync(cancellationToken);</pre>
-    </div>
-    <div class="c1 coB-w"><i class="step coB-m coB-m1" data-step="2"></i><i class="step coB-m coB-m2" data-step="4"></i><i class="step coB-m coB-m3" data-step="6"></i><i class="step" hidden data-step="1"></i><i class="step" hidden data-step="3"></i><i class="step" hidden data-step="5"></i>
-<svg class="coB-svg" viewBox="0 0 720 480" role="img" aria-label="Four steps. One: a row with a null Id flows into a non-nullable int Id and stops; rows 0 and 1 arrive, row 2 throws ValueMappingException naming Post and row 2; int? gives null. Two: result set 1 is read, then ODX reads on through set 2 whose error is thrown, not lost. Three: SingleResult stops after set 1, set 2 is not read. Four: Column and NotMapped are read as declared; a declared column that is missing throws.">
-<defs><pattern id="coBHatch" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="10" height="10" fill="var(--connbg)"/><line x1="0" y1="0" x2="0" y2="10" stroke="var(--conn)" stroke-width="4" opacity=".45"/></pattern></defs><g class="coB-sc coB-s1"><text class="coB-ti" x="0" y="30"><tspan class="coB-mono">null</tspan> into a non-nullable member</text><circle class="coB-dot on" cx="634" cy="20" r="8"/><circle class="coB-dot" cx="658" cy="20" r="8"/><circle class="coB-dot" cx="682" cy="20" r="8"/><circle class="coB-dot" cx="706" cy="20" r="8"/>
-<rect class="coB-card" x="470" y="62" width="240" height="316" rx="16"/><text class="coB-tx coB-mono coB-b" x="490" y="96" style="font-size:26px">Post</text><text class="coB-tx" style="fill:var(--ink2)" x="0" y="137">row 0</text>
-<path class="coB-lane" d="M110 130 H476"/>
-<rect class="coB-sock" x="484" y="102" width="212" height="56" rx="12"/><text class="coB-tx coB-mono coB-b" x="504" y="138" style="font-size:24px">int Id</text>
-<g class="mv f" style="--t:1.4000000000000001s;--d:.4s"><rect class="coB-sock-ok" x="484" y="102" width="212" height="56" rx="12"/><text class="coB-tx coB-mono coB-b" x="504" y="138" style="font-size:24px">int Id</text><text class="coB-tx coB-b coB-ok" x="664" y="140" style="font-size:32px">&#10003;</text></g>
-<g class="mv cu" style="--cx:-226px;--t:0.3s;--d:1s"><rect class="coB-tok" x="336" y="106" width="90" height="48" rx="10"/><text class="coB-tx coB-mono coB-b" x="381" y="138" text-anchor="middle" style="font-size:24px;">1</text></g><text class="coB-tx" style="fill:var(--ink2)" x="0" y="227">row 1</text>
-<path class="coB-lane" d="M110 220 H476"/>
-<rect class="coB-sock" x="484" y="192" width="212" height="56" rx="12"/><text class="coB-tx coB-mono coB-b" x="504" y="228" style="font-size:24px">int Id</text>
-<g class="mv f" style="--t:2.6s;--d:.4s"><rect class="coB-sock-ok" x="484" y="192" width="212" height="56" rx="12"/><text class="coB-tx coB-mono coB-b" x="504" y="228" style="font-size:24px">int Id</text><text class="coB-tx coB-b coB-ok" x="664" y="230" style="font-size:32px">&#10003;</text></g>
-<g class="mv cu" style="--cx:-226px;--t:1.5s;--d:1s"><rect class="coB-tok" x="336" y="196" width="90" height="48" rx="10"/><text class="coB-tx coB-mono coB-b" x="381" y="228" text-anchor="middle" style="font-size:24px;">2</text></g><text class="coB-tx" style="fill:var(--ink2)" x="0" y="317">row 2</text>
-<path class="coB-lane" d="M110 310 H476"/>
-<rect class="coB-sock" x="484" y="282" width="212" height="56" rx="12"/><text class="coB-tx coB-mono coB-b" x="504" y="318" style="font-size:24px">int Id</text>
-<g class="mv f" style="--t:3.8s;--d:.4s"><rect class="coB-sock-bad" x="484" y="282" width="212" height="56" rx="12"/><text class="coB-tx coB-mono coB-b" x="504" y="318" style="font-size:24px">int Id</text><text class="coB-tx coB-b coB-cn" x="664" y="320" style="font-size:32px">&#10007;</text></g>
-<g class="mv cu" style="--cx:-206px;--t:2.7s;--d:1s"><rect class="coB-tokn" x="316" y="286" width="90" height="48" rx="10"/><text class="coB-tx coB-mono coB-b" x="361" y="318" text-anchor="middle" style="font-size:24px;fill:var(--conn)">null</text></g><g class="mv f" style="--t:3.7s;--d:.3s"><rect class="coB-wall" x="414" y="274" width="12" height="72" rx="4"/></g>
-<g class="coB-pk cn mv f" style="--t:4.3s;--d:.4s"><rect x="0" y="392" width="330" height="50" rx="22"/><text x="165" y="425" text-anchor="middle" class="coB-mono" style="font-size:22px">ValueMappingException</text></g>
-<g class="coB-pk cn mv f" style="--t:4.5s;--d:.4s"><rect x="342" y="392" width="150" height="50" rx="22"/><text x="417" y="425" text-anchor="middle" style="font-size:20px">Post, row 2</text></g>
-<g class="coB-pk ok mv f" style="--t:5.5s;--d:.4s"><rect x="506" y="392" width="204" height="50" rx="22"/><text x="608" y="425" text-anchor="middle" class="coB-mono" style="font-size:22px">int? gives null</text></g>
-</g><g class="coB-sc coB-s2"><text class="coB-ti" x="0" y="30">Later result sets: read through</text><circle class="coB-dot" cx="634" cy="20" r="8"/><circle class="coB-dot on" cx="658" cy="20" r="8"/><circle class="coB-dot" cx="682" cy="20" r="8"/><circle class="coB-dot" cx="706" cy="20" r="8"/>
-<text class="coB-tx coB-lg" x="0" y="136">result set 1</text><text class="coB-tx coB-lg coB-cn" x="360" y="136">result set 2</text>
-<rect class="coB-set" x="0" y="150" width="330" height="140" rx="12"/><rect class="coB-rowb" x="20" y="172" width="290" height="14" rx="5"/><rect class="coB-rowb" x="20" y="200" width="290" height="14" rx="5"/><rect class="coB-rowb" x="20" y="228" width="290" height="14" rx="5"/><rect class="coB-rowb" x="20" y="256" width="290" height="14" rx="5"/><rect class="coB-set2" x="360" y="150" width="330" height="140" rx="12"/><text class="coB-tx coB-b coB-cn" x="490" y="228" text-anchor="middle" style="font-size:30px">an error</text>
-<g class="mv cu" style="--cx:-630px;--t:.4s;--d:4s"><rect class="coB-cur" x="640" y="126" width="9" height="190" rx="3"/><path class="coB-cur" d="M650 206 L674 221 L650 236 Z"/></g>
-<text class="coB-tx coB-b" x="0" y="350" style="fill:var(--ink2)">ODX keeps reading</text>
-<g class="mv f" style="--t:3.6s;--d:.3s"><text class="coB-tx coB-b coB-cn" x="490" y="276" text-anchor="middle" style="font-size:40px">&#10007;</text></g>
-<g class="coB-pk ok mv f" style="--t:2.2s;--d:.4s"><rect x="0" y="380" width="200" height="50" rx="22"/><text x="100" y="413" text-anchor="middle" style="font-size:24px">set 1: read</text></g>
-<g class="coB-pk cn mv f" style="--t:4.6s;--d:.4s"><rect x="360" y="380" width="330" height="50" rx="22"/><text x="525" y="413" text-anchor="middle" style="font-size:26px">thrown, not lost</text></g>
-</g><g class="coB-sc coB-s3"><text class="coB-ti" x="0" y="30">First set only</text><circle class="coB-dot" cx="634" cy="20" r="8"/><circle class="coB-dot" cx="658" cy="20" r="8"/><circle class="coB-dot on" cx="682" cy="20" r="8"/><circle class="coB-dot" cx="706" cy="20" r="8"/>
-<rect class="coB-chip" x="0" y="52" width="250" height="42" rx="10"/><text class="coB-tx coB-mono coB-b" x="125" y="80" text-anchor="middle" style="font-size:22px">.SingleResult()</text>
-<text class="coB-tx coB-lg" x="0" y="136">result set 1</text><text class="coB-tx coB-lg coB-mu" x="360" y="136">result set 2</text>
-<rect class="coB-set" x="0" y="150" width="330" height="140" rx="12"/><rect class="coB-rowb" x="20" y="172" width="290" height="14" rx="5"/><rect class="coB-rowb" x="20" y="200" width="290" height="14" rx="5"/><rect class="coB-rowb" x="20" y="228" width="290" height="14" rx="5"/><rect class="coB-rowb" x="20" y="256" width="290" height="14" rx="5"/><rect class="coB-set2n" x="360" y="150" width="330" height="140" rx="12"/><text class="coB-tx coB-mu coB-b" x="525" y="228" text-anchor="middle" style="font-size:28px">not read</text>
-<g class="mv cu" style="--cx:-336px;--t:.4s;--d:2.6s"><rect class="coB-stop" x="338" y="126" width="12" height="190" rx="4"/></g>
-<g class="mv f" style="--t:3.0s;--d:.4s"><text class="coB-tx coB-b coB-mu" x="344" y="350" text-anchor="middle" style="font-size:22px">stop</text></g>
-<g class="coB-pk ok mv f" style="--t:3.2s;--d:.4s"><rect x="0" y="380" width="270" height="50" rx="22"/><text x="135" y="413" text-anchor="middle" style="font-size:24px">stops after set 1</text></g>
-<g class="coB-pk  mv f" style="--t:3.6s;--d:.4s"><rect x="290" y="380" width="220" height="50" rx="22"/><text x="400" y="413" text-anchor="middle" style="font-size:24px">set 2: not read</text></g>
-</g><g class="coB-sc coB-s4"><text class="coB-ti" x="0" y="30">Declarations are hard rules</text><circle class="coB-dot" cx="634" cy="20" r="8"/><circle class="coB-dot" cx="658" cy="20" r="8"/><circle class="coB-dot" cx="682" cy="20" r="8"/><circle class="coB-dot on" cx="706" cy="20" r="8"/>
-<g class="mv f" style="--t:0.2s;--d:.4s"><rect class="coB-mem" x="0" y="60" width="300" height="74" rx="12"/><text class="coB-tx coB-mono" x="16" y="88" style="font-size:18px;fill:var(--ink2)">[Column("id", Order = 0)]</text><text class="coB-tx coB-mono coB-b" x="16" y="119" style="font-size:24px">Id</text></g><path class="coB-arr mv dr" pathLength="1" style="--t:0.5s;--d:.4s" d="M310 97 H390"/><g class="mv f" style="--t:0.8s;--d:.4s"><rect class="coB-col" x="400" y="60" width="320" height="74" rx="12"/><text class="coB-tx coB-b coB-ok" x="420" y="106" style="font-size:22px">read as declared</text><text class="coB-tx coB-b coB-ok" x="694" y="108" style="font-size:32px">&#10003;</text></g>
-<g class="mv f" style="--t:1.4s;--d:.4s"><rect class="coB-mem" x="0" y="156" width="300" height="74" rx="12"/><text class="coB-tx coB-mono" x="16" y="184" style="font-size:18px;fill:var(--ink2)">[Column("title", Order = 1)]</text><text class="coB-tx coB-mono coB-b" x="16" y="215" style="font-size:24px">Title</text></g><path class="coB-arr mv dr" pathLength="1" style="--t:1.7s;--d:.4s" d="M310 193 H390"/><g class="mv f" style="--t:2s;--d:.4s"><rect class="coB-col" x="400" y="156" width="320" height="74" rx="12"/><text class="coB-tx coB-b coB-ok" x="420" y="202" style="font-size:22px">read as declared</text><text class="coB-tx coB-b coB-ok" x="694" y="204" style="font-size:32px">&#10003;</text></g>
-<g class="mv f" style="--t:2.6s;--d:.4s"><rect class="coB-mem" x="0" y="252" width="300" height="74" rx="12"/><text class="coB-tx coB-mono" x="16" y="280" style="font-size:18px;fill:var(--ink2)">[NotMapped]</text><text class="coB-tx coB-mono coB-b" x="16" y="311" style="font-size:24px">Slug</text></g><g class="mv f" style="--t:2.9s;--d:.4s"><rect class="coB-colno" x="400" y="252" width="320" height="74" rx="12"/><text class="coB-tx coB-b coB-mu" x="420" y="286" style="font-size:22px">no column is read</text><text class="coB-tx coB-mono coB-mu" x="420" y="314" style="font-size:20px">keeps "unset"</text></g>
-<g class="mv f" style="--t:3.8s;--d:.4s"><rect class="coB-mem" x="0" y="348" width="300" height="74" rx="12"/><text class="coB-tx coB-mono" x="16" y="376" style="font-size:18px;fill:var(--ink2)">[Column("title", Order = 1)]</text><text class="coB-tx coB-mono coB-b" x="16" y="407" style="font-size:24px">Title</text></g><path class="coB-arrbad mv dr" pathLength="1" style="--t:4.1s;--d:.4s" d="M310 385 H390"/><g class="mv f" style="--t:4.3999999999999995s;--d:.4s"><rect class="coB-colbad" x="400" y="348" width="320" height="74" rx="12"/><text class="coB-tx coB-b coB-cn" x="420" y="382" style="font-size:22px">declared, but missing</text><text class="coB-tx coB-b coB-cn" x="420" y="410" style="font-size:19px">throws ValueMappingException</text></g>
-</g></svg>
-    </div>
-  </div>
-  <aside class="notes">
-    <p>If the type says <code>int</code>, it is an <code>int</code>. A <code>null</code> into a member the C# type declares non-nullable throws <code>ValueMappingException</code>, naming the model and the 0-based row; declare <code>string?</code> or <code>int?</code> to get <code>null</code>.</p>
-    <p>Version 10 returned the rows and lost a failure in a later statement. Version 11 reads through later result sets and throws it. Caution from the docs: a later failure can follow a write that already committed, so a caller that retries can repeat the write. <code>SingleResult</code> reads only the first set.</p>
-  </aside>
-</section>
-
-<!-- 14 -->
-<section class="slide">
-  <h2>Async done right</h2>
-  <p class="sub">Row reads are synchronous by default.<br><code>AsyncReads()</code> opts in to full async.</p>
-  <div class="cols">
-    <div class="cA">
-      <p class="label">Default</p>
-<pre class="cs sm">List&lt;Post&gt; posts = await connection
-    .Command("select * from posts order by id")
-    // No AsyncReads(): the default.
-    .Map&lt;Post&gt;()
-    .ToListAsync(cancellationToken);</pre>
-      <p class="label">Opt in: full async. Every await per row adds to the time the connection is held</p>
-<pre class="cs sm">List&lt;Post&gt; posts = await connection
-    .Command("select * from posts order by id")
-    .AsyncReads()
-    .Map&lt;Post&gt;()
-    .ToListAsync(cancellationToken);</pre>
-    </div>
-    <div class="c1">
-      <p class="label" style="margin-bottom:4px">Connection held open, &micro;s. One scale: shorter is better.</p>
-      <div class="lg"><span style="--lc:var(--a)">Default (ODX)</span><span style="--lc:var(--a2)"><code>AsyncReads()</code></span></div>
-      <div class="gb"><em>Rows ready</em><div class="gt">
-        <div class="gr me g"><i style="--w:3.37%"></i><b>77.4</b></div>
-        <div class="gr g"><i style="--w:3.48%"></i><b>80.0</b></div></div></div>
-      <div class="gb"><em>Busy thread pool</em><div class="gt">
-        <div class="gr me g"><i style="--w:4.16%"></i><b>95.6</b></div>
-        <div class="gr g"><i style="--w:4.32%"></i><b>99.3</b></div></div></div>
-      <div class="gb"><em>Network waits (refills)</em><div class="gt">
-        <div class="gr me g"><i style="--w:11.41%"></i><b>262.4</b></div>
-        <div class="gr g"><i style="--w:12.43%"></i><b>285.8</b></div></div></div>
-      <div class="gb"><em>Refills plus busy pool</em><div class="gt">
-        <div class="gr me g"><i style="--w:12.17%"></i><b>279.8</b></div>
-        <div class="gr g step" data-step="1"><i style="--w:96.84%; --gd:1.2s"></i><b>2,227</b></div></div>
-        <span class="chip step" data-step="1"><code>AsyncReads()</code>: 8.0&nbsp;times as long</span></div>
-      <p class="fine" style="margin-top:2px">Synthetic reader, 20&nbsp;columns, 1,000&nbsp;rows. Refill: a 20&nbsp;&micro;s wait every 100&nbsp;rows. Busy pool: 8 queued work items. One run per case.</p>
-      <div class="ar21 step" data-step="2">
-        <p class="label ar21-l">Real SQL&nbsp;Server over a simulated 5&nbsp;ms, 100&nbsp;Mbit&nbsp;link</p>
-        <div class="ar21-tl">
-          <div class="ar21-k">
-            <p class="ar21-h">Time: the same</p>
-            <div class="gb ar21-b"><em>Default</em><div class="gt"><div class="gr me"><i style="--w:100%"></i><b>538.3&nbsp;ms</b></div></div></div>
-            <div class="gb ar21-b"><em><code>AsyncReads()</code></em><div class="gt"><div class="gr"><i style="--w:99.98%"></i><b>538.2&nbsp;ms</b></div></div></div>
-            <p class="ar21-c">the link sets the time</p>
-          </div>
-          <div class="ar21-k">
-            <p class="ar21-h">Memory: <span class="ar21-up">+73%</span> with <code>AsyncReads()</code></p>
-            <div class="gb ar21-b"><em>Default</em><div class="gt"><div class="gr me"><i style="--w:57.78%"></i><b>9,713&nbsp;KB</b></div></div></div>
-            <div class="gb ar21-b"><em><code>AsyncReads()</code></em><div class="gt"><div class="gr"><i style="--w:100%"></i><b>16,812&nbsp;KB</b></div></div></div>
-            <p class="ar21-c">per operation, <code>Map(Func)</code></p>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-  <aside class="notes">
-    <p>Row reads are synchronous by default, and <code>AsyncReads()</code> opts in to full async; execution and opening are async either way. What matters most is how long the reader and the connection are held, going in and coming out, and every extra await per row adds time while the connection is held. Someone who opts in is choosing full async and accepting a longer-held connection, which may be intentional, and that is their call. The library async paths await with ConfigureAwait(false).</p>
-    <p>The measurements: on a synthetic reader the default is within 1.8% of the fully sync read in all four conditions, and over a simulated 5 ms, 100 Mbit link the link sets the time, not the read. The fully sync read took 76.3, 95.6, 258.2 and 274.9 µs in the four conditions, in the same order as the bars. Most ReadAsync calls complete at once (on Map&lt;T&gt;(), 4 of 10,001 did not), and the per-row cost is small, 3.4% with nothing waiting; the big gap comes from a wait for data followed by a busy thread pool.</p>
-    <p>The hazard is a busy thread pool plus a wait for data: with a 20 µs wait every 100 rows, <code>AsyncReads</code> took 2.2 ms against 0.28 ms for the default. Releasing a thread while a row is on the wire was not measured. The second step shows a real SQL Server over a slow link: the same time either way, and on Map(Func) 73% more memory with <code>AsyncReads()</code>. One 100 MB value is the dangerous case on raw SqlClient: 48.0 s with raw SqlClient <code>ReadAsync</code> against 8.86 s with raw <code>Read()</code>, <code>CommandBehavior.Default</code>, one 100 MB value over a simulated slow link.</p>
   </aside>
 </section>
 
@@ -1905,108 +1800,71 @@ await foreach (Post post in connection
   <text x="1110" y="388" font-size="16" text-anchor="end" fill="var(--mute)">time</text>
 </svg>
   <aside class="notes">
+    <p>One more choice decides how long the connection is held: how each row is read.</p>
     <p>An illustration, not a measurement. The greedy read keeps its thread at every network wait, finishes, closes the connection, and only then do others get a turn. The polite read gives the thread back at every wait, and then waits in line for a free thread while the connection stays open.</p>
-    <p>The measured size of that gap is on the previous slide: 0.28 ms against 2.2 ms with a busy pool and a wait every 100 rows. Most ReadAsync calls complete at once, so the line forms only at the waits.</p>
+    <p>The measured size of that gap is on the next slide, Async done right: 0.28 ms against 2.2 ms with a busy pool and a wait every 100 rows. Most ReadAsync calls complete at once, so the line forms only at the waits.</p>
   </aside>
 </section>
 
-<!-- 14c -->
+<!-- 14 -->
 <section class="slide">
-  <h2>Why hold time matters</h2>
-  <p class="sub">A fixed number of connections. The same requests. Only the hold time differs.</p>
-  <span class="illus">Illustrative model: not measured</span>
-  <!-- model: arrivals a_k = 0.45 k, k = 0..17; 4 connections, first come first served; hold H = 1.6 s (left) or 2.8 s (right); loop 8 s, hold 1 s, fade, restart. At t = 8: left queue empty, right about 6 waiting. -->
-  <div style="display:flex;gap:40px">
-    <svg class="pan" id="pL" viewBox="0 0 548 360" role="img" aria-label="Short hold: four connections serve requests that arrive steadily, and the queue stays empty."></svg>
-    <svg class="pan" id="pR" viewBox="0 0 548 360" role="img" aria-label="Long hold: the same four connections and the same requests, but each is held longer, so a queue builds up."></svg>
-  </div>
-  <p class="fine">Requests wait for a free connection. A connection pool has a maximum size, and a database a limited number of workers. Queueing at scale was not measured, and neither was the gain from releasing a thread.</p>
-  <aside class="notes">
-    <p>An illustrative model, not a measurement: four connections, the same requests arriving at the same steady rate, and only the hold time differs. With the short hold the queue stays empty; with the long hold, a queue builds up.</p>
-    <p>Requests wait for a free connection. A connection pool has a maximum size, and a database a limited number of workers. Queueing at scale was not measured, and neither was the gain from releasing a thread.</p>
-  </aside>
-</section>
-
-<!-- 15 -->
-<section class="slide">
-  <h2>Pooling</h2><i class="step" hidden data-step="1"></i>
-  <p class="sub">Rows go into arrays rented from a pool, and the arrays go back.</p>
+  <h2>Async done right</h2>
+  <p class="sub">Row reads are synchronous by default.<br><code>AsyncReads()</code> opts in to full async.</p>
   <div class="cols">
-    <div class="c2" style="flex:0 0 640px">
-<pre class="cs md">await using PooledBuffer&lt;int&gt; buffer = connectionFactory
-    .Command("select id from posts order by id")
-    .Map&lt;int&gt;()
-    .UsePool(ArrayPool&lt;int&gt;.Shared, clearOnReturn: false)
-    .ToPooledBuffer(cancellationToken);</pre>
-      <svg class="pl22" viewBox="0 0 640 212" width="100%" style="display:block;margin-top:6px" role="img" aria-label="Three array chunks are rented from the ArrayPool into the buffer, filled with rows, and returned to the pool on dispose, to be reused rather than reallocated.">
-        <defs><marker id="pl22m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker></defs>
-        <rect class="pl22-pool" x="0" y="22" width="236" height="150" rx="12"/>
-        <text class="pl22-lbl" x="0" y="14">ArrayPool</text>
-        <rect class="pl22-slot" x="16" y="56" width="60" height="84" rx="7"/><rect class="pl22-slot" x="88" y="56" width="60" height="84" rx="7"/><rect class="pl22-slot" x="160" y="56" width="60" height="84" rx="7"/>
-        <rect class="pl22-buf" x="380" y="22" width="260" height="150" rx="12"/>
-        <text class="pl22-lbl" x="380" y="14">buffer</text>
-        <rect class="pl22-bslot" x="396" y="56" width="60" height="84" rx="7"/><rect class="pl22-bslot" x="468" y="56" width="60" height="84" rx="7"/><rect class="pl22-bslot" x="540" y="56" width="60" height="84" rx="7"/>
-        <g class="mv f" style="--t:0s;--d:.4s"><path d="M246 40H372" fill="none" stroke="var(--a)" stroke-width="3" marker-end="url(#pl22m)"/><text class="pl22-arr" x="309" y="32" text-anchor="middle" fill="var(--a)">rent</text></g>
-        <g class="mv f" style="--t:2.2s;--d:.4s"><path d="M372 156H246" fill="none" stroke="var(--s)" stroke-width="3" marker-end="url(#pl22m)"/><text class="pl22-arr" x="309" y="182" text-anchor="middle" fill="var(--s)">dispose</text></g>
-<g class="mv pl22k" style="--t:0.0s;--d:3.4s"><rect class="pl22-body" x="16" y="56" width="60" height="84" rx="7"/><rect class="pl22-cell mv f" style="--t:1.20s;--d:.3s" x="26" y="66" width="40" height="9" rx="2"/><rect class="pl22-cell mv f" style="--t:1.30s;--d:.3s" x="26" y="80" width="40" height="9" rx="2"/><rect class="pl22-cell mv f" style="--t:1.40s;--d:.3s" x="26" y="94" width="40" height="9" rx="2"/><rect class="pl22-cell mv f" style="--t:1.50s;--d:.3s" x="26" y="108" width="40" height="9" rx="2"/><rect class="pl22-cell mv f" style="--t:1.60s;--d:.3s" x="26" y="122" width="40" height="9" rx="2"/></g>
-<g class="mv pl22k" style="--t:0.2s;--d:3.4s"><rect class="pl22-body" x="88" y="56" width="60" height="84" rx="7"/><rect class="pl22-cell mv f" style="--t:1.45s;--d:.3s" x="98" y="66" width="40" height="9" rx="2"/><rect class="pl22-cell mv f" style="--t:1.55s;--d:.3s" x="98" y="80" width="40" height="9" rx="2"/><rect class="pl22-cell mv f" style="--t:1.65s;--d:.3s" x="98" y="94" width="40" height="9" rx="2"/><rect class="pl22-cell mv f" style="--t:1.75s;--d:.3s" x="98" y="108" width="40" height="9" rx="2"/><rect class="pl22-cell mv f" style="--t:1.85s;--d:.3s" x="98" y="122" width="40" height="9" rx="2"/></g>
-<g class="mv pl22k" style="--t:0.4s;--d:3.4s"><rect class="pl22-body" x="160" y="56" width="60" height="84" rx="7"/><rect class="pl22-cell mv f" style="--t:1.70s;--d:.3s" x="170" y="66" width="40" height="9" rx="2"/><rect class="pl22-cell mv f" style="--t:1.80s;--d:.3s" x="170" y="80" width="40" height="9" rx="2"/><rect class="pl22-cell mv f" style="--t:1.90s;--d:.3s" x="170" y="94" width="40" height="9" rx="2"/><rect class="pl22-cell mv f" style="--t:2.00s;--d:.3s" x="170" y="108" width="40" height="9" rx="2"/><rect class="pl22-cell mv f" style="--t:2.10s;--d:.3s" x="170" y="122" width="40" height="9" rx="2"/></g>
-        <text class="mv f pl22-lbl" style="--t:3.5s;--d:.5s" x="0" y="208">The same arrays, reused, not reallocated. Clearing: bonus slide.</text>
-      </svg>
-    </div>
-    <div class="c1">
-      <p class="label">10,000 int rows, &micro;s. One scale: shorter is better.</p>
-      <p class="label" style="color:var(--ink2);font-size:20px;margin-top:8px">Collect</p>
-      <div class="gb gv"><em>ArrayPool (ODX design)</em><div class="gt" style="--tw:400px"><div class="gr me g"><i style="--w:19.6%"></i><b>9.8</b></div></div></div>
-      <div class="gb gv"><em><code>Memory&lt;T&gt;</code> chunks</em><div class="gt" style="--tw:400px"><div class="gr g"><i style="--w:23.4%"></i><b>11.7</b></div></div></div>
-      <div class="gb gv"><em>MemoryPool, span per chunk</em><div class="gt" style="--tw:400px"><div class="gr g"><i style="--w:32.6%"></i><b>16.3</b></div></div></div>
-      <p class="label" style="color:var(--ink2);font-size:20px;margin-top:14px">Read back through the indexer</p>
-      <div class="gb gv"><em>ArrayPool (ODX design)</em><div class="gt" style="--tw:400px"><div class="gr me g"><i style="--w:44.6%"></i><b>22.3</b></div></div></div>
-      <div class="gb gv"><em><code>Memory&lt;T&gt;</code> chunks</em><div class="gt" style="--tw:400px"><div class="gr g"><i style="--w:96.8%"></i><b>48.4</b></div></div></div>
-    </div>
-  </div>
-  <aside class="notes">
-    <p><code>ArrayPool</code> arrays beat <code>MemoryPool</code> designs in every store test and allocate less: 9.8 µs for the design ODX uses (a lease per chunk) against 16.3 µs to collect 10,000 int rows, with the best <code>MemoryPool</code> design.</p>
-    <p>Pooling is a secondary detail: it keeps memory use down, and you do not need to think about it to use the library. What happens to the arrays when they go back is a bonus slide, Clearing pooled arrays, from the Go deeper menu at the end.</p>
-  </aside>
-</section>
-
-<!-- 16 -->
-<section class="slide">
-  <h2>Pipelines</h2>
-  <p class="sub">Channels and Dataflow over <code>Map&lt;T&gt;()</code>. Use one when something downstream needs it.<br>For a plain list, use <code>ToListAsync()</code>.</p>
-  <div class="cols">
-    <div class="c1" style="flex:0 0 612px">
-<pre class="cs sm">ChannelReader&lt;Post&gt; reader = connectionFactory
+    <div class="cA">
+      <p class="label">Default</p>
+<pre class="cs sm">List&lt;Post&gt; posts = await connection
     .Command("select * from posts order by id")
+    // No AsyncReads(): the default.
     .Map&lt;Post&gt;()
-    .ToChannelReader(cancellationToken);
-
-await foreach (Post post in reader.ReadAllAsync(cancellationToken))
-{
-    received.Add(post);
-}</pre>
+    .ToListAsync(cancellationToken);</pre>
+      <p class="label">Opt in: full async. Every await per row adds to the time the connection is held</p>
+<pre class="cs sm">List&lt;Post&gt; posts = await connection
+    .Command("select * from posts order by id")
+    .AsyncReads()
+    .Map&lt;Post&gt;()
+    .ToListAsync(cancellationToken);</pre>
     </div>
     <div class="c1">
-      <p class="label">In-memory provider, time against a plain loop.<br>One scale.</p>
-      <div class="dvc" style="--u:121px;--p:40px;--e:100px;--W:488px;width:488px">
-        <div class="dvh"><span style="left:calc(var(--e) + var(--p) + var(--u) - 8px);transform:translateX(-100%);color:var(--a)">faster</span><span style="left:calc(var(--e) + var(--p) + var(--u) + 8px);color:var(--conn)">slower</span></div>
-        <div class="dvl"></div>
-        <div class="dvg">Channel</div>
-        <div class="dvr fa" style="--l:0.32;--n:0.68"><em>1,000 rows</em><i></i><b>0.32</b></div>
-        <div class="dvr fa" style="--l:0.45;--n:0.55"><em>100 rows</em><i></i><b>0.45</b></div>
-        <div class="dvr sw" style="--n:0.61;--r:1.61"><em>1 row</em><i></i><b>1.61</b></div>
-        <div class="dvg">BufferBlock</div>
-        <div class="dvr fa" style="--l:0.72;--n:0.28"><em>1,000 rows</em><i></i><b>0.72</b></div>
-        <div class="dvr sw" style="--n:0.10;--r:1.1"><em>100 rows</em><i></i><b>1.10</b></div>
-        <div class="dvr sw" style="--n:1.56;--r:2.56"><em>1 row</em><i></i><b>2.56</b></div>
-        <p class="fine" style="margin-top:6px">Line: plain loop&nbsp;=&nbsp;1.00.</p>
+      <p class="label" style="margin-bottom:4px">Connection held open, &micro;s. One scale: shorter is better.</p>
+      <div class="lg"><span style="--lc:var(--a)">Default (ODX)</span><span style="--lc:var(--a2)"><code>AsyncReads()</code></span></div>
+      <div class="gb"><em>Rows ready</em><div class="gt">
+        <div class="gr me g"><i style="--w:3.37%"></i><b>77.4</b></div>
+        <div class="gr g"><i style="--w:3.48%"></i><b>80.0</b></div></div></div>
+      <div class="gb"><em>Busy thread pool</em><div class="gt">
+        <div class="gr me g"><i style="--w:4.16%"></i><b>95.6</b></div>
+        <div class="gr g"><i style="--w:4.32%"></i><b>99.3</b></div></div></div>
+      <div class="gb"><em>Network waits (refills)</em><div class="gt">
+        <div class="gr me g"><i style="--w:11.41%"></i><b>262.4</b></div>
+        <div class="gr g"><i style="--w:12.43%"></i><b>285.8</b></div></div></div>
+      <div class="gb"><em>Refills plus busy pool</em><div class="gt">
+        <div class="gr me g"><i style="--w:12.17%"></i><b>279.8</b></div>
+        <div class="gr g step" data-step="1"><i style="--w:96.84%; --gd:1.2s"></i><b>2,227</b></div></div>
+        <span class="chip step" data-step="1"><code>AsyncReads()</code>: 8.0&nbsp;times as long</span></div>
+      <p class="fine" style="margin-top:2px">Synthetic reader, 20&nbsp;columns, 1,000&nbsp;rows. Refill: a 20&nbsp;&micro;s wait every 100&nbsp;rows. Busy pool: 8 queued work items. One run per case.</p>
+      <div class="ar21 step" data-step="2">
+        <p class="label ar21-l">Real SQL&nbsp;Server over a simulated 5&nbsp;ms, 100&nbsp;Mbit&nbsp;link</p>
+        <div class="ar21-tl">
+          <div class="ar21-k">
+            <p class="ar21-h">Time: the same</p>
+            <div class="gb ar21-b"><em>Default</em><div class="gt"><div class="gr me"><i style="--w:100%"></i><b>538.3&nbsp;ms</b></div></div></div>
+            <div class="gb ar21-b"><em><code>AsyncReads()</code></em><div class="gt"><div class="gr"><i style="--w:99.98%"></i><b>538.2&nbsp;ms</b></div></div></div>
+            <p class="ar21-c">the link sets the time</p>
+          </div>
+          <div class="ar21-k">
+            <p class="ar21-h">Memory: <span class="ar21-up">+73%</span> with <code>AsyncReads()</code></p>
+            <div class="gb ar21-b"><em>Default</em><div class="gt"><div class="gr me"><i style="--w:57.78%"></i><b>9,713&nbsp;KB</b></div></div></div>
+            <div class="gb ar21-b"><em><code>AsyncReads()</code></em><div class="gt"><div class="gr"><i style="--w:100%"></i><b>16,812&nbsp;KB</b></div></div></div>
+            <p class="ar21-c">per operation, <code>Map(Func)</code></p>
+          </div>
+        </div>
       </div>
     </div>
   </div>
   <aside class="notes">
-    <p>At 1,000 rows, draining a channel took 88 µs against 276 µs for a plain loop; feeding a <code>BufferBlock</code> took 95 against 132 µs. Memory follows: 0.35 to 0.47 times the loop at 100 and 1,000 rows.</p>
-    <p>The limit is stated on the benchmark page: at one row, a channel costs 1.61 times and a <code>BufferBlock</code> 2.56 times the loop, and at 100 rows the <code>BufferBlock</code> is 1.10 times. Use them when something downstream needs a channel or a block. In-memory provider, one run each.</p>
+    <p>Row reads are synchronous by default, and <code>AsyncReads()</code> opts in to full async; execution and opening are async either way. What matters most is how long the reader and the connection are held, going in and coming out, and every extra await per row adds time while the connection is held. Someone who opts in is choosing full async and accepting a longer-held connection, which may be intentional, and that is their call. The library async paths await with ConfigureAwait(false).</p>
+    <p>The measurements: on a synthetic reader the default is within 1.8% of the fully sync read in all four conditions, and over a simulated 5 ms, 100 Mbit link the link sets the time, not the read. The fully sync read took 76.3, 95.6, 258.2 and 274.9 µs in the four conditions, in the same order as the bars. Most ReadAsync calls complete at once (on Map&lt;T&gt;(), 4 of 10,001 did not), and the per-row cost is small, 3.4% with nothing waiting; the big gap comes from a wait for data followed by a busy thread pool.</p>
+    <p>The hazard is a busy thread pool plus a wait for data: with a 20 µs wait every 100 rows, <code>AsyncReads</code> took 2.2 ms against 0.28 ms for the default. Releasing a thread while a row is on the wire was not measured. The second step shows a real SQL Server over a slow link: the same time either way, and on Map(Func) 73% more memory with <code>AsyncReads()</code>. One 100 MB value is the dangerous case on raw SqlClient: 48.0 s with raw SqlClient <code>ReadAsync</code> against 8.86 s with raw <code>Read()</code>, <code>CommandBehavior.Default</code>, one 100 MB value over a simulated slow link.</p>
   </aside>
 </section>
 
@@ -2026,6 +1884,7 @@ await foreach (Post post in reader.ReadAllAsync(cancellationToken))
   </ul>
   <p class="fine">Gaps of a few percent are noise; several error margins are as large as the differences.<br>Full pages: open-net-libraries.github.io/Open.Database.Extensions/articles/performance.html</p>
   <aside class="notes">
+    <p>That was a lot of numbers. Here is how far to trust them.</p>
     <p>Every benchmark page opens with its question and ends with how it was measured: setup, settings, build, date, machine, data files and the command to reproduce.</p>
     <p>Say the limits out loud. One machine. One run per case, except the real databases (run twice), the slow-link probes (mean of 3 operations) and the pool clearing tests (median of 3 runs). Dapper.AOT 1.1.0 was run through its intercepted path, as it is meant to be used; we did not look at how much set-up it needs.</p>
   </aside>
@@ -2056,17 +1915,126 @@ await foreach (Post post in reader.ReadAllAsync(cancellationToken))
 <section class="slide">
   <h2>Go deeper</h2>
   <p class="sub">Pick a topic.</p>
-  <div class="gd-grid">
-    <a class="gd-card" href="#29" style="--i:0"><svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><rect x="4" y="9" width="9" height="22" rx="2"/><rect class="gd-f" x="15.5" y="9" width="9" height="22" rx="2"/><rect x="27" y="9" width="9" height="22" rx="2"/><path d="M8.5 15v10M31.5 15v10"/></svg><em>In this deck</em><b>Clearing pooled arrays</b><span>What is cleared when arrays go back to the pool, and&nbsp;why.</span></a>
-    <a class="gd-card" href="../articles/mapping.html" style="--i:1"><svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><path d="M4 12h12M4 20h12M4 28h12"/><path d="M20 20h6M23 16l4 4-4 4"/><rect class="gd-f" x="29" y="9" width="8" height="22" rx="2"/></svg><em>Docs article</em><b>Mapping rows</b><span>Renamed columns, records and constructors, and null&nbsp;policy.</span></a>
-    <a class="gd-card" href="../articles/shaping-rows.html" style="--i:2"><svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><path d="M4 12h20M4 20h12M4 28h20"/><path d="M28 14l6 6-6 6"/></svg><em>Docs article</em><b>Shaping rows</b><span>When the row you want is not the row the query returns: recipes, no new&nbsp;API.</span></a>
-    <a class="gd-card" href="../articles/expressive-commands.html" style="--i:3"><svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><rect x="3" y="6" width="34" height="28" rx="5"/><path d="M10 15l6 5-6 5M20 26h9"/></svg><em>Docs article</em><b>Expressive commands</b><span>Factory or connection, defining a query once, parameters and&nbsp;terminals.</span></a>
-    <a class="gd-card" href="../articles/coming-from-dapper.html" style="--i:4"><svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><path d="M5 14h28M29 9l5 5-5 5"/><path d="M35 27H7M11 22l-5 5 5 5"/></svg><em>Docs article</em><b>Coming from Dapper</b><span>The steps side by side, and who handles the&nbsp;connection.</span></a>
-    <a class="gd-card" href="../articles/no-service-layer-minimal-apis.html" style="--i:5"><svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><circle cx="20" cy="20" r="15"/><path d="M5 20h30M20 5c-7 8-7 22 0 30M20 5c7 8 7 22 0 30"/></svg><em>Docs article</em><b>With minimal APIs</b><span>The same command factory in an endpoint, no service&nbsp;layer.</span></a>
+  <div class="gd-grid gd-g5">
+    <p class="gd-grp">In this deck</p>
+    <a class="gd-card" href="#24" style="--i:0"><svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><path d="M6 10h28M6 17h20M6 24h24M6 31h14"/><path class="gd-f" d="M6 10h10v0M6 17h6v0"/></svg><em>In this deck</em><b>How little code</b><span>Lines per method: four tasks, four&nbsp;libraries.</span></a>
+    <a class="gd-card" href="#25" style="--i:1"><svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><rect x="5" y="24" width="6" height="10" rx="1.5"/><rect class="gd-f" x="14" y="19" width="6" height="15" rx="1.5"/><rect x="23" y="13" width="6" height="21" rx="1.5"/><rect x="32" y="7" width="4" height="27" rx="1.5"/></svg><em>In this deck</em><b>Cost per column</b><span>What one more column costs, from 1 to 20&nbsp;columns.</span></a>
+    <a class="gd-card" href="#26" style="--i:2"><svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><rect x="5" y="8" width="30" height="8" rx="2"/><rect class="gd-f" x="5" y="20" width="30" height="8" rx="2"/><path d="M12 33h16M24 30l4 3-4 3"/></svg><em>In this deck</em><b>Pooling</b><span>Rows go into rented arrays, and the arrays go&nbsp;back.</span></a>
+    <a class="gd-card" href="#27" style="--i:3"><svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><rect x="4" y="9" width="9" height="22" rx="2"/><rect class="gd-f" x="15.5" y="9" width="9" height="22" rx="2"/><rect x="27" y="9" width="9" height="22" rx="2"/><path d="M8.5 15v10M31.5 15v10"/></svg><em>In this deck</em><b>Clearing pooled arrays</b><span>What is cleared when arrays go back, and&nbsp;why.</span></a>
+    <a class="gd-card" href="#28" style="--i:4"><svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><circle cx="8" cy="20" r="4"/><circle class="gd-f" cx="32" cy="12" r="4"/><circle cx="32" cy="28" r="4"/><path d="M12 19l16-6M12 21l16 6"/></svg><em>In this deck</em><b>Pipelines</b><span>Channels and Dataflow over <code>Map&lt;T&gt;()</code>.</span></a>
+    <p class="gd-grp">In the docs</p>
+    <a class="gd-card" href="../articles/mapping.html" style="--i:5"><svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><path d="M4 12h12M4 20h12M4 28h12"/><path d="M20 20h6M23 16l4 4-4 4"/><rect class="gd-f" x="29" y="9" width="8" height="22" rx="2"/></svg><em>Docs article</em><b>Mapping rows</b><span>Renamed columns, records and constructors, and null&nbsp;policy.</span></a>
+    <a class="gd-card" href="../articles/shaping-rows.html" style="--i:6"><svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><path d="M4 12h20M4 20h12M4 28h20"/><path d="M28 14l6 6-6 6"/></svg><em>Docs article</em><b>Shaping rows</b><span>When the row you want is not the row the query returns: recipes, no new&nbsp;API.</span></a>
+    <a class="gd-card" href="../articles/expressive-commands.html" style="--i:7"><svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><rect x="3" y="6" width="34" height="28" rx="5"/><path d="M10 15l6 5-6 5M20 26h9"/></svg><em>Docs article</em><b>Expressive commands</b><span>Factory or connection, defining a query once, parameters and&nbsp;terminals.</span></a>
+    <a class="gd-card" href="../articles/coming-from-dapper.html" style="--i:8"><svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><path d="M5 14h28M29 9l5 5-5 5"/><path d="M35 27H7M11 22l-5 5 5 5"/></svg><em>Docs article</em><b>Coming from Dapper</b><span>The steps side by side, and who handles the&nbsp;connection.</span></a>
+    <a class="gd-card" href="../articles/no-service-layer-minimal-apis.html" style="--i:9"><svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><circle cx="20" cy="20" r="15"/><path d="M5 20h30M20 5c-7 8-7 22 0 30M20 5c7 8 7 22 0 30"/></svg><em>Docs article</em><b>With minimal APIs</b><span>The same command factory in an endpoint, no service&nbsp;layer.</span></a>
   </div>
   <aside class="notes">
-    <p>That is the main talk. These are the things we did not cover; each card goes either to a bonus slide in this deck or to an article in the docs.</p>
+    <p>That is the main talk. These are the things we did not cover; each card goes either to a bonus slide in this deck (five of them) or to an article in the docs (five).</p>
     <p>Ask the room which one they want and follow it. The arrow keys carry on through the bonus slides in order.</p>
+  </aside>
+</section>
+
+<!-- 4 -->
+<section class="slide">
+  <h2>How little code</h2>
+  <p class="sub">Four tasks, all async. Lines per method, signature to closing brace.<br>EF Core's context is not counted (see Setup once, code per call).</p>
+  <a class="gd-back" href="#23">&larr; Go deeper</a>
+  <div class="lg" style="font-size:20px"><span style="--lc:var(--a)">ODX</span><span style="--lc:var(--a2)">Dapper</span><span class="efl" style="--lc:repeating-linear-gradient(135deg,var(--a2) 0 2px,transparent 2px 5px)">EF Core</span><span style="--lc:var(--gline)">ADO.NET</span></div>
+  <div class="gb gw sl"><em>1. Rows to a list</em><div class="gt" style="--tw:720px">
+    <div class="gr me g"><i style="--w:23.33%"></i><b>7</b></div>
+    <div class="gr g"><i style="--w:30.00%"></i><b>9</b></div>
+    <div class="gr ef g"><i style="--w:20.00%"></i><b>6</b></div>
+    <div class="gr ad g"><i style="--w:73.33%"></i><b>22</b></div></div></div>
+  <div class="gb gw sl"><em>2. Filter in SQL, project in C#,<br>async stream</em><div class="gt" style="--tw:720px">
+    <div class="gr me g"><i style="--w:33.33%"></i><b>10</b></div>
+    <div class="gr g"><i style="--w:46.67%"></i><b>14</b></div>
+    <div class="gr ef g"><i style="--w:26.67%"></i><b>8</b></div>
+    <div class="gr ad g"><i style="--w:73.33%"></i><b>22</b></div></div></div>
+  <div class="gb gw sl"><em>3. One author's rows in memory,<br>then LINQ</em><div class="gt" style="--tw:720px">
+    <div class="gr me g"><i style="--w:50.00%"></i><b>15</b></div>
+    <div class="gr g"><i style="--w:50.00%"></i><b>15</b></div>
+    <div class="gr ef g"><i style="--w:43.33%"></i><b>13</b></div>
+    <div class="gr ad g"><i style="--w:86.67%"></i><b>26</b></div></div></div>
+  <div class="gb gw sl"><em>4. A stored procedure,<br>two parameters</em><div class="gt" style="--tw:720px">
+    <div class="gr me g"><i style="--w:36.67%"></i><b>11</b></div>
+    <div class="gr g"><i style="--w:46.67%"></i><b>14</b></div>
+    <div class="gr ef g"><i style="--w:40.00%"></i><b>12</b></div>
+    <div class="gr ad g"><i style="--w:96.67%"></i><b>29</b></div></div></div>
+  <p class="fine">Per-call methods only. Blank lines and comments not counted. The ODX connection factory and the EF Core context are set up once:<br>see Setup once, code per call. Every snippet is compiled.</p>
+  <aside class="notes">
+    <p>All four versions of each task are compiled in the samples project, and the samples check that they return the same rows.</p>
+    <p>Be upfront: EF Core is shorter than ODX in the first three tasks, by 1, 2 and 2 lines, once its <code>DbContext</code> exists. ODX is shorter in task 4, and equal to Dapper in task 3. Where ODX saves is the plumbing: no connection to create, and no column copying.</p>
+  </aside>
+</section>
+
+<!-- 6b -->
+<section class="slide">
+  <h2>Cost per column</h2>
+  <p class="sub">Nanoseconds for one more cell. Synthetic reader, 1,000 rows, 1 to 20 columns.</p>
+  <a class="gd-back" href="#23">&larr; Go deeper</a>
+  <div class="cc-ch">
+    <div class="cc-h"><span></span><span class="cc-s">1 column</span><span class="cc-m">time for 1,000 rows, &micro;s</span><span>20 columns</span><span>cost per cell</span></div>
+    <!-- Lanes are placeholders: flat and dashed, so no slope or ranking is claimed. Filled state: x(c)=140+(c-1)*680/19 on a shared scale, y(v)=370-v/Vmax*330 with Vmax=dapper-20col-us*1.05; ODX --a 5px, hand-written --gline 3px, object[] --a2 dashed, Dapper --a2; lines draw with mv dr. -->
+    <!-- hw-1col-us and hw-20col-us: NEW slots; rc.15 reference for 20 columns: 49.4 us (cost-per-column.md:9), none for 1 column. hw-per-cell-ns: rc.15 published value, for reference: 1.98 ns -->
+    <div class="cc-r"><em class="cc-n">Hand-written selector</em><span class="cc-vs"><span class="pending" data-pending="hw-1col-us">[rc.16]</span></span><div class="cc-ln cc-hw"></div><span class="cc-ve"><span class="pending" data-pending="hw-20col-us">[rc.16]</span></span><span class="cc-pc"><span class="pending" data-pending="hw-per-cell-ns">[rc.16]</span> ns</span></div>
+    <!-- gen-1col-us: rc.15 runtime map, for reference: 13.1 us; gen-20col-us: 83.2 us; gen-per-cell-ns: 3.69 ns -->
+    <div class="cc-r me"><em class="cc-n">ODX Map&lt;T&gt;()</em><span class="cc-vs"><span class="pending" data-pending="gen-1col-us">[rc.16]</span></span><div class="cc-ln"></div><span class="cc-ve"><span class="pending" data-pending="gen-20col-us">[rc.16]</span></span><span class="cc-pc"><span class="pending" data-pending="gen-per-cell-ns">[rc.16]</span> ns</span></div>
+    <!-- objarr-1col-us: rc.15 published value, 10.5 us; objarr-20col-us: NEW, no value in the deck yet, to be supplied from the rc.15/rc.16 benchmark; objarr-per-cell-ns: 8.81 ns -->
+    <div class="cc-r"><em class="cc-n">object[] rows</em><span class="cc-vs"><span class="pending" data-pending="objarr-1col-us">[rc.16]</span></span><div class="cc-ln cc-ob"></div><span class="cc-ve"><span class="pending" data-pending="objarr-20col-us">[rc.16]</span></span><span class="cc-pc"><span class="pending" data-pending="objarr-per-cell-ns">[rc.16]</span> ns</span></div>
+    <!-- dapper-1col-us: rc.15 published value, 19.4 us; dapper-20col-us: 199.9 us; dapper-per-cell-ns: 9.50 ns -->
+    <div class="cc-r"><em class="cc-n">Dapper Query&lt;T&gt;</em><span class="cc-vs"><span class="pending" data-pending="dapper-1col-us">[rc.16]</span></span><div class="cc-ln"></div><span class="cc-ve"><span class="pending" data-pending="dapper-20col-us">[rc.16]</span></span><span class="cc-pc"><span class="pending" data-pending="dapper-per-cell-ns">[rc.16]</span> ns</span></div>
+  </div>
+  <!-- gen-vs-dapper-1col-x: rc.15 runtime map, for reference: 1.5 times; gen-vs-dapper-20col-x: 2.4 times -->
+  <p class="fine">ODX is <span class="pending" data-pending="gen-vs-dapper-1col-x">[rc.16]</span> times faster than Dapper at 1 column, <span class="pending" data-pending="gen-vs-dapper-20col-x">[rc.16]</span> times at 20.<br>Each line is straight: the cost per cell is the time at 20 columns minus the time at 1 column, divided by the cells added.</p>
+  <aside class="notes">
+    <p>Every approach grows in a nearly straight line, so each has a cost per cell. That is why the lead over Dapper grows with the width. For a narrow result the choice hardly shows.</p>
+    <p>This run is separate from the library comparison, so the 20-column figure here differs a little from the whole-call figure there. Where the generator cannot see the type, the runtime map is used instead.</p>
+  </aside>
+</section>
+
+<!-- 15 -->
+<section class="slide">
+  <h2>Pooling</h2><i class="step" hidden data-step="1"></i>
+  <p class="sub">Rows go into arrays rented from a pool, and the arrays go back.</p>
+  <a class="gd-back" href="#23">&larr; Go deeper</a>
+  <div class="cols">
+    <div class="c2" style="flex:0 0 640px">
+<pre class="cs md">await using PooledBuffer&lt;int&gt; buffer = connectionFactory
+    .Command("select id from posts order by id")
+    .Map&lt;int&gt;()
+    .UsePool(ArrayPool&lt;int&gt;.Shared, clearOnReturn: false)
+    .ToPooledBuffer(cancellationToken);</pre>
+      <svg class="pl22" viewBox="0 0 640 212" width="100%" style="display:block;margin-top:6px" role="img" aria-label="Three array chunks are rented from the ArrayPool into the buffer, filled with rows, and returned to the pool on dispose, to be reused rather than reallocated.">
+        <defs><marker id="pl22m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker></defs>
+        <rect class="pl22-pool" x="0" y="22" width="236" height="150" rx="12"/>
+        <text class="pl22-lbl" x="0" y="14">ArrayPool</text>
+        <rect class="pl22-slot" x="16" y="56" width="60" height="84" rx="7"/><rect class="pl22-slot" x="88" y="56" width="60" height="84" rx="7"/><rect class="pl22-slot" x="160" y="56" width="60" height="84" rx="7"/>
+        <rect class="pl22-buf" x="380" y="22" width="260" height="150" rx="12"/>
+        <text class="pl22-lbl" x="380" y="14">buffer</text>
+        <rect class="pl22-bslot" x="396" y="56" width="60" height="84" rx="7"/><rect class="pl22-bslot" x="468" y="56" width="60" height="84" rx="7"/><rect class="pl22-bslot" x="540" y="56" width="60" height="84" rx="7"/>
+        <g class="mv f" style="--t:0s;--d:.4s"><path d="M246 40H372" fill="none" stroke="var(--a)" stroke-width="3" marker-end="url(#pl22m)"/><text class="pl22-arr" x="309" y="32" text-anchor="middle" fill="var(--a)">rent</text></g>
+        <g class="mv f" style="--t:2.2s;--d:.4s"><path d="M372 156H246" fill="none" stroke="var(--s)" stroke-width="3" marker-end="url(#pl22m)"/><text class="pl22-arr" x="309" y="182" text-anchor="middle" fill="var(--s)">dispose</text></g>
+<g class="mv pl22k" style="--t:0.0s;--d:3.4s"><rect class="pl22-body" x="16" y="56" width="60" height="84" rx="7"/><rect class="pl22-cell mv f" style="--t:1.20s;--d:.3s" x="26" y="66" width="40" height="9" rx="2"/><rect class="pl22-cell mv f" style="--t:1.30s;--d:.3s" x="26" y="80" width="40" height="9" rx="2"/><rect class="pl22-cell mv f" style="--t:1.40s;--d:.3s" x="26" y="94" width="40" height="9" rx="2"/><rect class="pl22-cell mv f" style="--t:1.50s;--d:.3s" x="26" y="108" width="40" height="9" rx="2"/><rect class="pl22-cell mv f" style="--t:1.60s;--d:.3s" x="26" y="122" width="40" height="9" rx="2"/></g>
+<g class="mv pl22k" style="--t:0.2s;--d:3.4s"><rect class="pl22-body" x="88" y="56" width="60" height="84" rx="7"/><rect class="pl22-cell mv f" style="--t:1.45s;--d:.3s" x="98" y="66" width="40" height="9" rx="2"/><rect class="pl22-cell mv f" style="--t:1.55s;--d:.3s" x="98" y="80" width="40" height="9" rx="2"/><rect class="pl22-cell mv f" style="--t:1.65s;--d:.3s" x="98" y="94" width="40" height="9" rx="2"/><rect class="pl22-cell mv f" style="--t:1.75s;--d:.3s" x="98" y="108" width="40" height="9" rx="2"/><rect class="pl22-cell mv f" style="--t:1.85s;--d:.3s" x="98" y="122" width="40" height="9" rx="2"/></g>
+<g class="mv pl22k" style="--t:0.4s;--d:3.4s"><rect class="pl22-body" x="160" y="56" width="60" height="84" rx="7"/><rect class="pl22-cell mv f" style="--t:1.70s;--d:.3s" x="170" y="66" width="40" height="9" rx="2"/><rect class="pl22-cell mv f" style="--t:1.80s;--d:.3s" x="170" y="80" width="40" height="9" rx="2"/><rect class="pl22-cell mv f" style="--t:1.90s;--d:.3s" x="170" y="94" width="40" height="9" rx="2"/><rect class="pl22-cell mv f" style="--t:2.00s;--d:.3s" x="170" y="108" width="40" height="9" rx="2"/><rect class="pl22-cell mv f" style="--t:2.10s;--d:.3s" x="170" y="122" width="40" height="9" rx="2"/></g>
+        <text class="mv f pl22-lbl" style="--t:3.5s;--d:.5s" x="0" y="208">The same arrays, reused, not reallocated. Clearing: the next slide.</text>
+      </svg>
+    </div>
+    <div class="c1">
+      <p class="label">10,000 int rows, &micro;s. One scale: shorter is better.</p>
+      <p class="label" style="color:var(--ink2);font-size:20px;margin-top:8px">Collect</p>
+      <div class="gb gv"><em>ArrayPool (ODX design)</em><div class="gt" style="--tw:400px"><div class="gr me g"><i style="--w:19.6%"></i><b>9.8</b></div></div></div>
+      <div class="gb gv"><em><code>Memory&lt;T&gt;</code> chunks</em><div class="gt" style="--tw:400px"><div class="gr g"><i style="--w:23.4%"></i><b>11.7</b></div></div></div>
+      <div class="gb gv"><em>MemoryPool, span per chunk</em><div class="gt" style="--tw:400px"><div class="gr g"><i style="--w:32.6%"></i><b>16.3</b></div></div></div>
+      <p class="label" style="color:var(--ink2);font-size:20px;margin-top:14px">Read back through the indexer</p>
+      <div class="gb gv"><em>ArrayPool (ODX design)</em><div class="gt" style="--tw:400px"><div class="gr me g"><i style="--w:44.6%"></i><b>22.3</b></div></div></div>
+      <div class="gb gv"><em><code>Memory&lt;T&gt;</code> chunks</em><div class="gt" style="--tw:400px"><div class="gr g"><i style="--w:96.8%"></i><b>48.4</b></div></div></div>
+    </div>
+  </div>
+  <aside class="notes">
+    <p><code>ArrayPool</code> arrays beat <code>MemoryPool</code> designs in every store test and allocate less: 9.8 µs for the design ODX uses (a lease per chunk) against 16.3 µs to collect 10,000 int rows, with the best <code>MemoryPool</code> design.</p>
+    <p>Pooling is a secondary detail: it keeps memory use down, and you do not need to think about it to use the library. What happens to the arrays when they go back is the next slide, Clearing pooled arrays.</p>
   </aside>
 </section>
 
@@ -2074,7 +2042,7 @@ await foreach (Post post in reader.ReadAllAsync(cancellationToken))
 <section class="slide">
   <h2>Clearing pooled arrays</h2><i class="step" hidden data-step="1"></i><i class="step" hidden data-step="2"></i>
   <p class="sub">What is cleared, and why.</p>
-  <a class="gd-back" href="#28">&larr; Go deeper</a>
+  <a class="gd-back" href="#23">&larr; Go deeper</a>
       <svg class="cl23" viewBox="0 0 1136 440" width="100%" style="display:block" role="img" aria-label="Decision tree. Do your rows hold references? Yes: always cleared, whatever clearOnReturn says. No: is clearOnReturn set on the query with UsePool? True: cleared. False: kept, even with the switch on. Not called: the ClearPooledArrays switch decides, on is cleared and off is kept. A second step: nothing is cleared in the read loop that holds the connection; at dispose only the written part is cleared, small arrays where they are released and 128 KB or more on a background loop.">
         <!-- edges -->
         <path class="cl23-e" d="M135 100V56Q135 38 153 38H340"/>
@@ -2128,6 +2096,46 @@ await foreach (Post post in reader.ReadAllAsync(cancellationToken))
   <aside class="notes">
     <p>References are always cleared, whatever <code>clearOnReturn</code> says, because the pool would otherwise keep those objects alive; on netstandard2.0 every row type counts as holding references. Rows with no references are cleared only when you set <code>clearOnReturn: true</code> or the app-wide <code>ClearPooledArrays</code> switch, so use one of them if old values are sensitive.</p>
     <p>Only the written part is cleared, and never in the read loop that holds the connection; it happens when the buffer is disposed. Large arrays go to a background queue so the caller is not held, and if that queue is full the caller clears the array itself rather than put a dirty array back in the pool.</p>
+  </aside>
+</section>
+
+<!-- 16 -->
+<section class="slide">
+  <h2>Pipelines</h2>
+  <p class="sub">Channels and Dataflow over <code>Map&lt;T&gt;()</code>. Use one when something downstream needs it.<br>For a plain list, use <code>ToListAsync()</code>.</p>
+  <a class="gd-back" href="#23">&larr; Go deeper</a>
+  <div class="cols">
+    <div class="c1" style="flex:0 0 612px">
+<pre class="cs sm">ChannelReader&lt;Post&gt; reader = connectionFactory
+    .Command("select * from posts order by id")
+    .Map&lt;Post&gt;()
+    .ToChannelReader(cancellationToken);
+
+await foreach (Post post in reader.ReadAllAsync(cancellationToken))
+{
+    received.Add(post);
+}</pre>
+    </div>
+    <div class="c1">
+      <p class="label">In-memory provider, time against a plain loop.<br>One scale.</p>
+      <div class="dvc" style="--u:121px;--p:40px;--e:100px;--W:488px;width:488px">
+        <div class="dvh"><span style="left:calc(var(--e) + var(--p) + var(--u) - 8px);transform:translateX(-100%);color:var(--a)">faster</span><span style="left:calc(var(--e) + var(--p) + var(--u) + 8px);color:var(--conn)">slower</span></div>
+        <div class="dvl"></div>
+        <div class="dvg">Channel</div>
+        <div class="dvr fa" style="--l:0.32;--n:0.68"><em>1,000 rows</em><i></i><b>0.32</b></div>
+        <div class="dvr fa" style="--l:0.45;--n:0.55"><em>100 rows</em><i></i><b>0.45</b></div>
+        <div class="dvr sw" style="--n:0.61;--r:1.61"><em>1 row</em><i></i><b>1.61</b></div>
+        <div class="dvg">BufferBlock</div>
+        <div class="dvr fa" style="--l:0.72;--n:0.28"><em>1,000 rows</em><i></i><b>0.72</b></div>
+        <div class="dvr sw" style="--n:0.10;--r:1.1"><em>100 rows</em><i></i><b>1.10</b></div>
+        <div class="dvr sw" style="--n:1.56;--r:2.56"><em>1 row</em><i></i><b>2.56</b></div>
+        <p class="fine" style="margin-top:6px">Line: plain loop&nbsp;=&nbsp;1.00.</p>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">
+    <p>At 1,000 rows, draining a channel took 88 µs against 276 µs for a plain loop; feeding a <code>BufferBlock</code> took 95 against 132 µs. Memory follows: 0.35 to 0.47 times the loop at 100 and 1,000 rows.</p>
+    <p>The limit is stated on the benchmark page: at one row, a channel costs 1.61 times and a <code>BufferBlock</code> 2.56 times the loop, and at 100 rows the <code>BufferBlock</code> is 1.10 times. Use them when something downstream needs a channel or a block. In-memory provider, one run each.</p>
   </aside>
 </section>
 
@@ -2333,14 +2341,14 @@ await foreach (Post post in reader.ReadAllAsync(cancellationToken))
   // PH key = slide number. w[step] = [from, to] in ms on the slide's animation clock: the step plays from..to, then holds at "to".
   // null (or no entry) = leave that step's animations running on their own. Going back, or arriving by hash, holds at "to" at once.
   var PH = {
-    8: { sel: ".ea", w: [[0, 1100], [1100, 2500], [2500, 4300]] },
-    12: { sel: ".mv", w: [[0, 900], [900, 1500], [1500, 3300], [3300, 3300]] },
-    13: { sel: ".mv,.coB-a", w: [[0, 5000], [5000, 9000], [0, 4300], [4300, 9000]] },
-    15: { sel: ".nsl-hl", w: [[0, 1400], [1400, 2800], [2800, 5200]] },
-    18: { sel: ".mv", inStep: true, w: [null, [0, 1200], [1200, 3500], [3500, 5000]] },
-    20: { sel: ".mv,.coB-a", w: [[0, 2700], [2700, 6500], [0, 2200], [2200, 6500], [0, 3000], [3000, 5000]] },
-    24: { sel: ".mv", w: [[0, 2100], [2100, 4200]] },
-    25: { sel: ".mv", w: [[0, 1000], [1000, 2100], [2100, 4200], [4200, 4200]] }
+    6: { sel: ".ea", w: [[0, 1100], [1100, 2500], [2500, 4300]] },
+    9: { sel: ".mv", w: [[0, 900], [900, 1500], [1500, 3300], [3300, 3300]] },
+    10: { sel: ".mv,.coB-a", w: [[0, 2700], [2700, 6500], [0, 2200], [2200, 6500], [0, 3000], [3000, 5000]] },
+    11: { sel: ".mv,.coB-a", w: [[0, 5000], [5000, 9000], [0, 4300], [4300, 9000]] },
+    13: { sel: ".nsl-hl", w: [[0, 1400], [1400, 2800], [2800, 5200]] },
+    17: { sel: ".mv", inStep: true, w: [null, [0, 1200], [1200, 3500], [3500, 5000]] },
+    26: { sel: ".mv", w: [[0, 2100], [2100, 4200]] },
+    28: { sel: ".mv", w: [[0, 1000], [1000, 2100], [2100, 4200], [4200, 4200]] }
   };
   Object.keys(PH).forEach(function (k) { var c = PH[k]; if (!c.lanes) c.lanes = [{ scope: null, w: c.w }]; });
   var phTimers = {};
