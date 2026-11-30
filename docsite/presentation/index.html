@@ -357,11 +357,10 @@ pre.cs .ln { display: block; margin: 0 -20px; padding: 0 20px 0 14px; border-lef
 .hwh { color: var(--ink); font-weight: 700; border: 2px solid var(--a); background: color-mix(in srgb, var(--a) 16%, transparent); }
 .step.shown .hwg::after { animation: sx .5s ease-out .3s backwards; }
 
-/* batch 4: pending bars carry no length; su- setup chart, ag- real-database minis, cc- cost lanes */
+/* batch 4: pending bars carry no length; su- setup chart, db- real-database bars (database time, then each library), cc- cost lanes */
 .bar i.pending { width: 100%; background: transparent; border: 2px dashed var(--warn); box-sizing: border-box; }
 .bar.me i.pending { border-color: var(--a); }
 .gr i.pending { width: 100%; background: transparent; border: 2px dashed var(--warn); box-sizing: border-box; }
-.ag-m .gr i.pending { width: auto; flex: 1 1 0; min-width: 0; }
 pre.cs.su-cs { font-size: 16px; line-height: 1.3; padding: 10px 16px; margin: 0 0 8px; }
 .su-ch { margin: 6px 0 0; }
 .su-lg { display: flex; gap: 24px; font-size: 18px; color: var(--ink2); margin: 0 0 8px; }
@@ -384,17 +383,20 @@ pre.cs.su-cs { font-size: 16px; line-height: 1.3; padding: 10px 16px; margin: 0 
 .su-v b { font-size: 20px; font-weight: 700; color: var(--ink); }
 .su-r.me .su-v b { color: var(--a); }
 .su-nt { margin-left: 14px; font-size: 15px; color: var(--mute); }
-.ag-big { display: flex; gap: 28px; margin: 0 0 30px; }
+.ag-big { display: flex; gap: 28px; margin: 0 0 18px; }
 .ag-f { flex: 1; }
 .ag-n { display: block; font-size: 54px; line-height: 1.1; font-weight: 600; color: var(--at); white-space: nowrap; }
 .ag-c { display: block; font-size: 20px; color: var(--ink2); line-height: 1.3; margin-top: 4px; }
-.ag-g { display: grid; grid-template-columns: 1fr 1fr; gap: 24px 36px; }
 .ag-t { font-size: 18px; font-weight: 600; color: var(--ink2); margin: 0 0 4px; white-space: nowrap; }
-.ag-m .gr { width: auto; height: 26px; margin-bottom: 6px; }
-.ag-m .gr i { height: 26px; }
-.ag-m .gr b { font-size: 20px; }
-.ag-nm { flex: none; width: 56px; font-style: normal; font-size: 16px; color: var(--ink2); text-align: right; }
-.ag-m .gr.me .ag-nm { color: var(--a); font-weight: 700; }
+.db { margin: 0 0 8px; }
+.db .gr { width: auto; height: 20px; margin-bottom: 3px; gap: 2px; }
+.db .gr i { height: 20px; }
+.db .gr b { font-size: 16px; margin-left: 6px; }
+.db .gr i.db-f { width: 180px; background: var(--well); border-radius: 4px 0 0 4px; }
+.db .gr i.pending { width: auto; flex: 0 1 72px; min-width: 0; border-radius: 0 4px 4px 0; }
+.db-nm { flex: none; width: 124px; margin-right: 6px; font-style: normal; font-size: 16px; color: var(--ink2); text-align: right; }
+.db .gr.me .db-nm { color: var(--a); font-weight: 700; }
+.db-fl { font-weight: 400; color: var(--mute); margin-left: 8px; }
 .cc-h, .cc-r { display: grid; grid-template-columns: 230px 120px 1fr 120px 200px; column-gap: 12px; align-items: center; }
 .cc-h { font-size: 18px; font-weight: 600; color: var(--mute); margin: 0 0 4px; }
 .cc-h .cc-m { text-align: center; }
@@ -774,28 +776,29 @@ Post[] posts = await connectionFactory
         <div class="ag-f"><b class="ag-n"><span class="pending" data-pending="gen-vs-dapper-mem-x">[rc.16]</span>&times;</b><span class="ag-c">less memory<br>than Dapper</span></div>
       </div>
       <div class="ag-real step" data-step="7">
-        <p class="label">Real database, 10,000 rows of 20 columns.<br>ODX = 1.00, shorter is better.</p>
-        <div class="ag-g">
-          <!-- gen-localdb-dapper-pct: rc.15 runtime map, for reference: Dapper 11% longer (library-comparison.md:11, same-run comparison, two runs); real-databases.md:7 says 14.9% from a different run (25.6 vs 29.4 ms). The rc.16 slot must repeat one named run. gen-sqlite-dapper-pct: 8% (SQLite file) -->
-          <div class="ag-m"><p class="ag-t">SQL Server LocalDB: time</p>
-            <div class="gr me"><em class="ag-nm">ODX</em><i style="--w:77px"></i><b>1.00</b></div>
-            <div class="gr"><em class="ag-nm">Dapper</em><i class="pending"></i><b>+<span class="pending" data-pending="gen-localdb-dapper-pct">[rc.16]</span></b></div></div>
-          <div class="ag-m"><p class="ag-t">SQLite file: time</p>
-            <div class="gr me"><em class="ag-nm">ODX</em><i style="--w:77px"></i><b>1.00</b></div>
-            <div class="gr"><em class="ag-nm">Dapper</em><i class="pending"></i><b>+<span class="pending" data-pending="gen-sqlite-dapper-pct">[rc.16]</span></b></div></div>
-          <!-- gen-localdb-mem-pct: rc.15 runtime map, for reference: Dapper allocates 29.4% more (SQL Server); gen-sqlite-mem-pct: 18.2% more (SQLite) -->
-          <div class="ag-m"><p class="ag-t">SQL Server: memory</p>
-            <div class="gr me"><em class="ag-nm">ODX</em><i style="--w:77px"></i><b>1.00</b></div>
-            <div class="gr"><em class="ag-nm">Dapper</em><i class="pending"></i><b>+<span class="pending" data-pending="gen-localdb-mem-pct">[rc.16]</span></b></div></div>
-          <div class="ag-m"><p class="ag-t">SQLite: memory</p>
-            <div class="gr me"><em class="ag-nm">ODX</em><i style="--w:77px"></i><b>1.00</b></div>
-            <div class="gr"><em class="ag-nm">Dapper</em><i class="pending"></i><b>+<span class="pending" data-pending="gen-sqlite-mem-pct">[rc.16]</span></b></div></div>
+        <p class="label">Real databases, 10,000 rows of 20 columns.<br>Grey: a plain loop reading every value. On top: each library.</p>
+        <!-- real-*-floor-ms: a plain loop that reads every cell into no object (the database's and the provider's time). real-*-{gen,hw,dapperaot,dapper}-extra-ms: that method's time minus the floor. All from one named run, same shape as the synthetic case. rc.15 reference (runtime map, two runs, no floor measured): LocalDB hand-written 24.6, ODX 26.1, Dapper.AOT 26.0, Dapper 28.9 ms; SQLite 26.0, 27.7, 28.5, 29.8 ms (perf-data/library-real.csv). -->
+        <div class="db">
+          <p class="ag-t">SQL Server LocalDB <span class="db-fl">plain loop: <span class="pending" data-pending="real-localdb-floor-ms">[rc.16]</span>&nbsp;ms</span></p>
+          <div class="gr me"><em class="db-nm">ODX Map&lt;T&gt;()</em><i class="db-f"></i><i class="pending"></i><b>+<span class="pending" data-pending="real-localdb-gen-extra-ms">[rc.16]</span>&nbsp;ms</b></div>
+          <div class="gr"><em class="db-nm">Hand-written</em><i class="db-f"></i><i class="pending"></i><b>+<span class="pending" data-pending="real-localdb-hw-extra-ms">[rc.16]</span>&nbsp;ms</b></div>
+          <div class="gr"><em class="db-nm">Dapper.AOT</em><i class="db-f"></i><i class="pending"></i><b>+<span class="pending" data-pending="real-localdb-dapperaot-extra-ms">[rc.16]</span>&nbsp;ms</b></div>
+          <div class="gr"><em class="db-nm">Dapper</em><i class="db-f"></i><i class="pending"></i><b>+<span class="pending" data-pending="real-localdb-dapper-extra-ms">[rc.16]</span>&nbsp;ms</b></div>
         </div>
+        <div class="db">
+          <p class="ag-t">SQLite file <span class="db-fl">plain loop: <span class="pending" data-pending="real-sqlite-floor-ms">[rc.16]</span>&nbsp;ms</span></p>
+          <div class="gr me"><em class="db-nm">ODX Map&lt;T&gt;()</em><i class="db-f"></i><i class="pending"></i><b>+<span class="pending" data-pending="real-sqlite-gen-extra-ms">[rc.16]</span>&nbsp;ms</b></div>
+          <div class="gr"><em class="db-nm">Hand-written</em><i class="db-f"></i><i class="pending"></i><b>+<span class="pending" data-pending="real-sqlite-hw-extra-ms">[rc.16]</span>&nbsp;ms</b></div>
+          <div class="gr"><em class="db-nm">Dapper.AOT</em><i class="db-f"></i><i class="pending"></i><b>+<span class="pending" data-pending="real-sqlite-dapperaot-extra-ms">[rc.16]</span>&nbsp;ms</b></div>
+          <div class="gr"><em class="db-nm">Dapper</em><i class="db-f"></i><i class="pending"></i><b>+<span class="pending" data-pending="real-sqlite-dapper-extra-ms">[rc.16]</span>&nbsp;ms</b></div>
+        </div>
+        <!-- gen-localdb-mem-pct: rc.15 runtime map, for reference: Dapper allocates 29.4% more (SQL Server); gen-sqlite-mem-pct: 18.2% more (SQLite) -->
+        <p class="fine">Memory: Dapper allocates <span class="pending" data-pending="gen-localdb-mem-pct">[rc.16]</span> more than ODX on SQL Server, <span class="pending" data-pending="gen-sqlite-mem-pct">[rc.16]</span> more on SQLite.</p>
       </div>
     </div>
   </div>
   <aside class="notes">
-    <p>The top numbers are the best case: a synthetic reader with no database in the way. With a real provider most of the time is the provider's, so the lead over Dapper shrinks. The error margins are on the benchmark page.</p>
+    <p>The top numbers are the best case: a synthetic reader with no database in the way. Then the same query on SQL Server and SQLite. The grey part is a plain loop reading every value: the database&#8217;s and the provider&#8217;s time, the same for every library. What sits on top is each library&#8217;s own work. The error margins are on the benchmark page.</p>
     <p>If your queries are slow because of the database, no mapping library changes that. Where the generator cannot see a type, the runtime map is the fallback. Dapper.AOT was run through its intercepted path, as it is meant to be used.</p>
   </aside>
 </section>
