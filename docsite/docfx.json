@@ -37,7 +37,7 @@
     ],
     "resource": [
       {
-        "files": [ "images/**", "perf-data/**", "benchmarks/**" ]
+        "files": [ "images/**", "perf-data/**", "benchmarks/**", "presentation/**" ]
       }
     ],
     "overwrite": [

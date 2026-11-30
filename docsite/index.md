@@ -6,6 +6,10 @@ title: Open.Database.Extensions (ODX)
 
 Extensions on the standard ADO.NET types that make everyday database work short to write and robust by default. Version 11 is a release candidate.
 
+![The features of ODX v11, one slide at a time.](images/feature-slideshow.svg)
+
+[Presentation](presentation/index.html): a slide deck on why to use ODX, with speaker notes.
+
 [!code-csharp[](samples/BeforeAfter.cs#ode_list_factory)]
 
 Here `author` is an `int` variable: the parameter name `author` comes from the argument.

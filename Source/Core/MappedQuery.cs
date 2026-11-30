@@ -1518,11 +1518,10 @@ public readonly record struct MappedQuery<T>
 	/// The call returns at once and starts the read on a background
 	/// producer, once, even if nobody reads the buffer yet
 	/// (it may finish before any read happens).
-	/// Await <see cref="PooledBuffer{T}.Items"/> for the complete
-	/// result. The buffer is not readable while it fills: to read
-	/// while the query is still running, use
-	/// <see cref="ToPooledBufferStream(CancellationToken)"/> or
-	/// <see cref="ToPooledStream(CancellationToken)"/>.
+	/// Loop over <see cref="PooledBuffer{T}.AsAsyncEnumerable"/> to get rows
+	/// while the query is still running, as often as you like until the
+	/// buffer is disposed, or await
+	/// <see cref="PooledBuffer{T}.Items"/> for the complete result.
 	/// </para>
 	/// <para>
 	/// The rows stay valid until the buffer is disposed:
@@ -1539,13 +1538,12 @@ public readonly record struct MappedQuery<T>
 	/// the backlog), as with an unbounded channel.
 	/// </para>
 	/// <para>
-	/// Use it for a reusable, potentially indexable list to work with
-	/// for a while.
-	/// <see cref="ToPooledBufferStream(CancellationToken)"/> reads
-	/// the elements once, through the buffers, without copying them
-	/// twice;
-	/// <see cref="ToPooledStream(CancellationToken)"/> is
-	/// the same without buffers.
+	/// Use it when the rows are looped over more than once, or wanted
+	/// as a list with an indexer, and so must be kept.
+	/// To read them once and keep none,
+	/// <see cref="ToPooledBufferStream(CancellationToken)"/> gives them
+	/// an array at a time and
+	/// <see cref="ToPooledStream(CancellationToken)"/> one at a time.
 	/// </para>
 	/// <include file="PooledMemory.docs.xml" path="docs/members[@name='pooled']/*" />
 	/// <para>
