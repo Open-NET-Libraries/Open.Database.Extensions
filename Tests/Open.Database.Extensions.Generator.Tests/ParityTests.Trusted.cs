@@ -1,4 +1,6 @@
+using System.ComponentModel.DataAnnotations.Schema;
 using System.Data;
+using System.Data.SqlTypes;
 using Open.Database.Extensions.Generator.Models;
 using Open.Database.Extensions.Synchronous;
 
@@ -89,9 +91,9 @@ public partial class ParityTests
 		var narrower = new TableQuery([Col.Of<int>("a"), Col.Of<Guid>("unused"), Col.Of<byte>("b"), Col.Of<double>("c")], [7, Guid.NewGuid(), (byte)2, 1.5]);
 
 		Assert.Equal(1, Assert.Single(wider.Map(RowMap<OrderedStruct>.Default).ToList()).Id);
-		Assert.Throws<ValueMappingException>(() => wider.Map<OrderedStruct>().ToList());
-		Assert.Throws<ValueMappingException>(() => date.Map<OrderedDatePost>().ToList());
-		Assert.Throws<ValueMappingException>(() => narrower.Map<OrderedGapPost>().ToList());
+		RowError<InvalidCastException>(Catch(() => wider.Map<OrderedStruct>().ToList()), typeof(OrderedStruct), 0);
+		RowError<InvalidCastException>(Catch(() => date.Map<OrderedDatePost>().ToList()), typeof(OrderedDatePost), 0);
+		RowError<InvalidCastException>(Catch(() => narrower.Map<OrderedGapPost>().ToList()), typeof(OrderedGapPost), 0);
 	}
 
 	[Fact]
@@ -99,7 +101,7 @@ public partial class ParityTests
 	{
 		var q = new TableQuery([Col.Of<int>("Id"), Col.Of<DateOnly>("Day")], [1, null]);
 
-		Assert.Throws<ValueMappingException>(() => q.Map<OrderedDatePost>().ToList());
+		RowError<InvalidCastException>(Catch(() => q.Map<OrderedDatePost>().ToList()), typeof(OrderedDatePost), 0);
 	}
 
 	[Fact]
@@ -119,7 +121,7 @@ public partial class ParityTests
 	{
 		var q = new TableQuery([Col.Of<int>("Id"), Col.Of<string>("Title")], [null, "one"]);
 
-		Assert.Throws<ValueMappingException>(() => q.Map<OrderedStruct>().ToList());
+		RowError<InvalidCastException>(Catch(() => q.Map<OrderedStruct>().ToList()), typeof(OrderedStruct), 0);
 	}
 
 	[Fact]
@@ -158,4 +160,82 @@ public partial class ParityTests
 
 		Assert.Equal("yes", Assert.Single(q.Map<PartlyOrderedPost>().ToList()).Title);
 	}
+
+	[Fact]
+	public void A_trusted_record_is_built_through_its_constructor_from_the_positions()
+	{
+		var q = Misnamed4([1, "one", 3, (int)PostState.Active], [2, "two", null, (int)PostState.Draft]);
+
+		var start = Counts.Now();
+		List<DecoratedRecord> rows = q.Map<DecoratedRecord>().ToList();
+		Assert.Equal(1, Counts.Now().Since(start).Literal);
+
+		Assert.Equal([(1, "one", 3, PostState.Active, "kept"), (2, "two", null, PostState.Draft, "kept")], rows.Select(p => (p.Id, p.Title, p.Qty, p.State, p.Note)));
+
+		static TableQuery Misnamed4(params object?[][] rows)
+			=> new([Col.Of<int>("a"), Col.Of<string>("b"), Col.Of<int>("c"), Col.Of<int>("d")], rows);
+	}
+
+	[Fact]
+	public void A_trusted_nullable_enum_and_Guid_take_their_value_or_null()
+	{
+		var key = Guid.NewGuid();
+		var q = new TableQuery([Col.Of<int>("a"), Col.Of<Guid>("b")], [(int)PostState.Archived, key], [null, null]);
+
+		var start = Counts.Now();
+		List<TrustedNullables> rows = q.Map<TrustedNullables>().ToList();
+		Assert.Equal(1, Counts.Now().Since(start).Literal);
+
+		Assert.Equal([(PostState.Archived, key), (null, null)], rows.Select(p => (p.State, p.Key)));
+	}
+
+	[Fact]
+	public void A_NULL_in_a_trusted_non_nullable_byte_array_or_object_fails_as_a_mapping_failure()
+	{
+		Col[] columns = [Col.Of<byte[]>("a"), Col.Of<object>("b")];
+		var blob = new TableQuery(columns, [new byte[] { 1 }, "x"], [null, "y"]);
+		var any = new TableQuery(columns, [new byte[] { 1 }, "x"], [new byte[] { 2 }, null]);
+
+		RowError<InvalidCastException>(Catch(() => blob.Map<TrustedReferences>().ToList()), typeof(TrustedReferences), 1);
+		RowError<SqlNullValueException>(Catch(() => any.Map<TrustedReferences>().ToList()), typeof(TrustedReferences), 1);
+	}
+
+	[Fact]
+	public void A_model_with_a_nullable_char_or_a_char_constructor_parameter_is_left_to_the_runtime_map()
+	{
+		var q = new TableQuery([Col.Of<int>("Id"), Col.Of<char>("Grade")], [1, 'A']);
+
+		var start = Counts.Now();
+		Assert.Equal('A', Assert.Single(q.Map<NullableCharPost>().ToList()).Grade);
+		Assert.Equal('A', Assert.Single(q.Map<CharRecord>().ToList()).Grade);
+
+		Assert.Equal(0, Counts.Now().Since(start).Intercepted);
+	}
 }
+
+internal sealed class TrustedNullables
+{
+	[Column(Order = 0)]
+	public PostState? State { get; set; }
+
+	[Column(Order = 1)]
+	public Guid? Key { get; set; }
+}
+
+internal sealed class TrustedReferences
+{
+	[Column(Order = 0)]
+	public byte[] Blob { get; set; } = [];
+
+	[Column(Order = 1)]
+	public object Any { get; set; } = "";
+}
+
+internal sealed class NullableCharPost
+{
+	public int Id { get; set; }
+
+	public char? Grade { get; set; }
+}
+
+internal sealed record CharRecord(int Id, char Grade);

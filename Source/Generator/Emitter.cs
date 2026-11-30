@@ -630,7 +630,8 @@ static class Emitter
 
 			var args = new string[m.ParameterCount];
 			for (int k = 0; k < slots.Length; k++)
-				if (slots[k].Position >= 0) args[slots[k].Position] = "v" + k;
+				// A dynamic argument would bind the constructor at run time: pass it as the object it is.
+				if (slots[k].Position >= 0) args[slots[k].Position] = (slots[k].Type == "dynamic" ? "(global::System.Object)v" : "v") + k;
 
 			string create = m.UseConstructor ? $"new {T}({string.Join(", ", args)})" : m.Create;
 			var inits = Enumerable.Range(0, slots.Length)

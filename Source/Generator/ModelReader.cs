@@ -16,6 +16,7 @@ static class ModelReader
 	const string AllowNullAttribute = "System.Diagnostics.CodeAnalysis.AllowNullAttribute";
 	const string NullPolicyAttribute = "Open.Database.Extensions.NullPolicyAttribute";
 	const string NullValueAttribute = "Open.Database.Extensions.NullValueAttribute";
+	const string PriorityAttribute = "System.Runtime.CompilerServices.OverloadResolutionPriorityAttribute";
 
 	static readonly SymbolDisplayFormat Fq = SymbolDisplayFormat.FullyQualifiedFormat;
 
@@ -57,13 +58,24 @@ static class ModelReader
 			return null; // No public constructor, or several and none without parameters: the runtime throws at the call.
 		}
 
-		// A required public field cannot be set (Shape.RequiredField): the runtime throws at the call.
+		// A priority could make `new T(..)` bind a constructor other than the one chosen here.
+		if (IsRetired(parameterless ?? constructor) || t.InstanceConstructors.Any(static c => HasAttribute(c.GetAttributes(), PriorityAttribute))) return null;
+
+		// A required member generated code cannot set, so `new T` would not compile (CS9035): any required field (for a public one the runtime throws
+		// at the call), and a required property that is not public with a public setter.
 		if (!setsRequired)
 		{
 			for (INamedTypeSymbol? c = t; c is not null; c = c.BaseType)
 			{
 				foreach (ISymbol m in c.GetMembers())
-					if (m is IFieldSymbol { IsStatic: false, DeclaredAccessibility: Accessibility.Public, IsRequired: true }) return null;
+				{
+					if (m is IFieldSymbol { IsRequired: true }
+						or IPropertySymbol { IsRequired: true, DeclaredAccessibility: not Accessibility.Public }
+						or IPropertySymbol { IsRequired: true, SetMethod: not { DeclaredAccessibility: Accessibility.Public } })
+					{
+						return null;
+					}
+				}
 			}
 		}
 
@@ -114,6 +126,8 @@ static class ModelReader
 				string? fallback = Fallback(parameter);
 				if (fallback is null) return null;
 
+				if (!CanName(parameter.Type, compilation)) return null;
+
 				SlotSpec? slot = Slot(name, parameter.Name, i, parameter.Type, IsNonNullableReference(parameter), false, false, declared, fallback, dbNull);
 				if (slot is null) return null;
 				slots.Add(slot);
@@ -128,6 +142,8 @@ static class ModelReader
 			var declared = Decoration.Of(p);
 			bool required = p.IsRequired && !setsRequired;
 			if (declared.Invalid || declared.NotMapped && (declared.HasColumnAttribute || required)) return null; // A type error at run time.
+			// What generated code names: the member (its setter included) and its type.
+			if (!declared.NotMapped && (IsRetired(p) || IsRetired(setter) || !SyntaxFacts.IsValidIdentifier(p.Name) || !CanName(p.Type, compilation))) return null;
 
 			SlotSpec? slot = Slot(p.Name, null, -1, p.Type, IsNonNullableReference(p), setter.IsInitOnly || required, required, declared, null, dbNull);
 			if (slot is null) return null;
@@ -157,7 +173,7 @@ static class ModelReader
 		if (t.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T) return false;
 		if (t.TypeKind is not (TypeKind.Class or TypeKind.Struct)) return false; // interface, delegate, enum, ...
 		if (t.IsAbstract || ContainsTypeParameter(t)) return false;
-		if (t.IsFileLocal || !compilation.IsSymbolAccessibleWithin(t, compilation.Assembly)) return false;
+		if (!compilation.IsSymbolAccessibleWithin(t, compilation.Assembly) || !CanName(t, compilation)) return false;
 
 		foreach (INamedTypeSymbol i in t.AllInterfaces)
 		{
@@ -215,6 +231,9 @@ static class ModelReader
 	{
 		bool nullableValue = type.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T;
 		ITypeSymbol underlying = nullableValue ? ((INamedTypeSymbol)type).TypeArguments[0] : type;
+
+		// A ref struct cannot be cast from a value or read by GetFieldValue<T>.
+		if (type.IsRefLikeType && !declared.NotMapped) return null;
 
 		// Slot.IsNonNullable: a value type other than Nullable<T>, or a reference type the source declares non-nullable (oblivious: nullable), object and
 		// the interfaces DBNull implements included. Such a member is read without a NULL test on a typed getter (the getter throws on a NULL), by a
@@ -387,7 +406,8 @@ static class ModelReader
 
 		if (!targetHasGetter && target.TypeKind != TypeKind.TypeParameter)
 		{
-			var general = new ReadCase(targetFq, "(" + targetFq + "){0}", true);
+			// typeof(dynamic) does not compile (CS1962): the column of a dynamic member reports object, as the runtime reads the property.
+			var general = new ReadCase(target.TypeKind == TypeKind.Dynamic ? "global::System.Object" : targetFq, "(" + targetFq + "){0}", true);
 			if (exact.Count == 0) exact.Add(general);
 			else others.Add(general);
 		}
@@ -475,6 +495,28 @@ static class ModelReader
 		decimal m => m.ToString(CultureInfo.InvariantCulture) + "M",
 		_ => null,
 	};
+
+	// Whether the generated file, a file of its own, can name the type: no part of it file-local, retired, unresolved, behind an extern alias
+	// only, or a pointer.
+	static bool CanName(ITypeSymbol type, Compilation compilation)
+	{
+		if (type is IArrayTypeSymbol array) return CanName(array.ElementType, compilation);
+		if (type is IDynamicTypeSymbol) return true;
+		if (type is not INamedTypeSymbol named) return false;
+
+		for (INamedTypeSymbol? c = named; c is not null; c = c.ContainingType)
+		{
+			if (c.TypeKind == TypeKind.Error || c.IsFileLocal || IsRetired(c) || !c.TypeArguments.All(a => CanName(a, compilation))) return false;
+		}
+
+		return compilation.GetMetadataReference(named.ContainingAssembly) is not { Properties.Aliases: { Length: > 0 } aliases }
+			|| aliases.Contains(MetadataReferenceProperties.GlobalAlias);
+	}
+
+	// [Obsolete(message, true)]: naming the member is a compile error, which the generated file's `#pragma warning disable` does not hide.
+	static bool IsRetired(ISymbol? member)
+		=> member?.GetAttributes().Any(static a => a.AttributeClass is { } c && FullName(c) == "System.ObsoleteAttribute"
+			&& a.ConstructorArguments.Length == 2 && a.ConstructorArguments[1].Value is true) == true;
 
 	static bool HasAttribute(ImmutableArray<AttributeData> attributes, string fullName)
 	{
