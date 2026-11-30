@@ -77,6 +77,8 @@ dotnet add package Microsoft.Data.Sqlite
 | `Open.Database.Extensions.Dataflow` | Rows into TPL Dataflow blocks. |
 | `Open.Database.Extensions.MSSqlClient` | `SqlConnectionFactory` and SQL Server specializations on `Microsoft.Data.SqlClient`. |
 
+`Open.Database.Extensions`, the old package name, only points to Core: install `Open.Database.Extensions.Core`.
+
 Targets: `netstandard2.0`, `netstandard2.1`, `net10.0` and `net11.0` (`MSSqlClient`: `net472`, `net10.0` and `net11.0`). Version 11 is a release candidate.
 
 ## Performance
