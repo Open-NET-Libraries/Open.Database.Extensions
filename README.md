@@ -65,9 +65,10 @@ Post[] posts = await connectionFactory
 
 ```sh
 dotnet add package Open.Database.Extensions.Core --prerelease
+dotnet add package Microsoft.Data.Sqlite
 ```
 
-Core works with any ADO.NET provider; the examples use `Microsoft.Data.Sqlite`.
+`Microsoft.Data.Sqlite` is the provider the examples use; Core works with any ADO.NET provider. `connectionString` is yours (for example `Data Source=blog.db`), and the examples use a `posts` table (`id`, `author`, `title`, `body`, `views`).
 
 | Package | What it is |
 |---|---|
@@ -82,8 +83,9 @@ Targets: `netstandard2.0`, `netstandard2.1`, `net10.0` and `net11.0` (`MSSqlClie
 
 - **Against Dapper 2.1.89 on an in-memory reader (1,000 rows, 20 columns):** `Map<T>()` takes 0.38 of Dapper's time and 0.41 of its memory.
 - **Against a real database (10,000 rows, 20 columns; SQL Server LocalDB and SQLite):** 0.90 to 0.93 of Dapper's time, 0.77 to 0.85 of its memory.
+- **Where it is not faster:** Dapper.AOT and a hand-written selector are faster than `Map<T>()` on the in-memory reader.
 
-Sources, conditions and error margins: [Performance](https://open-net-libraries.github.io/Open.Database.Extensions/articles/performance.html).
+The timing ratios are indicative. Sources, conditions and error margins: [Performance](https://open-net-libraries.github.io/Open.Database.Extensions/articles/performance.html).
 
 ## Where next
 
