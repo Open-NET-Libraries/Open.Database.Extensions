@@ -654,6 +654,7 @@ Check(
 Db.Seed();
 await NoServiceLayerChecks.RunAsync(Check);
 await NoServiceLayerLifetimeChecks.RunAsync(Check);
+await ReturnedBufferChecks.RunAsync(Check);
 
 Console.WriteLine($"All {checks} sample checks passed.");
 return 0;

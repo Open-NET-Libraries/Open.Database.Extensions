@@ -122,6 +122,8 @@ What was observed on ASP.NET Core 11.0.0 against SQLite:
 > [!NOTE]
 > TestServer did not dispose what the request had registered when the action threw (either way) or the client aborted during the read; Kestrel did. A test of your own controller that counts the arrays that come back sees them only on a successful request, or on a real server.
 
+A minimal API endpoint can also return the buffer itself, registered the same way. It streams while it fills: the same JSON array, written as the read runs, an array of rows at a time (the samples project checks this on TestServer).
+
 ### The trap: dispose before the framework serializes
 
 The tempting version disposes the buffer in the action, the way the controller above does:
