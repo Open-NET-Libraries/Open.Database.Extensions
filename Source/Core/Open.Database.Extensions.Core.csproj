@@ -21,6 +21,14 @@
 		</PackageReference>
 	</ItemGroup>
 
+	<!-- The Map<T>() source generator ships inside this package, with the build targets that allow its interceptors. Its folder names the compiler it
+	     is built against, so an older one never loads it. A consumer sets OdxGenerateMaps=false to switch it off. -->
+	<ItemGroup>
+		<ProjectReference Include="..\Generator\Open.Database.Extensions.Generator.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
+		<None Include="..\Generator\bin\$(Configuration)\netstandard2.0\Open.Database.Extensions.Generator.dll" Pack="true" PackagePath="analyzers\dotnet\roslyn4.14\cs" Visible="false" />
+		<None Include="..\Generator\build\Open.Database.Extensions.Generator.targets" Pack="true" PackagePath="buildTransitive\Open.Database.Extensions.Core.targets" Visible="false" />
+	</ItemGroup>
+
 	<!-- The sibling assemblies use Core's internals: the internal OverloadResolutionPriorityAttribute polyfill on the netstandard shims, and on every
 	     target the conversion of the tuple convenience overloads into a RowMap<T>. -->
 	<ItemGroup>

@@ -1,5 +1,6 @@
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 using System.Collections.Immutable;
 using System.Globalization;
 
@@ -163,7 +164,23 @@ static class ModelReader
 			constructor?.Parameters.Length ?? 0,
 			decorated,
 			allOrdered,
-			new EquatableArray<SlotSpec>([.. slots]));
+			new EquatableArray<SlotSpec>([.. slots]),
+			IsPartial(t)
+				? new PartialShape(constructors.Count, new EquatableArray<string>(
+					[.. properties.Where(static p => p.SetMethod is { DeclaredAccessibility: Accessibility.Public }).Select(static p => p.Name)]))
+				: null);
+	}
+
+	// Whether the model or a base type is declared partial in this compilation. A type from a referenced assembly is already whole.
+	static bool IsPartial(INamedTypeSymbol t)
+	{
+		for (INamedTypeSymbol? c = t; c is not null; c = c.BaseType)
+		{
+			if (c.DeclaringSyntaxReferences.Any(static r => r.GetSyntax() is TypeDeclarationSyntax type && type.Modifiers.Any(SyntaxKind.PartialKeyword)))
+				return true;
+		}
+
+		return false;
 	}
 
 	// Shape.Judge, minus what the runtime would throw for (the call then runs today's code and throws there), plus what generated code cannot name.

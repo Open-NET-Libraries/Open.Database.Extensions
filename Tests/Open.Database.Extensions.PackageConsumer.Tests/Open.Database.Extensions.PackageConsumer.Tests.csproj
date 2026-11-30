@@ -1,0 +1,55 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!--
+		A consumer of the PACKED packages: no project references, so what runs here is what a NuGet user gets, the source generator and its build
+		targets included. Not in the solution: it restores only after the packages are packed (the generator job in .github/workflows/tests.yml):
+
+		  dotnet pack Source/Core -c Release -o <feed> -p:VersionSuffix=<unique> -p:GeneratePackageOnBuild=false      (and Source/MSSqlClient)
+		  dotnet test Tests/Open.Database.Extensions.PackageConsumer.Tests -p:OdxFeed=<feed> -p:OdxPackageVersion=11.0.0-<unique>
+
+		-p:OdxVia=MSSqlClient references that package alone, so Core and its generator arrive transitively. -p:OdxGenerateMaps=false switches the
+		generator off.
+	-->
+	<PropertyGroup>
+		<TargetFrameworks>net472;net10.0;net11.0</TargetFrameworks>
+		<!-- xUnit v3 test projects are executables. -->
+		<OutputType>Exe</OutputType>
+		<IsPackable>false</IsPackable>
+		<Nullable>enable</Nullable>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<LangVersion Condition="'$(LangVersion)' == ''">latest</LangVersion>
+		<!-- A strict consumer: the generated code must not add a warning. -->
+		<TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+		<!-- SQLite's native library is loaded by the process's bitness, which .NET Framework would otherwise choose as 32-bit. -->
+		<PlatformTarget Condition="'$(TargetFramework)' == 'net472'">x64</PlatformTarget>
+		<OdxVia Condition="'$(OdxVia)' == ''">Core</OdxVia>
+		<RestoreAdditionalProjectSources>$(OdxFeed)</RestoreAdditionalProjectSources>
+		<!-- Test-only: the generated code counts what it served. -->
+		<OdxGeneratorCounters>true</OdxGeneratorCounters>
+		<DefineConstants Condition="'$(OdxGenerateMaps)' != 'false'">$(DefineConstants);ODX_GENERATED</DefineConstants>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<Using Include="Xunit" />
+		<Using Include="Open.Database.Extensions.Synchronous" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<PackageReference Include="Open.Database.Extensions.$(OdxVia)" Version="$(OdxPackageVersion)" />
+		<PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.11.0" />
+		<PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.14" />
+		<PackageReference Include="Microsoft.Data.SqlClient" Version="7.1.1" />
+		<!-- SqlClient 7.1.1 brings Pkcs 9.0.18 (NU1902/NU1903 advisories): the patched version, as the other projects pin it. -->
+		<PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.14" />
+		<PackageReference Include="xunit.v3" Version="3.2.2" />
+		<PackageReference Include="xunit.runner.visualstudio" Version="4.0.1">
+			<PrivateAssets>all</PrivateAssets>
+			<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+		</PackageReference>
+	</ItemGroup>
+
+	<Target Name="RequirePackageVersion" BeforeTargets="CollectPackageReferences" Condition="'$(OdxPackageVersion)' == ''">
+		<Error Text="Pass -p:OdxFeed=&lt;folder of packed packages&gt; and -p:OdxPackageVersion=&lt;their version&gt;." />
+	</Target>
+
+</Project>

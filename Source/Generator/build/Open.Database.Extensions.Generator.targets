@@ -1,11 +1,13 @@
 <Project>
 
 	<!--
-		PROTOTYPE: what the Core package's buildTransitive targets would carry (SG.md section 1). Imported by the projects in this
-		repository that consume the generator as an analyzer. A .targets (not a .props), so it is read after the project body and a
-		project that sets InterceptorsNamespaces without $(...) cannot drop the generator's namespace.
+		The Core package's buildTransitive targets (packed as Open.Database.Extensions.Core.targets), and imported as they are by the
+		projects in this repository that use the generator as an analyzer. A .targets (not a .props), so it is read after the project
+		body and a project that sets InterceptorsNamespaces without $(...) cannot drop the generator's namespace.
 	-->
-	<PropertyGroup>
+	<!-- Without these the generator emits nothing, so the switch holds even where the compiler never sees the property
+	     (GenerateMSBuildEditorConfigFile=false). -->
+	<PropertyGroup Condition="'$(OdxGenerateMaps)' != 'false'">
 		<InterceptorsNamespaces>$(InterceptorsNamespaces);Open.Database.Extensions.Generated</InterceptorsNamespaces>
 		<InterceptorsPreviewNamespaces>$(InterceptorsPreviewNamespaces);Open.Database.Extensions.Generated</InterceptorsPreviewNamespaces>
 	</PropertyGroup>

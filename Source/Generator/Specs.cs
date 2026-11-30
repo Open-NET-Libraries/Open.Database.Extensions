@@ -91,7 +91,12 @@ sealed record ModelSpec(
 	bool Decorated,
 	// Every mappable slot declares its ordinal: the model is trusted (constant ordinals, no look at the result).
 	bool AllOrdered,
-	EquatableArray<SlotSpec> Slots);
+	EquatableArray<SlotSpec> Slots,
+	// For a model declared partial: the public constructor count and settable property names the generator saw, checked once against the built
+	// type, as another source generator may have added to it. Null for a model that is not partial.
+	PartialShape? Partial = null);
+
+sealed record PartialShape(int Constructors, EquatableArray<string> Settable);
 
 /// <summary>Which overload of <c>Map&lt;T&gt;()</c> the call binds to.</summary>
 enum Receiver
