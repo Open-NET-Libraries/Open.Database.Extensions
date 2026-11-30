@@ -6,7 +6,7 @@ Version 11 is `11.0.0-rc.15`. For moving a 10.x codebase, read [Coming from earl
 
 ### Changes since rc.15
 
-- **`PooledBuffer<T>` is an `IAsyncEnumerable<T>`.** Loop over what `ToPooledBuffer` returns to get rows while the query is still running; each loop starts at the first row, and the buffer can be looped over again until it is disposed. Rows arrive an array at a time (16 rows, then 32, and so on). `Items` is unchanged. Because the buffer is now both async-disposable and async-enumerable, `buffer.ConfigureAwait(false)` no longer compiles: write `buffer.WithCancellation(cancellationToken).ConfigureAwait(false)` for a loop and `((IAsyncDisposable)buffer).ConfigureAwait(false)` for the disposal. See [looping over the buffer](async-buffers.md#looping-over-the-buffer).
+- **Loop over a pooled buffer while it reads.** `AsAsyncEnumerable()` on what `ToPooledBuffer` returns gives its rows as a stream while the query is still running; each loop starts at the first row, and the rows can be looped over again until the buffer is disposed. Rows arrive an array at a time (16 rows, then 32, and so on). `Items` is unchanged. See [looping over the buffer](async-buffers.md#looping-over-the-buffer).
 
 ### Changes since rc.14
 

@@ -15,10 +15,9 @@ namespace Open.Database.Extensions;
 /// which is before the result is complete: slow readers never hold it.
 /// </para>
 /// <para>
-/// Loop over the buffer (<see langword="await"/> <see langword="foreach"/>)
-/// to get rows while the read runs, or await <see cref="Items"/> for all of
-/// them as one list.
-/// Each loop starts at the first row. The buffer can be looped over any
+/// Loop over <see cref="AsAsyncEnumerable"/> to get rows while the read
+/// runs, or await <see cref="Items"/> for all of them as one list.
+/// Each loop starts at the first row. The rows can be looped over any
 /// number of times, by several readers at once, during the read and after it.
 /// Rows arrive an array at a time: an array is handed over when the next row
 /// no longer fits in it, or when the read ends. By default the first holds 16
@@ -73,8 +72,7 @@ namespace Open.Database.Extensions;
 // background queue; when that queue is full the array is cleared and returned by the caller that releases it.
 // An array of less than 128 KB of rows is cleared where it is released.
 public sealed class PooledBuffer<T>
-	: IAsyncEnumerable<T>,
-		IDisposable,
+	: IDisposable,
 		IAsyncDisposable,
 		IChunkTarget<T>
 {
@@ -268,28 +266,32 @@ public sealed class PooledBuffer<T>
 	}
 
 	/// <summary>
-	/// Gets the rows from the first one, waiting for those not yet read.
+	/// Gets the rows as a stream: from the first one, waiting for those not
+	/// yet read.
 	/// </summary>
 	/// <remarks>
 	/// The read started with the buffer; this never starts another, and every
-	/// call gives all the rows again. See the remarks of the class.
+	/// loop gives all the rows again. A loop does not dispose the buffer:
+	/// dispose the buffer after your loops. See the remarks of the class.
 	/// </remarks>
 	/// <param name="cancellationToken">
-	/// The token that ends this loop. It is seen while the loop waits and before
+	/// The token that ends a loop. It is seen while the loop waits and before
 	/// each array of rows. It does not cancel the read.
 	/// </param>
-	/// <returns>The enumerator.</returns>
+	/// <returns>The rows. It can be looped over while the buffer is not disposed.</returns>
 	/// <exception cref="ObjectDisposedException">
-	/// The buffer is disposed.
+	/// The buffer is disposed: thrown by this method, or by a loop that starts
+	/// or steps after the dispose.
 	/// </exception>
-	public IAsyncEnumerator<T> GetAsyncEnumerator(
+	public IAsyncEnumerable<T> AsAsyncEnumerable(
 		CancellationToken cancellationToken = default)
 	{
 		ThrowIfDisposed();
 		return Enumerate(cancellationToken);
 	}
 
-	async IAsyncEnumerator<T> Enumerate(CancellationToken cancellationToken)
+	async IAsyncEnumerable<T> Enumerate(
+		[EnumeratorCancellation] CancellationToken cancellationToken)
 	{
 		for (int index = 0; ; ++index)
 		{

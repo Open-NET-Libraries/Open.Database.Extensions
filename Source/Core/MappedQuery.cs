@@ -1518,9 +1518,9 @@ public readonly record struct MappedQuery<T>
 	/// The call returns at once and starts the read on a background
 	/// producer, once, even if nobody reads the buffer yet
 	/// (it may finish before any read happens).
-	/// Loop over the buffer (<see langword="await"/> <see langword="foreach"/>)
-	/// to get rows while the query is still running, as often as you
-	/// like until it is disposed, or await
+	/// Loop over <see cref="PooledBuffer{T}.AsAsyncEnumerable"/> to get rows
+	/// while the query is still running, as often as you like until the
+	/// buffer is disposed, or await
 	/// <see cref="PooledBuffer{T}.Items"/> for the complete result.
 	/// </para>
 	/// <para>

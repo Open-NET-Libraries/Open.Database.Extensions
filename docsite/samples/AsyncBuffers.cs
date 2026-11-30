@@ -33,7 +33,7 @@ public static class AsyncBuffers
 			= LatestPosts(connectionFactory, cancellationToken);
 
 		// Rows arrive while the query is still running.
-		await foreach (Post post in buffer.WithCancellation(cancellationToken))
+		await foreach (Post post in buffer.AsAsyncEnumerable(cancellationToken))
 			ids.Add(post.Id);
 
 		// The buffer kept them: no second query.
