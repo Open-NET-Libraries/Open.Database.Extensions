@@ -304,8 +304,8 @@ public static class SyntheticVariants
 	};
 
 	// V2I: Read20 with ONE change, its seven nullable members set only when the cell is not NULL (if (!r.IsDBNull(i)) item.M = ...): SynRow has no
-	// initializers, so a NULL leaves the null new() gave, the same row. The form the generator emits for a nullable member the source proves starts null: a NULL row
-	// makes no store and no write barrier. Same delegate form as V2 (a static method group). Width 20 only.
+	// initializers, so a NULL leaves the null new() gave, the same row. The generator does not emit this form; it measures what skipping the store would be worth
+	// (a NULL row makes no store and no write barrier). Same delegate form as V2 (a static method group). Width 20 only.
 	public static readonly Func<IDataRecord, SynRow> Hand20I = Read20I;
 
 	static SynRow Read20I(IDataRecord r)

@@ -132,22 +132,18 @@ public partial class GeneratedSourceTests
 	}
 
 	[Theory]
-	[InlineData("NullStartPlain", "Note", true)]
-	[InlineData("NullStartPlain", "Qty", true)]
-	[InlineData("NullStartInitialized", "Note", false)]
-	[InlineData("NullStartConstructedNull", "Note", false)]
-	[InlineData("GenRowT20", "Qty", false)]
-	public void A_NULL_stores_nothing_only_where_the_source_proves_the_member_starts_null(string model, string member, bool proved)
+	[InlineData("NullStartPlain", "Note")]
+	[InlineData("NullStartPlain", "Qty")]
+	[InlineData("NullStartInitialized", "Note")]
+	[InlineData("NullStartConstructedNull", "Note")]
+	[InlineData("GenRowT20", "Qty")]
+	public void A_nullable_member_stores_its_NULL(string model, string member)
 	{
-		// Proved from source (no initializer, no declared constructor, the type chain in source): if (!r.IsDBNull(o)) item.M = ... in every reader.
-		// Anything the generator cannot see (an initializer, a declared constructor, a model from another assembly) stores the null, so a NULL
-		// gives null over whatever the created model holds. No model is created or read to decide it.
-		string binder = Binder(GeneratedSource(), model);
-		var stores = Stores(binder, member);
+		// Every reader stores the null, as the runtime map calls every setter: nothing is skipped for what the new model may already hold.
+		var stores = Stores(Binder(GeneratedSource(), model), member);
 		Assert.NotEmpty(stores);
-		Assert.All(stores, store => Assert.Equal(proved, store.Contains("if (!r.IsDBNull(", StringComparison.Ordinal)));
-		Assert.All(stores, store => Assert.Equal(!proved, store.Contains("? default(", StringComparison.Ordinal)));
-		Assert.DoesNotContain("StartsNull", binder, StringComparison.Ordinal);
+		Assert.All(stores, store => Assert.DoesNotContain("if (!r.IsDBNull(", store, StringComparison.Ordinal));
+		Assert.All(stores, store => Assert.Contains("? default(", store, StringComparison.Ordinal));
 	}
 
 	[Fact]
@@ -171,7 +167,7 @@ public partial class GeneratedSourceTests
 		Assert.All(other, store => Assert.Contains("throw new global::System.Data.SqlTypes.SqlNullValueException()", store, StringComparison.Ordinal));
 	}
 
-	// The if-form belongs to the readers of a set-only model. A model with an init-only or required member has every cell read into a local before it is
+	// A model with an init-only or required member has every cell read into a local before it is
 	// created, so each nullable local takes null on a NULL and every member, a plain settable one too, is given its local.
 	[Theory]
 	[InlineData("NullStartAllInit", new[] { "Id", "Note", "Qty" }, new string[0])]

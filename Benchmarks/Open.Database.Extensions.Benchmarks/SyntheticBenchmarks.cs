@@ -349,9 +349,8 @@ public class SyntheticBenchmarks
 	[Benchmark]
 	public List<SynRow> V2L_Sync() { _label = nameof(V2L_Sync); WidthTwenty(); return SyntheticVariants.V2(Connection, SyntheticVariants.Hand20L); }
 
-	// V2 with its seven nullable members set only on a non-NULL cell (SyntheticVariants.Hand20I): the form the generator emits where the source proves a
-	// member starts null. GenRowT20 is compiled in another assembly, so nothing is proved and Gen_T stores the null as V2 does: Gen_T is V2's shape;
-	// V2I is the bar for a generated model whose source the generator sees.
+	// V2 with its seven nullable members set only on a non-NULL cell (SyntheticVariants.Hand20I). The generator does not emit this form (it stores
+	// the null, as V2 does): V2I measures what skipping that store would be worth.
 	[Benchmark]
 	public List<SynRow> V2I_Sync() { _label = nameof(V2I_Sync); WidthTwenty(); return SyntheticVariants.V2(Connection, SyntheticVariants.Hand20I); }
 

@@ -5,7 +5,7 @@ namespace Open.Database.Extensions.Generator;
 // Writes the one generated file. Shape (SG.md section 2), through Core's one hidden entry, GeneratedRowMap.Create:
 //   - per call site, an interceptor: Map_n(this <receiver> x) => CoreExtensions.Map<T>(x, M_T.Map), the existing Map(RowMap<T>?) overload;
 //   - per model type, one class M_T holding one RowMap<T> made by GeneratedRowMap.Create<T>(Bind). Core's read loop calls Bind once per result
-//     set, before the first row: Bind compares the reader's names and types with the layouts met lately (a small static cache of immutable layouts,
+//     set, after its first row is read and before it is mapped (a set with no row to map calls nothing): Bind compares the reader's names and types with the layouts met lately (a small static cache of immutable layouts,
 //     swapped atomically) or resolves a new one, and returns that layout's row reader, or null for a layout it does not serve (the runtime map then
 //     serves it, exactly as the default map: its rows, its exceptions). A next result set is bound again, so it is always read at its own ordinals.
 //   - the row reader is the reads and nothing else: typed getters, a NULL test only on a nullable member, the model built and set. No try region,
@@ -23,9 +23,8 @@ namespace Open.Database.Extensions.Generator;
 //     with its typed getter alone, or by a plain cast of GetValue, as a hand-written reader reads it; a NULL there throws (the getter, or the cast).
 //     Only a value type read by GetValue, or a type a cast of DBNull fits (object, an interface DBNull implements), makes the runtime's check and
 //     throws SqlNullValueException; a NULL in any other non-nullable reference read by GetValue fails the cast (InvalidCastException).
-//     A nullable member (int?, string?, a reference in code with nullable annotations off) is tested with IsDBNull and gets null. A set property
-//     the created model provably holds null in stores nothing on a NULL (if (!r.IsDBNull(o)) item.M = ...): proved from source only (an auto-property,
-//     no initializer, no declared constructor, the whole type chain in source); anything else stores the null (IsDBNull ? default : value).
+//     A nullable member (int?, string?, a reference in code with nullable annotations off) is tested with IsDBNull and gets null, which is stored
+//     (IsDBNull ? default : value) whatever the created model holds there, as the runtime map calls the setter of every property a column feeds.
 //     A model that declares NullPolicy or NullValue is not intercepted (ModelReader): the runtime map applies the policy.
 static class Emitter
 {
@@ -383,7 +382,7 @@ static class Emitter
 		sb.AppendLine();
 
 		// ---- Bind: once per result set ----
-		sb.AppendLine("\t\t// Once per result set (Core's loop, before the first row): the row reader of this layout, or null for the runtime map.");
+		sb.AppendLine("\t\t// Once per result set (Core's loop, after its first row is read): the row reader of this layout, or null for the runtime map.");
 		sb.AppendLine($"\t\tstatic {reader} Bind({DbReader} r)");
 		sb.AppendLine("\t\t{");
 		sb.AppendLine("\t\t\tLayout[] layouts = s_layouts;");
@@ -557,7 +556,7 @@ static class Emitter
 			foreach (int k in ReadOrder(slots, mode, literal))
 			{
 				SlotSpec s = slots[k];
-				EmitSlot(sb, s, k, mode, at, literal[k], (read, general) => Statement(s, "item." + Code(s.Name), read, general, SkipsNull(s)));
+				EmitSlot(sb, s, k, mode, at, literal[k], (read, general) => Statement(s, "item." + Code(s.Name), read, general));
 			}
 
 			CloseSequence(sb, mode, I);
@@ -579,7 +578,7 @@ static class Emitter
 			foreach (int k in ReadOrder(slots, mode, literal))
 			{
 				SlotSpec s = slots[k];
-				EmitSlot(sb, s, k, mode, readAt, literal[k], (read, general) => Statement(s, "v" + k, read, general, false));
+				EmitSlot(sb, s, k, mode, readAt, literal[k], (read, general) => Statement(s, "v" + k, read, general));
 			}
 
 			CloseSequence(sb, mode, I);
@@ -693,9 +692,8 @@ static class Emitter
 	// A member its type declares non-nullable is read as a hand-written reader reads it: its typed getter alone, or a plain cast of GetValue (a NULL makes
 	// the getter or the cast throw, and Core's loop reports it). Only where a cast of DBNull would succeed (object, an interface DBNull implements) or the member is a value type
 	// does a general read make the runtime's ConvertRequired check, so a NULL throws SqlNullValueException instead of passing as a value.
-	// A nullable member is tested for NULL first and gets null: where the created model already holds null there (skip), a NULL stores nothing
-	// (if (!r.IsDBNull(o)) item.M = ...), which leaves the same null with no store and no write barrier; otherwise null is stored.
-	static string Statement(SlotSpec s, string target, string read, bool general, bool skip)
+	// A nullable member is tested for NULL first, and null is stored, so the setter sees it.
+	static string Statement(SlotSpec s, string target, string read, bool general)
 	{
 		if (s.NonNullable)
 		{
@@ -710,21 +708,12 @@ static class Emitter
 		{
 			string value = read.Replace("{0}", "c");
 			if (s.NullableValue) value = $"({s.Type})({value})";
-			return skip
-				? $"{{ object c = r.GetValue({{O}}); if (c is not null && c is not global::System.DBNull) {target} = {value}; }}"
-				: $"{{ object c = r.GetValue({{O}}); {target} = c is null || c is global::System.DBNull ? default({s.Type}) : {value}; }}";
+			return $"{{ object c = r.GetValue({{O}}); {target} = c is null || c is global::System.DBNull ? default({s.Type}) : {value}; }}";
 		}
 
 		string present = s.NullableValue ? $"({s.Type})({read})" : read;
-		return skip
-			? $"if (!r.IsDBNull({{O}})) {target} = {present};"
-			: $"{target} = r.IsDBNull({{O}}) ? default({s.Type}) : {present};";
+		return $"{target} = r.IsDBNull({{O}}) ? default({s.Type}) : {present};";
 	}
-
-	// A nullable set property whose NULL may store nothing: the created model provably holds null there (StartsNull: proved from source). Anything
-	// the generator cannot see (a model from another assembly, a declared constructor, an initializer, an accessor body) keeps the stored null.
-	static bool SkipsNull(SlotSpec s)
-		=> !s.NonNullable && !s.NotMapped && s.Position < 0 && !s.InitBound && s.StartsNull;
 
 	static string Str(string? s) => s is null ? "null" : Microsoft.CodeAnalysis.CSharp.SymbolDisplay.FormatLiteral(s, true);
 

@@ -64,9 +64,6 @@ sealed record SlotSpec(
 	// A reference type a cast of DBNull does not fit (byte[], a class, an interface DBNull does not implement): a general read of a non-nullable member is
 	// a plain cast, which throws on a NULL as a hand-written cast does. Otherwise (object, dynamic, IConvertible, a value type) the NULL is tested first.
 	bool CastRejectsNull,
-	// A set property that a created model (new T(), default(T)) provably leaves at null: declared in source with no initializer, on a type chain in source
-	// with no declared instance constructor. Its NULL then needs no store (the runtime's null is already there); anything else stores it.
-	bool StartsNull,
 	// A property that can only be set in an object initializer: init-only, or required while the constructor does not set the required members.
 	bool InitBound,
 	// A column must feed it in every result set.

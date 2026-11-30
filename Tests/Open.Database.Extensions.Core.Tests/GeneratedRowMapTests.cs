@@ -240,7 +240,7 @@ public class GeneratedRowMapTests
 		SameRows(runtime, query.ToArray());
 		Assert.Equal(2, binder.Calls);
 
-		// No rows: nothing to bind (the loops call the binder before the first row only).
+		// No rows: nothing to bind (the loops call the binder only once a row is read).
 		_ = Query(0).Map(binder.Map).ToList();
 		Assert.Equal(2, binder.Calls);
 	}

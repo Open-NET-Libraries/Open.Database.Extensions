@@ -18,7 +18,7 @@ public static class GeneratedRowMap
 	/// </summary>
 	/// <remarks>
 	/// <para>
-	/// A read loop of the library calls <paramref name="binder"/> once per result set, with the reader positioned on it, before the first row.
+	/// A read loop of the library calls <paramref name="binder"/> once per result set, after the first row is read and before it is mapped; a result set with no row to map calls nothing.
 	/// It returns the row reader for that layout, or <see langword="null"/> when the generated code does not serve it: the runtime map then serves
 	/// that result set as it serves the default map's.
 	/// </para>

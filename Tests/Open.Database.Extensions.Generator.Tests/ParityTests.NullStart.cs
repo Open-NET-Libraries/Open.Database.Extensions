@@ -2,12 +2,10 @@ using Open.Database.Extensions.Generator.Models;
 
 namespace Open.Database.Extensions.Generator.Tests;
 
-// A NULL in a nullable member gives null, also over an initializer. A row reader stores nothing on a NULL (if (!r.IsDBNull(o)) item.M = ...) only
-// where the source proves the created model holds null (no initializer, no declared constructor, the type chain in source). Every other model
-// stores the null (IsDBNull ? default : value), so a NULL gives null over an initializer or a constructor's value. These models are in source here;
-// InitializedNullableTwin is the same case compiled in another assembly, where nothing can be proved.
+// A NULL in a nullable member gives null, also over an initializer, and a fed property's setter is called with it, as the runtime map calls it: a row
+// reader stores the null (IsDBNull ? default : value) whatever the new model holds. InitializedNullableTwin is the same case compiled in another assembly.
 
-/// <summary>Nullable members with no initializer, no declared constructor: proved to start null.</summary>
+/// <summary>Nullable members with no initializer and no declared constructor.</summary>
 public sealed class NullStartPlain
 {
 	public int Id { get; set; }
@@ -27,7 +25,7 @@ public sealed class NullStartInitialized
 	public int? Qty { get; set; } = 5;
 }
 
-/// <summary>A declared constructor that gives a nullable member a value: not provable, so the null is stored.</summary>
+/// <summary>A declared constructor that gives a nullable member a value: a NULL must still give null.</summary>
 public sealed class NullStartConstructed
 {
 	public NullStartConstructed() => Note = "none";
@@ -39,7 +37,7 @@ public sealed class NullStartConstructed
 	public int? Qty { get; set; }
 }
 
-/// <summary>A declared constructor that leaves the nullable members null: still not provable from source, so the null is stored.</summary>
+/// <summary>A declared constructor that leaves the nullable members null.</summary>
 public sealed class NullStartConstructedNull
 {
 	public NullStartConstructedNull() => Id = -1;
@@ -51,7 +49,7 @@ public sealed class NullStartConstructedNull
 	public int? Qty { get; set; }
 }
 
-/// <summary>Every member init-only: all are set in the object initializer, so the null is stored (no if-form).</summary>
+/// <summary>Every member init-only: all are set in the object initializer, so the null is stored.</summary>
 public sealed class NullStartAllInit
 {
 	public int Id { get; init; }
@@ -134,8 +132,75 @@ public sealed partial class NullStartPartial
 #pragma warning restore IDE0032
 }
 
+/// <summary>A struct with no declared constructor and a setter with a body: a NULL must reach the setter.</summary>
+public struct NullStartStruct
+{
+	public int Id { get; set; }
+
+	public string? Note
+	{
+		readonly get;
+		set
+		{
+			field = value ?? "none";
+			Sets++;
+		}
+	}
+
+	public int? Qty { get; set; }
+
+	public int Sets { get; private set; }
+}
+
+/// <summary>An earlier column's setter writes a later auto-property: that column's NULL must still overwrite it.</summary>
+public sealed class NullStartCrossWrite
+{
+	public int Id
+	{
+		get;
+		set
+		{
+			field = value;
+			Note = "#" + value;
+		}
+	}
+
+	public string? Note { get; set; }
+
+	public int? Qty { get; set; }
+}
+
 public partial class ParityTests
 {
+	[Fact]
+	public void A_NULL_reaches_the_setter_of_a_struct_without_a_constructor()
+	{
+		var q = NullStartQuery();
+
+		var start = Counts.Now();
+		var generated = q.Map<NullStartStruct>().ToList();
+		Counts c = Counts.Now().Since(start);
+
+		Parity.SameRows(q.Map(RowMap<NullStartStruct>.Default).ToList(), generated);
+		Assert.Equal("none", generated[1].Note);
+		Assert.Equal(1, generated[1].Sets);
+		Served(c);
+	}
+
+	[Fact]
+	public void A_NULL_overwrites_what_an_earlier_setter_wrote()
+	{
+		var q = NullStartQuery();
+
+		var start = Counts.Now();
+		var generated = q.Map<NullStartCrossWrite>().ToList();
+		Counts c = Counts.Now().Since(start);
+
+		Parity.SameRows(q.Map(RowMap<NullStartCrossWrite>.Default).ToList(), generated);
+		Assert.Null(generated[1].Note);
+		Served(c);
+	}
+
 	static readonly Col[] NullStartColumns = [Col.Of<int>("Id"), Col.Of<string>("Note"), Col.Of<int>("Qty")];
 
 	static TableQuery NullStartQuery() => new(NullStartColumns, [1, "one", 2], [2, null, null], [3, "three", null]);
@@ -162,7 +227,7 @@ public partial class ParityTests
 	{
 		var q = NullStartQuery();
 
-		// An initializer in source: not proved, so the readers store the null over "none" and 5.
+		// An initializer in source: the readers store the null over "none" and 5.
 		var start = Counts.Now();
 		var initialized = q.Map<NullStartInitialized>().ToList();
 		Counts c = Counts.Now().Since(start);

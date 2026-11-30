@@ -9,19 +9,17 @@ For each call `x.Map<T>()` with a closed model type `T`, where `x` is an `IExecu
 it emits an interceptor `CoreExtensions.Map<T>(x, M_T.Map)`: the existing public overload `Map(RowMap<T>?)`, with one map per model type made by
 Core's hidden entry `GeneratedRowMap.Create<T>(Bind)` (for this generator only; not for direct use).
 
-- **Binding.** Core's read loop calls `Bind` once per result set, before the first row. `Bind` matches the reader's names and types against a small
+- **Binding.** Core's read loop calls `Bind` once per result set, after the first row is read and before it is mapped (not for a result set with no row to map). `Bind` matches the reader's names and types against a small
   cache of layouts (or resolves a new one) and returns that layout's row reader, or `null` for a layout it does not serve: the runtime map then serves
   that result set exactly as the default map would. A next result set is bound again, at its own ordinals. `Bind` is thread-safe.
 - **The row reader is the reads and nothing else**: typed getters at the layout's ordinals, a NULL test only on a nullable member, the model built.
   No try region, no row counter, no layout check per row. Identity and declared-order layouts use a `static` lambda reading literal ordinals; the
-  other layouts use an instance method of the layout (a delegate closed over it). A static lambda taking the layout as an explicit argument would
-  need a two-argument row delegate in Core's hidden API and costs 4 more instructions and a push in every read loop, for the same row code.
+  other layouts use an instance method of the layout (a delegate closed over it).
 - **NULL.** A member declared non-nullable (a value type other than `Nullable<T>`, a reference annotated non-nullable) is read with its typed getter
   alone, or a plain cast of `GetValue`, as a hand-written reader reads it: a NULL there throws (the getter, or the cast). Only a type a cast of
   `DBNull` fits (`object`, an interface `DBNull` implements) makes the runtime's check and throws `SqlNullValueException`. A nullable member is
-  tested with `IsDBNull` and gets null. Where the source proves the created model holds null in it (an auto-property, no initializer, no declared
-  constructor, the type chain in source), a NULL stores nothing (`if (!r.IsDBNull(i)) item.M = ...`); anything else (a model from another assembly included) stores
-  the null, so a NULL gives null over an initializer.
+  tested with `IsDBNull` and gets null, which is stored: the setter of every property a column feeds is called with it, as the runtime map calls it, so a NULL gives null over an
+  initializer and reaches a setter with its own code.
 - **Errors.** Core's loop reports a failed row as it does for the runtime map: a `ValueMappingException` naming the model type and the 0-based row
   (skipped rows counted, restarting per result set), the exception inside. A `DbException` or a cancellation passes through. Nothing is read from the
   reader after a failure; no member or column is named.
