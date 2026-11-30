@@ -11,20 +11,31 @@ namespace Open.Database.Extensions;
 /// on a background producer, once,
 /// even if nobody reads the buffer yet; it may finish before anyone
 /// asks for the rows.
-/// The rows are reached through <see cref="Items"/>, once the read is
-/// done: the buffer is not readable while it fills.
-/// To read while the query is still running, use
-/// <see cref="MappedCommand{T}.ToPooledBufferStream(CancellationToken)"/> or
-/// <see cref="MappedCommand{T}.ToPooledStream(CancellationToken)"/>.
 /// The connection ODX opened is closed by the query when the read ends,
 /// which is before the result is complete: slow readers never hold it.
+/// </para>
+/// <para>
+/// Loop over <see cref="AsAsyncEnumerable"/> to get rows while the read
+/// runs, or await <see cref="Items"/> for all of them as one list.
+/// Each loop starts at the first row. The rows can be looped over any
+/// number of times, by several readers at once, during the read and after it.
+/// Rows arrive an array at a time: an array is handed over when the next row
+/// no longer fits in it, or when the read ends. By default the first holds 16
+/// rows and each next one twice as many.
+/// If the read fails, a loop gets the rows read before the failure, then
+/// the exception.
+/// Leaving a loop early, or canceling the token of a loop, does not stop the
+/// read: disposing the buffer does.
 /// </para>
 /// <para>
 /// While the buffer is not disposed its rows stay reachable, and every
 /// <see cref="PooledArray{T}"/> it hands out is valid.
 /// The arrays go back to the pool when the buffer is disposed, and not
 /// before.
-/// Dispose the buffer (<see langword="await"/> <see langword="using"/>) when you are done.
+/// Dispose the buffer (<see langword="await"/> <see langword="using"/>) when you are done,
+/// after your loops: a loop that is still running when the buffer is disposed
+/// throws <see cref="ObjectDisposedException"/> at its next step.
+/// It is not safe to dispose while another thread is taking a row.
 /// There is no finalizer: a buffer that is never disposed is not a leak, but
 /// it holds its arrays (and the finished read) until the garbage collector
 /// takes it, and the pool does not get them back.
@@ -79,18 +90,18 @@ public sealed class PooledBuffer<T>
 	/// (normally the thread pool).
 	/// </remarks>
 	// It is the only code that rents buffers and writes rows. It calls Publish for each filled buffer
-	// and Finish once, last. Everyone else (Items, dispose) runs on callers' threads.
-	// The buffer is not readable while it fills: the rows are reachable only through the completed view (Items);
-	// overlapping reads are the stream terminals.
-	// There is no lock. The fields that are shared each have one rule, given on each of them (as a comment above each).
+	// and Finish once, last. Everyone else (loops, Items, dispose) runs on callers' threads.
+	// The array being filled belongs to the producer: a loop reads only the arrays already handed over.
+	// _gate guards the one thing shared while the read runs: the list of those arrays, with the signal that it changed.
+	// It is taken once per array, never per row. The other shared fields each have one rule, given above each of them.
 	// Null for a buffer made by From(ReadOnlySpan<T>): it is done from the start, and DisposeCore only reads this when it is not.
 	readonly ChunkProducer<T>? _producer;
 	/// <summary>The producer's task: it completes when the producer has exited.</summary>
 	readonly Task _producerTask;
 
 	/// <summary>The filled chunks.</summary>
-	// Written only by the producer (in IChunkTarget.Publish),
-	// and read by others only after _done is set, which publishes it.
+	// Written only by the producer (in IChunkTarget.Publish, under _gate).
+	// A loop reads it under _gate; Items and ReleaseAll read it without, once nothing can add to it (_done).
 	// Null once released.
 	//
 	// Who owns each array.
@@ -105,6 +116,15 @@ public sealed class PooledBuffer<T>
 	// buffer was disposed while the read ran, and in Dispose
 	// when the read had already finished.
 	List<ArrayLease<T>>? _chunks = [];
+	/// <summary>Guards <c>_chunks</c> while the producer adds to it, and <c>_more</c>.</summary>
+#if NET9_0_OR_GREATER
+	readonly Lock _gate = new();
+#else
+	readonly object _gate = new();
+#endif
+	/// <summary>Completes at the next hand-over, end or dispose; made only when a loop has to wait.</summary>
+	// Under _gate. A loop looks and takes this task in one step, so no change can slip between the two.
+	TaskCompletionSource<bool>? _more;
 	/// <summary>The source of the <see cref="Items"/> task, made when <see cref="Items"/> is first asked.</summary>
 	// Items is lazy. The view (the PooledArray, with its
 	// snapshot of the leases) is built only if someone asks, and then once.
@@ -123,6 +143,9 @@ public sealed class PooledBuffer<T>
 	/// <summary>How the read failed, if it did.</summary>
 	/// <remarks>Written once, before <c>_done</c> is set.</remarks>
 	Exception? _error;
+	/// <summary><c>_error</c> as the loops throw it.</summary>
+	/// <remarks>Written once, before <c>_done</c> is set.</remarks>
+	System.Runtime.ExceptionServices.ExceptionDispatchInfo? _fault;
 	/// <summary>The number of rows in the published chunks.</summary>
 	/// <remarks>Written only by the producer, like <c>_chunks</c>.</remarks>
 	int _total;
@@ -243,6 +266,131 @@ public sealed class PooledBuffer<T>
 	}
 
 	/// <summary>
+	/// Gets the rows as a stream: from the first one, waiting for those not
+	/// yet read.
+	/// </summary>
+	/// <remarks>
+	/// The read started with the buffer; this never starts another, and every
+	/// loop gives all the rows again. A loop does not dispose the buffer:
+	/// dispose the buffer after your loops. See the remarks of the class.
+	/// </remarks>
+	/// <param name="cancellationToken">
+	/// The token that ends a loop. It is seen while the loop waits and before
+	/// each array of rows. It does not cancel the read.
+	/// </param>
+	/// <returns>The rows. It can be looped over while the buffer is not disposed.</returns>
+	/// <exception cref="ObjectDisposedException">
+	/// The buffer is disposed: thrown by this method, or by a loop that starts
+	/// or steps after the dispose.
+	/// </exception>
+	public IAsyncEnumerable<T> AsAsyncEnumerable(
+		CancellationToken cancellationToken = default)
+	{
+		ThrowIfDisposed();
+		return Enumerate(cancellationToken);
+	}
+
+	async IAsyncEnumerable<T> Enumerate(
+		[EnumeratorCancellation] CancellationToken cancellationToken)
+	{
+		for (int index = 0; ; ++index)
+		{
+			cancellationToken.ThrowIfCancellationRequested();
+
+			ArrayLease<T> chunk;
+			while (true)
+			{
+				Look(index, out chunk, out Task<bool>? more);
+				if (more is null) break;
+				await WaitFor(more, cancellationToken).ConfigureAwait(false);
+			}
+
+			if (chunk.Array is null) break;
+
+			for (int i = 0; i < chunk.Used; ++i)
+			{
+				// Read, then check: a dispose made between two steps, or on this thread in the body of the loop, is seen before a row of a returned array is handed out.
+				// A dispose on another thread at the same moment is not covered (see the remarks of the class).
+				T row = chunk.Array[i];
+				ThrowIfDisposed();
+				yield return row;
+			}
+		}
+
+		// A dispose can make the producer refuse the last array and end without an error,
+		// so a loop that got here may be short of rows: it throws instead of ending.
+		ThrowIfDisposed();
+
+		// The read is over (Look saw _done): its failure follows its rows.
+		_fault?.Throw();
+	}
+
+	/// <summary>Looks for array number <paramref name="index"/>.</summary>
+	/// <param name="index">The number of the array.</param>
+	/// <param name="chunk">The array, or <see langword="default"/> if it is not there.</param>
+	/// <param name="more">
+	/// A task to wait on before looking again; <see langword="null"/> when
+	/// <paramref name="chunk"/> is the array, or is <see langword="default"/>
+	/// because the read ended without it.
+	/// </param>
+	void Look(int index, out ArrayLease<T> chunk, out Task<bool>? more)
+	{
+		lock (_gate)
+		{
+			ThrowIfDisposed();
+			List<ArrayLease<T>> chunks = Volatile.Read(ref _chunks)
+				?? throw new ObjectDisposedException(nameof(PooledBuffer<>));
+
+			more = null;
+			if (index < chunks.Count)
+			{
+				chunk = chunks[index];
+				return;
+			}
+
+			chunk = default;
+			if (Volatile.Read(ref _done) == 0)
+				more = (_more ??= new(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
+		}
+	}
+
+#if NET
+	static Task WaitFor(Task task, CancellationToken cancellationToken)
+		=> task.WaitAsync(cancellationToken);
+#else
+	[SuppressMessage("Roslynator", "RCS1261:Resource can be disposed asynchronously", Justification = "A registration has no DisposeAsync on netstandard2.0.")]
+	static async Task WaitFor(Task task, CancellationToken cancellationToken)
+	{
+		if (cancellationToken.CanBeCanceled)
+		{
+			TaskCompletionSource<bool> canceled = new(
+				TaskCreationOptions.RunContinuationsAsynchronously);
+			using CancellationTokenRegistration registration
+				= cancellationToken.Register(
+					static state => ((TaskCompletionSource<bool>)state!).TrySetResult(true),
+					canceled);
+			await Task.WhenAny(task, canceled.Task).ConfigureAwait(false);
+			cancellationToken.ThrowIfCancellationRequested();
+		}
+
+		await task.ConfigureAwait(false);
+	}
+#endif
+
+	/// <summary>Wakes the loops that wait for a change.</summary>
+	void Wake()
+	{
+		TaskCompletionSource<bool>? more;
+		lock (_gate)
+		{
+			more = _more;
+			_more = null;
+		}
+
+		more?.TrySetResult(true);
+	}
+
+	/// <summary>
 	/// Gets a task that completes with the rows, once the read is done.
 	/// </summary>
 	/// <value>
@@ -352,8 +500,8 @@ public sealed class PooledBuffer<T>
 	Task DisposeCore()
 	{
 		// Why dispose is ordered the way it is.
-		// 1. Set _disposed. From then on Publish refuses and Items throws.
-		// 2. Cancel Items if it is still pending.
+		// 1. Set _disposed. From then on Publish refuses, and Items and loops throw.
+		// 2. Cancel Items if it is still pending, and wake the waiting loops (they then throw).
 		// 3. If the read is still going, cancel the producer: its linked token
 		// cancels the query itself. The producer then ends, swallows that cancel
 		// (the owner asked for it: IChunkTarget.IsDisposed), and
@@ -383,6 +531,7 @@ public sealed class PooledBuffer<T>
 			return _producerTask;
 
 		Volatile.Read(ref _items)?.TrySetCanceled();
+		Wake();
 
 		// A running producer releases the arrays itself, in Finish.
 		// A finished one has nothing left to cancel or to write.
@@ -470,8 +619,16 @@ public sealed class PooledBuffer<T>
 	{
 		if (Volatile.Read(ref _disposed) != 0) return false;
 
-		_chunks!.Add(chunk);
+		TaskCompletionSource<bool>? more;
+		lock (_gate)
+		{
+			_chunks!.Add(chunk);
+			more = _more;
+			_more = null;
+		}
+
 		_total += chunk.Used;
+		more?.TrySetResult(true);
 		return true;
 	}
 
@@ -479,7 +636,12 @@ public sealed class PooledBuffer<T>
 	void IChunkTarget<T>.Finish(Exception? error)
 	{
 		_error = error;
+		// Captured once, before anyone can throw it: each loop then throws the read's stack, without the earlier loops' frames.
+		_fault = error is null ? null : System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(error);
 		Interlocked.Exchange(ref _done, 1);
+
+		// After _done: a loop that wakes sees that the read ended. At once, so no loop waits on what follows.
+		Wake();
 
 		// Done is set, then the field is read (see the comments of the fields).
 		TaskCompletionSource<PooledArray<T>>? items

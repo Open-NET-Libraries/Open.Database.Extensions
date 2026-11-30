@@ -399,8 +399,7 @@ public static class PooledBufferTests
 
 		Assert.Equal(Ids(29), chunks.SelectMany(c => c).ToList());
 
-		// The buffer is not readable while it fills, and a faulted read
-		// has no view: Items faults, every time it is asked.
+		// A faulted read has no view: Items faults, every time it is asked.
 		await using var buffer = Faulty().View.ToPooledBuffer(Ct);
 		await Assert.ThrowsAsync<InvalidOperationException>(
 			() => buffer.Items.Within());

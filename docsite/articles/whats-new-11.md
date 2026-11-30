@@ -71,7 +71,7 @@ A database NULL is `null` in a row (it was `DBNull`). A column subset is chosen 
 
 ## Buffered terminals, and `Stream(stallTimeout)`
 
-A buffered terminal (`ToListAsync`, `ToArrayAsync`, `ToImmutableArrayAsync`, `ToHashSetAsync`, `ToDictionaryAsync`, `ToPooledBuffer`) reads every row, releases the connection, then hands the result over. It is the way to read rows.
+A buffered terminal (`ToListAsync`, `ToArrayAsync`, `ToImmutableArrayAsync`, `ToHashSetAsync`, `ToDictionaryAsync`) reads every row, releases the connection, then hands the result over. It is the way to read rows. `ToPooledBuffer` keeps every row too, in pooled arrays, and its rows can be [looped over while it reads](async-buffers.md#looping-over-the-buffer).
 
 `Stream(stallTimeout, cancellationToken)` hands each row to your loop when it is pulled, on your own thread, with nothing read ahead, and a consumer that stalls longer than the timeout is stopped. `StreamBuffered(stallTimeout, cancellationToken)` buffers up to 1,024 rows ahead of your loop (the read holds one more while it waits for room), for slow or async work per row. `ToPooledStream` reads every row into pooled memory as fast as the reader goes and releases the connection, however slowly you loop. See [the three ways to read rows as they arrive](mapping.md#terminals).
 

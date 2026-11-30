@@ -23,17 +23,32 @@ Three panels, each a pair of bars that start at zero, on one scale: how long the
 
 | Terminal | Returns | Starts | Use it for |
 |---|---|---|---|
-| `ToPooledBuffer` | `PooledBuffer<T>` | At the call, on its own producer, even if nobody reads yet | A result you hand to another layer, or work with for a while: a reusable list, with an indexer |
+| `ToPooledBuffer` | `PooledBuffer<T>` | At the call, on its own producer, even if nobody reads yet | A result you hand to another layer, or work with for a while: loop over its rows as it fills and again later, or take it as a list with an indexer |
 | `ToPooledBufferStream` | `IAsyncEnumerable<ReadOnlyMemory<T>>`, one chunk per step | At the first `MoveNextAsync`. Single-use | Sequential, read-only access to the rows without copying them twice |
 | `ToPooledStream` | `IAsyncEnumerable<T>`, one row per step | At the first `MoveNextAsync`. Single-use | The same, made easy: `await foreach` and `System.Linq.Async` work as they do on any stream |
 
-`ToPooledBuffer` returns at once. (A cancellation token that is already cancelled starts nothing.) The read may finish before anyone asks for the rows. The buffer is not readable while it fills: its rows are reached through [`Items`](#the-items-view), once the read is done. To read while the query is still running, use one of the streams. If the command is on a connection you opened yourself, do not use that connection for anything else until the read has finished: the producer reads on it from the call (`ToPooledBuffer`) or from the first step (the streams).
+`ToPooledBuffer` returns at once. (A cancellation token that is already cancelled starts nothing.) The read may finish before anyone asks for the rows. [Loop over its rows](#looping-over-the-buffer) to get them while the query is still running, or await [`Items`](#the-items-view) for all of them once it is done. If the command is on a connection you opened yourself, do not use that connection for anything else until the read has finished: the producer reads on it from the call (`ToPooledBuffer`) or from the first step (the streams).
 
 The streams do nothing until the first `MoveNextAsync`, and they can be enumerated once. A second `GetAsyncEnumerator` on the chunk stream throws `InvalidOperationException`; on the element stream the same exception comes at the first `MoveNextAsync`.
 
 The same terminals are on a view with `Skip` and `Take`:
 
 [!code-csharp[](../samples/AsyncBuffers.cs#buffers_skip_take)]
+
+## Looping over the buffer
+
+`AsAsyncEnumerable()` gives the rows of a `PooledBuffer<T>` as a stream. A loop gets rows while the read is still running, and the buffer keeps them, so they can be looped over again, or handed out as a list, without a second query:
+
+[!code-csharp[](../samples/AsyncBuffers.cs#buffers_loop)]
+
+- Each loop starts at the first row. Several can run at once, during the read and after it.
+- Rows arrive an array at a time: an array is handed over when the next row no longer fits in it, or when the read ends. By default the first array holds 16 rows and each next one twice as many, so late in a large result a loop waits for more rows at once. For smaller, steadier batches use a [stream](#the-streams).
+- Leaving a loop early, or canceling the token of a loop, does not stop the read. Disposing the buffer does.
+- If the read fails, a loop gets the rows read before the failure, then the exception.
+- A loop that ends without an exception has given every row, and by then the read has released a connection that ODX opened.
+- A loop never disposes the buffer. `await foreach (Post post in query.ToPooledBuffer().AsAsyncEnumerable())` leaves you nothing to dispose, so its arrays do not go back to the pool. Hold the buffer in an `await using`.
+- `ToArrayAsync` and the other async LINQ operators work on that stream, and copy the rows again. When you want all of them, await [`Items`](#the-items-view).
+- Dispose the buffer after your loops. A loop that is still running throws `ObjectDisposedException` at its next step, and it is not safe to dispose while another thread is taking a row.
 
 ## The controller story
 
@@ -107,6 +122,8 @@ What was observed on ASP.NET Core 11.0.0 against SQLite:
 
 > [!NOTE]
 > TestServer did not dispose what the request had registered when the action threw (either way) or the client aborted during the read; Kestrel did. A test of your own controller that counts the arrays that come back sees them only on a successful request, or on a real server.
+
+An endpoint, minimal API or controller, can also return `buffer.AsAsyncEnumerable()`, with the buffer registered the same way. It streams while the buffer fills: the same JSON array, written as the read runs, an array of rows at a time. Return that, not the buffer: `return buffer;` compiles, and sends an object with the rows under `items.result`. A read that fails after rows have been sent cannot change the status: the response stays `200`, and the client gets a broken body. (The samples project checks the streaming on TestServer and the failure on Kestrel.)
 
 ### The trap: dispose before the framework serializes
 

@@ -4,6 +4,10 @@ Version 11 is `11.0.0-rc.15`. For moving a 10.x codebase, read [Coming from earl
 
 ## Version 11 release candidates
 
+### Changes since rc.15
+
+- **Loop over a pooled buffer while it reads.** `AsAsyncEnumerable()` on what `ToPooledBuffer` returns gives its rows as a stream while the query is still running; each loop starts at the first row, and the rows can be looped over again until the buffer is disposed. Rows arrive an array at a time (16 rows, then 32, and so on). `Items` is unchanged. See [looping over the buffer](async-buffers.md#looping-over-the-buffer).
+
 ### Changes since rc.14
 
 - **`Stream(stallTimeout, cancellationToken)` and `StreamBuffered(stallTimeout, 0, cancellationToken)` read each row when your loop pulls it, on your own thread, and read nothing ahead.** There is no channel and no producer thread. A row costs no thread hop when the next one is ready. A synchronous row read blocks the loop's thread unless the query asks for `AsyncReads()`; a cancel while your loop holds a row is seen at the next pull. A stall still ends the stream with a `TimeoutException` on the next pull. `StreamBuffered` with a buffer of 1 or more is unchanged. See [the three ways to read rows as they arrive](mapping.md#terminals).
