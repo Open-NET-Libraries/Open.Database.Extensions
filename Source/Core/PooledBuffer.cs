@@ -307,7 +307,7 @@ public sealed class PooledBuffer<T>
 
 			for (int i = 0; i < chunk.Used; ++i)
 			{
-				// Read, then check: a dispose between two steps is seen before a row of a returned array is handed out.
+				// Read, then check: a dispose made between two steps, or on this thread in the body of the loop, is seen before a row of a returned array is handed out.
 				// A dispose on another thread at the same moment is not covered (see the remarks of the class).
 				T row = chunk.Array[i];
 				ThrowIfDisposed();

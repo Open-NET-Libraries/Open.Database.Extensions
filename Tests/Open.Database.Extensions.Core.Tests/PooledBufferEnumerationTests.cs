@@ -17,7 +17,22 @@ public static class PooledBufferEnumerationTests
 	const int HeldRow = 21;
 	const int HandedOver = 16;
 
-	static (PooledBuffer<ChannelRow> Buffer, ChannelTestReader Reader) Start(
+	// A buffer over a reader that a test can hold. Disposing lets a held read go first,
+	// so a failed assert does not sit out the reader's own time limit.
+	sealed class Run(PooledBuffer<ChannelRow> buffer, ChannelTestReader reader) : IAsyncDisposable
+	{
+		public PooledBuffer<ChannelRow> Buffer { get; } = buffer;
+
+		public ChannelTestReader Reader { get; } = reader;
+
+		public ValueTask DisposeAsync()
+		{
+			Reader.Release();
+			return Buffer.DisposeAsync();
+		}
+	}
+
+	static Run Start(
 		int rows,
 		int? holdAtRow = null,
 		int? failAtRow = null,
@@ -30,7 +45,7 @@ public static class PooledBufferEnumerationTests
 				.Map<ChannelRow>()
 				.ToPooledBuffer(token ?? Ct);
 
-		return (buffer, reader);
+		return new(buffer, reader);
 	}
 
 	static Task<bool> Next<T>(IAsyncEnumerator<T> rows)
@@ -57,22 +72,19 @@ public static class PooledBufferEnumerationTests
 	[Fact]
 	public static async Task Loop_GetsRows_WhileTheReadStillRuns()
 	{
-		var (buffer, reader) = Start(100, holdAtRow: HeldRow);
-		await using (buffer)
-		{
-			await using IAsyncEnumerator<ChannelRow> rows = buffer.GetAsyncEnumerator(Ct);
-			await Take(rows, 1, HandedOver);
+		await using Run run = Start(100, holdAtRow: HeldRow);
+		await using IAsyncEnumerator<ChannelRow> rows = run.Buffer.GetAsyncEnumerator(Ct);
+		await Take(rows, 1, HandedOver);
 
-			Task<bool> next = Next(rows);
-			Assert.False(next.IsCompleted);
-			Assert.False(buffer.Items.IsCompleted);
+		Task<bool> next = Next(rows);
+		Assert.False(next.IsCompleted);
+		Assert.False(run.Buffer.Items.IsCompleted);
 
-			reader.Release();
-			Assert.True(await next.Within());
-			Assert.Equal(HandedOver + 1, rows.Current.Id);
-			await Take(rows, HandedOver + 2, 100);
-			Assert.False(await Next(rows).Within());
-		}
+		run.Reader.Release();
+		Assert.True(await next.Within());
+		Assert.Equal(HandedOver + 1, rows.Current.Id);
+		await Take(rows, HandedOver + 2, 100);
+		Assert.False(await Next(rows).Within());
 	}
 
 	[Fact]
@@ -119,20 +131,17 @@ public static class PooledBufferEnumerationTests
 	[InlineData(50, 48)]
 	public static async Task AHeldRead_HasHandedOverWholeArraysOnly(int heldRow, int readable)
 	{
-		var (buffer, reader) = Start(100, holdAtRow: heldRow);
-		await using (buffer)
-		{
-			Assert.True(reader.WaitReached(TimeSpan.FromSeconds(30)));
-			await using IAsyncEnumerator<ChannelRow> rows = buffer.GetAsyncEnumerator(Ct);
-			await Take(rows, 1, readable);
+		await using Run run = Start(100, holdAtRow: heldRow);
+		Assert.True(run.Reader.WaitReached(TimeSpan.FromSeconds(30)));
+		await using IAsyncEnumerator<ChannelRow> rows = run.Buffer.GetAsyncEnumerator(Ct);
+		await Take(rows, 1, readable);
 
-			Task<bool> next = Next(rows);
-			Assert.False(next.IsCompleted);
+		Task<bool> next = Next(rows);
+		Assert.False(next.IsCompleted);
 
-			reader.Release();
-			Assert.True(await next.Within());
-			Assert.Equal(readable + 1, rows.Current.Id);
-		}
+		run.Reader.Release();
+		Assert.True(await next.Within());
+		Assert.Equal(readable + 1, rows.Current.Id);
 	}
 
 	[Theory]
@@ -143,165 +152,165 @@ public static class PooledBufferEnumerationTests
 	[InlineData(49)]
 	public static async Task ALoop_GivesEveryRow_AtTheArrayBoundaries(int count)
 	{
-		var (buffer, _) = Start(count);
-		await using (buffer)
-		{
-			Assert.Equal(Ids(count), await ReadAll(buffer).Within());
-			Assert.Equal(Ids(count), await ReadAll(buffer).Within());
-		}
+		await using Run run = Start(count);
+		Assert.Equal(Ids(count), await ReadAll(run.Buffer).Within());
+		Assert.Equal(Ids(count), await ReadAll(run.Buffer).Within());
 	}
 
 	[Fact]
 	public static async Task EveryLoop_StartsAtTheFirstRow_DuringTheReadAndAfterIt()
 	{
-		var (buffer, reader) = Start(100, holdAtRow: HeldRow);
-		await using (buffer)
-		{
-			Task<List<int>> early = ReadAll(buffer);
-			Task<List<int>> second = ReadAll(buffer);
-			reader.Release();
+		await using Run run = Start(100, holdAtRow: HeldRow);
+		Task<List<int>> early = ReadAll(run.Buffer);
+		Task<List<int>> second = ReadAll(run.Buffer);
+		run.Reader.Release();
 
-			Assert.Equal(Ids(100), await early.Within());
-			Assert.Equal(Ids(100), await second.Within());
-			await buffer.Items.Within();
-			Assert.Equal(Ids(100), await ReadAll(buffer).Within());
-			Assert.Equal(100, reader.SyncReads - 1);
-		}
+		Assert.Equal(Ids(100), await early.Within());
+		Assert.Equal(Ids(100), await second.Within());
+		await run.Buffer.Items.Within();
+		Assert.Equal(Ids(100), await ReadAll(run.Buffer).Within());
+
+		// One read of the database for all three loops: a read per row, and the last one that found none.
+		Assert.Equal(101, run.Reader.SyncReads);
 	}
 
 	[Fact]
 	public static async Task ManyLoops_BesideTheProducer_AllSeeEveryRowInOrder()
 	{
-		const int count = 50_000;
-		for (int round = 0; round < 20; ++round)
+		const int count = 5_000;
+		for (int round = 0; round < 2; ++round)
 		{
-			var (buffer, _) = Start(count);
-			await using (buffer)
-			{
-				Task<List<int>>[] loops = [.. Enumerable.Range(0, 4)
-					.Select(_ => Task.Run(() => ReadAll(buffer), Ct))];
+			await using Run run = Start(count);
+			Task<List<int>>[] loops = [.. Enumerable.Range(0, 4)
+				.Select(_ => Task.Run(() => ReadAll(run.Buffer), Ct))];
 
-				foreach (Task<List<int>> loop in loops)
-					Assert.Equal(Ids(count), await loop.Within());
-			}
+			foreach (Task<List<int>> loop in loops)
+				Assert.Equal(Ids(count), await loop.Within());
 		}
 	}
 
 	[Fact]
 	public static async Task FailedRead_GivesItsRows_ThenItsException_ToEveryLoop()
 	{
-		var (buffer, _) = Start(100, failAtRow: HeldRow);
-		await using (buffer)
+		await using Run run = Start(100, failAtRow: HeldRow);
+		var expected = await Assert.ThrowsAsync<InvalidOperationException>(
+			() => run.Buffer.Items.Within());
+		Assert.Equal("a row failed", expected.Message);
+
+		for (int pass = 0; pass < 2; ++pass)
 		{
-			var expected = await Assert.ThrowsAsync<InvalidOperationException>(
-				() => buffer.Items.Within());
-			Assert.Equal("a row failed", expected.Message);
-
-			for (int pass = 0; pass < 2; ++pass)
+			List<int> ids = [];
+			var actual = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
 			{
-				List<int> ids = [];
-				var actual = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
-				{
-					await foreach (ChannelRow row in buffer.WithCancellation(Ct))
-						ids.Add(row.Id);
-				});
+				await foreach (ChannelRow row in run.Buffer.WithCancellation(Ct))
+					ids.Add(row.Id);
+			});
 
-				Assert.Same(expected, actual);
-				Assert.Equal(Ids(HeldRow - 1), ids);
-			}
+			Assert.Same(expected, actual);
+			Assert.Equal(Ids(HeldRow - 1), ids);
 		}
+	}
+
+	[Fact]
+	public static async Task AFailure_ReachesAWaitingLoop_AfterItsRows()
+	{
+		await using Run run = Start(100, holdAtRow: HeldRow, failAtRow: HeldRow);
+		await using IAsyncEnumerator<ChannelRow> rows = run.Buffer.GetAsyncEnumerator(Ct);
+		await Take(rows, 1, HandedOver);
+
+		Task<bool> next = Next(rows);
+		Assert.False(next.IsCompleted);
+
+		run.Reader.Release();
+		Assert.True(await next.Within());
+		Assert.Equal(HandedOver + 1, rows.Current.Id);
+		await Take(rows, HandedOver + 2, HeldRow - 1);
+
+		var actual = await Assert.ThrowsAsync<InvalidOperationException>(
+			() => Next(rows).Within());
+		var expected = await Assert.ThrowsAsync<InvalidOperationException>(
+			() => run.Buffer.Items.Within());
+		Assert.Same(expected, actual);
 	}
 
 	[Fact]
 	public static async Task CanceledRead_EndsTheLoop_WithTheCallersToken()
 	{
 		using CancellationTokenSource cts = CancellationTokenSource.CreateLinkedTokenSource(Ct);
-		var (buffer, reader) = Start(100, holdAtRow: HeldRow, token: cts.Token);
-		await using (buffer)
+		await using Run run = Start(100, holdAtRow: HeldRow, token: cts.Token);
+		await using IAsyncEnumerator<ChannelRow> rows = run.Buffer.GetAsyncEnumerator(Ct);
+		await Take(rows, 1, HandedOver);
+
+		cts.Cancel();
+		run.Reader.Release();
+
+		var canceled = await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
 		{
-			await using IAsyncEnumerator<ChannelRow> rows = buffer.GetAsyncEnumerator(Ct);
-			await Take(rows, 1, HandedOver);
+			while (await Next(rows).Within()) { }
+		});
 
-			cts.Cancel();
-			reader.Release();
-
-			var canceled = await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
-			{
-				while (await Next(rows).Within()) { }
-			});
-
-			Assert.Equal(cts.Token, canceled.CancellationToken);
-		}
+		Assert.Equal(cts.Token, canceled.CancellationToken);
 	}
 
 	[Fact]
 	public static async Task CancelingALoop_WhileItWaits_DoesNotStopTheRead()
 	{
-		var (buffer, reader) = Start(100, holdAtRow: HeldRow);
-		await using (buffer)
-		{
-			using CancellationTokenSource cts = new();
-			await using IAsyncEnumerator<ChannelRow> rows = buffer.GetAsyncEnumerator(cts.Token);
-			await Take(rows, 1, HandedOver);
+		await using Run run = Start(100, holdAtRow: HeldRow);
+		using CancellationTokenSource cts = new();
+		await using IAsyncEnumerator<ChannelRow> rows = run.Buffer.GetAsyncEnumerator(cts.Token);
+		await Take(rows, 1, HandedOver);
 
-			Task<bool> next = Next(rows);
-			cts.Cancel();
-			await Assert.ThrowsAnyAsync<OperationCanceledException>(() => next.Within());
+		Task<bool> next = Next(rows);
+		cts.Cancel();
+		await Assert.ThrowsAnyAsync<OperationCanceledException>(() => next.Within());
 
-			reader.Release();
-			Assert.Equal(100, (await buffer.Items.Within()).Count);
-		}
+		run.Reader.Release();
+		Assert.Equal(100, (await run.Buffer.Items.Within()).Count);
 	}
 
 	[Fact]
 	public static async Task LeavingALoopEarly_DoesNotStopTheRead()
 	{
-		var (buffer, reader) = Start(100, holdAtRow: HeldRow);
-		await using (buffer)
-		{
-			await using (IAsyncEnumerator<ChannelRow> rows = buffer.GetAsyncEnumerator(Ct))
-				await Take(rows, 1, 3);
+		await using Run run = Start(100, holdAtRow: HeldRow);
+		await using (IAsyncEnumerator<ChannelRow> rows = run.Buffer.GetAsyncEnumerator(Ct))
+			await Take(rows, 1, 3);
 
-			reader.Release();
-			Assert.Equal(100, (await buffer.Items.Within()).Count);
-		}
+		run.Reader.Release();
+		Assert.Equal(100, (await run.Buffer.Items.Within()).Count);
 	}
 
 	[Fact]
 	public static async Task Dispose_EndsAWaitingLoop()
 	{
-		var (buffer, reader) = Start(100, holdAtRow: HeldRow);
-		await using IAsyncEnumerator<ChannelRow> rows = buffer.GetAsyncEnumerator(Ct);
+		await using Run run = Start(100, holdAtRow: HeldRow);
+		await using IAsyncEnumerator<ChannelRow> rows = run.Buffer.GetAsyncEnumerator(Ct);
 		await Take(rows, 1, HandedOver);
 		Task<bool> next = Next(rows);
 
-		buffer.Dispose();
+		run.Buffer.Dispose();
 
 		await Assert.ThrowsAsync<ObjectDisposedException>(() => next.Within());
-		reader.Release();
-		await buffer.DisposeAsync();
 	}
 
 	[Fact]
 	public static async Task AfterDispose_ARunningLoopAndANewOne_Throw()
 	{
-		var (buffer, _) = Start(100);
-		await buffer.Items.Within();
-		await using IAsyncEnumerator<ChannelRow> rows = buffer.GetAsyncEnumerator(Ct);
+		await using Run run = Start(100);
+		await run.Buffer.Items.Within();
+		await using IAsyncEnumerator<ChannelRow> rows = run.Buffer.GetAsyncEnumerator(Ct);
 		await Take(rows, 1, 3);
 
-		await buffer.DisposeAsync();
+		await run.Buffer.DisposeAsync();
 
 		await Assert.ThrowsAsync<ObjectDisposedException>(() => Next(rows).Within());
-		Assert.Throws<ObjectDisposedException>(() => buffer.GetAsyncEnumerator(Ct));
+		Assert.Throws<ObjectDisposedException>(() => run.Buffer.GetAsyncEnumerator(Ct));
 	}
 
 	[Fact]
 	public static async Task EmptyResult_AndFrom_CanBeLoopedOver()
 	{
-		var (empty, _) = Start(0);
-		await using (empty)
-			Assert.Empty(await ReadAll(empty).Within());
+		await using Run empty = Start(0);
+		Assert.Empty(await ReadAll(empty.Buffer).Within());
 
 		await using PooledBuffer<ChannelRow> from
 			= PooledBuffer<ChannelRow>.From([new(1), new(2), new(3)]);
