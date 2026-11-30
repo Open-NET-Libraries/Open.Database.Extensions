@@ -480,6 +480,12 @@ public static class ParameterNameMemoryTests
 			Lookups++;
 			return ["@region"];
 		}
+
+		protected override ValueTask<ImmutableArray<string>> GetProcedureParameterNamesAsync(DbConnection connection, string procedure, CancellationToken cancellationToken)
+		{
+			Lookups++;
+			return new(["@region"]);
+		}
 	}
 
 	static int Lookups(IDbConnectionFactory<DbConnection> factory, string procedure)
