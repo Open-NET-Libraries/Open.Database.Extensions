@@ -343,6 +343,9 @@ static class ModelReader
 	// the general path's exact case (ConvertValue returns a value that already is the type as it is). Anything else is the general path: not generated.
 	static ImmutableArray<ReadCase> Cases(ITypeSymbol target)
 	{
+		// No generated read for a char: providers differ (SqlClient's GetChar always throws), so the model is left to the runtime map.
+		if (target.SpecialType == SpecialType.System_Char) return [];
+
 		string targetFq = target.ToDisplayString(Fq);
 		bool targetIsGuid = target.SpecialType == SpecialType.None && FullName(target) == "System.Guid";
 		SpecialType targetSpecial = targetIsGuid ? SpecialType.None : target.SpecialType;

@@ -89,7 +89,7 @@ sealed record ModelSpec(
 	string Create,
 	int ParameterCount,
 	bool Decorated,
-	// Every mappable slot declares its ordinal, so a passing result set is read at constant ordinals.
+	// Every mappable slot declares its ordinal: the model is trusted (constant ordinals, no look at the result).
 	bool AllOrdered,
 	EquatableArray<SlotSpec> Slots);
 

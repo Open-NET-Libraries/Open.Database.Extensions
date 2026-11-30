@@ -13,7 +13,7 @@ namespace Open.Database.Extensions.Generator;
 //     serves it, exactly as the default map: its rows, its exceptions). A next result set is bound again, so it is always read at its own ordinals.
 //   - the row reader is the reads and nothing else: typed getters, a NULL test only on a nullable member, the model built and set. No try region,
 //     no row counter, no layout check, no mode switch: Bind chose the reader for the mode once per result set.
-//       * identity layouts and trusted models (modes 5 and 3): a static lambda reading literal ordinals (a closed delegate on the compiler's
+//       * identity layouts (mode 5) and trusted models: a static lambda reading literal ordinals (a closed delegate on the compiler's
 //         singleton: no state, no argument-shuffling thunk);
 //       * the other modes (full 1, guarded 2, converting 4): an instance method of the layout (a delegate closed over it, no thunk), reading the
 //         layout's ordinals from it;
@@ -98,7 +98,7 @@ static class Emitter
 		sb.AppendLine("\t\tpublic static long Served;");
 		sb.AppendLine("\t\t/// <summary>Result sets bound and declined to the runtime map.</summary>");
 		sb.AppendLine("\t\tpublic static long Declined;");
-		sb.AppendLine("\t\t/// <summary>Result sets bound, by read mode: 0 runtime, 1 full, 2 guarded, 3 constant ordinals, 4 full with converting reads, 5 identity (constant ordinals).</summary>");
+		sb.AppendLine("\t\t/// <summary>Result sets bound, by read mode: 0 runtime, 1 full, 2 guarded, 3 trusted model, 4 full with converting reads, 5 identity (constant ordinals).</summary>");
 		sb.AppendLine("\t\tpublic static readonly long[] Modes = new long[6];");
 		sb.AppendLine("\t}");
 		sb.AppendLine();
@@ -154,7 +154,7 @@ static class Emitter
 
 		// 0: the runtime map serves it. 1: every slot fed in ascending column order, every read exact (no presence test).
 		// 2: some slots absent, or the columns not in slot order (guarded, read in column order).
-		// 3: as 1, at the constant ordinals the members declare ([Column(Order = n)]), read in Order.
+		// 3: not a layout's mode: what the counters call a trusted model, which has no layout.
 		// 4: as 1, with a converting read chosen per column once per layout (a switch on it per cell, no presence test).
 		// 5: as 1, each slot at its declaration position among the mapped slots (columns 0..n-1, more columns after them ignored): constant ordinals,
 		//    for a model that does not declare its ordinals. The common shape (SELECT the members in their order) reads like a hand-written selector.
@@ -456,8 +456,8 @@ static class Emitter
 		}
 
 		sb.AppendLine("\t\t\tl.Ordinals = o;");
-		// Every slot fed: constant ordinals when each sits at its declared Order (3, read in Order, which is column order) or, for a model that does not
-		// declare its ordinals, at its declaration position (5, the identity: read in slot order, which is column order); else, in ascending column order,
+		// Every slot fed: constant ordinals when each sits at its declaration position (5, the identity: read in slot order, which is column order);
+		// else, in ascending column order,
 		// exact reads (1) or a converting read chosen per column (4). Anything else is guarded (2), read in column order.
 		sb.AppendLine("\t\t\tl.Mode = !full || !ascending ? 2 : exact ? literal ? 5 : 1 : 4;");
 		sb.AppendLine("\t\t\tif (l.Mode == 2) l.Sequence = OdxMatch.Sequence(o, Slots);");
@@ -545,8 +545,8 @@ static class Emitter
 
 	enum ReadMode { Literal, Full, Guarded, Converting }
 
-	// The constant ordinal of each slot in the literal read mode, -1 for a slot not mapped: the declared Order of a model that declares every ordinal (mode 3),
-	// else the slot's position among the mapped slots (mode 5, the identity). Resolve checks the layout against these before it chooses the mode.
+	// The constant ordinal of each slot in the literal read mode, -1 for a slot not mapped: the declared Order of a trusted model, else
+	// the slot's position among the mapped slots (mode 5, the identity: Resolve checks a layout against these before it chooses the mode).
 	static int[] LiteralOrdinals(ModelSpec m)
 	{
 		var slots = m.Slots.Items;

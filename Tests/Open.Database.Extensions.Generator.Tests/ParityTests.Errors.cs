@@ -260,7 +260,7 @@ public partial class ParityTests
 		object?[][] shiftedRows = [.. PostRows.Select(r => (object?[])[.. r[..3], "u", .. r[3..]])];
 		FaultReport(PostRuntime, PostGenerated, typeof(PlainPost), shifted, shiftedRows, 2, 7, c => c.Full);
 
-		// Literal (3), at a declared ordinal.
+		// A constant ordinal.
 		FaultReport(DecoratedRuntime, DecoratedGenerated, typeof(DecoratedPost), DecoratedColumns, PostRows, 2, 6, c => c.Literal);
 
 		// Guarded (2): some members absent, the columns out of slot order.

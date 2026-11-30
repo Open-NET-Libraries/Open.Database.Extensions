@@ -68,14 +68,14 @@ public partial class ParityTests
 	{
 		var day = new DateOnly(2026, 11, 30);
 		var dates = new TableQuery([Col.Of<int>("a"), Col.Of<DateOnly>("b")], [1, day]);
-		var others = new TableQuery([Col.Of<uint>("a"), Col.Of<char>("b")], [7u, 'A']);
+		var others = new TableQuery([Col.Of<uint>("a"), Col.Of<ushort>("b")], [7u, (ushort)3]);
 
 		var start = Counts.Now();
 		Assert.Equal(day, Assert.Single(dates.Map<OrderedDatePost>().ToList()).Day);
 		OrderedUnsignedPost post = Assert.Single(others.Map<OrderedUnsignedPost>().ToList());
 		Counts c = Counts.Now().Since(start);
 
-		Assert.Equal((7u, 'A'), (post.Id, post.Grade));
+		Assert.Equal((7u, (ushort)3), (post.Id, post.Rank));
 		Assert.Equal(2, c.Literal);
 		Assert.Equal(0, c.Declined);
 	}
@@ -100,5 +100,62 @@ public partial class ParityTests
 		var q = new TableQuery([Col.Of<int>("Id"), Col.Of<DateOnly>("Day")], [1, null]);
 
 		Assert.Throws<ValueMappingException>(() => q.Map<OrderedDatePost>().ToList());
+	}
+
+	[Fact]
+	public void A_trusted_model_ignores_columns_past_its_ordinals()
+	{
+		var q = new TableQuery([Col.Of<int>("a"), Col.Of<string>("b"), Col.Of<int>("c")], [1, "one", 2]);
+
+		var start = Counts.Now();
+		OrderedStruct s = Assert.Single(q.Map<OrderedStruct>().ToList());
+
+		Assert.Equal((1, "one"), (s.Id, s.Title));
+		Assert.Equal(1, Counts.Now().Since(start).Literal);
+	}
+
+	[Fact]
+	public void A_NULL_in_a_trusted_non_nullable_member_fails_as_a_mapping_failure()
+	{
+		var q = new TableQuery([Col.Of<int>("Id"), Col.Of<string>("Title")], [null, "one"]);
+
+		Assert.Throws<ValueMappingException>(() => q.Map<OrderedStruct>().ToList());
+	}
+
+	[Fact]
+	public void A_model_with_a_char_member_is_left_to_the_runtime_map()
+	{
+		var q = new TableQuery([Col.Of<int>("Id"), Col.Of<char>("Grade")], [1, 'A']);
+
+		var start = Counts.Now();
+		OrderedCharPost post = Assert.Single(q.Map<OrderedCharPost>().ToList());
+
+		Assert.Equal((1, 'A'), (post.Id, post.Grade));
+		Assert.Equal(0, Counts.Now().Since(start).Intercepted);
+	}
+
+	[Fact]
+	public void A_trusted_model_reads_every_kind_of_member()
+	{
+		var key = Guid.NewGuid();
+		var q = new TableQuery(
+			[Col.Of<bool>("a"), Col.Of<long>("b"), Col.Of<float>("c"), Col.Of<decimal>("d"), Col.Of<Guid>("e"), Col.Of<byte[]>("f"), Col.Of<string>("g"), Col.Of<TimeSpan>("h"), Col.Of<byte>("i"), Col.Of<long>("j"), Col.Of<int>("k")],
+			[true, 2L, 1.5f, 3m, key, new byte[] { 4 }, "any", TimeSpan.FromHours(1), (byte)1, 1L, null]);
+
+		var start = Counts.Now();
+		OrderedKindsPost post = Assert.Single(q.Map<OrderedKindsPost>().ToList());
+
+		Assert.Equal((true, 2L, 1.5f, 3m, key), (post.Flag, post.Big, post.Ratio, post.Amount, post.Key));
+		Assert.Equal((4, (object)"any", TimeSpan.FromHours(1)), (post.Blob[0], post.Any, post.Span));
+		Assert.Equal((ByteState.On, LongState.On, null), (post.Small, post.Wide, post.Maybe));
+		Assert.Equal(1, Counts.Now().Since(start).Literal);
+	}
+
+	[Fact]
+	public void A_model_with_one_member_without_an_ordinal_is_still_matched_by_name()
+	{
+		var q = new TableQuery([Col.Of<int>("Id"), Col.Of<string>("other"), Col.Of<string>("Title")], [1, "no", "yes"]);
+
+		Assert.Equal("yes", Assert.Single(q.Map<PartlyOrderedPost>().ToList()).Title);
 	}
 }
