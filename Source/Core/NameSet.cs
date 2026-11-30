@@ -9,6 +9,9 @@ namespace Open.Database.Extensions;
 /// </summary>
 sealed class NameSet
 {
+	// Past this many, a match is worked out on every call.
+	const int MaxMatches = 256;
+
 	/// <summary>
 	/// The real name each expression matched (<see langword="null"/>: it
 	/// matches nothing), by the expression as the caller wrote it.
@@ -18,7 +21,7 @@ sealed class NameSet
 	/// A set with no names (none could be read) is never asked to match: callers
 	/// check that a set has names first.
 	/// </remarks>
-	// Bounded by the call sites and member names that run against this set, so no limit is needed.
+	// Compiler-supplied argument texts and member names are few; the limit is for texts a caller passes by hand, which could be any number.
 	// One write lock: a match is written once, then only read, and a lock per processor would be most of what a set takes.
 	readonly ConcurrentDictionary<string, string?> _matches = new(concurrencyLevel: 1, capacity: 4, StringComparer.Ordinal);
 
@@ -137,7 +140,7 @@ sealed class NameSet
 
 		// Two threads may both match and store: the answer is the same.
 		string? found = ParameterNames.MatchBare(candidates, Names, BareNames, expression, procedure);
-		_matches[expression] = found;
+		if (_matches.Count < MaxMatches) _matches[expression] = found;
 
 		return found;
 	}

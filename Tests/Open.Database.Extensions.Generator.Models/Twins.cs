@@ -342,7 +342,7 @@ public struct OrderedStruct
 	public string? Title { get; set; }
 }
 
-/// <summary>Trusted: a gap in the ordinals, a member not mapped between them, and enum and unannotated-object members.</summary>
+/// <summary>Trusted: a gap in the ordinals, a member not mapped between them, and enum and object-typed members.</summary>
 public sealed class OrderedGapPost
 {
 	[Column(Order = 0)]

@@ -881,7 +881,7 @@ public ValueTask&lt;List&lt;Post&gt;&gt; ByAuthorAsync(
   </div>
   <aside class="notes">
     <p><code>AddParam</code> takes the name from the argument: a variable or a chain of members such as <code>search.Author</code>. A literal or any other expression needs a name you write yourself.</p>
-    <p>For a stored procedure the name is settled when the command runs: the provider reports the real parameter names, and the argument is matched exactly, then ignoring case, then ignoring case and underscores. Names are read once per factory and procedure name, and again after a failed call, so register the factory once.</p>
+    <p>For a stored procedure the name is settled when the command runs: the provider reports the real parameter names, and the argument is matched exactly, then ignoring case, then ignoring case and underscores. Names are read once per factory and procedure, and again after a call that cannot be built or that the database rejects, so register the factory once.</p>
   </aside>
 </section>
 

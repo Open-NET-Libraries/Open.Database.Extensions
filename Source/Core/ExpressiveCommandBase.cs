@@ -528,8 +528,8 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// when the names are known, what the procedure declares.
 	/// </para>
 	/// <para>
-	/// A stored procedure's names are read once per connection factory, pool or connection, and again after a call that fails to build or that the
-	/// database rejects.
+	/// A stored procedure's names are read once per connection factory, pool or connection, and again after a call that cannot be built (other than by
+	/// cancellation) or that the database rejects.
 	/// </para>
 	/// <para>
 	/// Where the real names are not available (a text command with no
@@ -750,7 +750,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// A provider that can look this up overrides it (<see cref="ExpressiveDbCommand"/> and <see cref="ExpressiveCommand"/> ask the ADO.NET schema collection <c>ProcedureParameters</c>); the default returns nothing, and the last member of each argument is used as written.
 	/// Return the names exactly as the provider spells them: a leading <c>@</c> is ignored when matching, nothing else is changed, and the name that is sent is the one returned.
 	/// An empty or default array means "not known", which also covers a procedure that declares no parameters.
-	/// The answer, whatever it is, is kept until a call that used it fails to build or the database rejects it.
+	/// The answer, whatever it is, is kept until a call that used it cannot be built or the database rejects it.
 	/// </remarks>
 	/// <param name="connection">An open connection to run the lookup on. A command that executes inside a transaction must use <see cref="Transaction"/>.</param>
 	/// <param name="procedure">The procedure name as given to the command.</param>

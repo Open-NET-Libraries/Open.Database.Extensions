@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.Data.Common;
 
 namespace Open.Database.Extensions;
 
@@ -62,13 +61,14 @@ readonly struct ProcedureKey : IEquatable<ProcedureKey>
 /// <remarks>
 /// <para>
 /// The names belong to the object commands take their connections from (the connection factory, the pool, or the bare connection), held weakly:
-/// they go when that object goes, and nothing here keeps anything alive.
+/// they go when that object goes, and nothing here keeps a source alive. A query definition may hold its last few sets (to reuse what it matched).
 /// An entry is a <see cref="NameSet"/>: the names the database reported (none, when it reports none) and the real name each argument has matched.
 /// </para>
 /// <para>
 /// Which failures forget an entry, the one rule for every path: a call that fails while it is being built forgets, unless it was canceled;
 /// once it is built, only a <see cref="DbException"/> does. Reading rows and converting values raise other exceptions and do not.
-/// A <see cref="DbException"/> raised while the rows are read also forgets: it is not told apart, and costs one more lookup. Nothing is retried.
+/// A <see cref="DbException"/> raised while the rows are read, or by the caller's own code inside the call, also forgets: it is not told apart,
+/// and costs one more lookup. Nothing is retried.
 /// </para>
 /// </remarks>
 static class ProcedureParameterNames
@@ -86,7 +86,7 @@ static class ProcedureParameterNames
 		public Entries() => Weak = new(this);
 
 		/// <summary>Gets the entries by procedure.</summary>
-		public ConcurrentDictionary<ProcedureKey, NameSet> ByProcedure { get; } = new();
+		public ConcurrentDictionary<ProcedureKey, NameSet> ByProcedure { get; } = new(concurrencyLevel: 1, capacity: 4);
 
 		/// <summary>Gets the reference an entry holds back to here: weak, so a set kept elsewhere keeps no source's entries.</summary>
 		public WeakReference<Entries> Weak { get; }
@@ -122,7 +122,7 @@ static class ProcedureParameterNames
 	/// </summary>
 	/// <remarks>
 	/// For an exception filter: it answers <see langword="false"/>, so the exception is never caught and passes untouched, and a call that succeeds
-	/// does nothing for it. Only that very set is removed: one read since stays. A text's set is kept nowhere and is ignored.
+	/// does nothing for it. Only that very set is removed: one kept in its place since stays. A text's set is kept nowhere and is ignored.
 	/// </remarks>
 	/// <param name="names">The set the failed call used, or <see langword="null"/>.</param>
 	/// <returns><see langword="false"/>.</returns>

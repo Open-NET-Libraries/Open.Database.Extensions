@@ -306,19 +306,17 @@ static class DbQueryRunner
 	/// <remarks>
 	/// A text definition has the <c>@name</c> markers it found when it was made;
 	/// a procedure's names are read once per source and kept until a call that used
-	/// them fails.
+	/// them cannot be built or the database rejects it.
 	/// </remarks>
 	/// <param name="definition">The query definition.</param>
 	/// <param name="source">The connection, transaction, pool or factory.</param>
 	/// <param name="connection">The connection of the run.</param>
-	/// <param name="call">The call whose parameters are matched.</param>
 	/// <returns>The set of names, or <see langword="null"/> when they are not known.</returns>
 	// The same rules as a command (ExpressiveCommandBase): a procedure's names are read once and kept (ProcedureParameterNames).
 	static NameSet? Resolve(
 		DbQuery definition,
 		object source,
-		DbConnection connection,
-		ParamList call)
+		DbConnection connection)
 	{
 		if (definition.Kind != CommandType.StoredProcedure)
 			return definition.TextNames;
@@ -336,7 +334,6 @@ static class DbQueryRunner
 	/// <param name="definition">The query definition.</param>
 	/// <param name="source">The connection, transaction, pool or factory.</param>
 	/// <param name="connection">The connection of the run.</param>
-	/// <param name="call">The call whose parameters are matched.</param>
 	/// <param name="cancellationToken">The token that governs the call.</param>
 	/// <returns>A task that represents the asynchronous operation; its result is the set of names, or <see langword="null"/> when they are not known.</returns>
 	// Not an async method itself: when the names are remembered (the usual
@@ -346,7 +343,6 @@ static class DbQueryRunner
 		DbQuery definition,
 		object source,
 		DbConnection connection,
-		ParamList call,
 		CancellationToken cancellationToken)
 	{
 		if (definition.Kind != CommandType.StoredProcedure)
@@ -405,7 +401,7 @@ static class DbQueryRunner
 		try
 		{
 			names = call.NeedsNames
-				? Resolve(definition, source, lease.Connection, call)
+				? Resolve(definition, source, lease.Connection)
 				: null;
 			built = Make(
 				lease.Connection,
@@ -476,7 +472,6 @@ static class DbQueryRunner
 						definition,
 						source,
 						lease.Connection,
-						call,
 						cancellationToken)
 					.ConfigureAwait(false)
 				: null;
@@ -599,7 +594,6 @@ static class DbQueryRunner
 							definition,
 							source,
 							lease.Connection,
-							call,
 							cancellationToken)
 						.ConfigureAwait(false)
 					: null;
