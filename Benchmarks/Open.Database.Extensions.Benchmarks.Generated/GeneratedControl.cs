@@ -87,7 +87,7 @@ public static class GeneratedControl
 
 	// CtlH_T: the same reads as ReadT20, written by hand on DbDataReader as a `static` lambda (a closed delegate, as the generated reader is), entering through
 	// the GeneratedRowMap hook, so the entry (Map(RowMap)), the access mode and the delegate form are Gen_T's and only the generated code differs. The generated
-	// code also has two things this control leaves out, both read as part of a gap between them: its row reader is NoInlining, and its bind checks the
+	// code also has one thing this control leaves out, read as part of a gap between them: its bind checks the
 	// result's columns once per result set (a fixed cost per query, visible with few rows).
 	static readonly Func<System.Data.Common.DbDataReader, GenRowT20> ReadT20Db = static r => new()
 	{

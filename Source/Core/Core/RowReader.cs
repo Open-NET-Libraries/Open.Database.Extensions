@@ -103,30 +103,29 @@ internal static class RowReader
 		if (!SkipRows(db, skip) || !db.Read()) return;
 
 		Func<DbDataReader, T> map = source.Mapper(db);
-		// The handler's own reference to the reader (null unless generated). A handler that read map would keep it in the frame,
-		// and the loop would load it from there once per row.
-		Func<DbDataReader, T>? generated = RowErrors.GeneratedReader(source, map);
 		int n = 0;
-		try
+		do
 		{
-			do
+			T item;
+			try
 			{
-				sink.Add(map(db));
-				if (++n == take)
-				{
-					abandon?.CancelIfMore(db);
-					break;
-				}
+				item = map(db);
 			}
-			while (db.Read());
+			catch (Exception ex) when (RowErrors.IsRowFailure(source, ex))
+			{
+				// The handler reads the sink's count, not n: a local the handler
+				// reads is stored to the frame on every update, once per row.
+				throw RowErrors.Report<T>(ex, skip + sink.Count);
+			}
+
+			sink.Add(item);
+			if (++n == take)
+			{
+				abandon?.CancelIfMore(db);
+				break;
+			}
 		}
-		catch (Exception ex) when (RowErrors.IsRowFailure(source, ex))
-		{
-			// The handler reads the sink's count, not n: a local the handler
-			// reads is stored to the frame on every update, once per row.
-			if (RowErrors.Report(ex, generated, skip + sink.Count) is { } report) throw report;
-			throw;
-		}
+		while (db.Read());
 	}
 
 	/// <summary>Reads the rows into a <see cref="List{T}"/>.</summary>
@@ -152,27 +151,28 @@ internal static class RowReader
 		if (!SkipRows(db, skip) || !db.Read()) return list;
 
 		Func<DbDataReader, T> map = source.Mapper(db);
-		Func<DbDataReader, T>? generated = RowErrors.GeneratedReader(source, map); // See Fill.
 		int n = 0;
-		try
+		do
 		{
-			do
+			T item;
+			try
 			{
-				list.Add(map(db));
-				if (++n == take)
-				{
-					abandon?.CancelIfMore(db);
-					break;
-				}
+				item = map(db);
 			}
-			while (db.Read());
+			catch (Exception ex) when (RowErrors.IsRowFailure(source, ex))
+			{
+				// The list's count, not n (see Fill).
+				throw RowErrors.Report<T>(ex, skip + list.Count);
+			}
+
+			list.Add(item);
+			if (++n == take)
+			{
+				abandon?.CancelIfMore(db);
+				break;
+			}
 		}
-		catch (Exception ex) when (RowErrors.IsRowFailure(source, ex))
-		{
-			// The list's count, not n (see Fill).
-			if (RowErrors.Report(ex, generated, skip + list.Count) is { } report) throw report;
-			throw;
-		}
+		while (db.Read());
 
 		return list;
 	}
@@ -249,14 +249,24 @@ internal static class RowReader
 		if (!SkipRows(db, skip) || !db.Read()) return [];
 
 		Func<DbDataReader, T> map = source.Mapper(db);
-		Func<DbDataReader, T>? generated = RowErrors.GeneratedReader(source, map); // See Fill.
 		var buffer = new ArraySink<T>(config);
 		try
 		{
 			int n = 0;
 			do
 			{
-				buffer.Add(map(db));
+				T item;
+				try
+				{
+					item = map(db);
+				}
+				catch (Exception ex) when (RowErrors.IsRowFailure(source, ex))
+				{
+					// The buffer's count, not n (see Fill).
+					throw RowErrors.Report<T>(ex, skip + buffer.Count);
+				}
+
+				buffer.Add(item);
 				if (++n == take)
 				{
 					abandon?.CancelIfMore(db);
@@ -265,12 +275,6 @@ internal static class RowReader
 			}
 			while (db.Read());
 			return buffer.ToArray();
-		}
-		catch (Exception ex) when (RowErrors.IsRowFailure(source, ex))
-		{
-			// The buffer's count, not n (see Fill).
-			if (RowErrors.Report(ex, generated, skip + buffer.Count) is { } report) throw report;
-			throw;
 		}
 		finally
 		{
@@ -381,9 +385,8 @@ internal static class RowReader
 					Func<DbDataReader, T> dbMap = source.Mapper(db);
 					do
 					{
-						// A try cannot hold a yield: it holds the map call only. The
-						// handler reads the iterator's fields; the row does nothing
-						// for it.
+						// The try holds the map call only. The handler reads the
+						// iterator's fields; the row does nothing for it.
 						T item;
 						try
 						{
@@ -391,8 +394,7 @@ internal static class RowReader
 						}
 						catch (Exception ex) when (RowErrors.IsRowFailure(source, ex))
 						{
-							if (RowErrors.Report(ex, dbMap, first + n) is { } report) throw report;
-							throw;
+							throw RowErrors.Report<T>(ex, first + n);
 						}
 
 						yield return item;
@@ -420,8 +422,7 @@ internal static class RowReader
 						}
 						catch (Exception ex) when (RowErrors.IsRowFailure(source, ex))
 						{
-							if (RowErrors.Report(ex, map, first + n) is { } report) throw report;
-							throw;
+							throw RowErrors.Report<T>(ex, first + n);
 						}
 
 						yield return item;
@@ -477,7 +478,8 @@ internal static class RowReader
 		return true;
 	}
 
-	// The loops that fill a collection catch around the loop: one try region for the whole loop. The iterators (Stream, StreamAsync) cannot catch around a yield, so they catch around the map call. The one-row terminals (First, Single) catch here.
+	// Every loop, and the one-row terminals (First, Single) here, catches around the map call alone: what is caught there is the row reader's
+	// failure. A Read, an Add or a cancel is outside it and passes through as it is.
 	/// <summary>
 	/// Maps the current row, and reports a failure of a row reader of the library for the row.
 	/// </summary>
@@ -496,8 +498,7 @@ internal static class RowReader
 		}
 		catch (Exception ex) when (RowErrors.IsRowFailure(source, ex))
 		{
-			if (RowErrors.Report(ex, map, row) is { } report) throw report;
-			throw;
+			throw RowErrors.Report<T>(ex, row);
 		}
 	}
 
@@ -547,25 +548,27 @@ internal static class RowReader
 
 		Func<DbDataReader, T> map = source.Mapper(reader);
 		int n = 0;
-		try
+		do
 		{
-			do
+			T item;
+			try
 			{
-				sink.Add(map(reader));
-				if (++n == take)
-				{
-					if (abandon is not null) await abandon.CancelIfMoreAsync(reader, useReadAsync, cancellationToken).ConfigureAwait(false);
-					break;
-				}
+				item = map(reader);
 			}
-			while (await ReadRowAsync(reader, useReadAsync, cancellationToken).ConfigureAwait(false));
+			catch (Exception ex) when (RowErrors.IsRowFailure(source, ex))
+			{
+				// The sink's count, as in Fill.
+				throw RowErrors.Report<T>(ex, skip + sink.Count);
+			}
+
+			sink.Add(item);
+			if (++n == take)
+			{
+				if (abandon is not null) await abandon.CancelIfMoreAsync(reader, useReadAsync, cancellationToken).ConfigureAwait(false);
+				break;
+			}
 		}
-		catch (Exception ex) when (RowErrors.IsRowFailure(source, ex))
-		{
-			// The sink's count, as in Fill.
-			if (RowErrors.Report(ex, map, skip + sink.Count) is { } report) throw report;
-			throw;
-		}
+		while (await ReadRowAsync(reader, useReadAsync, cancellationToken).ConfigureAwait(false));
 
 		return sink;
 	}
@@ -604,25 +607,27 @@ internal static class RowReader
 		{
 			Func<DbDataReader, T> map = source.Mapper(reader);
 			int n = 0;
-			try
+			do
 			{
-				do
+				T item;
+				try
 				{
-					chain.Add(map(reader));
-					if (++n == take)
-					{
-						if (abandon is not null) await abandon.CancelIfMoreAsync(reader, useReadAsync, cancellationToken).ConfigureAwait(false);
-						break;
-					}
+					item = map(reader);
 				}
-				while (await ReadRowAsync(reader, useReadAsync, cancellationToken).ConfigureAwait(false));
+				catch (Exception ex) when (RowErrors.IsRowFailure(source, ex))
+				{
+					// The chain's count, as in Fill.
+					throw RowErrors.Report<T>(ex, skip + chain.Count);
+				}
+
+				chain.Add(item);
+				if (++n == take)
+				{
+					if (abandon is not null) await abandon.CancelIfMoreAsync(reader, useReadAsync, cancellationToken).ConfigureAwait(false);
+					break;
+				}
 			}
-			catch (Exception ex) when (RowErrors.IsRowFailure(source, ex))
-			{
-				// The chain's count, as in Fill.
-				if (RowErrors.Report(ex, map, skip + chain.Count) is { } report) throw report;
-				throw;
-			}
+			while (await ReadRowAsync(reader, useReadAsync, cancellationToken).ConfigureAwait(false));
 		}
 
 		// As in Collect.
@@ -770,8 +775,7 @@ internal static class RowReader
 				catch (Exception ex) when (RowErrors.IsRowFailure(source, ex))
 				{
 					// As in Stream: the handler reads the iterator's fields.
-					if (RowErrors.Report(ex, map, skip + n) is { } report) throw report;
-					throw;
+					throw RowErrors.Report<T>(ex, skip + n);
 				}
 
 				yield return item;

@@ -9,7 +9,7 @@ namespace Open.Database.Extensions.Generator.Tests;
 /// </summary>
 public partial class GeneratedSourceTests
 {
-	[GeneratedRegex(@"NoInlining\)\]\s+public ")]
+	[GeneratedRegex(@"public global::\S+ \w+\(global::System\.Data\.Common\.DbDataReader r\)")]
 	private static partial Regex LayoutReader();
 
 	static string GeneratedSource()
@@ -125,9 +125,10 @@ public partial class GeneratedSourceTests
 		foreach (string word in new[] { "try", "catch", "finally", "Rows", "Bound", "Mode", "Interlocked", "OdxGeneratedCounters", "FieldCount", "ReferenceEquals" })
 			Assert.DoesNotMatch($@"\b{word}\b", readers);
 
-		// The literal reader is a static lambda (nothing captured: a closed delegate with no thunk); every row reader is NoInlining, so its frame is on
-		// the stack trace of what it throws (how Core's loop tells it from its own Read).
-		Assert.Matches(@"ReadLiteral = \[global::System\.Runtime\.CompilerServices\.MethodImpl\(global::System\.Runtime\.CompilerServices\.MethodImplOptions\.NoInlining\)\] static \(", readers);
+		// The literal reader is a static lambda (nothing captured: a closed delegate with no thunk). No row reader is marked NoInlining, so the JIT
+		// can treat it as it treats a hand-written one (Core's loop tells a row reader's failure apart by catching around its call).
+		Assert.Matches(@"ReadLiteral = static \(", readers);
+		Assert.DoesNotContain("NoInlining", readers, StringComparison.Ordinal);
 		// A model that declares every ordinal has the literal reader alone; the others also have the two that read a layout's ordinals.
 		bool trusted = model is "GenRowD20" or "DecoratedPost" or "DecoratedRecord" or "DecoratedInit" or "OrderedStruct" or "OrderedGapPost" or "OrderedDatePost" or "OrderedUnsignedPost" or "OrderedKindsPost";
 		Assert.Equal(trusted ? 0 : 2, LayoutReader().Count(readers));

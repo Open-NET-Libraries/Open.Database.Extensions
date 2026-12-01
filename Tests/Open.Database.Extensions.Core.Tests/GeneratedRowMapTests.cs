@@ -1,4 +1,5 @@
 using Open.Database.Extensions.Generation;
+using System.Buffers;
 using System.Data.Common;
 using System.Data.SqlTypes;
 using System.Runtime.CompilerServices;
@@ -19,7 +20,7 @@ internal sealed class HookRow
 
 /// <summary>
 /// What the source generator emits for <see cref="HookRow"/>, written by hand: a binder Core calls once per result set, and row readers that are the
-/// reads and nothing else (no try region, no counter, no layout check), NoInlining as the generator emits them.
+/// reads and nothing else (no try region, no counter, no layout check), as the generator emits them.
 /// </summary>
 [ExcludeFromCodeCoverage]
 internal sealed class HookBinder
@@ -42,7 +43,7 @@ internal sealed class HookBinder
 	{
 		Interlocked.Increment(ref _calls);
 		if (Decline) return null;
-		if (Fault is { } fault) return [MethodImpl(MethodImplOptions.NoInlining)] (row) => Throw(row, fault);
+		if (Fault is { } fault) return row => Throw(row, fault);
 
 		// The layouts this binder serves: Id, Name[, ...] and Name, Id[, ...]; anything else is the runtime's.
 		return r.FieldCount < 2 ? null
@@ -51,20 +52,19 @@ internal sealed class HookBinder
 			: null;
 	}
 
-	[MethodImpl(MethodImplOptions.NoInlining)]
 	static HookRow Throw(DbDataReader r, Func<Exception> fault)
 	{
 		if (r is HookReader hook) hook.Faulted = true;
 		throw fault();
 	}
 
-	static readonly Func<DbDataReader, HookRow> Identity = [MethodImpl(MethodImplOptions.NoInlining)] static (r) => new()
+	static readonly Func<DbDataReader, HookRow> Identity = static r => new()
 	{
 		Id = r.GetInt32(0),
 		Name = r.IsDBNull(1) ? null : r.GetString(1),
 	};
 
-	static readonly Func<DbDataReader, HookRow> Swapped = [MethodImpl(MethodImplOptions.NoInlining)] static (r) =>
+	static readonly Func<DbDataReader, HookRow> Swapped = static r =>
 	{
 		string? name = r.IsDBNull(0) ? null : r.GetString(0);
 		return new() { Id = r.GetInt32(1), Name = name };
@@ -321,8 +321,8 @@ public class GeneratedRowMapTests
 			Catch(() => _ = Core.RowReader.Stream<HookRow>(binder.Map, new HookReader(Columns, rows), 1, -1, token: Ct).ToList()));
 	}
 
-	// Fully optimized from its first call, as a reader in a hot loop becomes: its frame must still be on the stack trace.
-	[MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
+	// A reader the JIT may inline: the report does not depend on the reader having a frame of its own.
+	[MethodImpl(MethodImplOptions.AggressiveInlining)]
 	static HookRow ThirdRowFails(DbDataReader r)
 	{
 		int id = r.GetInt32(0);
@@ -330,7 +330,7 @@ public class GeneratedRowMapTests
 	}
 
 	[Fact]
-	public void An_optimized_reader_is_still_named_by_every_synchronous_collecting_loop()
+	public void An_inlinable_reader_is_reported_by_every_synchronous_collecting_loop()
 	{
 		RowMap<HookRow> map = GeneratedRowMap.Create<HookRow>(static _ => ThirdRowFails);
 		FakeExecuteReader q = Query(5);
@@ -381,23 +381,142 @@ public class GeneratedRowMapTests
 	[Fact]
 	public async Task A_failure_of_the_loops_own_read_is_not_reported_as_the_row()
 	{
-		// The loop's try region holds its Read too: a provider failure there is not the row reader's, so it passes as the runtime lets it pass.
+		// The loops' try regions hold the row reader's call alone: a Read that fails is not the row reader's, so it passes as it is.
 		FakeExecuteReader q = Query(() => new HookReader(Columns, Rows(5), failReadAt: 3));
 		var binder = new HookBinder();
+		static HookRow Selector(IDataRecord r) => new() { Id = r.GetInt32(0) };
 
 		Exception? runtime = Catch(() => q.Map(RowMap<HookRow>.Default).ToList());
-		Exception? generated = Catch(() => q.Map(binder.Map).ToList());
 		Assert.IsType<InvalidOperationException>(runtime);
-		SameError(runtime, generated);
+		foreach (Action read in new Action[]
+		{
+			() => _ = q.Map(binder.Map).ToList(),
+			() => _ = q.Map(binder.Map).ToArray(),
+			() => _ = q.Map(binder.Map).ToHashSet(),
+			() => _ = q.Map(Selector).ToList(),
+			() => _ = q.Map(Selector).ToArray(),
+		})
+		{
+			SameError(runtime, Catch(read));
+		}
+
+		SameError(runtime, await CatchAsync(async () => await q.Map(binder.Map).ToListAsync(Ct)));
+		SameError(runtime, await CatchAsync(async () => await q.Map(binder.Map).ToArrayAsync(Ct)));
+		SameError(runtime, await CatchAsync(async () => await q.Map(Selector).ToListAsync(Ct)));
+		SameError(runtime, await CatchAsync(async () => { await foreach (HookRow _ in q.Map(binder.Map).Stream(Timeout.InfiniteTimeSpan, Ct)) { } }));
+	}
+
+	[Fact]
+	public async Task A_selector_that_fails_passes_its_own_exception()
+	{
+		// A caller's selector is not a row reader of the library: nothing is added to what it throws.
+		var fault = new FormatException("bad value");
+		FakeExecuteReader q = Query(5);
+		HookRow Selector(IDataRecord r) => r.GetInt32(0) == 3 ? throw fault : new() { Id = r.GetInt32(0) };
+
+		Assert.Same(fault, Catch(() => q.Map(Selector).ToList()));
+		Assert.Same(fault, Catch(() => q.Map(Selector).ToArray()));
+		Assert.Same(fault, Catch(() => q.Map(Selector).ToHashSet()));
+		Assert.Same(fault, Catch(() => q.Map(Selector).Skip(2).First()));
+		Assert.Same(fault, await CatchAsync(async () => await q.Map(Selector).ToListAsync(Ct)));
+		Assert.Same(fault, await CatchAsync(async () => { await foreach (HookRow _ in q.Map(Selector).Stream(Timeout.InfiniteTimeSpan, Ct)) { } }));
+	}
+
+	[Fact]
+	public async Task A_failing_generated_read_is_reported_by_the_one_row_and_asynchronous_terminals()
+	{
+		object?[][] rows = [[1, "a", "x"], [null, "b", "x"]];
+		FakeExecuteReader q = Query(() => new HookReader(Columns, rows));
+		var binder = new HookBinder();
+
+		SameError(Catch(() => q.Map(RowMap<HookRow>.Default).Skip(1).Single()), Catch(() => q.Map(binder.Map).Skip(1).Single()));
 		SameError(
-			await CatchAsync(async () => await q.Map(RowMap<HookRow>.Default).ToListAsync(Ct)),
-			await CatchAsync(async () => await q.Map(binder.Map).ToListAsync(Ct)));
+			await CatchAsync(async () => await q.Map(RowMap<HookRow>.Default).Skip(1).SingleAsync(Ct)),
+			await CatchAsync(async () => await q.Map(binder.Map).Skip(1).SingleAsync(Ct)));
+		SameError(
+			await CatchAsync(async () => await q.Map(RowMap<HookRow>.Default).Skip(1).FirstAsync(Ct)),
+			await CatchAsync(async () => await q.Map(binder.Map).Skip(1).FirstAsync(Ct)));
+		SameError(
+			await CatchAsync(async () => await q.Map(RowMap<HookRow>.Default).ToArrayAsync(Ct)),
+			await CatchAsync(async () => await q.Map(binder.Map).ToArrayAsync(Ct)));
+		SameError(
+			await CatchAsync(async () => await q.Map(RowMap<HookRow>.Default).AsyncReads().ToListAsync(Ct)),
+			await CatchAsync(async () => await q.Map(binder.Map).AsyncReads().ToListAsync(Ct)));
+
+		var channel = Assert.IsType<ValueMappingException>(
+			await CatchAsync(async () => { await foreach (HookRow _ in q.Map(binder.Map).ToChannelReader(Ct).ReadAllAsync(Ct)) { } }));
+		Assert.Contains(" at row 1.", channel.Message, StringComparison.Ordinal);
+	}
+
+	[Fact]
+	public async Task A_failure_of_the_read_that_an_early_stop_makes_is_not_reported_as_the_row()
+	{
+		// CancelOnEarlyStop() reads once more after the last row it takes, to see whether there is anything to cancel. A provider's Cancel that
+		// throws is swallowed by design, so that Read is what can fail here.
+		FakeExecuteReader q = Query(() => new HookReader(Columns, Rows(5), failReadAt: 3));
+		var binder = new HookBinder();
+		static HookRow Selector(IDataRecord r) => new() { Id = r.GetInt32(0) };
+
+		Exception? runtime = Catch(() => q.Map(RowMap<HookRow>.Default).CancelOnEarlyStop().Take(2).ToList());
+		Assert.IsType<InvalidOperationException>(runtime);
+		SameError(runtime, Catch(() => q.Map(binder.Map).CancelOnEarlyStop().Take(2).ToList()));
+		SameError(runtime, Catch(() => q.Map(binder.Map).CancelOnEarlyStop().Take(2).ToArray()));
+		SameError(runtime, Catch(() => q.Map(binder.Map).CancelOnEarlyStop().Take(2).ToHashSet()));
+		SameError(runtime, Catch(() => q.Map(Selector).CancelOnEarlyStop().Take(2).ToList()));
+		SameError(runtime, await CatchAsync(async () => await q.Map(binder.Map).CancelOnEarlyStop().Take(2).ToListAsync(Ct)));
+		SameError(runtime, await CatchAsync(async () => await q.Map(binder.Map).CancelOnEarlyStop().Take(2).ToArrayAsync(Ct)));
+		SameError(runtime, await CatchAsync(async () => await q.Map(Selector).CancelOnEarlyStop().Take(2).ToListAsync(Ct)));
+	}
+
+	[Fact]
+	public async Task A_failure_of_the_first_read_after_the_skip_is_not_reported_as_the_row()
+	{
+		FakeExecuteReader q = Query(() => new HookReader(Columns, Rows(5), failReadAt: 2));
+		var binder = new HookBinder();
+
+		Exception? runtime = Catch(() => q.Map(RowMap<HookRow>.Default).Skip(1).First());
+		Assert.IsType<InvalidOperationException>(runtime);
+		SameError(runtime, Catch(() => q.Map(binder.Map).Skip(1).First()));
+		SameError(runtime, Catch(() => q.Map(binder.Map).Skip(1).Single()));
+		SameError(runtime, await CatchAsync(async () => await q.Map(binder.Map).Skip(1).FirstAsync(Ct)));
+		SameError(
+			Catch(() => _ = Core.RowReader.Stream<HookRow>(RowMap<HookRow>.Default, new HookReader(Columns, Rows(5), failReadAt: 3), 0, -1, token: Ct).ToList()),
+			Catch(() => _ = Core.RowReader.Stream<HookRow>(binder.Map, new HookReader(Columns, Rows(5), failReadAt: 3), 0, -1, token: Ct).ToList()));
+	}
+
+	// Rents once, then refuses: the failure of a loop's Add, not of its row reader.
+	sealed class OneRentPool : ArrayPool<HookRow>
+	{
+		int _rents;
+
+		public override HookRow[] Rent(int minimumLength)
+			=> ++_rents == 1 ? new HookRow[minimumLength] : throw new InvalidOperationException("The pool refused an array.");
+
+		public override void Return(HookRow[] array, bool clearArray = false) { }
+	}
+
+	[Fact]
+	public async Task A_failure_to_add_a_row_is_not_reported_as_the_row()
+	{
+		FakeExecuteReader q = Query(2_000);
+		var binder = new HookBinder();
+
+		var sync = Assert.IsType<InvalidOperationException>(Catch(() => q.Map(binder.Map).UsePool(new OneRentPool(), clearOnReturn: false).ToArray()));
+		Assert.Equal("The pool refused an array.", sync.Message);
+		var set = Assert.IsType<InvalidOperationException>(Catch(() => q.Map(binder.Map).UsePool(new OneRentPool(), clearOnReturn: false).ToHashSet()));
+		Assert.Equal("The pool refused an array.", set.Message);
+		var awaited = Assert.IsType<InvalidOperationException>(
+			await CatchAsync(async () => await q.Map(binder.Map).UsePool(new OneRentPool(), clearOnReturn: false).ToListAsync(Ct)));
+		Assert.Equal("The pool refused an array.", awaited.Message);
+		var array = Assert.IsType<InvalidOperationException>(
+			await CatchAsync(async () => await q.Map(binder.Map).UsePool(new OneRentPool(), clearOnReturn: false).ToArrayAsync(Ct)));
+		Assert.Equal("The pool refused an array.", array.Message);
 	}
 
 	[Fact]
 	public async Task A_declined_layout_passes_a_failure_of_the_loops_own_read_unchanged()
 	{
-		// The row reader is then the runtime's compiled expression, whose method has no metadata of its own on every runtime.
+		// The row reader is then the runtime's compiled expression.
 		FakeExecuteReader q = Query(() => new HookReader(Columns, Rows(5), failReadAt: 3));
 		var declining = new HookBinder { Decline = true };
 

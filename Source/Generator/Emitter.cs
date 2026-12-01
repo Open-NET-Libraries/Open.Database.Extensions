@@ -17,11 +17,9 @@ namespace Open.Database.Extensions.Generator;
 //       * identity layouts (mode 4) and trusted models: a static lambda reading literal ordinals (a closed delegate on the compiler's
 //         singleton: no state, no argument-shuffling thunk);
 //       * the other modes (full 1, guarded 2): an instance method of the layout (a delegate closed over it, no thunk), reading the
-//         layout's ordinals from it;
-//     each is NoInlining, so its own frame is on the stack trace of anything it throws: that is how Core's loop tells a failure of the row reader
-//     from a failure of its own Read (best effort, on the failure path only).
-//   - errors: Core's loop catches around the whole loop and reports a failure of the row reader as it reports a failure of the runtime's typed read:
-//     a ValueMappingException naming the model type and the 0-based row (skipped rows counted), the exception inside; a DbException or a
+//         layout's ordinals from it.
+//   - errors: Core's loop catches around its call of the row reader alone and reports what the reader throws as it reports a failure of the runtime's
+//     typed read: a ValueMappingException naming the model type and the 0-based row (skipped rows counted), the exception inside; a DbException or a
 //     cancellation passes through. Nothing is read from the reader after a failure.
 //   - NULL is handled by the member's type (see Statement). A model that declares NullPolicy or NullValue is not intercepted (ModelReader): the
 //     runtime map applies the policy.
@@ -29,7 +27,6 @@ static class Emitter
 {
 	const string Ns = "global::Open.Database.Extensions";
 	const string DbReader = "global::System.Data.Common.DbDataReader";
-	const string NoInlining = "[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]";
 
 	public static string Emit(IReadOnlyList<Site> sites, Options options)
 	{
@@ -498,7 +495,7 @@ static class Emitter
 	static void EmitLiteralReader(StringBuilder sb, ModelSpec m, bool styleB, int[] literal, string reader)
 	{
 		sb.AppendLine("\t\t// Every member at its constant ordinal: the reads, and nothing else.");
-		sb.AppendLine($"\t\tstatic readonly {reader} ReadLiteral = {NoInlining} static ({DbReader} r) =>");
+		sb.AppendLine($"\t\tstatic readonly {reader} ReadLiteral = static ({DbReader} r) =>");
 		sb.AppendLine("\t\t{");
 		EmitRead(sb, m, styleB, ReadMode.Literal, literal, "\t\t\t");
 		sb.AppendLine("\t\t};");
@@ -572,7 +569,6 @@ static class Emitter
 	// A row reader of the layout: an instance method (the delegate is closed over the layout, so no thunk), reading the layout's ordinals.
 	static void EmitMethod(StringBuilder sb, ModelSpec m, string name, bool styleB, ReadMode mode, int[] literal)
 	{
-		sb.AppendLine($"\t\t\t{NoInlining}");
 		sb.AppendLine($"\t\t\tpublic {m.Type} {name}({DbReader} r)");
 		sb.AppendLine("\t\t\t{");
 		EmitRead(sb, m, styleB, mode, literal, "\t\t\t\t");
