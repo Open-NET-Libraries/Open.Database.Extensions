@@ -343,8 +343,8 @@ public class SyntheticBenchmarks
 
 	// The ladder at widths 10 and 20: Gen_T is the generated reader on the twin with V2's member types (Title, Body, Tag and Blob non-nullable, read without a NULL
 	// test, as V2 reads them), Ctl_T is the hand-written selector of that twin in the same assembly (GeneratedControl.cs), V2's reads cell for cell. They
-	// build a GenRowT20, not a SynRow. Gen_T enters through Map(RowMap) (the GeneratedRowMap hook: one bind per result set, SequentialAccess), Ctl_T through
-	// Map(Func) (Default). Expected: Gen_T = Ctl_T = V2, up to the row type, the access mode and interface (IDataRecord) versus virtual (DbDataReader) calls.
+	// build a GenRowT20, not a SynRow. Gen_T enters through Map(RowMap) (the GeneratedRowMap hook: one bind per result set), Ctl_T through
+	// Map(Func), both with default access. Expected: Gen_T = Ctl_T = V2, up to the row type and interface (IDataRecord) versus virtual (DbDataReader) calls.
 	// At width 10 do not compare them with V2: V2 builds the 20-member SynRow there, the twin has ten members.
 	[Benchmark]
 	public object Gen_T_Sync() { _label = nameof(Gen_T_Sync); TenOrTwenty(); return SyntheticGenerated.GenT(Connection, Width); }

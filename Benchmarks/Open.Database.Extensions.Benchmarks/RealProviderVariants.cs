@@ -21,7 +21,7 @@ namespace Open.Database.Extensions.Benchmarks;
 //   V7   Dapper 2.1.89  connection.Query<SynRow>(sql).AsList()
 //   V7a  the same call through Dapper.AOT 1.1.0's interceptor (RealProviderDapperAot.cs, the only class with [DapperAot])
 //   V9c  the typed-getter ceiling: a hand loop with typed getters on the CONCRETE reader (SqlDataReader or SqliteDataReader), constant ordinals,
-//        IsDBNull only on the columns that can be NULL, SequentialAccess, the later result sets read through as the library does. Written once per
+//        IsDBNull only on the columns that can be NULL, default access, the later result sets read through as the library does. Written once per
 //        provider and width (5 and 20) because BS-C's V9c is written against the synthetic reader only.
 //   V9c-wrapped  (control, not part of the matrix) the same loop on the timing wrapper's DbDataReader: what the wrapper's forwarding costs.
 //   V_best  the slot for the best BS-C candidate. EMPTY until the planning session names it: nothing is wired here and nothing is guessed.
@@ -51,6 +51,12 @@ public static class RealProviderVariants
 
 	public static List<SynRow> V7(DbConnection connection) => connection.Query<SynRow>(Sql).AsList();
 
+	/// <summary>V7 building the generated rung's row type of the width (10 or 20).</summary>
+	public static object V7T(DbConnection connection, int width)
+		=> width == 10
+			? connection.Query<Generator.Models.GenRowT10>(Sql).AsList()
+			: connection.Query<Generator.Models.GenRowT20>(Sql).AsList();
+
 	/// <summary>
 	/// Dapper reads a TEXT column into a Guid member only through a type handler (SQLite stores a Guid as text and Dapper does not convert it); this is the standard
 	/// recipe for SQLite. <see cref="PrepareDapper"/> registers it for SQLite cases and clears every handler for SQL Server cases, so a SQL Server run never pays for it.
@@ -78,7 +84,7 @@ public static class RealProviderVariants
 		command.CommandText = Sql;
 		var list = new List<SynRow>();
 		long start = Stopwatch.GetTimestamp();
-		using (var reader = command.ExecuteReader(CommandBehavior.SequentialAccess))
+		using (var reader = command.ExecuteReader(CommandBehavior.Default))
 		{
 			while (reader.Read())
 				list.Add(read(reader));
@@ -96,7 +102,7 @@ public static class RealProviderVariants
 		command.CommandText = Sql;
 		var list = new List<SynRow>();
 		long start = Stopwatch.GetTimestamp();
-		using (var reader = command.ExecuteReader(CommandBehavior.SequentialAccess))
+		using (var reader = command.ExecuteReader(CommandBehavior.Default))
 		{
 			while (reader.Read())
 				list.Add(read(reader));
@@ -119,7 +125,7 @@ public static class RealProviderVariants
 
 			while (db.NextResult()) { }
 			return list;
-		}, CommandBehavior.SequentialAccess);
+		}, CommandBehavior.Default);
 
 	public static Func<SqlDataReader, SynRow> SqlReader(int width) => width switch
 	{

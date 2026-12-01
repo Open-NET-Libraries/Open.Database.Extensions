@@ -148,7 +148,7 @@ public static class SyntheticVariants
 			// The drain the library's default makes before it closes the reader (RowReader.ReadThrough), so a NextResult cost is charged to every variant alike.
 			while (reader.NextResult()) { }
 			return rows;
-		}, CommandBehavior.SequentialAccess);
+		}, CommandBehavior.Default);
 
 	public static ValueTask<List<object[]>> V0Async(SyntheticConnection connection)
 		=> connection.Command(Sql).ExecuteReaderAsync<List<object[]>>(static async reader =>
@@ -165,7 +165,7 @@ public static class SyntheticVariants
 			// The same drain as the sync V0 and as the library's default (which calls NextResult, not NextResultAsync, here).
 			while (db.NextResult()) { }
 			return rows;
-		}, CommandBehavior.SequentialAccess);
+		}, CommandBehavior.Default);
 
 	// ---- V0b: V0, then convert the object[] rows to typed rows after the close ----------------------------------------------------------------
 	public static List<SynRow> V0b(SyntheticConnection connection)

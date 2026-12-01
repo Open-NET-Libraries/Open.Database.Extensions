@@ -1,3 +1,4 @@
+using BenchmarkDotNet.Engines;
 using System.Data;
 using System.Data.Common;
 
@@ -10,7 +11,9 @@ namespace Open.Database.Extensions.Benchmarks;
 /// </summary>
 /// <remarks>
 /// Through the same connection the library and Dapper variants get (the timing wrapper), so its forwarding cost is in the loop as it is in them.
-/// SequentialAccess, as the library's row-map reads and V9c open the reader. Widths 5 and 20, the columns of <see cref="SynRow"/> in order.
+/// Default access, as the library's row-map reads and V9c open the reader. Widths 5 and 20, the columns of <see cref="SynRow"/> in order.
+/// Every value read goes to <see cref="DeadCodeEliminationHelper.KeepAliveWithoutBoxing{T}(T)"/>: a getter the JIT inlines must still produce it,
+/// or the loop would not do the reading it stands for. The call costs the loop a little per cell, which only raises the floor.
 /// </remarks>
 public static class RealProviderPlainReadLoop
 {
@@ -26,7 +29,7 @@ public static class RealProviderPlainReadLoop
 
 		using DbCommand command = connection.CreateCommand();
 		command.CommandText = RealProviderVariants.Sql;
-		using DbDataReader reader = command.ExecuteReader(CommandBehavior.SequentialAccess);
+		using DbDataReader reader = command.ExecuteReader(CommandBehavior.Default);
 		int rows = 0;
 		while (reader.Read())
 		{
@@ -38,33 +41,34 @@ public static class RealProviderPlainReadLoop
 		return rows;
 	}
 
-	// The values are dropped: a getter is a call into the provider, which cannot be removed.
+	static void Keep<T>(T value) => DeadCodeEliminationHelper.KeepAliveWithoutBoxing(value);
+
 	static void Row5(DbDataReader r)
 	{
-		_ = r.GetInt32(0);
-		_ = r.GetDateTime(1);
-		_ = r.GetString(2);
-		_ = r.GetDecimal(3);
-		if (!r.IsDBNull(4)) _ = r.GetInt32(4);
+		Keep(r.GetInt32(0));
+		Keep(r.GetDateTime(1));
+		Keep(r.GetString(2));
+		Keep(r.GetDecimal(3));
+		if (!r.IsDBNull(4)) Keep(r.GetInt32(4));
 	}
 
 	static void Row20(DbDataReader r)
 	{
 		Row5(r);
-		_ = r.GetBoolean(5);
-		_ = r.GetGuid(6);
-		_ = r.GetDouble(7);
-		if (!r.IsDBNull(8)) _ = r.GetString(8);
-		_ = r.GetValue(9);
-		_ = r.GetInt64(10);
-		_ = r.GetString(11);
-		if (!r.IsDBNull(12)) _ = r.GetDecimal(12);
-		if (!r.IsDBNull(13)) _ = r.GetDateTime(13);
-		_ = r.GetString(14);
-		_ = r.GetDouble(15);
-		if (!r.IsDBNull(16)) _ = r.GetBoolean(16);
-		if (!r.IsDBNull(17)) _ = r.GetGuid(17);
-		_ = r.GetInt64(18);
-		if (!r.IsDBNull(19)) _ = r.GetString(19);
+		Keep(r.GetBoolean(5));
+		Keep(r.GetGuid(6));
+		Keep(r.GetDouble(7));
+		if (!r.IsDBNull(8)) Keep(r.GetString(8));
+		Keep(r.GetValue(9));
+		Keep(r.GetInt64(10));
+		Keep(r.GetString(11));
+		if (!r.IsDBNull(12)) Keep(r.GetDecimal(12));
+		if (!r.IsDBNull(13)) Keep(r.GetDateTime(13));
+		Keep(r.GetString(14));
+		Keep(r.GetDouble(15));
+		if (!r.IsDBNull(16)) Keep(r.GetBoolean(16));
+		if (!r.IsDBNull(17)) Keep(r.GetGuid(17));
+		Keep(r.GetInt64(18));
+		if (!r.IsDBNull(19)) Keep(r.GetString(19));
 	}
 }

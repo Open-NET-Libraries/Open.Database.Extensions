@@ -286,7 +286,7 @@ public static partial class SyntheticVariantsC
 
 			while (db.NextResult()) { }
 			return list;
-		}, CommandBehavior.SequentialAccess);
+		}, CommandBehavior.Default);
 
 	/// <summary>The same loop on the sealed SyntheticReader: the cast is once per query, every call after it is direct.</summary>
 	public static List<T> HandListSyn<T>(SyntheticConnection connection, Func<SyntheticReader, T> map)
@@ -299,7 +299,7 @@ public static partial class SyntheticVariantsC
 
 			while (db.NextResult()) { }
 			return list;
-		}, CommandBehavior.SequentialAccess);
+		}, CommandBehavior.Default);
 
 	// ---- the variants (the benchmark class and --verify both call these) ----------------------------------------------------------------
 	public static List<SynRow> V9cDb(SyntheticConnection connection, Hands hands) => HandList(connection, hands.CDb);
@@ -324,7 +324,7 @@ public static partial class SyntheticVariantsC
 			var cap = read(db);
 			while (db.NextResult()) { }
 			return cap;
-		}, CommandBehavior.SequentialAccess);
+		}, CommandBehavior.Default);
 
 	/// <summary>V9a on: the V6b-F function builds the massaged objects after the close, from the captured columns.</summary>
 	public static List<SynItem> V9aOn(SyntheticConnection connection, Hands hands)

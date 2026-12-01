@@ -30,10 +30,9 @@ namespace Open.Database.Extensions.Benchmarks;
 //        reader's per-binding counter gives. Nothing here checks the reported index.
 //   GP7  the raw loop (as V10r): ExecuteReader's callback, while (db.Read()) list.Add(Read(db)), V2's read at constant ordinals on DbDataReader,
 //        with ONE try/catch around the whole loop (the row number a loop local): the placement the generator now gets from Core's loop through
-//        the GeneratedRowMap hook. GP7 and GP7c open the reader with CommandBehavior.SequentialAccess
-//        (as V10r does), where V2 and every Map(Func) selector run with the default behavior: so GP7 against V2 or GP6 changes the access mode as well as
-//        the loop placement. Only GP7 against GP7c isolates the try.
-//   GP7c GP7 with no try: the bar of the loop placement (SequentialAccess too).
+//        the GeneratedRowMap hook. GP7 and GP7c open the reader with the default behavior (as V10r, V2 and every
+//        library read do), so GP7 against V2 or GP6 changes only the loop placement. GP7 against GP7c isolates the try.
+//   GP7c GP7 with no try: the bar of the loop placement.
 //
 // WIDTH 20 ONLY. V2n, GP2 to GP7c and (SyntheticBenchmarks.cs) Ctl read the 20 catalog columns at fixed ordinals. At widths 1, 3, 5 and 10
 // the provider has fewer columns, so each of these methods throws NotSupportedException from its own width check, and BenchmarkDotNet reports the case as
@@ -282,7 +281,7 @@ public static class GenParity
 
 			while (db.NextResult()) { }
 			return list;
-		}, CommandBehavior.SequentialAccess);
+		}, CommandBehavior.Default);
 
 	/// <summary>GP7c: the raw loop of GP7 with no try.</summary>
 	public static List<SynRow> GP7c(DbConnection connection)
@@ -293,7 +292,7 @@ public static class GenParity
 			while (db.Read()) list.Add(Read7(db));
 			while (db.NextResult()) { }
 			return list;
-		}, CommandBehavior.SequentialAccess);
+		}, CommandBehavior.Default);
 
 	// V2's read on DbDataReader (the loop's static type, as V10r's row method takes it).
 	static SynRow Read7(DbDataReader r) => new()
