@@ -3,7 +3,7 @@ using System.Data.SqlTypes;
 
 namespace Open.Database.Extensions.Generator.Tests;
 
-// The identity read mode (5), and the error report: a generated row reader is one try region per row, so a failure is reported as a
+// The identity read mode (4), and the error report: Core's loop catches around its call of the generated row reader, so a failure is reported as a
 // ValueMappingException naming the model type and the row (0-based), the exception inside, worded by that exception's type; no member or column:
 // the runtime map's report, equal to it. A DbException and a cancellation pass through untouched, as the runtime map lets them.
 public partial class ParityTests

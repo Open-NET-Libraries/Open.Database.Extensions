@@ -7,8 +7,8 @@ namespace Open.Database.Extensions.Benchmarks;
 
 // The ladder of the generated reader's row shape, at width 20, through the same Map(Func<IDataRecord, SynRow>) entry V2 uses (SyntheticVariants.V2).
 // WHAT THE GENERATED READER DOES NOW: it enters through Map(RowMap) (Core's GeneratedRowMap hook); its row delegate is the reads and nothing else: a
-// non-nullable member read UNCHECKED (no IsDBNull), a nullable member tested for NULL, NO try region; Core's loop reports a failure (one try/catch around
-// the loop, as GP7 places it). The GP steps below are HISTORICAL steps toward V2n and toward former row shapes; they decompose the cost of those shapes,
+// non-nullable member read UNCHECKED (no IsDBNull), a nullable member tested for NULL, NO try region; Core's loop reports a failure (a try around its
+// call of the row reader). The GP steps below are HISTORICAL steps toward V2n and toward former row shapes; they decompose the cost of those shapes,
 // not of today's Gen.
 //   V2n  V2 plus IsDBNull on EVERY member (the former NULL rule: a NULL leaves the member's default), constant ordinals: the hand-written equal of a
 //        check-every-member reader (named GP1 in the first decomposition run). GP2 to GP5 are V2n plus one thing each.
@@ -29,8 +29,8 @@ namespace Open.Database.Extensions.Benchmarks;
 //        cache line if queries ran in parallel); the row a failure reports is cumulative across queries, not the row of its own query as the generated
 //        reader's per-binding counter gives. Nothing here checks the reported index.
 //   GP7  the raw loop (as V10r): ExecuteReader's callback, while (db.Read()) list.Add(Read(db)), V2's read at constant ordinals on DbDataReader,
-//        with ONE try/catch around the whole loop (the row number a loop local): the placement the generator now gets from Core's loop through
-//        the GeneratedRowMap hook. GP7 and GP7c open the reader with the default behavior (as V10r, V2 and every
+//        with ONE try/catch around the whole loop (the row number a loop local): a placement Core's loop had before it
+//        caught around the row reader's call alone. GP7 and GP7c open the reader with the default behavior (as V10r, V2 and every
 //        library read do), so GP7 against V2 or GP6 changes only the loop placement. GP7 against GP7c isolates the try.
 //   GP7c GP7 with no try: the bar of the loop placement.
 //
