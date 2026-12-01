@@ -43,7 +43,7 @@ public class CostPerColumnBenchmarks : GateSource
 			if (arrays.Count != _expected.Count) throw new InvalidOperationException($"{rung}: {arrays.Count} rows, expected {_expected.Count}.");
 			for (int i = 0; i < arrays.Count; i++)
 			{
-				if (!arrays[i].Zip(_expected[i].Boxed(Width)).All(static p => SynRow.Same(p.First, p.Second)))
+				if (!arrays[i].Zip(_expected[i].Boxed(Width)).All(static p => SynRow.Same(p.First ?? DBNull.Value, p.Second)))
 					throw new InvalidOperationException($"{rung}: row {i} differs from plain ADO.NET.");
 			}
 
@@ -96,21 +96,10 @@ public class CostPerColumnBenchmarks : GateSource
 			? CostPerColumnReads.Generated1(_mode.Command(SyntheticVariants.Sql))
 			: CostPerColumnReads.Generated20(_mode.Command(SyntheticVariants.Sql));
 
+	// The library's way to read rows without a model.
 	[Benchmark]
 	public object ObjectArrays()
-		=> _mode.Command(SyntheticVariants.Sql).ExecuteReader(static reader =>
-		{
-			var rows = new List<object[]>();
-			while (reader.Read())
-			{
-				var row = new object[reader.FieldCount];
-				reader.GetValues(row);
-				rows.Add(row);
-			}
-
-			while (reader.NextResult()) { }
-			return rows;
-		});
+		=> _mode.Command(SyntheticVariants.Sql).AsObjectArrays().ToList();
 
 	// Dapper matches these columns by name, and they are named as the members are: [Column(Order)] only places the generated reader.
 	[Benchmark(Description = "Dapper (forced)")]

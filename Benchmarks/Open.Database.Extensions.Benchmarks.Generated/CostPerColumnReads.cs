@@ -22,11 +22,11 @@ public static class CostPerColumnReads
 		=> command.Map<GenRowD1>().ToList();
 
 	public static List<GenRowD20> Hand20(IExecuteReader command)
-		=> command.Map(static r => Read20(r)).ToList();
+		=> command.Map(Read20).ToList();
 
 	/// <summary>The A/A control of <see cref="Hand20"/>.</summary>
 	public static List<GenRowD20> HandCopy20(IExecuteReader command)
-		=> command.Map(static r => ReadCopy20(r)).ToList();
+		=> command.Map(ReadCopy20).ToList();
 
 	public static List<GenRowD20> Generated20(IExecuteReader command)
 		=> command.Map<GenRowD20>().ToList();
