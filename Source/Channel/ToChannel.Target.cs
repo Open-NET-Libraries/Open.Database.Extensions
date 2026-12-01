@@ -122,7 +122,6 @@ public static partial class ChannelDbExtensions
 			new(source.ToPooledBufferStream(cancellationToken)),
 			writer,
 			complete,
-			waitFirst: true,
 			cancellationToken);
 	}
 

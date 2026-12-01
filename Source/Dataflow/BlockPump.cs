@@ -20,17 +20,12 @@ internal static class BlockPump
 	/// <see langword="true"/> to complete the target when the pass ends,
 	/// or to fault it with the exception that ended the pass.
 	/// </param>
-	/// <param name="checkOpen">
-	/// <see langword="true"/> to stop before the feed starts when the
-	/// target is already finished, so no command is run for it.
-	/// </param>
 	/// <param name="cancellationToken">Stops the pass.</param>
 	/// <returns>The number of rows the target accepted.</returns>
 	internal static async ValueTask<long> Run<T, TFeed>(
 		TFeed feed,
 		ITargetBlock<T> target,
 		bool complete,
-		bool checkOpen,
 		CancellationToken cancellationToken)
 		where TFeed : struct, IFeed<T>
 	{
@@ -42,8 +37,9 @@ internal static class BlockPump
 		try
 		{
 			// A block has no way to ask for room: only a row can tell.
-			// A block that is already finished is the one thing known now.
-			if (checkOpen && target.Completion.IsCompleted)
+			// A block that is already finished is the one thing known now,
+			// and no command is run for it.
+			if (target.Completion.IsCompleted)
 				return 0;
 
 			return await feed

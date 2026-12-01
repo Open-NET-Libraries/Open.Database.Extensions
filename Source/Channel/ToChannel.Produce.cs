@@ -223,7 +223,6 @@ public static partial class ChannelDbExtensions
 					AllowSynchronousContinuations = false,
 				});
 
-		// The channel is empty: there is room, so the first wait is skipped.
 		// A failure reaches the channel through Complete; the task
 		// is dropped unobserved unless the caller asked for the count.
 		readCount = ChannelPump
@@ -231,7 +230,6 @@ public static partial class ChannelDbExtensions
 				new(chunks),
 				channel.Writer,
 				complete: true,
-				waitFirst: false,
 				cancellationToken)
 			.AsTask();
 

@@ -93,7 +93,6 @@ public static partial class DataflowExtensions
 				new(chunks),
 				block,
 				complete: true,
-				checkOpen: false,
 				cancellationToken)
 			.AsTask()
 			.ContinueWith(
@@ -191,7 +190,6 @@ public static partial class DataflowExtensions
 			new(source.ToPooledBufferStream(cancellationToken)),
 			target,
 			complete,
-			checkOpen: true,
 			cancellationToken);
 	}
 
@@ -289,7 +287,6 @@ public static partial class DataflowExtensions
 			new(source.StreamBuffered(stallTimeout, 1, cancellationToken)),
 			target,
 			complete,
-			checkOpen: true,
 			cancellationToken);
 	}
 
