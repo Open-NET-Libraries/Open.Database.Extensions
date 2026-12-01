@@ -492,6 +492,20 @@ public static class SqlServerPackageTests
 		Assert.False(ex.Data.Contains("Procedure"));
 	}
 
+	// ---- SqlTransactionExtensions.CreateCommand: a transaction with no connection is refused as Core's is ----
+
+	[Fact]
+	public static void CreateCommand_OnATransactionWithNoConnection_Throws()
+	{
+		// An uninitialized transaction reports no connection, as one that has ended does, and needs no server.
+		var transaction = (SqlTransaction)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(SqlTransaction));
+		Assert.Null(transaction.Connection);
+
+		Assert.Equal("Transaction has no connection.", Assert.Throws<InvalidOperationException>(() => SqlTx.CreateCommand(transaction, CommandType.Text, "select 1")).Message);
+		Assert.Throws<InvalidOperationException>(() => SqlTx.CreateTextCommand(transaction, "select 1"));
+		Assert.Throws<InvalidOperationException>(() => SqlTx.CreateStoredProcedureCommand(transaction, "dbo.p"));
+	}
+
 	// ---- SqlTransactionExtensions.ExecuteTransactionConditional and its async twin: a typed copy of Core's, which BeginTransaction keeps synchronous so the SqlTransaction type flows ----
 
 	static void Insert(SqlTransaction transaction, string table, int id)
