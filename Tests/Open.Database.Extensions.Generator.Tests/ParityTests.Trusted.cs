@@ -94,6 +94,11 @@ public partial class ParityTests
 		RowError<InvalidCastException>(Catch(() => wider.Map<OrderedStruct>().ToList()), typeof(OrderedStruct), 0);
 		RowError<InvalidCastException>(Catch(() => date.Map<OrderedDatePost>().ToList()), typeof(OrderedDatePost), 0);
 		RowError<InvalidCastException>(Catch(() => narrower.Map<OrderedGapPost>().ToList()), typeof(OrderedGapPost), 0);
+
+		// The runtime map converts these too (under column names it can match).
+		var named = new TableQuery([Col.Of<int>("Id"), Col.Of<Guid>("unused"), Col.Of<byte>("State"), Col.Of<double>("Extra")], [7, Guid.NewGuid(), (byte)2, 1.5]);
+		Assert.Equal(new DateOnly(2026, 11, 30), Assert.Single(date.Map(RowMap<OrderedDatePost>.Default).ToList()).Day);
+		Assert.Equal(PostState.Archived, Assert.Single(named.Map(RowMap<OrderedGapPost>.Default).ToList()).State);
 	}
 
 	[Fact]
@@ -101,7 +106,30 @@ public partial class ParityTests
 	{
 		var q = new TableQuery([Col.Of<int>("Id"), Col.Of<DateOnly>("Day")], [1, null]);
 
+		// The documented difference: the exception of the read, where the runtime map reports the NULL.
 		RowError<InvalidCastException>(Catch(() => q.Map<OrderedDatePost>().ToList()), typeof(OrderedDatePost), 0);
+		RowError<SqlNullValueException>(Catch(() => q.Map(RowMap<OrderedDatePost>.Default).ToList()), typeof(OrderedDatePost), 0);
+	}
+
+	[Fact]
+	public void A_NULL_in_a_trusted_records_non_nullable_member_fails_as_a_mapping_failure()
+	{
+		Col[] columns = [Col.Of<int>("post_id"), Col.Of<string>("title"), Col.Of<int>("qty"), Col.Of<int>("state")];
+
+		var start = Counts.Now();
+		// Id, Title and the enum State.
+		foreach (int column in new[] { 0, 1, 3 })
+		{
+			object?[] row = [2, "two", 3, (int)PostState.Active];
+			row[column] = null;
+			var q = new TableQuery(columns, [1, "one", null, (int)PostState.Draft], row);
+			SameRowError<InvalidCastException>(
+				() => q.Map(RowMap<DecoratedRecord>.Default).ToList(),
+				() => q.Map<DecoratedRecord>().ToList(),
+				typeof(DecoratedRecord), 1);
+		}
+
+		Assert.Equal(3, Counts.Now().Since(start).Literal);
 	}
 
 	[Fact]
@@ -121,7 +149,10 @@ public partial class ParityTests
 	{
 		var q = new TableQuery([Col.Of<int>("Id"), Col.Of<string>("Title")], [null, "one"]);
 
-		RowError<InvalidCastException>(Catch(() => q.Map<OrderedStruct>().ToList()), typeof(OrderedStruct), 0);
+		SameRowError<InvalidCastException>(
+			() => q.Map(RowMap<OrderedStruct>.Default).ToList(),
+			() => q.Map<OrderedStruct>().ToList(),
+			typeof(OrderedStruct), 0);
 	}
 
 	[Fact]
@@ -205,6 +236,7 @@ public partial class ParityTests
 
 		// A NULL byte[] is the documented difference: the generated read is a plain cast.
 		RowError<InvalidCastException>(Catch(() => blob.Map<TrustedReferences>().ToList()), typeof(TrustedReferences), 1);
+		RowError<SqlNullValueException>(Catch(() => blob.Map(RowMap<TrustedReferences>.Default).ToList()), typeof(TrustedReferences), 1);
 		SameRowError<SqlNullValueException>(
 			() => any.Map(RowMap<TrustedReferences>.Default).ToList(),
 			() => any.Map<TrustedReferences>().ToList(),

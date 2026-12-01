@@ -76,7 +76,8 @@ A `dynamic` member is read as an `object` member. A model with a `char` member i
 or `NullValue` on a property or on a constructor or positional record parameter.
 
 A partial model (it or a base type declared `partial`) is checked once, when first read, against the built type: if another source generator added
-constructors or settable properties that this one could not see, the runtime map reads that model. The check runs in the built program, so it cannot
+constructors or settable properties that this one could not see, the runtime map reads that model. The check uses reflection on the built type,
+with no trim or native AOT annotations. It runs in the built program, so it cannot
 help the build: where another generator gives a constructor to a partial model that declares none, or adds a `required` property, the generated file
 does not compile (CS1729, CS7036 or CS9035). Declare the constructor in your part of the model, or switch the generator off. Attributes another
 generator puts on a partial member are not seen either.
