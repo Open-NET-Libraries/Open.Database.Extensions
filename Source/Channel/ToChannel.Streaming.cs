@@ -132,7 +132,6 @@ public static partial class ChannelDbExtensions
 			new(source.StreamBuffered(stallTimeout, 1, cancellationToken)),
 			writer,
 			complete,
-			waitFirst: true,
 			cancellationToken);
 	}
 

@@ -18,17 +18,12 @@ internal static class ChannelPump
 	/// <see langword="true"/> to complete the writer when the pass ends,
 	/// with the exception that ended it if there was one.
 	/// </param>
-	/// <param name="waitFirst">
-	/// <see langword="true"/> to wait for room before the feed starts,
-	/// so a full target never gets a command run or a connection opened for it.
-	/// </param>
 	/// <param name="cancellationToken">Stops the pass.</param>
 	/// <returns>The number of rows handed to the writer.</returns>
 	internal static async ValueTask<long> Run<T, TFeed>(
 		TFeed feed,
 		ChannelWriter<T> writer,
 		bool complete,
-		bool waitFirst,
 		CancellationToken cancellationToken)
 		where TFeed : struct, IFeed<T>
 	{
@@ -39,11 +34,12 @@ internal static class ChannelPump
 		Exception? error = null;
 		try
 		{
+			// Wait for room before the feed starts, so a full target never
+			// gets a command run or a connection opened for it.
 			// Closed before the first row: nothing to write, nothing read.
-			if (waitFirst
-				&& !await writer
-					.WaitToWriteAsync(cancellationToken)
-					.ConfigureAwait(false))
+			if (!await writer
+				.WaitToWriteAsync(cancellationToken)
+				.ConfigureAwait(false))
 			{
 				return 0;
 			}
