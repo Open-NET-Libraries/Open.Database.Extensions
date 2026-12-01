@@ -51,8 +51,6 @@ sealed record MemberRead(string Expression, bool General);
 /// <summary>What one column can feed (RowMap's Slot): a constructor parameter, or a settable public instance property, in slot order.</summary>
 sealed record SlotSpec(
 	string Name,
-	// The constructor parameter's name, for a slot fed through the constructor; null for a property that is set.
-	string? Parameter,
 	// The constructor parameter's position, -1 for a property that is set.
 	int Position,
 	// The member's declared type.
