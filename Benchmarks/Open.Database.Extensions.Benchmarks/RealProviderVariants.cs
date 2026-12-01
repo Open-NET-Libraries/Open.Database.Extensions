@@ -51,6 +51,9 @@ public static class RealProviderVariants
 
 	public static List<SynRow> V7(DbConnection connection) => connection.Query<SynRow>(Sql).AsList();
 
+	/// <summary>V7 reading column 0 of every row (the single-value gate table).</summary>
+	public static List<int> V7Values(DbConnection connection) => connection.Query<int>(Sql).AsList();
+
 	/// <summary>V7 building the generated rung's row type of the width (10 or 20).</summary>
 	public static object V7T(DbConnection connection, int width)
 		=> width == 10
