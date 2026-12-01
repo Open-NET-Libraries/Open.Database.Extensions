@@ -437,18 +437,13 @@ namespace Open.Database.Extensions.Generated
 """);
 
 		// ---- Bind: once per result set ----
+		string knownRow = options.Counters ? "Count(known)" : "known.Row";
+		string newRow = options.Counters ? "Count(l)" : "l.Row";
 		sb.AppendLine($$"""
 		// Once per result set (Core's loop, after its first row is read): the row reader of this layout, or null for the runtime map.
 		static {{reader}} Bind({{DbReader}} r)
 		{
-""");
-
-		if (m.Partial is not null) sb.AppendLine("\t\t\t" + Unseen(options));
-
-		string knownRow = options.Counters ? "Count(known)" : "known.Row";
-		string newRow = options.Counters ? "Count(l)" : "l.Row";
-		sb.AppendLine($$"""
-			Layout[] layouts = s_layouts;
+{{Unseen(m, options)}}			Layout[] layouts = s_layouts;
 			for (int i = 0; i < layouts.Length; i++)
 			{
 				Layout known = global::System.Threading.Volatile.Read(ref layouts[i]);
@@ -536,16 +531,16 @@ namespace Open.Database.Extensions.Generated
 		EmitLiteralReader(sb, m, styleB, literal, reader);
 
 		// ---- the layout and its row readers ----
-		sb.AppendLine("""
+		// The ordinal fields are a line of their own with its indent and line end, or nothing for a model with no slot.
+		string fields = slots.Length == 0
+			? ""
+			: $"\t\t\tpublic int {string.Join(", ", Enumerable.Range(0, slots.Length).Select(k => "O" + k))};\n";
+
+		sb.AppendLine($$"""
 		// One result-set layout and, for a mode that reads the layout's ordinals, its row readers (delegates closed over the layout).
 		sealed class Layout : OdxLayout
 		{
-""");
-
-		if (slots.Length > 0) sb.AppendLine($"\t\t\tpublic int {string.Join(", ", Enumerable.Range(0, slots.Length).Select(k => "O" + k))};");
-
-		sb.AppendLine($$"""
-
+{{fields}}
 			// The row reader Bind returns for this layout; null when the runtime serves it.
 			public {{reader}} Row;
 
@@ -589,12 +584,7 @@ namespace Open.Database.Extensions.Generated
 			sb.AppendLine($$"""
 		static {{reader}} Bind({{DbReader}} r)
 		{
-""");
-
-			if (m.Partial is not null) sb.AppendLine("\t\t\t" + Unseen(options));
-
-			sb.AppendLine("""
-			global::System.Threading.Interlocked.Increment(ref OdxGeneratedCounters.Served);
+{{Unseen(m, options)}}			global::System.Threading.Interlocked.Increment(ref OdxGeneratedCounters.Served);
 			global::System.Threading.Interlocked.Increment(ref OdxGeneratedCounters.Modes[3]);
 			return ReadLiteral;
 		}
@@ -610,11 +600,17 @@ namespace Open.Database.Extensions.Generated
 		EmitLiteralReader(sb, m, styleB, literal, reader);
 	}
 
-	// A partial model the built type does not match: nothing served, so the runtime map reads the result set.
-	static string Unseen(Options options)
-		=> options.Counters
-			? "if (!s_asSeen) { global::System.Threading.Interlocked.Increment(ref OdxGeneratedCounters.Declined); global::System.Threading.Interlocked.Increment(ref OdxGeneratedCounters.Modes[0]); return null; }"
-			: "if (!s_asSeen) return null;";
+	// The first line of a partial model's Bind, with its indent and line end (a template puts it at the start of a line, before the indent of the
+	// line after it), or nothing for a model that is not partial. A model the built type does not match is served nothing, so the runtime map
+	// reads the result set.
+	static string Unseen(ModelSpec m, Options options)
+	{
+		if (m.Partial is null) return "";
+
+		return options.Counters
+			? "\t\t\tif (!s_asSeen) { global::System.Threading.Interlocked.Increment(ref OdxGeneratedCounters.Declined); global::System.Threading.Interlocked.Increment(ref OdxGeneratedCounters.Modes[0]); return null; }\n"
+			: "\t\t\tif (!s_asSeen) return null;\n";
+	}
 
 	enum ReadMode { Literal, Full, Guarded }
 
