@@ -41,7 +41,7 @@ public static class PooledBufferOrderTests
 		if (holdAtRow is { } held) reader.Hold(held);
 		FakeDbConnection connection = new();
 		CountingPool<ChannelRow> pool = new();
-		PooledBuffer<ChannelRow> buffer
+		var buffer
 			= new FakeDbCommand(connection, () => reader)
 				.Map<ChannelRow>()
 				.UsePool(pool, clearOnReturn: true)

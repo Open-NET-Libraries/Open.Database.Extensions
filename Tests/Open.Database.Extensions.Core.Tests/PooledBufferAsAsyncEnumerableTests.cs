@@ -35,7 +35,7 @@ public static class PooledBufferAsAsyncEnumerableTests
 		ChannelTestReader reader = new(rows);
 		if (holdAtRow is { } held) reader.Hold(held);
 		CountingPool<ChannelRow> pool = new();
-		PooledBuffer<ChannelRow> buffer
+		var buffer
 			= new FakeDbCommand(new FakeDbConnection(), () => reader)
 				.Map<ChannelRow>()
 				.UsePool(pool, clearOnReturn: true)
@@ -145,7 +145,9 @@ public static class PooledBufferAsAsyncEnumerableTests
 		}
 
 		Assert.Equal(Ids(100), ids);
+#pragma warning disable RCS1021 // Convert lambda expression body to expression body
 		Assert.Throws<ObjectDisposedException>(() => { _ = buffer.Items; });
+#pragma warning restore RCS1021 // Convert lambda expression body to expression body
 		Assert.Equal(pool.Rents, pool.Returns);
 		Assert.Equal(0, pool.Outstanding);
 		Assert.Equal(0, pool.Unmatched);
@@ -228,7 +230,9 @@ public static class PooledBufferAsAsyncEnumerableTests
 
 		await buffer.DisposeAsync();
 
+#pragma warning disable RCS1021 // Convert lambda expression body to expression body
 		Assert.Throws<ObjectDisposedException>(() => { _ = buffer.AsAsyncEnumerable(Ct); });
+#pragma warning restore RCS1021 // Convert lambda expression body to expression body
 		await Assert.ThrowsAsync<ObjectDisposedException>(() => ReadAll(before, Ct).Within());
 	}
 }

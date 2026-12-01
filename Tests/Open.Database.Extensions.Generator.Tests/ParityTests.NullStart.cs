@@ -89,7 +89,9 @@ public sealed class NullStartBackingField
 
 	public string? Note { get; set; }
 
+#pragma warning disable RCS1085 // Use auto-implemented property
 	public int? Qty { get => _qty; set => _qty = value; }
+#pragma warning restore RCS1085 // Use auto-implemented property
 #pragma warning restore IDE0032
 }
 

@@ -336,7 +336,7 @@ public static class StallStreamTests
 	public static async Task TheStallSignal_IsCanceledAtExpiry_AndOnlyThen()
 	{
 		// Long enough that a loaded runner reaches the first pull before it passes.
-		TimeSpan timeout = TimeSpan.FromSeconds(2);
+		var timeout = TimeSpan.FromSeconds(2);
 
 		DbTally tally = Tally(50);
 		IAsyncEnumerable<Row> stream = Query(tally).StreamBuffered(timeout, 1, Ct);

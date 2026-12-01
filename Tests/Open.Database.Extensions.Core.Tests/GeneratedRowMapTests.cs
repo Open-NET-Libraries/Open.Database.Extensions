@@ -230,7 +230,7 @@ public class GeneratedRowMapTests
 	{
 		var binder = new HookBinder();
 		FakeExecuteReader q = Query(5);
-		List<HookRow> runtime = q.Map(RowMap<HookRow>.Default).ToList();
+		var runtime = q.Map(RowMap<HookRow>.Default).ToList();
 
 		MappedQuery<HookRow> query = q.Map(binder.Map);
 		SameRows(runtime, query.ToList());
@@ -538,7 +538,7 @@ public class GeneratedRowMapTests
 	{
 		var binder = new HookBinder();
 		IDataReader plain = new PlainRecordReader(new HookReader(Columns, Rows(4)));
-		List<HookRow> rows = plain.Map(binder.Map).ToList();
+		var rows = plain.Map(binder.Map).ToList();
 
 		SameRows(new HookReader(Columns, Rows(4)).Map(RowMap<HookRow>.Default).ToList(), rows);
 		Assert.Equal(0, binder.Calls);
@@ -549,7 +549,7 @@ public class GeneratedRowMapTests
 	{
 		var binder = new HookBinder();
 		FakeExecuteReader q = Query(7);
-		List<HookRow> runtime = q.Map(RowMap<HookRow>.Default).ToList();
+		var runtime = q.Map(RowMap<HookRow>.Default).ToList();
 
 		SameRows(runtime, await q.Map(binder.Map).ToListAsync(Ct));
 		SameRows(runtime, await q.Map(binder.Map).AsyncReads().ToListAsync(Ct));
@@ -567,7 +567,7 @@ public class GeneratedRowMapTests
 	{
 		var binder = new HookBinder();
 		FakeExecuteReader q = Query(6);
-		List<HookRow> runtime = q.Map(RowMap<HookRow>.Default).ToList();
+		var runtime = q.Map(RowMap<HookRow>.Default).ToList();
 
 		SameRows(runtime, Core.RowReader.Stream<HookRow>(binder.Map, new HookReader(Columns, Rows(6)), 0, -1, token: Ct).ToList());
 		List<HookRow> streamed = [];
@@ -586,7 +586,7 @@ public class GeneratedRowMapTests
 	{
 		var binder = new HookBinder();
 		FakeExecuteReader q = Query(9);
-		List<HookRow> runtime = q.Map(RowMap<HookRow>.Default).ToList();
+		var runtime = q.Map(RowMap<HookRow>.Default).ToList();
 
 		List<HookRow> received = [];
 		await foreach (HookRow row in q.Map(binder.Map).ToChannelReader(Ct).ReadAllAsync(Ct)) received.Add(row);
@@ -600,7 +600,7 @@ public class GeneratedRowMapTests
 	{
 		var binder = new HookBinder();
 		FakeExecuteReader q = Query(9);
-		List<HookRow> runtime = q.Map(RowMap<HookRow>.Default).ToList();
+		var runtime = q.Map(RowMap<HookRow>.Default).ToList();
 
 		IReceivableSourceBlock<HookRow> block = q.Map(binder.Map).AsSourceBlock(Ct);
 		List<HookRow> received = [];
@@ -622,7 +622,7 @@ public class GeneratedRowMapTests
 		const int Queries = 64, Count = 200;
 		object?[][] identity = Rows(Count);
 		object?[][] swapped = [.. identity.Select(static r => (object?[])[r[1], r[0], r[2]])];
-		List<HookRow> expected = new HookReader(Columns, identity).Map(RowMap<HookRow>.Default).ToList();
+		var expected = new HookReader(Columns, identity).Map(RowMap<HookRow>.Default).ToList();
 
 		Task<List<HookRow>>[] tasks = [.. Enumerable.Range(0, Queries).Select(i => Task.Run(() => i % 2 == 0
 			? Query(() => new HookReader(Columns, identity)).Map(binder.Map).ToListAsync(Ct).AsTask()
@@ -638,7 +638,7 @@ public class GeneratedRowMapTests
 		// Convert makes a new map from this one's slots: it has no binder, and its rows are the runtime's with the converter.
 		var binder = new HookBinder();
 		RowMap<HookRow> converted = binder.Map.Convert<string, string>(nameof(HookRow.Name), static s => s.ToUpperInvariant());
-		List<HookRow> rows = Query(4).Map(converted).ToList();
+		var rows = Query(4).Map(converted).ToList();
 
 		Assert.Equal("N1", rows[0].Name);
 		Assert.Equal(0, binder.Calls);

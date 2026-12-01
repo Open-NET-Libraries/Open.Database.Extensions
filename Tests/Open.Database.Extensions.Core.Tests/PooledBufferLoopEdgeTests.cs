@@ -169,7 +169,7 @@ public static class PooledBufferLoopEdgeTests
 	public static async Task ARowsFromSpanBuffer_CanBeLoopedOver_WithItsOwnPool()
 	{
 		CountingPool<ChannelRow> pool = new();
-		PooledBuffer<ChannelRow> buffer = PooledBuffer<ChannelRow>.From([new(1), new(2), new(3)], pool, clearOnReturn: true);
+		var buffer = PooledBuffer<ChannelRow>.From([new(1), new(2), new(3)], pool, clearOnReturn: true);
 		await using (buffer.ConfigureAwait(false))
 		{
 			Assert.Equal(Ids(3), (await Collect(buffer).Within()).Ids);
@@ -234,7 +234,7 @@ public static class PooledBufferLoopEdgeTests
 		{
 			PooledBuffer<ChannelRow> buffer = Read(Paced(120));
 			Task<(List<int> Ids, Exception? Error)> loop = Task.Run(() => Collect(buffer), Ct);
-			Task dispose = Task.Run(
+			var dispose = Task.Run(
 				() =>
 				{
 					Thread.SpinWait(round * 50);

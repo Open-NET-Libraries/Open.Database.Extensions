@@ -403,6 +403,7 @@ public static class DerivedParameterNameTests
 	// ---- async ----
 
 	// What a server's rejection looks like.
+	[SuppressMessage("Roslynator", "RCS1194:Implement exception constructors")]
 	internal sealed class ServerError(string message = "rejected by the server") : DbException(message);
 
 	internal sealed class OpenDbConnection(DbCommand command) : DbConnection

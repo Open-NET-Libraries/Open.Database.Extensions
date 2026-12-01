@@ -358,7 +358,9 @@ public sealed class PooledBuffer<T>
 	static Task WaitFor(Task task, CancellationToken cancellationToken)
 		=> task.WaitAsync(cancellationToken);
 #else
+#pragma warning disable IDE0079 // Remove unnecessary suppression
 	[SuppressMessage("Roslynator", "RCS1261:Resource can be disposed asynchronously", Justification = "A registration has no DisposeAsync on netstandard2.0.")]
+#pragma warning restore IDE0079 // Remove unnecessary suppression
 	static async Task WaitFor(Task task, CancellationToken cancellationToken)
 	{
 		if (cancellationToken.CanBeCanceled)

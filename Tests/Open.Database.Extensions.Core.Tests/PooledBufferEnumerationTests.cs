@@ -43,7 +43,7 @@ public static class PooledBufferEnumerationTests
 	{
 		ChannelTestReader reader = new(rows, failAtRow: failAtRow);
 		if (holdAtRow is { } held) reader.Hold(held);
-		PooledBuffer<ChannelRow> buffer
+		var buffer
 			= new FakeDbCommand(new FakeDbConnection(), () => reader)
 				.Map<ChannelRow>()
 				.ToPooledBuffer(token ?? Ct);
@@ -103,7 +103,7 @@ public static class PooledBufferEnumerationTests
 				throw new TimeoutException("the held read was never released");
 		});
 
-		await using PooledBuffer<ChannelRow> buffer
+		await using var buffer
 			= new FakeDbCommand(new FakeDbConnection(), () => reader)
 				.Map<ChannelRow>()
 				.ToPooledBuffer(Ct);
@@ -239,7 +239,7 @@ public static class PooledBufferEnumerationTests
 	[Fact(Timeout = Limit)]
 	public static async Task CanceledRead_EndsTheLoop_WithTheCallersToken()
 	{
-		using CancellationTokenSource cts = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+		using var cts = CancellationTokenSource.CreateLinkedTokenSource(Ct);
 		await using Run run = Start(100, holdAtRow: HeldRow, token: cts.Token);
 		await using IAsyncEnumerator<ChannelRow> rows = run.Buffer.AsAsyncEnumerable(Ct).GetAsyncEnumerator(Ct);
 		await Take(rows, 1, HandedOver);
@@ -306,7 +306,9 @@ public static class PooledBufferEnumerationTests
 		await run.Buffer.DisposeAsync();
 
 		await Assert.ThrowsAsync<ObjectDisposedException>(() => Next(rows).Within());
+#pragma warning disable RCS1021 // Convert lambda expression body to expression body
 		Assert.Throws<ObjectDisposedException>(() => { _ = run.Buffer.AsAsyncEnumerable(Ct); });
+#pragma warning restore RCS1021 // Convert lambda expression body to expression body
 	}
 
 	[Fact(Timeout = Limit)]
@@ -315,13 +317,13 @@ public static class PooledBufferEnumerationTests
 		await using Run empty = Start(0);
 		Assert.Empty(await ReadAll(empty.Buffer.AsAsyncEnumerable(Ct)).Within());
 
-		await using PooledBuffer<ChannelRow> from
+		await using var from
 			= PooledBuffer<ChannelRow>.From([new(1), new(2), new(3)]);
 
 		Assert.Equal(Ids(3), await ReadAll(from.AsAsyncEnumerable(Ct)).Within());
 		Assert.Equal(Ids(3), await ReadAll(from.AsAsyncEnumerable(Ct)).Within());
 
-		await using PooledBuffer<ChannelRow> none = PooledBuffer<ChannelRow>.From([]);
+		await using var none = PooledBuffer<ChannelRow>.From([]);
 		Assert.Empty(await ReadAll(none.AsAsyncEnumerable(Ct)).Within());
 	}
 }
