@@ -19,4 +19,7 @@ public static class RealProviderDapperAot
 
 	/// <summary><see cref="V7aT"/> at width 10, building <see cref="GenRowT10"/>.</summary>
 	public static List<GenRowT10> V7aT10(DbConnection connection) => connection.Query<GenRowT10>(RealProviderVariants.Sql).AsList();
+
+	/// <summary>The single-value gate table's call: column 0 of every row.</summary>
+	public static List<int> V7aValues(DbConnection connection) => connection.Query<int>(RealProviderVariants.Sql).AsList();
 }
