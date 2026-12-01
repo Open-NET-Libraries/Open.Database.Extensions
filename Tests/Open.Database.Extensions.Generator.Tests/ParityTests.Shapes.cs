@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations.Schema;
 using System.Data.SqlTypes;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 #pragma warning disable IDE0290 // Explicit constructors are the shapes under test.
 
@@ -224,6 +225,19 @@ internal sealed class TuplePost
 	public (int Left, string Right)? Pair { get; set; }
 }
 
+internal class HiddenSetterPost
+{
+	public int Id { get; set; }
+	public string Internal { get; internal set; } = "kept";
+	public string Protected { get; protected set; } = "kept";
+}
+
+internal sealed class DynamicDefaultPost(int id, [Optional, DefaultParameterValue("none")] dynamic tag)
+{
+	public int Id { get; } = id;
+	public object Tag { get; } = tag;
+}
+
 #pragma warning disable ODXEXP001
 [Experimental("ODXEXP001")]
 internal enum ExperimentalState
@@ -364,14 +378,51 @@ public partial class ParityTests
 		var q = new TableQuery([Col.Of<int>("Id")], [1]);
 
 		var start = Counts.Now();
-		Assert.Equal(1, q.Map<SecondConstructorPost>().Single().Id);
-		Assert.Equal("kept", q.Map<SetsRequiredPost>().Single().Tag);
-		Assert.Equal(1, q.Map<PublicRequiredPost>().Single().Id);
-		Assert.Null(q.Map<ParamsPost>().Single().Tags);
-		Assert.Null(q.Map<TuplePost>().Single().Pair);
-		Assert.Equal(1, q.Map<ExperimentalTypePost>().Single().Id);
-
+		var second = q.Map<SecondConstructorPost>().ToList();
+		var setsRequired = q.Map<SetsRequiredPost>().ToList();
+		var publicRequired = q.Map<PublicRequiredPost>().ToList();
+		var parameters = q.Map<ParamsPost>().ToList();
+		var tuple = q.Map<TuplePost>().ToList();
+		var experimental = q.Map<ExperimentalTypePost>().ToList();
 		Served(Counts.Now().Since(start), sets: 6);
+
+		Parity.SameRows(q.Map(RowMap<SecondConstructorPost>.Default).ToList(), second);
+		Parity.SameRows(q.Map(RowMap<SetsRequiredPost>.Default).ToList(), setsRequired);
+		Parity.SameRows(q.Map(RowMap<PublicRequiredPost>.Default).ToList(), publicRequired);
+		Parity.SameRows(q.Map(RowMap<ParamsPost>.Default).ToList(), parameters);
+		Parity.SameRows(q.Map(RowMap<TuplePost>.Default).ToList(), tuple);
+		Parity.SameRows(q.Map(RowMap<ExperimentalTypePost>.Default).ToList(), experimental);
+		// Not public, so not compared above.
+		Assert.Equal("kept", setsRequired.Single().Tag);
+	}
+
+	[Fact]
+	public void A_setter_that_is_not_public_is_left_alone_as_the_runtime_leaves_it()
+	{
+		var q = new TableQuery([Col.Of<int>("Id"), Col.Of<string>("Internal"), Col.Of<string>("Protected")], [1, "a", "b"]);
+
+		var start = Counts.Now();
+		var generated = q.Map<HiddenSetterPost>().ToList();
+		Served(Counts.Now().Since(start));
+
+		Parity.SameRows(q.Map(RowMap<HiddenSetterPost>.Default).ToList(), generated);
+		Assert.Equal(("kept", "kept"), (generated.Single().Internal, generated.Single().Protected));
+	}
+
+	[Fact]
+	public void A_dynamic_constructor_parameter_with_a_default_takes_it_as_in_the_runtime_map()
+	{
+		var absent = new TableQuery([Col.Of<int>("Id")], [1]);
+		var fed = new TableQuery([Col.Of<int>("Id"), Col.Of<string>("Tag")], [1, "fed"]);
+
+		var start = Counts.Now();
+		var defaulted = absent.Map<DynamicDefaultPost>().ToList();
+		var read = fed.Map<DynamicDefaultPost>().ToList();
+		Served(Counts.Now().Since(start), sets: 2);
+
+		Parity.SameRows(absent.Map(RowMap<DynamicDefaultPost>.Default).ToList(), defaulted);
+		Parity.SameRows(fed.Map(RowMap<DynamicDefaultPost>.Default).ToList(), read);
+		Assert.Equal(("none", "fed"), (defaulted.Single().Tag, read.Single().Tag));
 	}
 
 	[Fact]
