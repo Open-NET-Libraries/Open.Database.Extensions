@@ -84,6 +84,19 @@ public static class GateChecks
 				single.Cleanup();
 				cases++;
 			}
+
+			// The cost-per-column table is published over the synthetic reader only.
+			if (source != GateSource.Synthetic) continue;
+			foreach (int rows in GateShapes.RowValues)
+			{
+				foreach (int width in (int[])[1, 20])
+				{
+					var column = new CostPerColumnBenchmarks { Source = source, Rows = rows, Width = width };
+					column.VerifyAll();
+					column.Cleanup();
+					cases++;
+				}
+			}
 		}
 
 		Console.WriteLine($"// GATE-VERIFY {cases} cases: every rung read the right rows in its table's mode.");
