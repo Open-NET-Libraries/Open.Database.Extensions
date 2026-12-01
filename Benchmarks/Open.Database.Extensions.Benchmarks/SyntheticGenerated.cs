@@ -13,7 +13,7 @@ namespace Open.Database.Extensions.Benchmarks;
 // Gen and GenD against V2: not like-for-like even at width 20. GenRow20 and GenRowD20 declare Title, Body, Tag and Blob nullable, so the generated reader
 // tests those four for NULL where V2 reads them with no test. The like-for-like bars are Gen_T and Ctl_T (the twin with V2's member types, Ctl_T's reads
 // V2's Read20 cell for cell) against V2, and Gen against Ctl. Gen and CtlH_T enter through Map(RowMap) (Core's GeneratedRowMap hook), the other controls and V2 through
-// Map(Func): the same loop and the same per-row delegate invoke, but a RowMap query opens the reader with SequentialAccess and a selector with Default.
+// Map(Func): the same loop and the same per-row delegate invoke, both with default access.
 // The twins of widths 1, 3, 5 and 10 have only that many members, while V2's Hand(width) builds a full SynRow, so at those widths the twin also allocates less
 // (fewer members) and nothing compares with V2 in time or in allocation.
 //

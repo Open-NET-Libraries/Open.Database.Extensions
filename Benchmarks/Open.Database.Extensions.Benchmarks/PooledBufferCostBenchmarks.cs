@@ -214,7 +214,7 @@ public class PooledBufferCostBenchmarks
 					while (reader.NextResult()) { }
 					return total;
 				},
-				CommandBehavior.SequentialAccess)
+				CommandBehavior.Default)
 			.ConfigureAwait(false);
 
 		return VerifySum(sum);

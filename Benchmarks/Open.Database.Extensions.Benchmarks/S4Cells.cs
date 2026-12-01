@@ -15,8 +15,8 @@ namespace Open.Database.Extensions.Benchmarks;
 //   R4  raw ADO.NET, CommandBehavior.SequentialAccess, await ReadAsync, sync getters
 //   R5  raw ADO.NET, CommandBehavior.SequentialAccess, await ReadAsync, await GetFieldValueAsync<T> for the large column (Id: the sync getter GetInt32)
 //   O1  ODX EnableAsyncRead().Map(selector).ToListAsync()   (Default + ReadAsync inside ODX)
-//   O2  ODX EnableAsyncRead().Map<T>().ToListAsync()        (SequentialAccess + ReadAsync inside ODX)
-//   O3  ODX Map<T>().ToList()                               (SequentialAccess + sync Read)
+//   O2  ODX EnableAsyncRead().Map<T>().ToListAsync()        (Default + ReadAsync inside ODX)
+//   O3  ODX Map<T>().ToList()                               (Default + sync Read)
 // The raw paths use the provider's own connection and command with no wrapper types; the ODX paths run behind the IN6 timing wrapper (wrapper=yes).
 
 /// <summary>A row with an Id and a binary large value.</summary>

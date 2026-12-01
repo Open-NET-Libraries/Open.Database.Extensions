@@ -298,7 +298,7 @@ public static class SyntheticVariantsF
 
 			while (db.NextResult()) { }
 			return list;
-		}, CommandBehavior.SequentialAccess);
+		}, CommandBehavior.Default);
 
 	/// <summary>F4: V9c-Db's terminal (HandList) with the tree over DbDataReader.</summary>
 	public static List<SynRow> F4(SyntheticConnection connection, FHands hands) => SyntheticVariantsC.HandList(connection, hands.F4);

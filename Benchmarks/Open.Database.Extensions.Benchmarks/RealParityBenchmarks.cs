@@ -56,7 +56,7 @@ public class RealParityBenchmarks
 
 	static long Count(string name) => (long)Counters!.GetField(name)!.GetValue(null)!;
 
-	static IList Generated(string method, Func<object> read)
+	public static IList Generated(string method, Func<object> read)
 	{
 		if (Counters is null) return (IList)read();
 
@@ -78,7 +78,7 @@ public class RealParityBenchmarks
 	}
 
 	// Every property of the row type against the same property of V2's row.
-	static void Same(string method, List<SynRow> expected, IList actual)
+	public static void Same(string method, List<SynRow> expected, IList actual)
 	{
 		if (actual.Count != expected.Count) throw new InvalidOperationException($"{method}: {actual.Count} rows, expected {expected.Count}.");
 

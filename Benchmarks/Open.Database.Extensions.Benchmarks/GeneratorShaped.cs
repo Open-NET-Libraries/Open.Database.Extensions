@@ -24,9 +24,9 @@ namespace Open.Database.Extensions.Benchmarks;
 //         IRowSource<T>, the interface that would take a generated mapper without a delegate, is INTERNAL, and RowMap<T> has no public way to hand it one).
 //         So V10 is NOT delegate-free: one delegate call per row and the selector's reader field. The selector is an object made per query, resolves the
 //         ordinals on its first row (one result set: the first one, the only one Map reads) and then calls the same typed row method on the reader the
-//         loop hands it (a DbDataReader, cast once). It runs with the access mode the library picks for a selector (default, not SequentialAccess).
+//         loop hands it (a DbDataReader, cast once). It runs with the library's access mode (default).
 //   V10r  the RAW LOOP: ExecuteReader's callback, while (reader.Read()) list.Add(Read(reader, in ordinals)), the later result sets read through as every hand
-//         variant does (V9c's loop and drain), SequentialAccess. No delegate and no interface call per cell or per row. Static type DbDataReader.
+//         variant does (V9c's loop and drain), default access. No delegate and no interface call per cell or per row. Static type DbDataReader.
 //   V10c  V10r on the sealed SyntheticReader (synthetic provider only): the gap to V10r is what a concrete reader is worth over a virtual call.
 //   V10i  V10 with the row method marked AggressiveInlining, called exactly as V10 calls it (through the selector delegate); the JIT cannot inline through a delegate except by guarded devirtualization under dynamic PGO, so what it did is the measurement.
 //   V10ri V10r with the AggressiveInlining row method called DIRECTLY (no delegate); V10rn the same with a NoInlining row method ("called, not inlined", stated and not left to the JIT).
@@ -34,8 +34,8 @@ namespace Open.Database.Extensions.Benchmarks;
 //         so the only differences between V10rn, V10ri and V10L are the call (made / inlined by the attribute / fused); the one remaining difference is that ReadAll's struct is a local and the row methods get it as an `in` reference.
 //   V10r on the real providers is written on the CONCRETE reader (SqlDataReader, SqliteDataReader) as V9c is, and takes its own stopwatch like V9c.
 //
-// SequentialAccess reads columns in ascending ordinal order only. The row method reads in property order, so V10r and V10c are right only while the
-// ordinals ascend (true for every table here). A generator would have to read in column order (a switch per column) or use the default access mode.
+// The row method reads in property order, which is column order for every table here (see Ascend), as a reader opened with SequentialAccess()
+// would need.
 
 /// <summary>The ordinal of each <see cref="SynRow"/> property in a result set (-1: no column feeds it).</summary>
 public readonly struct SynRowOrdinals
@@ -256,7 +256,7 @@ public static class GeneratorShaped
 			var list = SynRowGenerated.ReadAll(db);
 			while (db.NextResult()) { }
 			return list;
-		}, CommandBehavior.SequentialAccess);
+		}, CommandBehavior.Default);
 
 	/// <summary>V10r: the raw loop, static type DbDataReader.</summary>
 	public static List<SynRow> V10r(DbConnection connection, string sql)
@@ -268,7 +268,7 @@ public static class GeneratorShaped
 			while (db.Read()) list.Add(SynRowGenerated.Read(db, in ordinals));
 			while (db.NextResult()) { }
 			return list;
-		}, CommandBehavior.SequentialAccess);
+		}, CommandBehavior.Default);
 
 	/// <summary>V10c: the raw loop on the sealed SyntheticReader.</summary>
 	public static List<SynRow> V10c(DbConnection connection, string sql)
@@ -280,7 +280,7 @@ public static class GeneratorShaped
 			while (db.Read()) list.Add(SynRowGenerated.Read(db, in ordinals));
 			while (db.NextResult()) { }
 			return list;
-		}, CommandBehavior.SequentialAccess);
+		}, CommandBehavior.Default);
 
 	/// <summary>V10r on SQL Server: the concrete reader, its own stopwatch (as V9c: the reader is the provider's, not the timing wrapper's).</summary>
 	public static List<SynRow> V10rSql(SqlConnection connection, SyntheticRecorder recorder)
@@ -289,7 +289,7 @@ public static class GeneratorShaped
 		command.CommandText = RealProviderVariants.Sql;
 		var list = new List<SynRow>();
 		long start = Stopwatch.GetTimestamp();
-		using (var reader = command.ExecuteReader(CommandBehavior.SequentialAccess))
+		using (var reader = command.ExecuteReader(CommandBehavior.Default))
 		{
 			var ordinals = SynRowGenerated.Resolve(reader);
 			while (reader.Read()) list.Add(SynRowGenerated.Read(reader, in ordinals));
@@ -307,7 +307,7 @@ public static class GeneratorShaped
 		command.CommandText = RealProviderVariants.Sql;
 		List<SynRow> list;
 		long start = Stopwatch.GetTimestamp();
-		using (var reader = command.ExecuteReader(CommandBehavior.SequentialAccess))
+		using (var reader = command.ExecuteReader(CommandBehavior.Default))
 		{
 			list = SynRowGenerated.ReadAll(reader);
 			while (reader.NextResult()) { }
@@ -324,7 +324,7 @@ public static class GeneratorShaped
 		command.CommandText = RealProviderVariants.Sql;
 		List<SynRow> list;
 		long start = Stopwatch.GetTimestamp();
-		using (var reader = command.ExecuteReader(CommandBehavior.SequentialAccess))
+		using (var reader = command.ExecuteReader(CommandBehavior.Default))
 		{
 			list = SynRowGenerated.ReadAll(reader);
 			while (reader.NextResult()) { }
@@ -341,7 +341,7 @@ public static class GeneratorShaped
 		command.CommandText = RealProviderVariants.Sql;
 		var list = new List<SynRow>();
 		long start = Stopwatch.GetTimestamp();
-		using (var reader = command.ExecuteReader(CommandBehavior.SequentialAccess))
+		using (var reader = command.ExecuteReader(CommandBehavior.Default))
 		{
 			var ordinals = SynRowGenerated.Resolve(reader);
 			while (reader.Read()) list.Add(SynRowGenerated.Read(reader, in ordinals));
@@ -362,7 +362,7 @@ public static class GeneratorShaped
 			while (db.Read()) list.Add(SynRowGenerated.ReadInline(db, in ordinals));
 			while (db.NextResult()) { }
 			return list;
-		}, CommandBehavior.SequentialAccess);
+		}, CommandBehavior.Default);
 
 	/// <summary>V10ri on SQL Server: the concrete reader, its own stopwatch.</summary>
 	public static List<SynRow> V10riSql(SqlConnection connection, SyntheticRecorder recorder)
@@ -371,7 +371,7 @@ public static class GeneratorShaped
 		command.CommandText = RealProviderVariants.Sql;
 		var list = new List<SynRow>();
 		long start = Stopwatch.GetTimestamp();
-		using (var reader = command.ExecuteReader(CommandBehavior.SequentialAccess))
+		using (var reader = command.ExecuteReader(CommandBehavior.Default))
 		{
 			var ordinals = SynRowGenerated.Resolve(reader);
 			while (reader.Read()) list.Add(SynRowGenerated.ReadInline(reader, in ordinals));
@@ -389,7 +389,7 @@ public static class GeneratorShaped
 		command.CommandText = RealProviderVariants.Sql;
 		var list = new List<SynRow>();
 		long start = Stopwatch.GetTimestamp();
-		using (var reader = command.ExecuteReader(CommandBehavior.SequentialAccess))
+		using (var reader = command.ExecuteReader(CommandBehavior.Default))
 		{
 			var ordinals = SynRowGenerated.Resolve(reader);
 			while (reader.Read()) list.Add(SynRowGenerated.ReadInline(reader, in ordinals));
@@ -410,7 +410,7 @@ public static class GeneratorShaped
 			while (db.Read()) list.Add(SynRowGenerated.ReadNoInline(db, in ordinals));
 			while (db.NextResult()) { }
 			return list;
-		}, CommandBehavior.SequentialAccess);
+		}, CommandBehavior.Default);
 
 	/// <summary>V10rn on SQL Server: the concrete reader, its own stopwatch.</summary>
 	public static List<SynRow> V10rnSql(SqlConnection connection, SyntheticRecorder recorder)
@@ -419,7 +419,7 @@ public static class GeneratorShaped
 		command.CommandText = RealProviderVariants.Sql;
 		var list = new List<SynRow>();
 		long start = Stopwatch.GetTimestamp();
-		using (var reader = command.ExecuteReader(CommandBehavior.SequentialAccess))
+		using (var reader = command.ExecuteReader(CommandBehavior.Default))
 		{
 			var ordinals = SynRowGenerated.Resolve(reader);
 			while (reader.Read()) list.Add(SynRowGenerated.ReadNoInline(reader, in ordinals));
@@ -437,7 +437,7 @@ public static class GeneratorShaped
 		command.CommandText = RealProviderVariants.Sql;
 		var list = new List<SynRow>();
 		long start = Stopwatch.GetTimestamp();
-		using (var reader = command.ExecuteReader(CommandBehavior.SequentialAccess))
+		using (var reader = command.ExecuteReader(CommandBehavior.Default))
 		{
 			var ordinals = SynRowGenerated.Resolve(reader);
 			while (reader.Read()) list.Add(SynRowGenerated.ReadNoInline(reader, in ordinals));
@@ -466,7 +466,7 @@ public static class GeneratorShaped
 			};
 			while (db.NextResult()) { }
 			return list;
-		}, CommandBehavior.SequentialAccess);
+		}, CommandBehavior.Default);
 
 	/// <summary>V10kri: required members, the raw loop calling an AggressiveInlining row method (the twin of V10ri).</summary>
 	public static List<SynRow> V10kri(DbConnection connection, string sql, int width)
@@ -484,7 +484,7 @@ public static class GeneratorShaped
 			};
 			while (db.NextResult()) { }
 			return list;
-		}, CommandBehavior.SequentialAccess);
+		}, CommandBehavior.Default);
 
 	/// <summary>V10kL: required members, the whole loop generated, the mapping inline in the loop (the twin of V10L).</summary>
 	public static List<SynRow> V10kL(DbConnection connection, string sql, int width)
@@ -502,5 +502,5 @@ public static class GeneratorShaped
 			};
 			while (db.NextResult()) { }
 			return list;
-		}, CommandBehavior.SequentialAccess);
+		}, CommandBehavior.Default);
 }
