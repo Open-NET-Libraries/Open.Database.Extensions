@@ -11,7 +11,7 @@ namespace Open.Database.Extensions.Tests;
 //   - a reference declared non-nullable (`string`): a property keeps its initializer (null when it has none), a constructor parameter gets its fallback.
 // The matrix is {property, constructor parameter} x {the kinds of member} x {NULL cell, real cell} x {a typed reader, a reader reporting object, buffered object[] rows}.
 // The reader of the compiler's annotations is internal to the library, so its agreement with the runtime's own NullabilityInfoContext is checked by what it does: a NULL keeps the member exactly
-// when NullabilityInfoContext says its write state is NotNull. The Core test project targets net10.0 only, where NullabilityInfoContext exists; the library reads the metadata by hand on every target.
+// when NullabilityInfoContext says its write state is NotNull. The Core test project targets net11.0 only, where NullabilityInfoContext exists; the library reads the metadata by hand on every target.
 [ExcludeFromCodeCoverage]
 public static class NullRuleMatrixTests
 {
@@ -156,7 +156,7 @@ public static class NullRuleMatrixTests
 		Assert.Equal(isNull ? c.OnNull : c.OnValue, c.Read(route, isNull));
 	}
 
-	// ---- the reader agrees with the runtime's own reading of the annotations (net10.0: NullabilityInfoContext) ----
+	// ---- the reader agrees with the runtime's own reading of the annotations (net11.0: NullabilityInfoContext) ----
 
 	static NullabilityState WriteState(PropertyInfo property) => new NullabilityInfoContext().Create(property).WriteState;
 
