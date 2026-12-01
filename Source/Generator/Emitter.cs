@@ -65,7 +65,10 @@ namespace Open.Database.Extensions.Generated
 		foreach (ModelSpec m in models) EmitModel(sb, m, ids[m], options);
 
 		sb.AppendLine("}");
-		return sb.ToString();
+
+		// One line ending whatever the platform: AppendLine writes the host's, a raw literal keeps the line endings of the file the generator
+		// was built from, and the output must not depend on either.
+		return sb.Replace("\r\n", "\n").ToString();
 	}
 
 	static string Identifier(string type)
@@ -442,19 +445,19 @@ namespace Open.Database.Extensions.Generated
 
 		if (m.Partial is not null) sb.AppendLine("\t\t\t" + Unseen(options));
 
-		string known = options.Counters ? "Count(known)" : "known.Row";
-		string resolved = options.Counters ? "Count(l)" : "l.Row";
+		string knownRow = options.Counters ? "Count(known)" : "known.Row";
+		string newRow = options.Counters ? "Count(l)" : "l.Row";
 		sb.AppendLine($$"""
 			Layout[] layouts = s_layouts;
 			for (int i = 0; i < layouts.Length; i++)
 			{
 				Layout known = global::System.Threading.Volatile.Read(ref layouts[i]);
-				if (known != null && known.Matches(r)) return {{known}};
+				if (known != null && known.Matches(r)) return {{knownRow}};
 			}
 
 			Layout l = Resolve(r);
 			global::System.Threading.Volatile.Write(ref layouts[unchecked((int)((uint)global::System.Threading.Interlocked.Increment(ref s_next) % (uint)layouts.Length))], l);
-			return {{resolved}};
+			return {{newRow}};
 		}
 
 """);
