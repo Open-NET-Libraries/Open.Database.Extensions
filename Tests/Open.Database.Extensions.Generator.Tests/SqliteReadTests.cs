@@ -2,7 +2,7 @@ using Microsoft.Data.Sqlite;
 
 namespace Open.Database.Extensions.Generator.Tests;
 
-// What the provider does with a column of another kind is the provider's. The one example the documentation gives, on SQLite.
+// What the provider does with a column of another kind is the provider's, on SQLite too.
 
 public sealed class SqliteFlag
 {

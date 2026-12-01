@@ -38,8 +38,9 @@ Core's hidden entry `GeneratedRowMap.Create<T>(Bind)` (for this generator only; 
   - `DateTime` to `DateTimeOffset`, `DateOnly`, `TimeOnly` or `TimeSpan`, `TimeSpan` to `TimeOnly`, `DateTimeOffset` to `DateOnly` or `TimeOnly`;
   - and any other pair `Convert.ChangeType` converts.
 
-  What a provider does with a column of another kind (convert it, coerce it or throw) is the provider's, and so is the value it gives: SQLite, for one,
-  reads the text `'true'` into a `bool` member as `false`, without an error. Store an enum or a `Guid` as text only for a `string` member.
+  What a provider does with a column of another kind (convert it, coerce it or throw) is the provider's, and so is the value it gives: on SQL Server,
+  for one, an `int` member over a `bigint` column fails. Match the member type to the column, and store an enum or a `Guid` as text only for a
+  `string` member.
 - **A model that declares every column's ordinal is trusted.** When every mapped member has `[Column(Order = n)]`, the generated reader reads those
   positions and looks at nothing else in the result: no name or count, as a hand-written reader reads. Where another column the getter accepts sits
   at a position (a swapped or inserted column), it gives that value with no error; a missing column fails the read. The runtime map checks the

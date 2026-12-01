@@ -23,13 +23,8 @@ namespace Open.Database.Extensions.Generator;
 //   - errors: Core's loop catches around the whole loop and reports a failure of the row reader as it reports a failure of the runtime's typed read:
 //     a ValueMappingException naming the model type and the 0-based row (skipped rows counted), the exception inside; a DbException or a
 //     cancellation passes through. Nothing is read from the reader after a failure.
-//   - NULL, by the member's type: a member declared non-nullable (a value type other than Nullable<T>, a reference annotated non-nullable) is read
-//     with its typed getter alone, or by a plain cast of GetValue, as a hand-written reader reads it; a NULL there throws (the getter, or the cast).
-//     Only a type a cast of DBNull fits (object, an interface DBNull implements) makes the runtime's check and throws SqlNullValueException; a
-//     NULL in any other non-nullable reference read by GetValue (byte[], an interface) fails the cast (InvalidCastException).
-//     A nullable member (int?, string?, a reference in code with nullable annotations off) is tested with IsDBNull and gets null, which is stored
-//     (IsDBNull ? default : value) whatever the created model holds there, as the runtime map calls the setter of every property a column feeds.
-//     A model that declares NullPolicy or NullValue is not intercepted (ModelReader): the runtime map applies the policy.
+//   - NULL is handled by the member's type (see Statement). A model that declares NullPolicy or NullValue is not intercepted (ModelReader): the
+//     runtime map applies the policy.
 static class Emitter
 {
 	const string Ns = "global::Open.Database.Extensions";
