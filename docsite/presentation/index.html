@@ -886,16 +886,16 @@ pre.cs.su-cs { font-size: 16px; line-height: 1.3; padding: 10px 16px; margin: 0 
   <div class="cols" style="gap:48px">
     <div style="flex:1.7;min-width:0">
       <div class="bars lgb">
-        <div class="bar step" data-step="1"><span>Hand-written</span><i class="pending" data-pending="hw-synth-held-us"></i><b><span class="pending" data-pending="hw-synth-held-us">[pending]</span></b></div>
-        <div class="bar me step" data-step="2"><span>ODX <code>Map&lt;T&gt;()</code></span><i class="pending" data-pending="gen-synth-held-us"></i><b><span class="pending" data-pending="gen-synth-held-us">[pending]</span></b></div>
+        <div class="bar step" data-step="1"><span>Hand-written</span><i style="--w:23.5%"></i><b>40.15 &micro;s</b></div>
+        <div class="bar me step" data-step="2"><span>ODX <code>Map&lt;T&gt;()</code></span><i style="--w:23.6%"></i><b>40.26 &micro;s</b></div>
         <div class="bar step" data-step="3"><span>Dapper.AOT</span><i class="pending" data-pending="dapperaot-synth-held-us"></i><b><span class="pending" data-pending="dapperaot-synth-held-us">[pending]</span></b></div>
-        <div class="bar step" data-step="4"><span>Dapper</span><i class="pending" data-pending="dapper-synth-held-us"></i><b><span class="pending" data-pending="dapper-synth-held-us">[pending]</span></b></div>
+        <div class="bar step" data-step="4"><span>Dapper</span><i style="--w:100%"></i><b>170.60 &micro;s</b></div>
       </div>
     </div>
     <div class="c1 step" data-step="5" style="min-width:0">
       <div class="ag-big" style="flex-direction:column;gap:22px;margin:0">
-        <div class="ag-f"><b class="ag-n"><span class="pending" data-pending="gen-vs-dapper-time-x">[pending]</span>&times;</b><span class="ag-c">less time per call<br>than Dapper</span></div>
-        <div class="ag-f"><b class="ag-n"><span class="pending" data-pending="gen-vs-dapper-mem-x">[pending]</span>&times;</b><span class="ag-c">less memory<br>than Dapper</span></div>
+        <div class="ag-f"><b class="ag-n">4.2&times;</b><span class="ag-c">less time per call<br>than Dapper</span></div>
+        <div class="ag-f"><b class="ag-n">2.4&times;</b><span class="ag-c">less memory<br>than Dapper</span></div>
       </div>
       <p class="vchip" style="margin-top:20px">Level with hand-written. Ahead of Dapper.AOT and Dapper on mapping.</p>
     </div>
@@ -904,28 +904,28 @@ pre.cs.su-cs { font-size: 16px; line-height: 1.3; padding: 10px 16px; margin: 0 
     <p>Say the limit aloud, once: this is the library's own cost, with no database in the way. Read the verdict, not the bars. Next slide: with a real database.</p>
     <p>Setup: a synthetic reader, 20 columns, 1,000 rows, the same query and the same rows for every library, one process per case. "Time per call" is how long one call takes from start to finish, which is also how long its connection is in use. Dapper.AOT was run through its intercepted path, as it is meant to be used. The generated reader goes through its own method, with an identical hand-written copy as the control.</p>
     <p>Memory allocated per call is the same for ODX, hand-written and Dapper.AOT, and about twice as much for Dapper; the bars are in the appendix (A15). The error margins are on the benchmark page.</p>
-    <p>Dapper.AOT claim, stated honestly: generated ODX is ahead of Dapper.AOT on mapping. On a real database the two are level, within noise; that is the next slide.</p>
+    <p>Dapper.AOT claim, stated honestly: generated ODX is ahead of Dapper.AOT on mapping. On a real database ODX is ahead too, by less; that is the next slide.</p>
   </aside>
 </section>
 
 <section class="slide">
   <h2>On a real database</h2>
   <p class="sub">SQL Server LocalDB. 10,000 rows of 20 columns. Time per call.</p>
-  <div class="rd-lg"><span><i class="rd-sw"></i>The database itself: plain ADO.NET building the same objects, <span class="pending" data-pending="real-localdb-floor-ms">[pending]</span>&nbsp;ms</span><span class="step" data-step="1"><i class="rd-sw rd-sw2"></i>Each method's extra time on top</span></div>
+  <div class="rd-lg"><span><i class="rd-sw"></i>The database itself: plain ADO.NET building the same objects, 22.91&nbsp;ms</span><span class="step" data-step="1"><i class="rd-sw rd-sw2"></i>Each method's extra time on top</span></div>
   <div class="rd">
-    <div class="rd-r me"><em>ODX <code>Map&lt;T&gt;()</code></em><div class="rd-tr"><i class="rd-f"></i><i class="rd-t pending step" data-step="1" data-pending="real-localdb-gen-extra-ms"></i></div><b class="rd-v step" data-step="1">+<span class="pending" data-pending="real-localdb-gen-extra-ms">[pending]</span>&nbsp;ms</b></div>
-    <div class="rd-r"><em>Hand-written</em><div class="rd-tr"><i class="rd-f"></i><i class="rd-t pending step" data-step="1" data-pending="real-localdb-hw-extra-ms"></i></div><b class="rd-v step" data-step="1">+<span class="pending" data-pending="real-localdb-hw-extra-ms">[pending]</span>&nbsp;ms</b></div>
-    <div class="rd-r"><em>Dapper.AOT</em><div class="rd-tr"><i class="rd-f"></i><i class="rd-t pending step" data-step="1" data-pending="real-localdb-dapperaot-extra-ms"></i></div><b class="rd-v step" data-step="1">+<span class="pending" data-pending="real-localdb-dapperaot-extra-ms">[pending]</span>&nbsp;ms</b></div>
-    <div class="rd-r"><em>Dapper</em><div class="rd-tr"><i class="rd-f"></i><i class="rd-t pending step" data-step="1" data-pending="real-localdb-dapper-extra-ms"></i></div><b class="rd-v step" data-step="1">+<span class="pending" data-pending="real-localdb-dapper-extra-ms">[pending]</span>&nbsp;ms</b></div>
+    <div class="rd-r me"><em>ODX <code>Map&lt;T&gt;()</code></em><div class="rd-tr"><i class="rd-f"></i><i class="rd-t step" data-step="1" style="width:10.5px"></i></div><b class="rd-v step" data-step="1">+0.40&nbsp;ms</b></div>
+    <div class="rd-r"><em>Hand-written</em><div class="rd-tr"><i class="rd-f"></i><i class="rd-t step" data-step="1" style="width:9.7px"></i></div><b class="rd-v step" data-step="1">+0.37&nbsp;ms</b></div>
+    <div class="rd-r"><em>Dapper.AOT</em><div class="rd-tr"><i class="rd-f"></i><i class="rd-t step" data-step="1" style="width:19.6px"></i></div><b class="rd-v step" data-step="1">+0.75&nbsp;ms</b></div>
+    <div class="rd-r"><em>Dapper</em><div class="rd-tr"><i class="rd-f"></i><i class="rd-t step" data-step="1" style="width:110px"></i></div><b class="rd-v step" data-step="1">+4.20&nbsp;ms</b></div>
   </div>
   <div class="step" data-step="2">
-    <p class="vchip" style="margin-top:14px">ODX, hand-written and Dapper.AOT: level, within noise.</p>
-    <p class="fine" style="margin-top:8px">Memory: Dapper allocates <span class="pending" data-pending="gen-localdb-mem-pct">[pending]</span> more than ODX.</p>
+    <p class="vchip" style="margin-top:14px">ODX level with hand-written. Ahead of Dapper.AOT and Dapper.</p>
+    <p class="fine" style="margin-top:8px">Memory: Dapper allocates 29% more than ODX.</p>
   </div>
   <aside class="notes">
     <p>"Is that a real database?" Yes: SQL Server LocalDB. If the database is slow, no library fixes that. What a library controls is the thin coloured tip on top, and ODX's is as thin as hand-written. The con, said plainly: the gain is small when the query itself is slow.</p>
     <p>How to read it: the grey part is plain ADO.NET building the same objects (the database's and the provider's time, the same for every library); each coloured tip is that method's time minus the grey. All from one run of the benchmark matrix, one row type, 10,000 rows of 20 columns.</p>
-    <p>Dapper.AOT, honestly: on a synthetic reader generated ODX beats it on mapping; on a real database the two are level, within noise. Do not say more than that. SQLite shows the same shape and is appendix A15.</p>
+    <p>Dapper.AOT, honestly: on a synthetic reader generated ODX beats it on mapping; on a real database ODX is ahead too, by less (SQL Server: 0.35 ms of 23 ms; SQLite: about 2 ms). SQLite shows the same shape and is appendix A15.</p>
   </aside>
 </section>
 <section class="slide" data-ph="12">
@@ -1349,8 +1349,8 @@ pre.cs.su-cs { font-size: 16px; line-height: 1.3; padding: 10px 16px; margin: 0 
       <div class="gb gv" style="margin:0"><em style="font-size:17px">ODX</em><div class="gt" style="--tw:170px"><div class="gr me g"><i style="--w:22.7%"></i><b>5</b></div></div></div>
     </div>
     <div class="card sm3"><b>As fast as hand-written</b>
-      <div class="gb gv" style="margin:6px 0 4px"><em style="font-size:17px">Hand-written</em><div class="gt" style="--tw:170px"><div class="gr g"><i class="pending" style="--w:100%" data-pending="hw-synth-held-us"></i><b><span class="pending" data-pending="hw-synth-held-us">[pending]</span></b></div></div></div>
-      <div class="gb gv" style="margin:0"><em style="font-size:17px">ODX</em><div class="gt" style="--tw:170px"><div class="gr me g"><i class="pending" style="--w:100%" data-pending="gen-synth-held-us"></i><b><span class="pending" data-pending="gen-synth-held-us">[pending]</span></b></div></div></div>
+      <div class="gb gv" style="margin:6px 0 4px"><em style="font-size:17px">Hand-written</em><div class="gt" style="--tw:170px"><div class="gr g"><i style="--w:99.7%"></i><b>40.15</b></div></div></div>
+      <div class="gb gv" style="margin:0"><em style="font-size:17px">ODX</em><div class="gt" style="--tw:170px"><div class="gr me g"><i style="--w:100%"></i><b>40.26</b></div></div></div>
     </div>
     <div class="card sm3"><b>Short hold, one copy</b>
       <svg viewBox="0 0 280 96" width="100%" role="img" aria-label="A short orange bar for the connection, and one set of rows.">
@@ -2456,25 +2456,25 @@ await foreach (Post post in connection
   <div>
     <div>
       <p class="label">SQLite file, 10,000 rows of 20 columns, time per call</p>
-      <div class="rd-lg" style="font-size:18px"><span><i class="rd-sw"></i>Plain ADO.NET, same objects: <span class="pending" data-pending="real-sqlite-floor-ms">[pending]</span>&nbsp;ms</span><span><i class="rd-sw rd-sw2"></i>Each method's extra time</span></div>
+      <div class="rd-lg" style="font-size:18px"><span><i class="rd-sw"></i>Plain ADO.NET, same objects: 24.77&nbsp;ms</span><span><i class="rd-sw rd-sw2"></i>Each method's extra time</span></div>
       <div class="rd rd-sm">
-        <div class="rd-r me"><em>ODX <code>Map&lt;T&gt;()</code></em><div class="rd-tr"><i class="rd-f"></i><i class="rd-t pending" data-pending="real-sqlite-gen-extra-ms"></i></div><b class="rd-v">+<span class="pending" data-pending="real-sqlite-gen-extra-ms">[pending]</span>&nbsp;ms</b></div>
-        <div class="rd-r"><em>Hand-written</em><div class="rd-tr"><i class="rd-f"></i><i class="rd-t pending" data-pending="real-sqlite-hw-extra-ms"></i></div><b class="rd-v">+<span class="pending" data-pending="real-sqlite-hw-extra-ms">[pending]</span>&nbsp;ms</b></div>
-        <div class="rd-r"><em>Dapper.AOT</em><div class="rd-tr"><i class="rd-f"></i><i class="rd-t pending" data-pending="real-sqlite-dapperaot-extra-ms"></i></div><b class="rd-v">+<span class="pending" data-pending="real-sqlite-dapperaot-extra-ms">[pending]</span>&nbsp;ms</b></div>
-        <div class="rd-r"><em>Dapper</em><div class="rd-tr"><i class="rd-f"></i><i class="rd-t pending" data-pending="real-sqlite-dapper-extra-ms"></i></div><b class="rd-v">+<span class="pending" data-pending="real-sqlite-dapper-extra-ms">[pending]</span>&nbsp;ms</b></div>
+        <div class="rd-r me"><em>ODX <code>Map&lt;T&gt;()</code></em><div class="rd-tr"><i class="rd-f"></i><i class="rd-t" style="width:0px"></i></div><b class="rd-v">−0.12&nbsp;ms</b></div>
+        <div class="rd-r"><em>Hand-written</em><div class="rd-tr"><i class="rd-f"></i><i class="rd-t" style="width:0px"></i></div><b class="rd-v">−0.10&nbsp;ms</b></div>
+        <div class="rd-r"><em>Dapper.AOT</em><div class="rd-tr"><i class="rd-f"></i><i class="rd-t" style="width:35.1px"></i></div><b class="rd-v">+2.01&nbsp;ms</b></div>
+        <div class="rd-r"><em>Dapper</em><div class="rd-tr"><i class="rd-f"></i><i class="rd-t" style="width:80px"></i></div><b class="rd-v">+4.58&nbsp;ms</b></div>
       </div>
-      <p class="fine">Memory on SQLite: Dapper allocates <span class="pending" data-pending="gen-sqlite-mem-pct">[pending]</span> more than ODX.</p>
+      <p class="fine">Memory on SQLite: Dapper allocates 24% more than ODX.<br>Below zero: faster than the plain ADO.NET run by less than the run's noise.</p>
     </div>
     <div style="margin-top:12px">
       <p class="label">Memory allocated per call (synthetic, 20 columns, 1,000 rows)</p>
       <div class="bars">
-        <div class="bar me"><span>ODX, hand-written, Dapper.AOT</span><i class="pending" data-pending="gen-synth-kb"></i><b><span class="pending" data-pending="gen-synth-kb">[pending]</span>&nbsp;KB</b></div>
-        <div class="bar"><span>Dapper</span><i class="pending" data-pending="dapper-synth-kb"></i><b><span class="pending" data-pending="dapper-synth-kb">[pending]</span>&nbsp;KB</b></div>
+        <div class="bar me"><span>ODX, hand-written, Dapper.AOT</span><i style="--w:41.4%"></i><b>227&nbsp;KB</b></div>
+        <div class="bar"><span>Dapper</span><i style="--w:100%"></i><b>548&nbsp;KB</b></div>
       </div>
     </div>
   </div>
   <aside class="notes">
-    <p>The SQLite chart reads like the SQL Server one: the grey part is plain ADO.NET building the same objects, each tip is that method's time minus the grey. On a real database ODX and Dapper.AOT are level, within noise.</p>
+    <p>The SQLite chart reads like the SQL Server one: the grey part is plain ADO.NET building the same objects, each tip is that method's time minus the grey. On SQLite, Dapper.AOT adds about 2 ms; ODX and hand-written sit at the floor, within noise.</p>
     <p>The memory bars are the synthetic run behind the How fast slide: ODX, hand-written and Dapper.AOT allocate the same; Dapper allocates more.</p>
   </aside>
 </section>
@@ -2486,16 +2486,16 @@ await foreach (Post post in connection
     <div class="cc-h"><span></span><span class="cc-s">1 column</span><span class="cc-m">time for 1,000 rows, &micro;s</span><span>20 columns</span><span>cost per cell</span></div>
     <!-- Lanes are placeholders: flat and dashed, so no slope or ranking is claimed. Filled state: x(c)=140+(c-1)*680/19 on a shared scale, y(v)=370-v/Vmax*330 with Vmax=dapper-20col-us*1.05; ODX --a 5px, hand-written --gline 3px, object[] --a2 dashed, Dapper --a2; lines draw with mv dr. -->
     
-    <div class="cc-r"><em class="cc-n">Hand-written selector</em><span class="cc-vs"><span class="pending" data-pending="hw-1col-us">[pending]</span></span><div class="cc-ln cc-hw"></div><span class="cc-ve"><span class="pending" data-pending="hw-20col-us">[pending]</span></span><span class="cc-pc"><span class="pending" data-pending="hw-per-cell-ns">[pending]</span> ns</span></div>
+    <div class="cc-r"><em class="cc-n">Hand-written selector</em><span class="cc-vs">5.85</span><div class="cc-ln cc-hw"></div><span class="cc-ve">43.66</span><span class="cc-pc">1.99 ns</span></div>
     
-    <div class="cc-r me"><em class="cc-n">ODX Map&lt;T&gt;()</em><span class="cc-vs"><span class="pending" data-pending="gen-1col-us">[pending]</span></span><div class="cc-ln"></div><span class="cc-ve"><span class="pending" data-pending="gen-20col-us">[pending]</span></span><span class="cc-pc"><span class="pending" data-pending="gen-per-cell-ns">[pending]</span> ns</span></div>
+    <div class="cc-r me"><em class="cc-n">ODX Map&lt;T&gt;()</em><span class="cc-vs">5.84</span><div class="cc-ln"></div><span class="cc-ve">42.85</span><span class="cc-pc">1.95 ns</span></div>
     
-    <div class="cc-r"><em class="cc-n">object[] rows</em><span class="cc-vs"><span class="pending" data-pending="objarr-1col-us">[pending]</span></span><div class="cc-ln cc-ob"></div><span class="cc-ve"><span class="pending" data-pending="objarr-20col-us">[pending]</span></span><span class="cc-pc"><span class="pending" data-pending="objarr-per-cell-ns">[pending]</span> ns</span></div>
+    <div class="cc-r"><em class="cc-n">object[] rows</em><span class="cc-vs">11.26</span><div class="cc-ln cc-ob"></div><span class="cc-ve">163.03</span><span class="cc-pc">7.99 ns</span></div>
     
-    <div class="cc-r"><em class="cc-n">Dapper Query&lt;T&gt;</em><span class="cc-vs"><span class="pending" data-pending="dapper-1col-us">[pending]</span></span><div class="cc-ln"></div><span class="cc-ve"><span class="pending" data-pending="dapper-20col-us">[pending]</span></span><span class="cc-pc"><span class="pending" data-pending="dapper-per-cell-ns">[pending]</span> ns</span></div>
+    <div class="cc-r"><em class="cc-n">Dapper Query&lt;T&gt;</em><span class="cc-vs">15.84</span><div class="cc-ln"></div><span class="cc-ve">163.24</span><span class="cc-pc">7.76 ns</span></div>
   </div>
   
-  <p class="fine">ODX is <span class="pending" data-pending="gen-vs-dapper-1col-x">[pending]</span> times faster than Dapper at 1 column, <span class="pending" data-pending="gen-vs-dapper-20col-x">[pending]</span> times at 20.<br>Each line is straight: the cost per cell is the time at 20 columns minus the time at 1 column, divided by the cells added.</p>
+  <p class="fine">ODX is 2.7 times faster than Dapper at 1 column, 3.8 times at 20.<br>Each line is straight: the cost per cell is the time at 20 columns minus the time at 1 column, divided by the cells added.</p>
   <aside class="notes">
     <p>Every approach grows in a nearly straight line, so each has a cost per cell. That is why the lead over Dapper grows with the width. For a narrow result the choice hardly shows.</p>
     <p>This run is separate from the library comparison, so the 20-column figure here differs a little from the whole-call figure there. Where the generator cannot see the type, the runtime map is used instead.</p>
