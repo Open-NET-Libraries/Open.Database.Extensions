@@ -334,7 +334,7 @@ public static class RequiredMemberTests
 	}
 
 	// ---- the attributes are matched by FULL NAME: a copy declared by a consumer counts, and the library names no type netstandard lacks ----
-	// The test project is net10.0, whose framework has both attributes, so these models are built at run time with attributes of the same full names that are NOT the framework's types
+	// The test project is net11.0, whose framework has both attributes, so these models are built at run time with attributes of the same full names that are NOT the framework's types
 	// (declared in a dynamic assembly), the way a consumer's polyfill on netstandard2.0 would be.
 
 	const string RequiredName = "System.Runtime.CompilerServices.RequiredMemberAttribute";
