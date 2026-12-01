@@ -11,7 +11,8 @@ Core's hidden entry `GeneratedRowMap.Create<T>(Bind)` (for this generator only; 
 
 - **Binding.** Core's read loop calls `Bind` once per result set, after the first row is read and before it is mapped (not for a result set with no row to map). Except for a trusted model (below), `Bind` matches the reader's column count and names against a small
   cache of layouts (or resolves a new one) and returns that layout's row reader, or `null` for a layout it does not serve: the runtime map then serves
-  that result set exactly as the default map would. A next result set is bound again, at its own ordinals. `Bind` is thread-safe.
+  that result set exactly as the default map would. A next result set is bound again, at its own ordinals. `Bind` is thread-safe. The match costs
+  about a nanosecond per column, once per result set; a trusted model skips it.
 - **Each member is read by its own type**, as a hand-written reader reads it: a typed getter (`GetInt32`, `GetString` and so on), an enum its
   underlying type's getter, `byte[]`, `object`, interfaces and `dynamic` a cast of `GetValue`, and any other type (`DateOnly`, `TimeSpan`, `uint`
   and so on) `GetFieldValue<T>`. The column's type is not looked at: the provider converts or throws.
@@ -25,7 +26,9 @@ Core's hidden entry `GeneratedRowMap.Create<T>(Bind)` (for this generator only; 
   initializer and reaches a setter with its own code.
 - **Errors.** Core's loop reports a failed row as it does for the runtime map: a `ValueMappingException` naming the model type and the 0-based row
   (skipped rows counted, restarting per result set), the exception inside. A `DbException` or a cancellation passes through. Nothing is read from the
-  reader after a failure; no member or column is named.
+  reader after a failure; no member or column is named. The loop catches around its call of the row reader alone, so a failure of the read itself,
+  of adding the row or of a cancel passes through unchanged. A row reader that cannot load (a model assembly changed since the consumer was built)
+  is reported as a failed row, with the load error inside.
 
 ## Known differences from the runtime map
 
