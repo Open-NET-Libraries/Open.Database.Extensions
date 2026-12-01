@@ -1,6 +1,6 @@
 # Release notes
 
-Version 11 is `11.0.0-rc.15`. For moving a 10.x codebase, read [Coming from earlier versions](whats-new-11.md) first; this page lists each release.
+Version 11 is `11.0.0-rc.16`. For moving a 10.x codebase, read [Coming from earlier versions](whats-new-11.md) first; this page lists each release.
 
 ## Version 11 release candidates
 
