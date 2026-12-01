@@ -4,36 +4,31 @@ namespace Open.Database.Extensions.Generator;
 
 // Writes the one generated file. Shape (SG.md section 2), through Core's one hidden entry, GeneratedRowMap.Create:
 //   - per call site, an interceptor: Map_n(this <receiver> x) => CoreExtensions.Map<T>(x, M_T.Map), the existing Map(RowMap<T>?) overload;
-//   - a model that declares every column's ordinal ([Column(Order = n)] on every mapped member) is trusted: Bind returns the literal reader, each
-//     member read by its own type (ModelReader.Direct), and looks at nothing in the result (EmitTrusted).
-//     What follows about layouts is for every other model.
+//   - every member is read by its own type, as a hand-written reader reads it (ModelReader.MemberReadOf): the column's type is not looked at, and the
+//     provider converts or throws.
+//   - a model that declares every column's ordinal ([Column(Order = n)] on every mapped member) is trusted: Bind returns the literal reader and
+//     looks at nothing in the result (EmitTrusted). What follows about layouts is for every other model.
 //   - per model type, one class M_T holding one RowMap<T> made by GeneratedRowMap.Create<T>(Bind). Core's read loop calls Bind once per result
-//     set, after its first row is read and before it is mapped (a set with no row to map calls nothing): Bind compares the reader's names and types with the layouts met lately (a small static cache of immutable layouts,
+//     set, after its first row is read and before it is mapped (a set with no row to map calls nothing): Bind compares the reader's column count and names with the layouts met lately (a small static cache of immutable layouts,
 //     swapped atomically) or resolves a new one, and returns that layout's row reader, or null for a layout it does not serve (the runtime map then
 //     serves it, exactly as the default map: its rows, its exceptions). A next result set is bound again, so it is always read at its own ordinals.
 //   - the row reader is the reads and nothing else: typed getters, a NULL test only on a nullable member, the model built and set. No try region,
 //     no row counter, no layout check, no mode switch: Bind chose the reader for the mode once per result set.
-//       * identity layouts (mode 5) and trusted models: a static lambda reading literal ordinals (a closed delegate on the compiler's
+//       * identity layouts (mode 4) and trusted models: a static lambda reading literal ordinals (a closed delegate on the compiler's
 //         singleton: no state, no argument-shuffling thunk);
-//       * the other modes (full 1, guarded 2, converting 4): an instance method of the layout (a delegate closed over it, no thunk), reading the
+//       * the other modes (full 1, guarded 2): an instance method of the layout (a delegate closed over it, no thunk), reading the
 //         layout's ordinals from it;
 //     each is NoInlining, so its own frame is on the stack trace of anything it throws: that is how Core's loop tells a failure of the row reader
 //     from a failure of its own Read (best effort, on the failure path only).
 //   - errors: Core's loop catches around the whole loop and reports a failure of the row reader as it reports a failure of the runtime's typed read:
 //     a ValueMappingException naming the model type and the 0-based row (skipped rows counted), the exception inside; a DbException or a
 //     cancellation passes through. Nothing is read from the reader after a failure.
-//   - NULL, by the member's type: a member declared non-nullable (a value type other than Nullable<T>, a reference annotated non-nullable) is read
-//     with its typed getter alone, or by a plain cast of GetValue, as a hand-written reader reads it; a NULL there throws (the getter, or the cast).
-//     Only a value type read by GetValue, or a type a cast of DBNull fits (object, an interface DBNull implements), makes the runtime's check and
-//     throws SqlNullValueException; a NULL in any other non-nullable reference read by GetValue fails the cast (InvalidCastException).
-//     A nullable member (int?, string?, a reference in code with nullable annotations off) is tested with IsDBNull and gets null, which is stored
-//     (IsDBNull ? default : value) whatever the created model holds there, as the runtime map calls the setter of every property a column feeds.
-//     A model that declares NullPolicy or NullValue is not intercepted (ModelReader): the runtime map applies the policy.
+//   - NULL is handled by the member's type (see Statement). A model that declares NullPolicy or NullValue is not intercepted (ModelReader): the
+//     runtime map applies the policy.
 static class Emitter
 {
 	const string Ns = "global::Open.Database.Extensions";
 	const string DbReader = "global::System.Data.Common.DbDataReader";
-	const string TypeT = "global::System.Type";
 	const string NoInlining = "[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]";
 
 	public static string Emit(IReadOnlyList<Site> sites, Options options)
@@ -98,8 +93,8 @@ static class Emitter
 		sb.AppendLine("\t\tpublic static long Served;");
 		sb.AppendLine("\t\t/// <summary>Result sets bound and declined to the runtime map.</summary>");
 		sb.AppendLine("\t\tpublic static long Declined;");
-		sb.AppendLine("\t\t/// <summary>Result sets bound, by read mode: 0 runtime, 1 full, 2 guarded, 3 trusted model, 4 full with converting reads, 5 identity (constant ordinals).</summary>");
-		sb.AppendLine("\t\tpublic static readonly long[] Modes = new long[6];");
+		sb.AppendLine("\t\t/// <summary>Result sets bound, by read mode: 0 runtime, 1 full, 2 guarded, 3 trusted model, 4 identity (constant ordinals).</summary>");
+		sb.AppendLine("\t\tpublic static readonly long[] Modes = new long[5];");
 		sb.AppendLine("\t}");
 		sb.AppendLine();
 	}
@@ -146,17 +141,15 @@ static class Emitter
 		public readonly bool Required = required;
 	}
 
-	// One result-set layout: the names and reported types (RowMap's Layout), and what the generated code does with it.
+	// One result-set layout: the column names, and what the generated code does with it.
 	file abstract class OdxLayout
 	{
 		public readonly string[] Names;
-		public readonly global::System.Type[] Types;
 
-		// 0: the runtime map serves it. 1: every slot fed in ascending column order, every read exact (no presence test).
+		// 0: the runtime map serves it. 1: every slot fed in ascending column order (no presence test).
 		// 2: some slots absent, or the columns not in slot order (guarded, read in column order).
 		// 3: not a layout's mode: what the counters call a trusted model, which has no layout.
-		// 4: as 1, with a converting read chosen per column once per layout (a switch on it per cell, no presence test).
-		// 5: as 1, each slot at its declaration position among the mapped slots (columns 0..n-1, more columns after them ignored): constant ordinals,
+		// 4: as 1, each slot at its declaration position among the mapped slots (columns 0..n-1, more columns after them ignored): constant ordinals,
 		//    for a model that does not declare its ordinals. The common shape (SELECT the members in their order) reads like a hand-written selector.
 		public int Mode;
 
@@ -170,24 +163,15 @@ static class Emitter
 		{
 			int n = r.FieldCount;
 			Names = new string[n];
-			Types = new global::System.Type[n];
-			for (int i = 0; i < n; i++)
-			{
-				Names[i] = r.GetName(i);
-				Types[i] = r.GetFieldType(i) ?? typeof(object); // As the runtime: tolerant of a provider that reports no type.
-			}
+			for (int i = 0; i < n; i++) Names[i] = r.GetName(i);
 		}
 
 		public bool Matches(global::System.Data.Common.DbDataReader r)
 		{
 			string[] names = Names;
-			global::System.Type[] types = Types;
 			if (r.FieldCount != names.Length) return false;
 			for (int i = 0; i < names.Length; i++)
-			{
-				if (!string.Equals(r.GetName(i), names[i], global::System.StringComparison.Ordinal) || (r.GetFieldType(i) ?? typeof(object)) != types[i])
-					return false;
-			}
+				if (!string.Equals(r.GetName(i), names[i], global::System.StringComparison.Ordinal)) return false;
 
 			return true;
 		}
@@ -385,7 +369,7 @@ static class Emitter
 
 		if (m.AllOrdered)
 		{
-			EmitTrusted(sb, ByMemberType(m), options, styleB, literal, reader);
+			EmitTrusted(sb, m, options, styleB, literal, reader);
 			sb.AppendLine("\t}");
 			sb.AppendLine();
 			return;
@@ -401,21 +385,6 @@ static class Emitter
 			sb.AppendLine($"\t\t\tnew({Str(s.Name)}, {Str(s.Column)}, {order}, {Bool(s.NotMapped)}, {Bool(s.Required)}),");
 		}
 		sb.AppendLine("\t\t];");
-		sb.AppendLine();
-
-		// ---- the read cases of each slot ----
-		for (int k = 0; k < slots.Length; k++)
-		{
-			SlotSpec s = slots[k];
-			if (s.NotMapped) continue;
-
-			var cases = s.Cases.Items;
-			string body = cases.Length == 0
-				? "-1"
-				: string.Join(" : ", cases.Select((c, i) => $"t == typeof({c.ColumnType}) ? {i}")) + " : -1";
-			sb.AppendLine($"\t\tstatic int Case{k}({TypeT} t) => {body};");
-		}
-
 		sb.AppendLine();
 
 		// The layouts met lately (a few, as queries over one model with different column lists alternate); a slot is replaced in turn. A layout is
@@ -459,24 +428,22 @@ static class Emitter
 		sb.AppendLine("\t\t\tvar l = new Layout(r);");
 		sb.AppendLine($"\t\t\tint[] o = OdxMatch.Slots(l.Names, Slots, {Bool(m.Decorated)});");
 		sb.AppendLine("\t\t\tif (o == null) return l; // A check the runtime throws for: it serves (throws) it.");
-		sb.AppendLine("\t\t\tbool full = true, exact = true, literal = true, ascending = true;");
+		sb.AppendLine("\t\t\tbool full = true, literal = true, ascending = true;");
 		sb.AppendLine("\t\t\tint last = -1;");
 		for (int k = 0; k < slots.Length; k++)
 		{
 			SlotSpec s = slots[k];
 			if (s.NotMapped)
 			{
-				sb.AppendLine($"\t\t\tl.O{k} = -1; l.C{k} = -1;");
+				sb.AppendLine($"\t\t\tl.O{k} = -1;");
 				continue;
 			}
 
 			sb.AppendLine($"\t\t\tl.O{k} = o[{k}];");
 			sb.AppendLine($"\t\t\tif (o[{k}] >= 0)");
 			sb.AppendLine("\t\t\t{");
-			sb.AppendLine($"\t\t\t\tif ((l.C{k} = Case{k}(l.Types[o[{k}]])) < 0) return l; // A read the generated code does not make.");
 			sb.AppendLine($"\t\t\t\tif (o[{k}] <= last) ascending = false;");
 			sb.AppendLine($"\t\t\t\tlast = o[{k}];");
-			sb.AppendLine($"\t\t\t\tif (l.C{k} != 0) exact = false;");
 			sb.AppendLine($"\t\t\t\tif (o[{k}] != {literal[k]}) literal = false;");
 			sb.AppendLine("\t\t\t}");
 			sb.AppendLine("\t\t\telse");
@@ -484,23 +451,21 @@ static class Emitter
 			if (s.InitBound)
 				sb.AppendLine("\t\t\t\treturn l; // An init-only member with no column keeps what its type gives it, which an object initializer cannot leave alone.");
 			else
-				sb.AppendLine($"\t\t\t\tl.C{k} = -1; full = false;");
+				sb.AppendLine("\t\t\t\tfull = false;");
 			sb.AppendLine("\t\t\t}");
 		}
 
 		sb.AppendLine("\t\t\tl.Ordinals = o;");
-		// Every slot fed: constant ordinals when each sits at its declaration position (5, the identity: read in slot order, which is column order);
-		// else, in ascending column order,
-		// exact reads (1) or a converting read chosen per column (4). Anything else is guarded (2), read in column order.
-		sb.AppendLine("\t\t\tl.Mode = !full || !ascending ? 2 : exact ? literal ? 5 : 1 : 4;");
+		// Every slot fed in ascending column order: constant ordinals when each sits at its declaration position (4, the identity: read in slot order,
+		// which is column order), else the layout's (1). Anything else is guarded (2), read in column order.
+		sb.AppendLine("\t\t\tl.Mode = !full || !ascending ? 2 : literal ? 4 : 1;");
 		sb.AppendLine("\t\t\tif (l.Mode == 2) l.Sequence = OdxMatch.Sequence(o, Slots);");
 		sb.AppendLine("\t\t\t// The row reader of the mode, chosen here once: the rows never ask which mode they are in.");
 		sb.AppendLine("\t\t\tswitch (l.Mode)");
 		sb.AppendLine("\t\t\t{");
-		sb.AppendLine("\t\t\t\tcase 5: l.Row = ReadLiteral; break;");
-		sb.AppendLine($"\t\t\t\tcase 1: l.Row = l.ReadFull; break;");
-		sb.AppendLine($"\t\t\t\tcase 2: l.Row = l.ReadGuarded; break;");
-		sb.AppendLine($"\t\t\t\tcase 4: l.Row = l.ReadConverting; break;");
+		sb.AppendLine("\t\t\t\tcase 4: l.Row = ReadLiteral; break;");
+		sb.AppendLine("\t\t\t\tcase 1: l.Row = l.ReadFull; break;");
+		sb.AppendLine("\t\t\t\tcase 2: l.Row = l.ReadGuarded; break;");
 		sb.AppendLine("\t\t\t}");
 		sb.AppendLine();
 		sb.AppendLine("\t\t\treturn l;");
@@ -513,11 +478,7 @@ static class Emitter
 		sb.AppendLine("\t\t// One result-set layout and, for a mode that reads the layout's ordinals, its row readers (delegates closed over the layout).");
 		sb.AppendLine("\t\tsealed class Layout : OdxLayout");
 		sb.AppendLine("\t\t{");
-		if (slots.Length > 0)
-		{
-			sb.AppendLine($"\t\t\tpublic int {string.Join(", ", Enumerable.Range(0, slots.Length).Select(k => "O" + k))};");
-			sb.AppendLine($"\t\t\tpublic int {string.Join(", ", Enumerable.Range(0, slots.Length).Select(k => "C" + k))};");
-		}
+		if (slots.Length > 0) sb.AppendLine($"\t\t\tpublic int {string.Join(", ", Enumerable.Range(0, slots.Length).Select(k => "O" + k))};");
 
 		sb.AppendLine();
 		sb.AppendLine("\t\t\t// The row reader Bind returns for this layout; null when the runtime serves it.");
@@ -527,7 +488,6 @@ static class Emitter
 		sb.AppendLine();
 		EmitMethod(sb, m, "ReadFull", styleB, ReadMode.Full, literal);
 		EmitMethod(sb, m, "ReadGuarded", styleB, ReadMode.Guarded, literal);
-		EmitMethod(sb, m, "ReadConverting", styleB, ReadMode.Converting, literal);
 		sb.AppendLine("\t\t}");
 
 		sb.AppendLine("\t}");
@@ -544,13 +504,6 @@ static class Emitter
 		sb.AppendLine("\t\t};");
 		sb.AppendLine();
 	}
-
-	// The model with each member's one read: by the member's type, no column type to choose by.
-	static ModelSpec ByMemberType(ModelSpec m)
-		=> m with
-		{
-			Slots = new EquatableArray<SlotSpec>([.. m.Slots.Items.Select(static s => s.NotMapped ? s : s with { Cases = new EquatableArray<ReadCase>([s.Direct]) })]),
-		};
 
 	// Every mapped member declares its ordinal ([Column(Order = n)]): the declaration is trusted, as a hand-written reader trusts its ordinals.
 	// Nothing about the result set is checked (no name, type or count), so there is one reader and Bind has nothing to choose. A result that does
@@ -583,10 +536,10 @@ static class Emitter
 			? "if (!s_asSeen) { global::System.Threading.Interlocked.Increment(ref OdxGeneratedCounters.Declined); global::System.Threading.Interlocked.Increment(ref OdxGeneratedCounters.Modes[0]); return null; }"
 			: "if (!s_asSeen) return null;";
 
-	enum ReadMode { Literal, Full, Guarded, Converting }
+	enum ReadMode { Literal, Full, Guarded }
 
 	// The constant ordinal of each slot in the literal read mode, -1 for a slot not mapped: the declared Order of a trusted model, else
-	// the slot's position among the mapped slots (mode 5, the identity: Resolve checks a layout against these before it chooses the mode).
+	// the slot's position among the mapped slots (mode 4, the identity: Resolve checks a layout against these before it chooses the mode).
 	static int[] LiteralOrdinals(ModelSpec m)
 	{
 		var slots = m.Slots.Items;
@@ -641,7 +594,7 @@ static class Emitter
 			foreach (int k in ReadOrder(slots, mode, literal))
 			{
 				SlotSpec s = slots[k];
-				EmitSlot(sb, s, k, mode, at, literal[k], (read, general) => Statement(s, "item." + Code(s.Name), read, general));
+				EmitSlot(sb, s, k, mode, at, literal[k], "item." + Code(s.Name));
 			}
 
 			CloseSequence(sb, mode, I);
@@ -663,7 +616,7 @@ static class Emitter
 			foreach (int k in ReadOrder(slots, mode, literal))
 			{
 				SlotSpec s = slots[k];
-				EmitSlot(sb, s, k, mode, readAt, literal[k], (read, general) => Statement(s, "v" + k, read, general));
+				EmitSlot(sb, s, k, mode, readAt, literal[k], "v" + k);
 			}
 
 			CloseSequence(sb, mode, I);
@@ -706,51 +659,22 @@ static class Emitter
 		sb.AppendLine($"{I}return item;");
 	}
 
-	// One slot's read: at a constant ordinal (Literal), the layout's (Full), or the layout's when the slot is fed, by the read case of its column
-	// (Guarded, Converting).
-	static void EmitSlot(StringBuilder sb, SlotSpec s, int k, ReadMode mode, string indent, int literal, Func<string, bool, string> statement)
+	// One slot's read into its target: at a constant ordinal (Literal) or the layout's (Full, Guarded). A guarded read sits inside the
+	// column-order loop (OpenSequence), as this slot's case.
+	static void EmitSlot(StringBuilder sb, SlotSpec s, int k, ReadMode mode, string indent, int literal, string target)
 	{
-		var cases = s.Cases.Items;
-		if (mode is ReadMode.Literal or ReadMode.Full || mode == ReadMode.Converting && cases.Length == 1)
+		string o = mode == ReadMode.Literal ? literal.ToString(System.Globalization.CultureInfo.InvariantCulture) : "O" + k;
+		MemberRead r = s.Read;
+		string statement = Statement(s, target, r.General ? r.Expression : r.Expression.Replace("{0}", o), r.General).Replace("{O}", o);
+		if (mode != ReadMode.Guarded)
 		{
-			string o = mode == ReadMode.Literal ? literal.ToString(System.Globalization.CultureInfo.InvariantCulture) : "O" + k;
-			ReadCase c = cases[0];
-			sb.AppendLine(indent + statement(c.General ? c.Expression : c.Expression.Replace("{0}", o), c.General).Replace("{O}", o));
+			sb.AppendLine(indent + statement);
 			return;
 		}
 
-		// Guarded: inside the column-order loop (OpenSequence), this slot's case. Converting: every slot is fed, in ascending column order, so no presence test.
-		// Either way the read case was chosen once per layout, by the column's type.
-		if (mode == ReadMode.Guarded)
-		{
-			sb.AppendLine($"{indent}case {k}:");
-			EmitCase(sb, s, k, indent + "\t", statement);
-			sb.AppendLine($"{indent}\tbreak;");
-		}
-		else
-		{
-			sb.AppendLine($"{indent}// {s.Name}");
-			EmitCase(sb, s, k, indent, statement);
-		}
-	}
-
-	// A slot's read by the case its column's type chose: { int o = O{k}; switch (C{k}) { ... } }.
-	static void EmitCase(StringBuilder sb, SlotSpec s, int k, string indent, Func<string, bool, string> statement)
-	{
-		var cases = s.Cases.Items;
-		sb.AppendLine(indent + "{");
-		sb.AppendLine(indent + $"\tint o = O{k};");
-		sb.AppendLine(indent + $"\tswitch (C{k})");
-		sb.AppendLine(indent + "\t{");
-		for (int i = 0; i < cases.Length; i++)
-		{
-			ReadCase c = cases[i];
-			string read = c.General ? c.Expression : c.Expression.Replace("{0}", "o");
-			sb.AppendLine(indent + $"\t\tcase {i}: {statement(read, c.General).Replace("{O}", "o")} break;");
-		}
-
-		sb.AppendLine(indent + "\t}");
-		sb.AppendLine(indent + "}");
+		sb.AppendLine($"{indent}case {k}:");
+		sb.AppendLine($"{indent}\t{statement}");
+		sb.AppendLine($"{indent}\tbreak;");
 	}
 
 	// A guarded read walks the fed slots in column order (Layout.Sequence), one switch case per slot; the other modes read in slot order (their columns ascend).
@@ -776,8 +700,8 @@ static class Emitter
 
 	// The statement that reads a member's cell into its target (the property, or the local a constructor takes); {O} is the ordinal.
 	// A member its type declares non-nullable is read as a hand-written reader reads it: its typed getter alone, or a plain cast of GetValue (a NULL makes
-	// the getter or the cast throw, and Core's loop reports it). Only where a cast of DBNull would succeed (object, an interface DBNull implements) or the member is a value type
-	// does a general read make the runtime's ConvertRequired check, so a NULL throws SqlNullValueException instead of passing as a value.
+	// the getter or the cast throw, and Core's loop reports it). Only where a cast of DBNull would succeed (object, an interface DBNull implements) does a
+	// general read check for it and throw SqlNullValueException, as the runtime does, instead of letting DBNull pass as a value.
 	// A nullable member is tested for NULL first, and null is stored, so the setter sees it.
 	static string Statement(SlotSpec s, string target, string read, bool general)
 	{
@@ -793,7 +717,6 @@ static class Emitter
 		if (general)
 		{
 			string value = read.Replace("{0}", "c");
-			if (s.NullableValue) value = $"({s.Type})({value})";
 			return $"{{ object c = r.GetValue({{O}}); {target} = c is null || c is global::System.DBNull ? default({s.Type}) : {value}; }}";
 		}
 

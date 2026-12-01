@@ -43,10 +43,10 @@ readonly struct EquatableArray<T>(ImmutableArray<T> items) : IEquatable<Equatabl
 }
 
 /// <summary>
-/// One way to read a column into a slot, for one reported column type.
-/// <see cref="Expression"/> holds <c>{0}</c> for the ordinal; a general read (<see cref="General"/>) is a cast of <c>GetValue</c> (for a nullable member its NULL is tested on the value).
+/// How a member's cell is read, by the member's type.
+/// <see cref="Expression"/> holds <c>{0}</c> for the ordinal; a general read (<see cref="General"/>) casts what <c>GetValue</c> returns (for a nullable member its NULL is tested on the value).
 /// </summary>
-sealed record ReadCase(string ColumnType, string Expression, bool General);
+sealed record MemberRead(string Expression, bool General);
 
 /// <summary>What one column can feed (RowMap's Slot): a constructor parameter, or a settable public instance property, in slot order.</summary>
 sealed record SlotSpec(
@@ -55,9 +55,8 @@ sealed record SlotSpec(
 	string? Parameter,
 	// The constructor parameter's position, -1 for a property that is set.
 	int Position,
-	// The member's declared type, and the type a value of it is read as (the underlying type of a Nullable<T>).
+	// The member's declared type.
 	string Type,
-	string Underlying,
 	bool NullableValue,
 	// Declared non-nullable (a value type other than Nullable<T>, or a reference annotated non-nullable): read without a NULL test.
 	bool NonNullable,
@@ -74,10 +73,8 @@ sealed record SlotSpec(
 	bool NotMapped,
 	// The C# expression a constructor parameter receives when no column feeds it; null for a property.
 	string? Fallback,
-	// The read by the member's type alone, as a hand-written reader makes it (ModelReader.Direct): what a trusted model uses.
-	ReadCase Direct,
-	// The reads, the exact one first (the one Full mode needs).
-	EquatableArray<ReadCase> Cases);
+	// The read by the member's type, as a hand-written reader makes it (ModelReader.MemberReadOf).
+	MemberRead Read);
 
 sealed record ModelSpec(
 	string Type,

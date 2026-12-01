@@ -121,7 +121,6 @@ public static partial class SyntheticChecks
 			{
 				// The rungs on the 20-column row type run at width 20 only.
 				if (width != 20 && method.Name is "Gen_T_Sync" or "GenD_T_Sync" or "Ctl_T_Sync" or "V7a_T_Sync") continue;
-				if (provider == RealProviderParams.Sqlite && method.Name == "Gen_T_Sync") continue; // Not a generated rung there (see the method).
 				recorder.Reset();
 				bool generated = method.Name is "Gen_T_Sync" or "GenD_T_Sync" && GeneratorCounters is not null;
 				long served = generated ? Counter("Served") : 0, declined = generated ? Counter("Declined") : 0;

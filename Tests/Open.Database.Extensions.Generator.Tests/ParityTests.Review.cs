@@ -11,25 +11,6 @@ public partial class ParityTests
 	// ---- read modes ----
 
 	[Fact]
-	public void Full_layout_with_a_converting_read_is_served_without_presence_tests()
-	{
-		// Every member fed in ascending order; Id and Qty come as long: the converting read is chosen once per layout (mode 4), not guarded.
-		var q = new TableQuery(
-			[Col.Of<long>("Id"), Col.Of<string>("Title"), Col.Of<long>("Qty"), Col.Of<int>("State"), Col.Of<string>("Tag"), Col.Of<string>("Note")],
-			[1L, "one", 2L, 1, "t", "n"],
-			[2L, "two", null, 2, "b", null]);
-		var runtime = q.Map(RowMap<PlainRecord>.Default).ToList();
-
-		var start = Counts.Now();
-		var generated = q.Map<PlainRecord>().ToList();
-		Counts c = Counts.Now().Since(start);
-
-		Parity.SameRows(runtime, generated);
-		Served(c);
-		Assert.Equal(1, c.Converting);
-	}
-
-	[Fact]
 	public void Order_without_a_name_reads_at_constant_ordinals()
 	{
 		var q = new TableQuery([Col.Of<int>("ID"), Col.Of<string>("title")], [1, "one"], [2, null]);
@@ -147,7 +128,7 @@ public partial class ParityTests
 		{
 			var set = new DataSet();
 			set.Tables.Add(TableQuery.Table(PostColumns, PostRows));
-			set.Tables.Add(TableQuery.Table([Col.Of<string>("Title"), Col.Of<long>("Id")], ["second", 7L], ["third", 8L]));
+			set.Tables.Add(TableQuery.Table([Col.Of<string>("Title"), Col.Of<int>("Id")], ["second", 7], ["third", 8]));
 			return set;
 		}
 

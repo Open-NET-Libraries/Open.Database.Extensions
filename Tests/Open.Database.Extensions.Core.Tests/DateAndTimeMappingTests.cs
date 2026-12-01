@@ -37,7 +37,7 @@ public static class DateAndTimeMappingTests
 			[("Day", typeof(DateTime)), ("Time", typeof(TimeSpan)), ("Offset", typeof(DateTimeOffset)), ("Span", typeof(TimeSpan))],
 			[Moment.Date, new TimeSpan(7, 8, 9), Zoned, new TimeSpan(1, 2, 3, 4)]);
 
-		Stamps item = Assert.Single(cmd.Map<Stamps>().ToList());
+		Stamps item = Assert.Single(cmd.Map(RowMap<Stamps>.Default).ToList());
 
 		Assert.Equal(new DateOnly(2024, 5, 6), item.Day);
 		Assert.Equal(new TimeOnly(7, 8, 9), item.Time);
@@ -53,7 +53,7 @@ public static class DateAndTimeMappingTests
 			[("Day", typeof(string)), ("Time", typeof(string)), ("Offset", typeof(string)), ("Span", typeof(string))],
 			["2024-05-06", "07:08:09", "2024-05-06T07:08:09+02:00", "1.02:03:04"]);
 
-		Stamps item = Assert.Single(cmd.Map<Stamps>().ToList());
+		Stamps item = Assert.Single(cmd.Map(RowMap<Stamps>.Default).ToList());
 
 		Assert.Equal(new DateOnly(2024, 5, 6), item.Day);
 		Assert.Equal(new TimeOnly(7, 8, 9), item.Time);
@@ -69,7 +69,7 @@ public static class DateAndTimeMappingTests
 			[("Day", typeof(DateTime)), ("Time", typeof(DateTime)), ("Offset", typeof(DateTime)), ("Span", typeof(DateTime))],
 			[Moment, Moment, Moment, Moment]);
 
-		Stamps item = Assert.Single(cmd.Map<Stamps>().ToList());
+		Stamps item = Assert.Single(cmd.Map(RowMap<Stamps>.Default).ToList());
 
 		Assert.Equal(new DateOnly(2024, 5, 6), item.Day);
 		Assert.Equal(new TimeOnly(7, 8, 9), item.Time);
@@ -82,7 +82,7 @@ public static class DateAndTimeMappingTests
 	{
 		var cmd = Cmd([("Day", typeof(DateTimeOffset)), ("Time", typeof(DateTimeOffset))], [Zoned, Zoned]);
 
-		Stamps item = Assert.Single(cmd.Map<Stamps>().ToList());
+		Stamps item = Assert.Single(cmd.Map(RowMap<Stamps>.Default).ToList());
 
 		Assert.Equal(new DateOnly(2024, 5, 6), item.Day);
 		Assert.Equal(new TimeOnly(7, 8, 9), item.Time);
@@ -96,7 +96,7 @@ public static class DateAndTimeMappingTests
 			[Moment.Date, new TimeSpan(7, 8, 9), Zoned, new TimeSpan(1, 2, 3, 4)],
 			[null, null, null, null]);
 
-		var items = cmd.Map<MaybeStamps>().ToList();
+		var items = cmd.Map(RowMap<MaybeStamps>.Default).ToList();
 
 		Assert.Equal(new DateOnly(2024, 5, 6), items[0].Day);
 		Assert.Equal(new TimeOnly(7, 8, 9), items[0].Time);
@@ -114,7 +114,7 @@ public static class DateAndTimeMappingTests
 	{
 		var cmd = Cmd([("Day", typeof(DateTime)), ("Time", typeof(TimeSpan))], new object?[] { null, null }); // one row of two NULLs, not two rows
 
-		NullAssert.Model<Stamps>(0, () => cmd.Map<Stamps>().ToList());
+		NullAssert.Model<Stamps>(0, () => cmd.Map(RowMap<Stamps>.Default).ToList());
 	}
 
 	[Fact]
@@ -124,7 +124,7 @@ public static class DateAndTimeMappingTests
 
 		NullAssert.Check<Stamps, FormatException>(
 			"Unable to map row 0 to 'Stamps'.",
-			Assert.Throws<ValueMappingException>(() => cmd.Map<Stamps>().ToList()));
+			Assert.Throws<ValueMappingException>(() => cmd.Map(RowMap<Stamps>.Default).ToList()));
 	}
 
 	[Fact]
@@ -134,6 +134,6 @@ public static class DateAndTimeMappingTests
 
 		NullAssert.Check<Stamps, InvalidCastException>(
 			"Unable to map row 0 to 'Stamps': a NULL was read into a non-nullable member, or a column's type does not convert to its member's. Declare the member nullable (int?, string?), or match the member's type to the column's.",
-			Assert.Throws<ValueMappingException>(() => cmd.Map<Stamps>().ToList()));
+			Assert.Throws<ValueMappingException>(() => cmd.Map(RowMap<Stamps>.Default).ToList()));
 	}
 }

@@ -92,7 +92,7 @@ public partial class ParityTests
 
 		Parity.SameRows(runtime, generated);
 		Served(c);
-		// The columns are the members in their declared order: the identity layout, read at constant ordinals (mode 5).
+		// The columns are the members in their declared order: the identity layout, read at constant ordinals (mode 4).
 		Assert.Equal(1, c.Identity);
 		Assert.Equal(PostRows.Length, generated.Count);
 		Assert.Null(generated[1].Label);
@@ -140,61 +140,24 @@ public partial class ParityTests
 		Assert.Equal(1, c.Guarded);
 	}
 
-	[Fact]
-	public void Plain_converting_reads_match_the_runtime()
+	// Each member is read by its own type, as a hand-written reader reads it: where the runtime map would convert, the provider's getter
+	// converts or throws, and the failure is reported as any mapping failure. DataTableReader converts nothing.
+	[Theory]
+	[InlineData("Id", typeof(long), 7L)]
+	[InlineData("Created", typeof(string), "2026-03-04T05:06:07")]
+	[InlineData("Price", typeof(string), "12.50")]
+	[InlineData("Qty", typeof(short), (short)4)]
+	[InlineData("IsActive", typeof(int), 1)]
+	[InlineData("Score", typeof(int), 3)]
+	[InlineData("State", typeof(long), 2L)]
+	public void A_column_the_member_s_getter_refuses_fails_though_the_runtime_converts(string column, Type type, object value)
 	{
-		var q = new TableQuery(
-			[
-				Col.Of<long>("Id"), // long → int
-				Col.Of<string>("Created"), // string → DateTime (invariant)
-				Col.Of<string>("Price"), // string → decimal (invariant)
-				Col.Of<short>("Qty"), // short → int?
-				Col.Of<int>("IsActive"), // integral → bool
-				Col.Of<int>("Score"), // integral → double
-				Col.Of<int>("Big"), // int → long
-				Col.Of<long>("State"), // long → enum
-			],
-			[7L, "2026-03-04T05:06:07", "12.50", (short)4, 1, 3, 11, 2L],
-			[8L, "2026-03-05", "-0.01", null, 0, -2, int.MinValue, 0L]);
+		var q = new TableQuery([new Col(column, type)], [value]);
 
-		var runtime = q.Map(RowMap<PlainPost>.Default).ToList();
-
+		Assert.Single(q.Map(RowMap<PlainPost>.Default).ToList());
 		var start = Counts.Now();
-		var generated = q.Map<PlainPost>().ToList();
-		Counts c = Counts.Now().Since(start);
-
-		Parity.SameRows(runtime, generated);
-		Served(c);
-	}
-
-	[Fact]
-	public void Plain_overflow_reports_the_row_with_the_runtime_inner_exception()
-	{
-		var q = new TableQuery([Col.Of<int>("Id"), Col.Of<long>("Big"), Col.Of<long>("Qty")], [1, 2L, 5_000_000_000L]);
-
-		var start = Counts.Now();
-		Exception? generated = Catch(() => q.Map<PlainPost>().ToList());
-		Counts c = Counts.Now().Since(start);
-
-		// Both name the model and the row, the conversion's exception inside.
-		RowError<OverflowException>(generated, typeof(PlainPost), 0);
-		Parity.SameError(Catch(() => q.Map(RowMap<PlainPost>.Default).ToList()), generated);
-		Served(c);
-	}
-
-	[Fact]
-	public void Plain_unsupported_conversion_declines_to_the_runtime()
-	{
-		// No typed getter reads a string into an int: the runtime's general path decides, so the generated code hands the result set to it.
-		var q = new TableQuery([Col.Of<string>("Id"), Col.Of<string>("Title")], ["12", "a"], ["x", "b"]);
-
-		var start = Counts.Now();
-		SameOutcome(
-			() => q.Map(RowMap<PlainPost>.Default).ToList(),
-			() => q.Map<PlainPost>().ToList());
-		Counts c = Counts.Now().Since(start);
-
-		Declined(c);
+		RowError<InvalidCastException>(Catch(() => q.Map<PlainPost>().ToList()), typeof(PlainPost), 0);
+		Served(Counts.Now().Since(start));
 	}
 
 	// ---- the decorated twin: declared names and ordinals are hard rules ----
@@ -295,7 +258,7 @@ public partial class ParityTests
 		Assert.Throws<ValueMappingException>(() => q.Map<DecoratedPost>().ToList());
 	}
 
-	// Not a rare case: with no look at the result there is no converting read either, as in a hand-written reader.
+	// Not a rare case: the member's getter reads the column, as in a hand-written reader.
 	[Fact]
 	public void Decorated_column_of_another_type_is_not_converted()
 	{
@@ -575,9 +538,9 @@ public partial class ParityTests
 	{
 		var byName = new TableQuery(PostColumns, PostRows);
 		var reordered = new TableQuery(
-			[Col.Of<string>("Title"), Col.Of<long>("Id"), Col.Of<string>("Unused")],
-			["one", 1L, "x"],
-			["two", 2L, null]);
+			[Col.Of<string>("Title"), Col.Of<int>("Id"), Col.Of<string>("Unused")],
+			["one", 1, "x"],
+			["two", 2, null]);
 		TableQuery[] queries = [byName, reordered, byName, reordered];
 
 		var start = Counts.Now();

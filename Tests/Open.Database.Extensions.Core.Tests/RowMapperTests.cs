@@ -79,7 +79,7 @@ public static class RowMapperTests
 	[Fact]
 	public static void Typed_MapsEveryType_IncludingNulls()
 	{
-		var items = Cmd(WideColumns, WideRows()).Map<Wide>().ToList();
+		var items = Cmd(WideColumns, WideRows()).Map(RowMap<Wide>.Default).ToList();
 
 		Assert.Equal(2, items.Count);
 		Wide a = items[0], b = items[1];
@@ -108,7 +108,7 @@ public static class RowMapperTests
 	public static void Typed_NullInNonNullableValueProperty_IsAnError()
 	{
 		var cmd = Cmd([("Id", typeof(int)), ("Name", typeof(string))], [null, "x"]);
-		NullAssert.Model<Simple>(0, () => cmd.Map<Simple>().ToList());
+		NullAssert.Model<Simple>(0, () => cmd.Map(RowMap<Simple>.Default).ToList());
 	}
 
 	[Fact]
@@ -116,7 +116,7 @@ public static class RowMapperTests
 	{
 		var cmd = Cmd([("Id", typeof(string)), ("Name", typeof(string))], ["abc", "x"]); // text that is not an int
 
-		var ex = Assert.Throws<ValueMappingException>(() => cmd.Map<Simple>().ToList());
+		var ex = Assert.Throws<ValueMappingException>(() => cmd.Map(RowMap<Simple>.Default).ToList());
 		NullAssert.Check<Simple, FormatException>("Unable to map row 0 to 'Simple'.", ex);
 	}
 
@@ -124,7 +124,7 @@ public static class RowMapperTests
 	[Fact]
 	public static void ValueMappingException_IsADataException_NotAnInvalidOperationException()
 	{
-		Exception ex = Assert.Throws<ValueMappingException>(() => Cmd([("Id", typeof(string))], ["abc"]).Map<Simple>().ToList());
+		Exception ex = Assert.Throws<ValueMappingException>(() => Cmd([("Id", typeof(string))], ["abc"]).Map(RowMap<Simple>.Default).ToList());
 
 		Assert.False(ex is InvalidOperationException);
 		Assert.IsType<DataException>(ex, exactMatch: false);
@@ -142,7 +142,7 @@ public static class RowMapperTests
 			[7, 8L, 9.5m, 2, "Green", Id1.ToString(), 42, 11L],
 			[8, 9L, 1m, 1, "Red", Id2.ToString(), 43, null]);
 
-		var items = cmd.Map<Converted>().ToList();
+		var items = cmd.Map(RowMap<Converted>.Default).ToList();
 
 		Assert.Equal(7L, items[0].FromInt);
 		Assert.Equal(8, items[0].FromLong);
@@ -164,7 +164,7 @@ public static class RowMapperTests
 	{
 		var cmd = Cmd([("ID", typeof(int)), ("nAmE", typeof(string)), ("Extra", typeof(string))], [5, "five", "ignored"]);
 
-		Simple item = cmd.Map<Simple>().ToList().Single();
+		Simple item = cmd.Map(RowMap<Simple>.Default).ToList().Single();
 		Assert.Equal(5, item.Id);
 		Assert.Equal("five", item.Name);
 	}
@@ -172,7 +172,7 @@ public static class RowMapperTests
 	[Fact]
 	public static void MissingColumns_LeaveDefaults()
 	{
-		Simple item = Cmd([("Id", typeof(int))], [9]).Map<Simple>().ToList().Single();
+		Simple item = Cmd([("Id", typeof(int))], [9]).Map(RowMap<Simple>.Default).ToList().Single();
 		Assert.Equal(9, item.Id);
 		Assert.Null(item.Name);
 	}
@@ -198,7 +198,7 @@ public static class RowMapperTests
 	public static void DuplicateColumnNames_FirstWins()
 	{
 		var cmd = Cmd([("Id", typeof(int)), ("Id", typeof(int))], [1, 2]);
-		Assert.Equal(1, cmd.Map<Simple>().ToList().Single().Id);
+		Assert.Equal(1, cmd.Map(RowMap<Simple>.Default).ToList().Single().Id);
 	}
 
 	// More distinct overrides (and layouts) than the cache bounds: results stay correct when entries are evicted.
@@ -221,8 +221,8 @@ public static class RowMapperTests
 
 		for (int i = 0; i < 3; i++)
 		{
-			Simple x = Cmd(a, [1, "one"]).Map<Simple>().ToList().Single();
-			Simple y = Cmd(b, ["two", 2L]).Map<Simple>().ToList().Single();
+			Simple x = Cmd(a, [1, "one"]).Map(RowMap<Simple>.Default).ToList().Single();
+			Simple y = Cmd(b, ["two", 2L]).Map(RowMap<Simple>.Default).ToList().Single();
 			Assert.Equal((1, "one"), (x.Id, x.Name));
 			Assert.Equal((2, "two"), (y.Id, y.Name));
 		}
@@ -233,22 +233,22 @@ public static class RowMapperTests
 	public static void Narrowing_OverflowThrows_InsteadOfWrapping()
 	{
 		var cmd = Cmd([("Id", typeof(long)), ("Name", typeof(string))], [4_294_967_301L, "x"]);
-		var ex = Assert.Throws<ValueMappingException>(() => cmd.Map<Simple>().ToList());
+		var ex = Assert.Throws<ValueMappingException>(() => cmd.Map(RowMap<Simple>.Default).ToList());
 		NullAssert.Check<Simple, OverflowException>("Unable to map row 0 to 'Simple'.", ex);
 	}
 
 	[Fact]
 	public static void Narrowing_InRange_Works_AndFractionalToIntegerRounds()
 	{
-		Assert.Equal(7, Cmd([("Id", typeof(long))], [7L]).Map<Simple>().ToList().Single().Id);
-		Assert.Equal(4, Cmd([("Id", typeof(double))], [3.7]).Map<Simple>().ToList().Single().Id); // Convert.ChangeType semantics.
+		Assert.Equal(7, Cmd([("Id", typeof(long))], [7L]).Map(RowMap<Simple>.Default).ToList().Single().Id);
+		Assert.Equal(4, Cmd([("Id", typeof(double))], [3.7]).Map(RowMap<Simple>.Default).ToList().Single().Id); // Convert.ChangeType semantics.
 	}
 
 	[Fact]
 	public static void ByteArray_ToString_IsRejected()
 	{
 		var cmd = Cmd([("Id", typeof(int)), ("Name", typeof(byte[]))], [1, new byte[] { 1, 2 }]);
-		Assert.Throws<ValueMappingException>(() => cmd.Map<Simple>().ToList());
+		Assert.Throws<ValueMappingException>(() => cmd.Map(RowMap<Simple>.Default).ToList());
 	}
 
 	[Fact]
@@ -264,7 +264,7 @@ public static class RowMapperTests
 	public static void ProviderExceptions_AreNotWrapped()
 	{
 		var cmd = new FakeExecuteReader(() => new ThrowingReader());
-		Assert.Throws<ThrowingReader.ProviderFailure>(() => cmd.Map<Simple>().ToList());
+		Assert.Throws<ThrowingReader.ProviderFailure>(() => cmd.Map(RowMap<Simple>.Default).ToList());
 	}
 
 	sealed class ThrowingReader() : TypedReader([("Id", typeof(int)), ("Name", typeof(string))], [[1, "x"]])
@@ -281,14 +281,14 @@ public static class RowMapperTests
 	{
 		var cmd = Cmd(out var reader, [("Id", typeof(int))], [1], [2], [3], [4]);
 
-		Assert.Equal([1, 2], cmd.Map<Simple>().Take(2).ToList().Select(s => s.Id));
+		Assert.Equal([1, 2], cmd.Map(RowMap<Simple>.Default).Take(2).ToList().Select(s => s.Id));
 		Assert.Equal(2, reader()!.RowsRead);
 	}
 
 	[Fact]
 	public static void SkipThenTake_OnArray()
 	{
-		var items = SimpleRows(10).Map<Simple>().Skip(3).Take(4).ToArray();
+		var items = SimpleRows(10).Map(RowMap<Simple>.Default).Skip(3).Take(4).ToArray();
 		Assert.Equal([4, 5, 6, 7], items.Select(s => s.Id));
 	}
 
@@ -297,17 +297,17 @@ public static class RowMapperTests
 	{
 		var cmd = Cmd(out var reader, [("Id", typeof(int))], [1], [2]);
 
-		Assert.Empty(cmd.Map<Simple>().Take(0).ToList());
-		Assert.Empty(cmd.Map<Simple>().Take(0).ToArray());
+		Assert.Empty(cmd.Map(RowMap<Simple>.Default).Take(0).ToList());
+		Assert.Empty(cmd.Map(RowMap<Simple>.Default).Take(0).ToArray());
 		Assert.Equal(0, reader()!.RowsRead);
 	}
 
 	[Fact]
 	public static void Skip_PastTheEnd_IsEmpty()
 	{
-		Assert.Empty(SimpleRows(3).Map<Simple>().Skip(10).ToList());
-		Assert.Empty(SimpleRows(3).Map<Simple>().Skip(10).ToArray());
-		Assert.Null(SimpleRows(3).Map<Simple>().Skip(10).FirstOrDefault());
+		Assert.Empty(SimpleRows(3).Map(RowMap<Simple>.Default).Skip(10).ToList());
+		Assert.Empty(SimpleRows(3).Map(RowMap<Simple>.Default).Skip(10).ToArray());
+		Assert.Null(SimpleRows(3).Map(RowMap<Simple>.Default).Skip(10).FirstOrDefault());
 	}
 
 	[Fact]
@@ -315,20 +315,20 @@ public static class RowMapperTests
 	{
 		var cmd = Cmd(out var reader, [("Id", typeof(int))], [1], [2], [3]);
 
-		Assert.Equal(1, cmd.Map<Simple>().FirstOrDefault()!.Id);
+		Assert.Equal(1, cmd.Map(RowMap<Simple>.Default).FirstOrDefault()!.Id);
 		Assert.Equal(1, reader()!.RowsRead);
 	}
 
 	[Fact]
 	public static void FirstOrDefault_AfterSkip()
-		=> Assert.Equal(3, SimpleRows(5).Map<Simple>().Skip(2).FirstOrDefault()!.Id);
+		=> Assert.Equal(3, SimpleRows(5).Map(RowMap<Simple>.Default).Skip(2).FirstOrDefault()!.Id);
 
 	[Fact]
 	public static void SingleOrDefault_ThrowsOnSecondRow_UnlessTakeLimitsIt()
 	{
-		Assert.Throws<InvalidOperationException>(() => SimpleRows(2).Map<Simple>().SingleOrDefault());
-		Assert.Equal(1, SimpleRows(2).Map<Simple>().Take(1).SingleOrDefault()!.Id);
-		Assert.Null(SimpleRows(0).Map<Simple>().SingleOrDefault());
+		Assert.Throws<InvalidOperationException>(() => SimpleRows(2).Map(RowMap<Simple>.Default).SingleOrDefault());
+		Assert.Equal(1, SimpleRows(2).Map(RowMap<Simple>.Default).Take(1).SingleOrDefault()!.Id);
+		Assert.Null(SimpleRows(0).Map(RowMap<Simple>.Default).SingleOrDefault());
 	}
 
 	public struct Point
@@ -340,7 +340,7 @@ public static class RowMapperTests
 	[Fact]
 	public static void ValueTypeModels_AreMapped()
 	{
-		var points = Cmd([("X", typeof(int)), ("Y", typeof(int))], [1, 2], [3, 4]).Map<Point>().ToArray();
+		var points = Cmd([("X", typeof(int)), ("Y", typeof(int))], [1, 2], [3, 4]).Map(RowMap<Point>.Default).ToArray();
 		Assert.Equal([(1, 2), (3, 4)], points.Select(p => (p.X, p.Y)));
 	}
 
@@ -354,7 +354,7 @@ public static class RowMapperTests
 	[Fact]
 	public static void OnlyPublicSettersAreMapped()
 	{
-		var item = Cmd([("Id", typeof(int)), ("ReadOnly", typeof(int)), ("PrivateSet", typeof(int))], [1, 99, 99]).Map<Guarded>().ToList().Single();
+		var item = Cmd([("Id", typeof(int)), ("ReadOnly", typeof(int)), ("PrivateSet", typeof(int))], [1, 99, 99]).Map(RowMap<Guarded>.Default).ToList().Single();
 		Assert.Equal((1, 5, 6), (item.Id, item.ReadOnly, item.PrivateSet));
 	}
 
@@ -368,21 +368,21 @@ public static class RowMapperTests
 	[Fact]
 	public static void DictionaryHashSetAndImmutableArray_BuildDirectly()
 	{
-		var dictionary = SimpleRows(4).Map<Simple>().Skip(1).ToDictionary(s => s.Id);
+		var dictionary = SimpleRows(4).Map(RowMap<Simple>.Default).Skip(1).ToDictionary(s => s.Id);
 		Assert.Equal([2, 3, 4], dictionary.Keys.OrderBy(k => k));
 		Assert.Equal("n3", dictionary[3].Name);
 
-		var set = SimpleRows(4).Map<Simple>().Take(3).ToHashSet(new IdComparer());
+		var set = SimpleRows(4).Map(RowMap<Simple>.Default).Take(3).ToHashSet(new IdComparer());
 		Assert.Equal(3, set.Count);
 
-		var immutable = SimpleRows(3).Map<Simple>().ToImmutableArray();
+		var immutable = SimpleRows(3).Map(RowMap<Simple>.Default).ToImmutableArray();
 		Assert.Equal([1, 2, 3], immutable.Select(s => s.Id));
-		Assert.True(SimpleRows(0).Map<Simple>().ToImmutableArray().IsEmpty);
+		Assert.True(SimpleRows(0).Map(RowMap<Simple>.Default).ToImmutableArray().IsEmpty);
 	}
 
 	[Fact]
 	public static void Dictionary_DuplicateKey_Throws()
-		=> Assert.Throws<ArgumentException>(() => SimpleRows(3).Map<Simple>().ToDictionary(_ => 1));
+		=> Assert.Throws<ArgumentException>(() => SimpleRows(3).Map(RowMap<Simple>.Default).ToDictionary(_ => 1));
 
 	sealed class IdComparer : IEqualityComparer<Simple>
 	{
@@ -397,13 +397,13 @@ public static class RowMapperTests
 	{
 		var ct = TestContext.Current.CancellationToken;
 
-		var dictionary = await SimpleRows(4).Map<Simple>().Take(2).ToDictionaryAsync(s => s.Name!, cancellationToken: ct);
+		var dictionary = await SimpleRows(4).Map(RowMap<Simple>.Default).Take(2).ToDictionaryAsync(s => s.Name!, cancellationToken: ct);
 		Assert.Equal(["n1", "n2"], dictionary.Keys.OrderBy(k => k));
 
-		var set = await SimpleRows(5).Map<Simple>().Skip(1).ToHashSetAsync(new IdComparer(), ct);
+		var set = await SimpleRows(5).Map(RowMap<Simple>.Default).Skip(1).ToHashSetAsync(new IdComparer(), ct);
 		Assert.Equal(4, set.Count);
 
-		var immutable = await SimpleRows(3).Map<Simple>().ToImmutableArrayAsync(ct);
+		var immutable = await SimpleRows(3).Map(RowMap<Simple>.Default).ToImmutableArrayAsync(ct);
 		Assert.Equal([1, 2, 3], immutable.Select(s => s.Id));
 	}
 
@@ -412,18 +412,18 @@ public static class RowMapperTests
 	{
 		var ct = TestContext.Current.CancellationToken;
 
-		var list = await SimpleRows(4).Map<Simple>().ToListAsync(ct);
+		var list = await SimpleRows(4).Map(RowMap<Simple>.Default).ToListAsync(ct);
 		Assert.Equal([1, 2, 3, 4], list.Select(s => s.Id));
 
-		var array = await SimpleRows(4).Map<Simple>().Skip(1).Take(2).ToArrayAsync(ct);
+		var array = await SimpleRows(4).Map(RowMap<Simple>.Default).Skip(1).Take(2).ToArrayAsync(ct);
 		Assert.Equal([2, 3], array.Select(s => s.Id));
 
-		var first = await SimpleRows(4).Map<Simple>().Skip(2).FirstOrDefaultAsync(ct);
+		var first = await SimpleRows(4).Map(RowMap<Simple>.Default).Skip(2).FirstOrDefaultAsync(ct);
 		Assert.Equal(3, first!.Id);
 
-		Assert.Null(await SimpleRows(0).Map<Simple>().FirstOrDefaultAsync(ct));
-		Assert.Equal(1, (await SimpleRows(1).Map<Simple>().SingleOrDefaultAsync(ct))!.Id);
-		await Assert.ThrowsAsync<InvalidOperationException>(async () => await SimpleRows(2).Map<Simple>().SingleOrDefaultAsync(ct));
+		Assert.Null(await SimpleRows(0).Map(RowMap<Simple>.Default).FirstOrDefaultAsync(ct));
+		Assert.Equal(1, (await SimpleRows(1).Map(RowMap<Simple>.Default).SingleOrDefaultAsync(ct))!.Id);
+		await Assert.ThrowsAsync<InvalidOperationException>(async () => await SimpleRows(2).Map(RowMap<Simple>.Default).SingleOrDefaultAsync(ct));
 	}
 
 	[Fact]
@@ -432,7 +432,7 @@ public static class RowMapperTests
 		var ct = TestContext.Current.CancellationToken;
 		var ids = new List<int>();
 
-		await foreach (Simple s in SimpleRows(10).Map<Simple>().Skip(2).Take(3).Stream(Timeout.InfiniteTimeSpan, ct))
+		await foreach (Simple s in SimpleRows(10).Map(RowMap<Simple>.Default).Skip(2).Take(3).Stream(Timeout.InfiniteTimeSpan, ct))
 			ids.Add(s.Id);
 
 		Assert.Equal([3, 4, 5], ids);
@@ -444,6 +444,6 @@ public static class RowMapperTests
 		using var cts = new CancellationTokenSource();
 		cts.Cancel();
 
-		await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await SimpleRows(3).Map<Simple>().ToListAsync(cts.Token));
+		await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await SimpleRows(3).Map(RowMap<Simple>.Default).ToListAsync(cts.Token));
 	}
 }

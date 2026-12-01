@@ -423,15 +423,7 @@ public class RealProviderBenchmarks
 	// The generated reader, the hand-written selector of the same row type, and Dapper.AOT building it: all on GenRowT20, whose members have the
 	// table's nullability. Width 20 only (ODX_RP_WIDTHS=20).
 	[Benchmark]
-	public object Gen_T_Sync()
-	{
-		_label = nameof(Gen_T_Sync);
-		WidthTwenty();
-
-		// SQLite stores a Guid as text, which the generated reader of an undecorated model leaves to the runtime map: this rung would measure that.
-		if (Provider == RealProviderParams.Sqlite) throw new NotSupportedException("Gen_T_Sync is not served by generated code on SQLite; GenD_T_Sync is.");
-		return GeneratedReads.GenT20(Case.Timed.Command(RealProviderVariants.Sql));
-	}
+	public object Gen_T_Sync() { _label = nameof(Gen_T_Sync); WidthTwenty(); return GeneratedReads.GenT20(Case.Timed.Command(RealProviderVariants.Sql)); }
 
 	// GenD_T: the decorated twin, read by the trusted generated reader at constant ordinals.
 	[Benchmark]

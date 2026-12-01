@@ -29,7 +29,7 @@ public partial class ParityTests
 		var start = Counts.Now();
 		foreach (int column in NonNullablePostColumns)
 		{
-			// Identity (5): the members in their order; a NULL in the middle of a result set (the row before it is read).
+			// Identity (4): the members in their order; a NULL in the middle of a result set (the row before it is read).
 			var identity = new TableQuery(PostColumns, PostRows[0], PostRowWithNull(column), PostRows[2]);
 			SameRowError<InvalidCastException>(() => identity.Map(RowMap<PlainPost>.Default).ToList(), () => identity.Map<PlainPost>().ToList(), typeof(PlainPost), 1);
 
@@ -50,18 +50,11 @@ public partial class ParityTests
 	}
 
 	[Fact]
-	public void Null_in_a_non_nullable_member_reports_the_row_when_guarded_or_converting()
+	public void Null_in_a_non_nullable_member_reports_the_row_when_guarded()
 	{
 		// Guarded (2): members absent, columns out of order.
 		var guarded = new TableQuery([Col.Of<string>("Note"), Col.Of<int>("Id"), Col.Of<string>("Title")], ["n", 1, "t"], [null, null, "u"]);
 		SameRowError<InvalidCastException>(() => guarded.Map(RowMap<PlainPost>.Default).ToList(), () => guarded.Map<PlainPost>().ToList(), typeof(PlainPost), 1);
-
-		// Converting (4): a long column into the int member.
-		var converting = new TableQuery(
-			[Col.Of<long>("Id"), Col.Of<string>("Title"), Col.Of<long>("Qty"), Col.Of<int>("State"), Col.Of<string>("Tag"), Col.Of<string>("Note")],
-			[1L, "one", 2L, 1, "t", "n"],
-			[null, "two", null, 2, "b", null]);
-		SameRowError<InvalidCastException>(() => converting.Map(RowMap<PlainRecord>.Default).ToList(), () => converting.Map<PlainRecord>().ToList(), typeof(PlainRecord), 1);
 	}
 
 	[Fact]

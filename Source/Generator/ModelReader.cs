@@ -254,44 +254,43 @@ static class ModelReader
 
 		// Slot.IsNonNullable: a value type other than Nullable<T>, or a reference type the source declares non-nullable (oblivious: nullable), object and
 		// the interfaces DBNull implements included. Such a member is read without a NULL test on a typed getter (the getter throws on a NULL), by a
-		// plain cast on a general read (GetValue: the cast of DBNull throws), and with the runtime's ConvertRequired check only where the cast of DBNull
-		// would succeed (CastRejectsNull false).
+		// plain cast on a general read (GetValue: the cast of DBNull throws), and with a SqlNullValueException check only where the cast of DBNull would
+		// succeed (CastRejectsNull false).
 		bool nonNullable = type.IsValueType ? !nullableValue : nonNullableReference;
 
-		ImmutableArray<ReadCase> cases = Cases(underlying);
-		if (cases.IsEmpty) return null;
+		// No generated read for a char (providers differ: SqlClient's GetChar always throws) or an open type parameter.
+		if (underlying.SpecialType == SpecialType.System_Char || underlying.TypeKind == TypeKind.TypeParameter) return null;
 
 		return new SlotSpec(
 			name, parameter, position,
-			type.ToDisplayString(Fq), underlying.ToDisplayString(Fq), nullableValue,
+			type.ToDisplayString(Fq), nullableValue,
 			nonNullable, CastRejectsNull(type, dbNull), initBound, required,
 			declared.Column, declared.Order, declared.NotMapped,
 			fallback,
-			Direct(underlying),
-			new EquatableArray<ReadCase>(cases));
+			MemberReadOf(underlying));
 	}
 
 	// The read a hand-written reader makes for a member of this type, whatever the column is: the typed getter; an enum over its underlying type's
 	// getter, cast; a cast of GetValue for byte[], object and the interfaces; GetFieldValue<T> for any other type (DateOnly, TimeSpan, unsigned and
 	// so on). The provider converts or throws.
-	static ReadCase Direct(ITypeSymbol target)
+	static MemberRead MemberReadOf(ITypeSymbol target)
 	{
 		string type = target.ToDisplayString(Fq);
 		if (target is INamedTypeSymbol { TypeKind: TypeKind.Enum, EnumUnderlyingType: { } underlying })
-			return new ReadCase(type, "(" + type + ")" + Direct(underlying).Expression, false);
+			return new MemberRead("(" + type + ")" + MemberReadOf(underlying).Expression, false);
 
 		bool guid = target.SpecialType == SpecialType.None && FullName(target) == "System.Guid";
 		foreach ((SpecialType source, string getter) in Getters)
 		{
 			if (guid ? getter == "GetGuid" : source != SpecialType.None && source == target.SpecialType)
-				return new ReadCase(type, "r." + getter + "({0})", false);
+				return new MemberRead("r." + getter + "({0})", false);
 		}
 
 		bool general = target.SpecialType == SpecialType.System_Object || target.TypeKind is TypeKind.Interface or TypeKind.Dynamic
 			|| target is IArrayTypeSymbol { Rank: 1, ElementType.SpecialType: SpecialType.System_Byte };
 		return general
-			? new ReadCase(type, "(" + type + "){0}", true)
-			: new ReadCase(type, "r.GetFieldValue<" + type + ">({0})", false);
+			? new MemberRead("(" + type + "){0}", true)
+			: new MemberRead("r.GetFieldValue<" + type + ">({0})", false);
 	}
 
 	// Whether a cast of DBNull to the reference type throws: anything but object, dynamic, DBNull itself and the interfaces DBNull implements
@@ -337,12 +336,11 @@ static class ModelReader
 		return false;
 	}
 
-	// RowMap.TypedGetters, in the order the reads are offered when no exact read exists.
+	// The types a reader has a getter for (char is declined above).
 	static readonly (SpecialType Type, string Getter)[] Getters =
 	[
 		(SpecialType.System_Boolean, "GetBoolean"),
 		(SpecialType.System_Byte, "GetByte"),
-		(SpecialType.System_Char, "GetChar"),
 		(SpecialType.System_Int16, "GetInt16"),
 		(SpecialType.System_Int32, "GetInt32"),
 		(SpecialType.System_Int64, "GetInt64"),
@@ -353,84 +351,6 @@ static class ModelReader
 		(SpecialType.None, "GetGuid"), // System.Guid has no SpecialType: matched by name.
 		(SpecialType.System_String, "GetString"),
 	];
-
-	static string TypeOf(SpecialType s) => s switch
-	{
-		SpecialType.System_Boolean => "global::System.Boolean",
-		SpecialType.System_Byte => "global::System.Byte",
-		SpecialType.System_Char => "global::System.Char",
-		SpecialType.System_Int16 => "global::System.Int16",
-		SpecialType.System_Int32 => "global::System.Int32",
-		SpecialType.System_Int64 => "global::System.Int64",
-		SpecialType.System_Single => "global::System.Single",
-		SpecialType.System_Double => "global::System.Double",
-		SpecialType.System_Decimal => "global::System.Decimal",
-		SpecialType.System_DateTime => "global::System.DateTime",
-		SpecialType.System_String => "global::System.String",
-		_ => "global::System.Guid",
-	};
-
-	static bool IsIntegral(SpecialType s) => s is SpecialType.System_Byte or SpecialType.System_SByte or SpecialType.System_Int16 or SpecialType.System_UInt16
-		or SpecialType.System_Int32 or SpecialType.System_UInt32 or SpecialType.System_Int64 or SpecialType.System_UInt64;
-
-	static bool IsFractional(SpecialType s) => s is SpecialType.System_Single or SpecialType.System_Double or SpecialType.System_Decimal;
-
-	// RowMap.TypedRead + TryConvert, per column type a getter exists for; then, for a member type that has no getter of its own,
-	// the general path's exact case (ConvertValue returns a value that already is the type as it is). Anything else is the general path: not generated.
-	static ImmutableArray<ReadCase> Cases(ITypeSymbol target)
-	{
-		// No generated read for a char: providers differ (SqlClient's GetChar always throws), so the model is left to the runtime map.
-		if (target.SpecialType == SpecialType.System_Char) return [];
-
-		string targetFq = target.ToDisplayString(Fq);
-		bool targetIsGuid = target.SpecialType == SpecialType.None && FullName(target) == "System.Guid";
-		SpecialType targetSpecial = targetIsGuid ? SpecialType.None : target.SpecialType;
-		bool targetHasGetter = targetIsGuid || targetSpecial != SpecialType.None && Getters.Any(g => g.Type == targetSpecial);
-		SpecialType t = target is INamedTypeSymbol { TypeKind: TypeKind.Enum, EnumUnderlyingType: { } u } ? u.SpecialType : targetSpecial;
-		bool isEnum = target.TypeKind == TypeKind.Enum;
-
-		var exact = new List<ReadCase>();
-		var others = new List<ReadCase>();
-		foreach ((SpecialType source, string getter) in Getters)
-		{
-			string read = "r." + getter + "({0})";
-			string column = TypeOf(source);
-			bool sourceIsGuid = getter == "GetGuid";
-			string? expression = null;
-
-			if (targetHasGetter && (sourceIsGuid ? targetIsGuid : !targetIsGuid && source == targetSpecial))
-				expression = read;
-			else if (sourceIsGuid || targetIsGuid)
-				expression = null;
-			else if (targetSpecial == SpecialType.System_Boolean && IsIntegral(source))
-				expression = read + " != 0";
-			else if (source == SpecialType.System_String && targetSpecial == SpecialType.System_DateTime)
-				expression = "global::System.DateTime.Parse(" + read + ", global::System.Globalization.CultureInfo.InvariantCulture)";
-			else if (source == SpecialType.System_String && targetSpecial == SpecialType.System_Decimal)
-				expression = "global::System.Decimal.Parse(" + read + ", global::System.Globalization.NumberStyles.Number, global::System.Globalization.CultureInfo.InvariantCulture)";
-			else if (IsIntegral(source) && IsIntegral(t))
-				expression = "checked((" + targetFq + ")" + read + ")";
-			else if ((IsIntegral(source) || IsFractional(source)) && IsFractional(t) && !isEnum)
-				expression = "(" + targetFq + ")" + read;
-
-			if (expression is null) continue;
-
-			var c = new ReadCase(column, expression, false);
-			// The read Full mode takes: the column's own type, or for an enum the column of its underlying type.
-			if (expression == read || isEnum && source == t) exact.Add(c);
-			else others.Add(c);
-		}
-
-		if (!targetHasGetter && target.TypeKind != TypeKind.TypeParameter)
-		{
-			// typeof(dynamic) does not compile (CS1962): the column of a dynamic member reports object, as the runtime reads the property.
-			var general = new ReadCase(target.TypeKind == TypeKind.Dynamic ? "global::System.Object" : targetFq, "(" + targetFq + "){0}", true);
-			if (exact.Count == 0) exact.Add(general);
-			else others.Add(general);
-		}
-
-		return [.. exact, .. others];
-	}
 
 	// NullAnnotations.IsNonNullableReference(PropertyInfo): a reference type with nullable annotations on, not declared as a type parameter, no [AllowNull].
 	static bool IsNonNullableReference(IPropertySymbol p)
