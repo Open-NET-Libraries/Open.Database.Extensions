@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 322" role="img" aria-labelledby="large-value-title large-value-desc">
   <title id="large-value-title">One 100 MB value over a slow link</title>
-  <desc id="large-value-desc">Horizontal bars in seconds for one 100 MB value over a simulated 5 ms, 100 Mbit link, SQL Server. Every bar starts at zero. Raw, Default, sync Read 8.86; Raw, Default, ReadAsync 48.02; Raw, SequentialAccess, ReadAsync 8.86; Raw, Default, ReadAsync, switches off 8.87; ODX Map&lt;T&gt;(), AsyncReads() 8.86. ODX Map(Func) with AsyncReads() was not measured. Every bar starts at zero. Raw, Default, sync Read 8.86 s; Raw, Default, ReadAsync 48.02 s; Raw, SequentialAccess, ReadAsync 8.86 s; Raw, Default, ReadAsync, switches off 8.87 s; ODX Map&lt;T&gt;(), AsyncReads() 8.86 s.</desc>
+  <desc id="large-value-desc">Horizontal bars in seconds for one 100 MB value over a simulated 5 ms, 100 Mbit link, SQL Server. Every bar starts at zero. Raw, Default, sync Read 8.86; Raw, Default, ReadAsync 48.02; Raw, SequentialAccess, ReadAsync 8.86; Raw, Default, ReadAsync, switches off 8.87; ODX Map&lt;T&gt;(), AsyncReads(), SequentialAccess 8.86. ODX with AsyncReads() and default access was not measured. Every bar starts at zero. Raw, Default, sync Read 8.86 s; Raw, Default, ReadAsync 48.02 s; Raw, SequentialAccess, ReadAsync 8.86 s; Raw, Default, ReadAsync, switches off 8.87 s; ODX Map&lt;T&gt;(), AsyncReads(), SequentialAccess 8.86 s.</desc>
   <style>
     :root {
       --ink: #1f2328;
@@ -104,14 +104,14 @@
     <text class="val" x="308.11" y="189">8.87 s</text>
   </g>
   <g>
-    <title>ODX Map&lt;T&gt;(), AsyncReads(): 8.86 s for one 100 MB value.</title>
+    <title>ODX Map&lt;T&gt;(), AsyncReads(), SequentialAccess: 8.86 s for one 100 MB value.</title>
     <rect class="hit" x="0" y="198" width="560" height="26"/>
-    <text class="name" x="252" y="215">ODX Map&lt;T&gt;(), AsyncReads()</text>
+    <text class="name" x="252" y="215">ODX Map&lt;T&gt;(), AsyncReads(), SequentialAccess</text>
     <path class="select" d="M262,203 h36.06 a4,4 0 0 1 4,4 v8 a4,4 0 0 1 -4,4 h-36.06 z"/>
     <text class="val" x="308.06" y="215">8.86 s</text>
   </g>
   <line class="axis" x1="262" y1="94" x2="262" y2="224"/>
   <text class="muted small mid" x="375" y="256">seconds for one operation</text>
-  <text class="muted small" x="16" y="284">ODX Map(Func) with AsyncReads() was not measured.</text>
+  <text class="muted small" x="16" y="284">ODX with AsyncReads() and default access was not measured.</text>
   <text class="muted small" x="16" y="300">Run 2026-11-15, mean of 3 operations. Numbers: large-value.csv</text>
 </svg>

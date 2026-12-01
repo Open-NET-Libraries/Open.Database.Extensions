@@ -352,6 +352,7 @@ static class Views
 			singleResult,
 			asyncReads,
 			false,
+			false,
 			Defaults<T>.Config);
 
 	/// <summary>
@@ -884,6 +885,10 @@ public readonly record struct MappedCommand<T>
 	/// <inheritdoc cref="MappedQuery{T}.AsyncReads"/>
 	public MappedCommand<T> AsyncReads()
 		=> new(_core.WithAsyncReads());
+
+	/// <inheritdoc cref="MappedQuery{T}.SequentialAccess"/>
+	public MappedCommand<T> SequentialAccess()
+		=> new(_core.WithSequentialAccess());
 
 	/// <inheritdoc cref="MappedQuery{T}.UsePool(ArrayPool{T}, bool)"/>
 	public MappedCommand<T> UsePool(ArrayPool<T> pool, bool clearOnReturn)

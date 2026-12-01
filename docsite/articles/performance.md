@@ -1,6 +1,9 @@
 # Benchmarks
 
 ODX is built on one idea: hold the connection open for as short a time as possible, and allocate as little as possible while it is open.
+
+The `Map<T>()` figures on these pages were measured with [`SequentialAccess()`](expressive-commands.md#sequential-access-for-very-large-values).
+
 ## In short
 
 - **With no database in the way**, `Map<T>()` holds the connection open for **2.6 times less time** than Dapper (76.1 against 199.9 µs) and allocates **2.4 times less memory** (227.4 against 548.1 KB). 20 columns, 1,000 rows, synthetic reader.

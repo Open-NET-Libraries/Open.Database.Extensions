@@ -2,3 +2,14 @@
 Open.Database.Extensions.Generation.GeneratedRowMap
 static Open.Database.Extensions.Generation.GeneratedRowMap.Create<T>(System.Func<System.Data.Common.DbDataReader!, System.Func<System.Data.Common.DbDataReader!, T>?>! binder) -> Open.Database.Extensions.RowMap<T>!
 Open.Database.Extensions.PooledBuffer<T>.AsAsyncEnumerable(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<T>!
+Open.Database.Extensions.ExpressiveCommandBase<TConnection, TCommand, TReader, TDbType, TThis>.SequentialAccess() -> TThis!
+Open.Database.Extensions.MappedCommand<T>.SequentialAccess() -> Open.Database.Extensions.MappedCommand<T>
+Open.Database.Extensions.MappedDbQuery<T>.SequentialAccess() -> Open.Database.Extensions.MappedDbQuery<T>!
+Open.Database.Extensions.MappedDbQuery<TParams, T>.SequentialAccess() -> Open.Database.Extensions.MappedDbQuery<TParams, T>!
+Open.Database.Extensions.MappedQuery<T>.SequentialAccess() -> Open.Database.Extensions.MappedQuery<T>
+Open.Database.Extensions.MappedQueryWithSkip<T>.SequentialAccess() -> Open.Database.Extensions.MappedQueryWithSkip<T>
+Open.Database.Extensions.MappedQueryWithTake<T>.SequentialAccess() -> Open.Database.Extensions.MappedQueryWithTake<T>
+*REMOVED*static Open.Database.Extensions.Synchronous.SyncCommandExtensions.ToDataTable(this System.Data.IDbCommand! command, System.Data.CommandBehavior behavior = System.Data.CommandBehavior.SequentialAccess) -> System.Data.DataTable!
+static Open.Database.Extensions.Synchronous.SyncCommandExtensions.ToDataTable(this System.Data.IDbCommand! command, System.Data.CommandBehavior behavior = System.Data.CommandBehavior.Default) -> System.Data.DataTable!
+*REMOVED*static Open.Database.Extensions.Synchronous.SyncCommandExtensions.ToDataTables(this System.Data.IDbCommand! command, System.Data.CommandBehavior behavior = System.Data.CommandBehavior.SequentialAccess) -> System.Collections.Generic.List<System.Data.DataTable!>!
+static Open.Database.Extensions.Synchronous.SyncCommandExtensions.ToDataTables(this System.Data.IDbCommand! command, System.Data.CommandBehavior behavior = System.Data.CommandBehavior.Default) -> System.Collections.Generic.List<System.Data.DataTable!>!

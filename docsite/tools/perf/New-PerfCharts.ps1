@@ -387,8 +387,8 @@ Write-Lf (Join-Path $ImageDir 'perf-link-memory.svg') (New-BarSvg 'link-memory' 
 $lvRows = @($lv | Where-Object { $_.seconds } | ForEach-Object {
   [pscustomobject]@{ Name = ($_.variant -replace 'Raw SqlClient, ', 'Raw, ' -replace 'both SqlClient switches off', 'switches off'); Fam = $_.family; Value = [double]$_.seconds
     Detail = "$($_.variant): $(F ([double]$_.seconds) 2) s for one 100 MB value$(if ($_.peak_working_set_mb) { ", peak working set $($_.peak_working_set_mb) MB" })." } })
-$lvDesc = 'Horizontal bars in seconds for one 100 MB value over a simulated 5 ms, 100 Mbit link, SQL Server. Every bar starts at zero. ' + (($lvRows | ForEach-Object { "$($_.Name) $(F $_.Value 2)" }) -join '; ') + '. ODX Map(Func) with AsyncReads() was not measured.'
-Write-Lf (Join-Path $ImageDir 'perf-large-value.svg') (New-BarSvg 'large-value' 'One 100 MB value over a slow link' 'Shorter is better. SQL Server, 5 ms delay, 100 Mbit link.' @(@{ Title = ''; Rows = $lvRows }) { param($v) (F $v 2) + ' s' } 'seconds for one operation' ("ODX Map(Func) with AsyncReads() was not measured.|" + (Link-Footer $lvSrc 'large-value')) 'shared' 262 $lvDesc 560)
+$lvDesc = 'Horizontal bars in seconds for one 100 MB value over a simulated 5 ms, 100 Mbit link, SQL Server. Every bar starts at zero. ' + (($lvRows | ForEach-Object { "$($_.Name) $(F $_.Value 2)" }) -join '; ') + '. ODX with AsyncReads() and default access was not measured.'
+Write-Lf (Join-Path $ImageDir 'perf-large-value.svg') (New-BarSvg 'large-value' 'One 100 MB value over a slow link' 'Shorter is better. SQL Server, 5 ms delay, 100 Mbit link.' @(@{ Title = ''; Rows = $lvRows }) { param($v) (F $v 2) + ' s' } 'seconds for one operation' ("ODX with AsyncReads() and default access was not measured.|" + (Link-Footer $lvSrc 'large-value')) 'shared' 262 $lvDesc 560)
 
 # ---------- 8. channels and dataflow (hand-copied from Benchmarks/RESULTS.md) ----------
 $ch = Read-Data 'channels'; $chSrc = Read-Source 'channels'

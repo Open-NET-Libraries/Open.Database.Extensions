@@ -3,8 +3,7 @@ namespace Open.Database.Extensions.Core;
 /// <summary>
 /// Reads a row without a model: one slot for each column, <see cref="DBNull"/> read as <see langword="null"/>.
 /// </summary>
-// GetValues reads each column once, in order, so a provider may stream the row
-// (the read mode of a generated mapping applies: SequentialAccess).
+// GetValues reads each column once, in order, so it also works with SequentialAccess().
 static class ObjectRow
 {
 	/// <summary>Reads the current row of a record.</summary>

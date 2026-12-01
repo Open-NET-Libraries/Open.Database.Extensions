@@ -42,6 +42,12 @@ Check((await ExpressiveCommands.ParamNamedFromTheArgumentAsync(factory, Cancella
 Check(closedBefore == ConnectionState.Closed && closedAfter == ConnectionState.Closed, "a closed connection is closed again after the call");
 Check(openBefore == ConnectionState.Open && openAfter == ConnectionState.Open, "an open connection stays open");
 
+using (var copy = new MemoryStream())
+{
+	long copied = await ExpressiveCommands.CopyBodyAsync(factory, 1, copy, CancellationToken.None);
+	Check(copied == 6 && System.Text.Encoding.UTF8.GetString(copy.ToArray()) == "Body 1", "a value read as a stream with SequentialAccess()");
+}
+
 (long count, int updated) = await ExpressiveCommands.ScalarAndNonQueryAsync(factory, CancellationToken.None);
 Check(count == 3 && updated == 3, "scalar and non-query");
 Check(await ExpressiveCommands.ConvertedScalarAsync(factory, CancellationToken.None) == 5, "ExecuteScalar with a conversion");

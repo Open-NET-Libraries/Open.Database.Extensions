@@ -203,6 +203,17 @@ The `Async` terminals honor the command's cancellation token (`UseCancellationTo
 
 `UseCancellationToken(token)` sets a token for the command. A token passed to an async terminal such as `ToListAsync(token)` is combined with it, and either one cancels the call. The `Async` terminals of the command itself (`ExecuteNonQueryAsync`, `ExecuteScalarAsync`, `ExecuteReaderAsync`, `ExecuteReturnAsync`) take a `CancellationToken` too, and it is combined with this one. The call then stops with `OperationCanceledException`, except that a provider may report a cancellation that arrives while the command is executing as its own exception (SQL Server's `SqlException`, "Operation cancelled by user"); the library does not translate it. The token covers opening the connection, looking up stored-procedure parameter names, executing the command and reading the rows.
 
+### Sequential access, for very large values
+
+The library reads with the default access mode, in which SqlClient reads a whole row into memory before your code reads it. `SequentialAccess()` asks for `CommandBehavior.SequentialAccess` instead: the provider streams the row, and each column can be read once, in ascending order. Use it for very large text or binary values, above all one value copied as a stream:
+
+[!code-csharp[](../samples/ExpressiveCommands.cs#sequential_stream)]
+
+- On a command, it applies to every reader the command opens: a reader callback, the `Map` terminals and `LoadTable`.
+- It is also on every mapped view and definition: `command.Map<T>().SequentialAccess()`.
+- A selector given to `Map` must read the columns in ascending order, or the provider throws. `Map<T>()`, `AsObjectArrays()` and `AsDictionaryRows()` read in column order, so they work with it.
+- With [`AsyncReads()`](async-reads.md) and a very large value, opt in: without it, SqlClient read one 100 MB value [far more slowly](benchmarks/slow-links-and-large-values.md#one-100-mb-value) with `ReadAsync`.
+
 ### Which scalar form
 
 - **`ExecuteScalarAsync<T>()`** for the value as `T`; it converts the way `Map<T>()` does (a `bigint` read as `int`). No rows and a `NULL` are both `null` for a type that takes null (`int?`, `string`), and both throw `ValueMappingException` for a non-nullable value type, so ask for `int?` and give the default yourself: `(await command.ExecuteScalarAsync<int?>(token)) ?? -1`.

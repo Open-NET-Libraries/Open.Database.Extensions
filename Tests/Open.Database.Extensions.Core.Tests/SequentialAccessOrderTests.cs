@@ -2,7 +2,7 @@
 
 namespace Open.Database.Extensions.Tests;
 
-// The mapped queries open their readers with CommandBehavior.SequentialAccess, where a provider (SqlClient, for one) only lets a row's cells be read in ascending ordinal order.
+// With SequentialAccess() the mapped queries open their readers with CommandBehavior.SequentialAccess, where a provider (SqlClient, for one) only lets a row's cells be read in ascending ordinal order.
 // The row readers the mapping core compiles must therefore read the cells of a row in column order, whatever order the model declares its properties in, and whatever path
 // (typed getter, or the boxed general conversion) each cell takes. Constructor binding builds the object after reading its arguments, and depends on this being
 // the existing behavior; these tests pin it, for a model built as ever and for a model built through its constructor.

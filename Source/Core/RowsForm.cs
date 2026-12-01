@@ -8,11 +8,11 @@ public static partial class CoreExtensions
 	/// <remarks>
 	/// <para>
 	/// Everything after it is the mapped view: the terminals, <c>Skip</c> and <c>Take</c>, <c>SingleResult()</c>,
-	/// <c>AsyncReads()</c> and <c>UsePool</c> are the ones <c>Map&lt;T&gt;()</c> has, and a later result set is read through
+	/// <c>AsyncReads()</c>, <c>SequentialAccess()</c> and <c>UsePool</c> are the ones <c>Map&lt;T&gt;()</c> has, and a later result set is read through
 	/// the same way.
 	/// Each row is one new <c>object?[]</c> with a slot for each column (a database NULL is <see langword="null"/>).
 	/// The row arrays belong to the caller; only the buffers that hold the rows are pooled, and those are cleared when they go back.
-	/// The columns are read once, in order, so a provider may stream a row.
+	/// The columns are read once, in order, so it also works with <c>SequentialAccess()</c>.
 	/// The result carries no column names: use <see cref="AsDictionaryRows(IExecuteReader)"/> when you need them.
 	/// </para>
 	/// </remarks>

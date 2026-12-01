@@ -13,11 +13,11 @@ public static class SyncCommandExtensions
 	/// <include file="../Extensions/Readers.docs.xml" path="docs/members[@name='command']/*" />
 	/// <param name="behavior">
 	/// The behavior to use with the data reader.
-	/// The default is <see cref="CommandBehavior.SequentialAccess"/>.
+	/// The default is <see cref="CommandBehavior.Default"/>; pass <see cref="CommandBehavior.SequentialAccess"/> to opt in to it.
 	/// </param>
 	/// <returns>A <see cref="DataTable"/> that holds the result set.</returns>
 	/// <include file="../Extensions/Readers.docs.xml" path="docs/members[@name='null-command']/*" />
-	public static DataTable ToDataTable(this IDbCommand command, CommandBehavior behavior = CommandBehavior.SequentialAccess)
+	public static DataTable ToDataTable(this IDbCommand command, CommandBehavior behavior = CommandBehavior.Default)
 	{
 		if (command is null) throw new ArgumentNullException(nameof(command));
 		Contract.EndContractBlock();
@@ -38,11 +38,11 @@ public static class SyncCommandExtensions
 	/// <include file="../Extensions/Readers.docs.xml" path="docs/members[@name='command']/*" />
 	/// <param name="behavior">
 	/// The behavior to use with the data reader.
-	/// The default is <see cref="CommandBehavior.SequentialAccess"/>.
+	/// The default is <see cref="CommandBehavior.Default"/>; pass <see cref="CommandBehavior.SequentialAccess"/> to opt in to it.
 	/// </param>
 	/// <returns>A list of tables, one for each result set.</returns>
 	/// <include file="../Extensions/Readers.docs.xml" path="docs/members[@name='null-command']/*" />
-	public static List<DataTable> ToDataTables(this IDbCommand command, CommandBehavior behavior = CommandBehavior.SequentialAccess)
+	public static List<DataTable> ToDataTables(this IDbCommand command, CommandBehavior behavior = CommandBehavior.Default)
 	{
 		if (command is null) throw new ArgumentNullException(nameof(command));
 		Contract.EndContractBlock();

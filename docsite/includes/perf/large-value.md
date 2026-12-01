@@ -6,5 +6,5 @@
 | Raw SqlClient, Default, ReadAsync | 48.02 | 5.42× | 369.5 |
 | Raw SqlClient, SequentialAccess, ReadAsync | 8.86 | 1.00× | not recorded |
 | Raw SqlClient, Default, ReadAsync, both SqlClient switches off | 8.87 | 1.00× | 383.7 |
-| ODX Map&lt;T&gt;(), AsyncReads() | 8.86 | 1.00× | not recorded |
-| ODX Map(Func), AsyncReads() | not measured | not measured | not measured |
+| ODX Map&lt;T&gt;(), AsyncReads(), SequentialAccess | 8.86 | 1.00× | not recorded |
+| ODX Map&lt;T&gt;() or Map(Func), AsyncReads(), Default | not measured | not measured | not measured |

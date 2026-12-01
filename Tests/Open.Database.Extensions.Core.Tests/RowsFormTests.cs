@@ -229,7 +229,7 @@ public static class RowsFormTests
 	// ---- the read: mode, later sets, SingleResult, pooling ----
 
 	[Fact]
-	public static async Task TheRowsFormReadsEveryColumnOnce_InOrder_WithSequentialAccess()
+	public static async Task TheRowsFormReadsWithDefaultAccess_AndSequentialOnlyOnRequest()
 	{
 		var behaviors = new List<CommandBehavior>();
 		static DbDataReader Reader() => FakeReader.CreateDb(["a", "b"], [1, "x"]);
@@ -238,12 +238,12 @@ public static class RowsFormTests
 		await first.AsObjectArrays().ToListAsync(Ct);
 		behaviors.AddRange(first.Behaviors);
 		var second = new FakeDbCommand(new FakeDbConnection(), Reader);
-		await second.AsDictionaryRows().SingleResult().ToListAsync(Ct);
+		await second.AsDictionaryRows().SingleResult().SequentialAccess().ToListAsync(Ct);
 		behaviors.AddRange(second.Behaviors);
 
 		// The library adds CloseConnection when it opened the connection itself: not part of the read mode.
 		Assert.Equal(
-			[CommandBehavior.SequentialAccess, CommandBehavior.SingleResult | CommandBehavior.SequentialAccess],
+			[CommandBehavior.Default, CommandBehavior.SingleResult | CommandBehavior.SequentialAccess],
 			behaviors.Select(static b => b & ~CommandBehavior.CloseConnection));
 	}
 

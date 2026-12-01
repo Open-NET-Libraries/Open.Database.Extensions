@@ -27,7 +27,7 @@ public static class MappedQueryFirstSingleTests
 		=> new(() => Reader(Rows(rows)));
 
 	// A selector query asks the provider for exactly the flags the caller's
-	// calls give it (a generated mapping adds SequentialAccess).
+	// calls give it.
 	static MappedQuery<int> Query(FakeExecuteReader command)
 		=> command.Map(r => r.GetInt32(0));
 

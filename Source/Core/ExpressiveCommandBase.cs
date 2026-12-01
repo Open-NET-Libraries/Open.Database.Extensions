@@ -100,6 +100,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		public CancellationToken CancellationToken;
 		public ushort Timeout = CommandTimeout.DEFAULT_SECONDS;
 		public bool AsyncReads;
+		public bool SequentialAccess;
 	}
 
 	private protected CommandOptions? _options;
@@ -740,6 +741,44 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		Timeout = seconds;
 		return (TThis)this;
 	}
+
+	/// <summary>Opens this command's readers with <see cref="CommandBehavior.SequentialAccess"/>, for very large text or binary values.</summary>
+	/// <remarks>
+	/// <para>
+	/// The provider then streams each row instead of buffering it, and a column can be read once, in ascending order.
+	/// It applies to every reader this command opens from then on: a reader callback, the <c>Map</c> terminals (also of a view made before this call)
+	/// and the <see cref="DataTable"/> terminals. It stays on the command.
+	/// Without it the library reads with the default access mode.
+	/// </para>
+	/// <para>
+	/// The typical use is to copy one very large value as a stream: select the key columns first and the large column last,
+	/// and read it in a reader callback with <see cref="DbDataReader.GetStream(int)"/>.
+	/// A selector given to <c>Map</c> must read the columns in ascending order, or the provider throws.
+	/// </para>
+	/// </remarks>
+	/// <example>
+	/// Copy one large value from a command made on a <see cref="DbConnection"/> or a factory:
+	/// <code>
+	/// await command
+	///     .SequentialAccess()
+	///     .ExecuteReaderAsync(async ValueTask (reader) =>
+	///     {
+	///         if (!await reader.ReadAsync(cancellationToken)) return;
+	///         using Stream value = reader.GetStream(0);
+	///         await value.CopyToAsync(destination, cancellationToken);
+	///     }, cancellationToken: cancellationToken);
+	/// </code>
+	/// </example>
+	/// <returns>This instance for use in method chaining.</returns>
+	public TThis SequentialAccess()
+	{
+		EnsureOptions().SequentialAccess = true;
+		return (TThis)this;
+	}
+
+	// The behavior a reader of this command is asked for: the caller's, and sequential access when SequentialAccess() was called.
+	CommandBehavior WithAccess(CommandBehavior behavior)
+		=> _options is { SequentialAccess: true } ? behavior | CommandBehavior.SequentialAccess : behavior;
 
 	#region Derived parameter names
 
@@ -1395,7 +1434,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		if (transform is null) throw new ArgumentNullException(nameof(transform));
 		Contract.EndContractBlock();
 
-		return ExecuteCore((state, transform, behavior), static (cmd, prior, s) =>
+		return ExecuteCore((state, transform, behavior: WithAccess(behavior)), static (cmd, prior, s) =>
 		{
 			ReaderAbandon.ArmFor(s.transform, cmd);
 			CommandBehavior b = ConnectionExtensions.ReaderBehavior(prior, s.behavior);
@@ -1498,7 +1537,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		=> ExecuteReaderAsync(handler, behavior, default);
 
 	ValueTask<TResult> ExecuteReaderCoreAsync<TState, TResult>(TState state, Func<IDataReader, TState, ValueTask<TResult>> transform, CommandBehavior behavior, CancellationToken cancellationToken)
-		=> ExecuteCoreAsync((state, transform, behavior, cancellationToken), static async (cmd, prior, s) =>
+		=> ExecuteCoreAsync((state, transform, behavior: WithAccess(behavior), cancellationToken), static async (cmd, prior, s) =>
 		{
 			ReaderAbandon.ArmFor(s.transform, cmd);
 			CommandBehavior b = ConnectionExtensions.ReaderBehavior(prior, s.behavior);
