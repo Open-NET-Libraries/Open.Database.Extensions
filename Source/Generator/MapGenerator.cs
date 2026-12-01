@@ -9,8 +9,9 @@ namespace Open.Database.Extensions.Generator;
 
 /// <summary>
 /// Intercepts each plain <c>x.Map&lt;T&gt;()</c> call bound to <c>Open.Database.Extensions.CoreExtensions</c>
-/// (receivers <c>IExecuteReader</c>, <c>IDbCommand</c>, <c>IDataReader</c>) and serves it with generated row readers through the
-/// existing <c>Map(RowMap&lt;T&gt;?)</c> overload, the map made by Core's hidden <c>GeneratedRowMap.Create</c>. Emits nothing (the call keeps running today's code) when:
+/// (receivers <c>IExecuteReader</c>, <c>IDbCommand</c>, <c>IDataReader</c>) or to the method of <c>DbQuery</c>, <c>DbQuery&lt;TParams&gt;</c>,
+/// <c>DbQueryCall</c> or <c>DbQueryUsing</c>, and serves it with generated row readers through the same type's existing
+/// <c>Map(RowMap&lt;T&gt;?)</c> overload, the map made by Core's hidden <c>GeneratedRowMap.Create</c>. Emits nothing (the call keeps running today's code) when:
 /// C# is below 12, the interceptors feature is not enabled for <c>Open.Database.Extensions.Generated</c>, <c>OdxGenerateMaps</c> is false,
 /// or T is a shape the generated code does not describe exactly.
 /// </summary>
@@ -76,18 +77,10 @@ public sealed class MapGenerator : IIncrementalGenerator
 
 		// An extension call binds to the REDUCED symbol (no receiver parameter): the definition is what it was reduced from (SG.probe A3).
 		IMethodSymbol definition = method.ReducedFrom ?? method;
-		if (definition.Name != "Map" || !definition.IsExtensionMethod || definition.Parameters.Length != 1) return null;
-		if (ModelReader.FullName(definition.ContainingType) != "Open.Database.Extensions.CoreExtensions") return null;
+		if (definition.Name != "Map") return null;
 		if (method.TypeArguments.Length != 1 || method.TypeArguments[0] is not INamedTypeSymbol model) return null; // A type parameter: not interceptable.
 
-		ITypeSymbol receiver = definition.Parameters[0].Type;
-		Receiver? kind = ModelReader.FullName(receiver) switch
-		{
-			"Open.Database.Extensions.IExecuteReader" => Receiver.ExecuteReader,
-			"System.Data.IDbCommand" => Receiver.Command,
-			"System.Data.IDataReader" => Receiver.DataReader,
-			_ => null, // DataTable: its rows are not a DbDataReader; the runtime serves them.
-		};
+		Receiver? kind = definition.IsExtensionMethod ? ExtensionReceiver(definition) : OwnReceiver(definition);
 		if (kind is null) return null;
 
 		ModelSpec? spec = ModelReader.Read(model, ctx.SemanticModel.Compilation);
@@ -96,6 +89,40 @@ public sealed class MapGenerator : IIncrementalGenerator
 		ct.ThrowIfCancellationRequested();
 		if (ctx.SemanticModel.GetInterceptableLocation(invocation, ct) is not { } location) return null;
 
-		return new Site(location.Version, location.Data, kind.Value, receiver.ToDisplayString(Fq), method.ReturnType.ToDisplayString(Fq), spec);
+		// The typed query's interceptor is generic and names neither type, so TParams may be a private or open type.
+		(string receiverType, string returnType) = kind.Value == Receiver.TypedQuery
+			? ("", "")
+			: ((definition.IsExtensionMethod ? definition.Parameters[0].Type : definition.ContainingType).ToDisplayString(Fq), method.ReturnType.ToDisplayString(Fq));
+
+		return new Site(location.Version, location.Data, kind.Value, receiverType, returnType, spec);
+	}
+
+	// CoreExtensions.Map<T>(this source), over a reader or a command.
+	static Receiver? ExtensionReceiver(IMethodSymbol definition)
+	{
+		if (definition.Parameters.Length != 1 || ModelReader.FullName(definition.ContainingType) != "Open.Database.Extensions.CoreExtensions") return null;
+
+		return ModelReader.FullName(definition.Parameters[0].Type) switch
+		{
+			"Open.Database.Extensions.IExecuteReader" => Receiver.ExecuteReader,
+			"System.Data.IDbCommand" => Receiver.Command,
+			"System.Data.IDataReader" => Receiver.DataReader,
+			_ => null, // DataTable: its rows are not a DbDataReader; the runtime serves them.
+		};
+	}
+
+	// The Map<T>() a query type declares itself: it wins over the extensions, so the call never binds to one of those.
+	static Receiver? OwnReceiver(IMethodSymbol definition)
+	{
+		if (definition.IsStatic || definition.Parameters.Length != 0) return null;
+
+		return ModelReader.FullName(definition.ContainingType.OriginalDefinition) switch
+		{
+			"Open.Database.Extensions.DbQuery" => Receiver.Query,
+			"Open.Database.Extensions.DbQuery`1" => Receiver.TypedQuery,
+			"Open.Database.Extensions.DbQueryCall" => Receiver.QueryCall,
+			"Open.Database.Extensions.DbQueryUsing" => Receiver.QueryUsing,
+			_ => null,
+		};
 	}
 }

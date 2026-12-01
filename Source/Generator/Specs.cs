@@ -95,12 +95,16 @@ sealed record ModelSpec(
 
 sealed record PartialShape(int Constructors, EquatableArray<string> Settable);
 
-/// <summary>Which overload of <c>Map&lt;T&gt;()</c> the call binds to.</summary>
+/// <summary>Which <c>Map&lt;T&gt;()</c> the call binds to: an extension over a reader or command, or a query type's own method.</summary>
 enum Receiver
 {
 	ExecuteReader,
 	Command,
 	DataReader,
+	Query,
+	TypedQuery,
+	QueryCall,
+	QueryUsing,
 }
 
 /// <summary>One intercepted call: where it is, what it binds to, and the model it maps.</summary>
