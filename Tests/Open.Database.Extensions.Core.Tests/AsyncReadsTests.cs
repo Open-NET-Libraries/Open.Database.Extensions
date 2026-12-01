@@ -250,7 +250,7 @@ public static class AsyncReadsTests
 		await view.ToListAsync(token);
 
 		CommandBehavior used = Assert.Single(command.Behaviors);
-		Assert.Equal(generated, used.HasFlag(CommandBehavior.SequentialAccess));
+		Assert.False(used.HasFlag(CommandBehavior.SequentialAccess));
 		Assert.Equal(singleResult, used.HasFlag(CommandBehavior.SingleResult));
 	}
 

@@ -24,7 +24,7 @@ public static class SingleResultBeforeMapTests
 
 	const int LaterSets = 2;
 
-	const CommandBehavior Generated = CommandBehavior.SingleResult | CommandBehavior.SequentialAccess;
+	const CommandBehavior Generated = CommandBehavior.SingleResult;
 
 	static FakeExecuteReader Expressive(int rows, out Func<MultiSetReader> reader, int? failAt = null)
 	{
@@ -456,7 +456,7 @@ public static class SingleResultBeforeMapTests
 	}
 
 	[Fact]
-	public static void AGeneratedMapping_KeepsSequentialAccess_AndASelectorDoesNot()
+	public static void AGeneratedMapping_AndASelector_AskForTheSameFlags()
 	{
 		FakeExecuteReader command = Expressive(2, out _);
 
@@ -548,7 +548,7 @@ public static class SingleResultBeforeMapTests
 		single.Map<int>().ToList();
 		Assert.Equal(0, reader().NextResultCalls);
 
-		Assert.Equal([Generated, CommandBehavior.SequentialAccess, Generated], command.Behaviors);
+		Assert.Equal([Generated, CommandBehavior.Default, Generated], command.Behaviors);
 	}
 
 	[Fact]

@@ -13,7 +13,7 @@ public static class SyncExecuteReaderExtensions
 	public static DataTable LoadTable(this IExecuteReader command)
 		=> command.AsSync().ExecuteReader(
 			reader => reader.ToDataTable(),
-			CommandBehavior.SequentialAccess | CommandBehavior.SingleResult);
+			CommandBehavior.SingleResult);
 
 	/// <summary>
 	/// Loads each result set of the command into its own <see cref="DataTable"/>.
@@ -27,5 +27,5 @@ public static class SyncExecuteReaderExtensions
 	public static List<DataTable> LoadTables(this IExecuteReader command)
 		=> command.AsSync().ExecuteReader(
 			reader => reader.ToDataTables(),
-			CommandBehavior.SequentialAccess);
+			CommandBehavior.Default);
 }

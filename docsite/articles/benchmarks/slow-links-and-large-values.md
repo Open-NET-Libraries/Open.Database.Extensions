@@ -2,14 +2,14 @@
 
 **The question:** the [sync against async](sync-vs-async.md) page uses a model. What happens on a real SQL Server over a slow link, and with one very large value?
 
-All the numbers here are from a hand-run probe on SQL Server in a container, behind a simulated link (5 ms delay, 100 Mbit). Each case is one launch: one warm-up, then the mean of 3 measured operations (one for the large value).
+All the numbers here are from a hand-run probe on SQL Server in a container, behind a simulated link (5 ms delay, 100 Mbit). Each case is one launch: one warm-up, then the mean of 3 measured operations (one for the large value). `Map<T>()` in these runs read with [`SequentialAccess()`](../expressive-commands.md#sequential-access-for-very-large-values).
 
 ## In short
 
 - **The link sets the time, not the read.** Over the simulated link, 10,000 rows of 20 columns took 537.5 ms with ODX's sync read and 540.7 ms with a raw `ReadAsync()`, and 538.2 to 538.3 ms in the memory run with and without `AsyncReads()`. With an 8,000-byte column they took about 6.76 s either way. The read path did not change the wall time.
 - **The sync read allocates less, sometimes much less.** With `Map(Func)` (`Map` with a selector function you write, the hand-written selector of the other pages), `AsyncReads()` allocated **16,812 KB** against **9,713 KB** (+73.1%) for the same rows in the same time. With `Map<T>()` the two were equal (9,743 against 9,709 KB, +0.35%).
-- **One 100 MB value is the dangerous case.** Raw SqlClient with `Default` (the normal mode, which reads a whole row into memory first) and `ReadAsync` took **48.0 s**, against **8.86 s** with a sync `Read()` (5.4 times as long). `Map<T>()` with `AsyncReads()` took 8.86 s too. It opens its reader with `SequentialAccess` (which streams a value), as the raw 8.86 s cell does; we did not isolate that as the reason.
-- **Not measured:** `Map(Func)` with `AsyncReads()` on a 100 MB value. It opens its reader with `Default`, so the 48.0 s cell is the one that would apply. That is an inference from the raw cell, not a measurement.
+- **One 100 MB value is the dangerous case.** Raw SqlClient with `Default` (the normal mode, which reads a whole row into memory first) and `ReadAsync` took **48.0 s**, against **8.86 s** with a sync `Read()` (5.4 times as long). `Map<T>()` with `AsyncReads()` and sequential access (which streams a value, as the raw 8.86 s cell does) took 8.86 s too; we did not isolate that as the reason. Sequential access is [opt-in](../expressive-commands.md#sequential-access-for-very-large-values): call `SequentialAccess()`.
+- **Not measured:** ODX with `AsyncReads()` and default access on a 100 MB value. Every map reads with `Default` unless you call `SequentialAccess()`, so the 48.0 s cell is the one that would apply. That is an inference from the raw cell, not a measurement.
 - **Not faster:** `AsyncReads()` took the same wall time as the sync read (538.2 against 538.3 ms), and gained nothing in the runs.
 
 ## Time over the link
@@ -34,11 +34,11 @@ On `Map(Func)` with `AsyncReads()`, about 7.9% of the `ReadAsync` calls (on aver
 
 ## One 100 MB value
 
-<div class="perf-chart"><img src="../../images/perf/perf-large-value.svg" alt="Horizontal bars in seconds for one 100 MB value. Raw sync Read 8.86; raw Default with ReadAsync 48.0; raw SequentialAccess with ReadAsync 8.86; ODX Map of T with AsyncReads 8.86; raw Default with ReadAsync and both SqlClient switches off 8.87; ODX Map of Func with AsyncReads not measured."></div>
+<div class="perf-chart"><img src="../../images/perf/perf-large-value.svg" alt="Horizontal bars in seconds for one 100 MB value. Raw sync Read 8.86; raw Default with ReadAsync 48.0; raw SequentialAccess with ReadAsync 8.86; ODX Map of T with AsyncReads and sequential access 8.86; raw Default with ReadAsync and both SqlClient switches off 8.87; ODX with AsyncReads and default access not measured."></div>
 
-How long one row holding one 100 MB value takes. One bar is far longer than the rest: the raw `Default` read with `ReadAsync`. The others, including ODX `Map<T>()` with `AsyncReads()`, take about the same time as a sync read. The size is in the [source of the data](../../perf-data/large-value.source.txt): one `varbinary(max)` value of 100 MB.
+How long one row holding one 100 MB value takes. One bar is far longer than the rest: the raw `Default` read with `ReadAsync`. The others, including ODX `Map<T>()` with `AsyncReads()` and sequential access, take about the same time as a sync read. The size is in the [source of the data](../../perf-data/large-value.source.txt): one `varbinary(max)` value of 100 MB.
 
-`Map(Func)` with `AsyncReads()` on this value was not measured. On the 10,000 rows of the [memory run](#memory) (not a large value) it allocated more with `AsyncReads()` than with the sync read: 16,812 against 9,713 KB.
+ODX with `AsyncReads()` and default access on this value was not measured. On the 10,000 rows of the [memory run](#memory) (not a large value) `Map(Func)` allocated more with `AsyncReads()` than with the sync read: 16,812 against 9,713 KB.
 
 [!include[](../../includes/perf/large-value.md)]
 

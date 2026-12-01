@@ -44,7 +44,7 @@ The figure has no numbers. It shows the two lanes described above.
 Three things were measured: CPU, memory, and wall time over a real link. Each has a benchmark page with the chart, the numbers and how they were made.
 
 - **CPU.** The synchronous read costs less. With nothing waiting, `ReadAsync()` for every row cost 4.8% more than the fully synchronous read (80.0 against 76.3 µs for 1,000 rows of 20 columns). [Sync reads against async reads](benchmarks/sync-vs-async.md).
-- **Memory.** On `Map(Func)` over SQL Server, the default allocated about 42% less (9,713 against 16,812 KB). `Map<T>()` was equal. [Slow links and large values](benchmarks/slow-links-and-large-values.md#memory).
+- **Memory.** On `Map(Func)` over SQL Server, the default allocated about 42% less (9,713 against 16,812 KB). `Map<T>()`, measured with `SequentialAccess()`, was equal. [Slow links and large values](benchmarks/slow-links-and-large-values.md#memory).
 - **Wall time on a real link.** The same: over a 5 ms, 100 Mbit link the link sets the time, and every read path took 537 to 541 ms for 10,000 rows. [Slow links and large values](benchmarks/slow-links-and-large-values.md#time-over-the-link).
 
 ## AsyncReads(): why it exists
@@ -83,7 +83,7 @@ On `Map(Func)`, +73% memory at equal time: 9,713 KB against 16,812 KB, and 538.3
 
 [!code-csharp[](../samples/AsyncReads.cs#asyncreads_func)]
 
-On `Map<T>()`, equal memory (219.2 against 219.1 KB per 1,000 rows). CPU, with nothing waiting, is +3.4% against the default at width 20 (80.0 against 77.4 µs per 1,000 rows), on a synthetic provider where every `ReadAsync` completes at once. See [Slow links and large values](benchmarks/slow-links-and-large-values.md) and [Sync reads against async reads](benchmarks/sync-vs-async.md).
+On `Map<T>()`, measured with `SequentialAccess()`, equal memory (219.2 against 219.1 KB per 1,000 rows). CPU, with nothing waiting, is +3.4% against the default at width 20 (80.0 against 77.4 µs per 1,000 rows), on a synthetic provider where every `ReadAsync` completes at once. See [Slow links and large values](benchmarks/slow-links-and-large-values.md) and [Sync reads against async reads](benchmarks/sync-vs-async.md).
 
 ### The busy-pool hazard
 
@@ -91,9 +91,9 @@ Measured, synthetic, `Map<T>()` shape: with a read wait every 100 rows (20 µs) 
 
 On a real link it is UNMEASURED.
 
-### The large-value warning for Map(Func)
+### The large-value warning
 
-One value of 100 MB (one row, SQL Server, over a simulated slow link) took 8.86 s with a raw sync `Read` and 48.0 s with raw `Default` and `ReadAsync`: 5.4 times as long. `Map<T>()` with the opt-in took 8.86 s, and it opens its reader with `SequentialAccess`, as the raw 8.86 s cell does. `Map(Func)` opens its reader with `Default`, so the 48.0 s cell is the one that applies to it; ODX `Map(Func)` with the opt-in on a 100 MB value was NOT measured, and its cost is inferred from the raw cell. The chart and the table are on [Slow links and large values](benchmarks/slow-links-and-large-values.md#one-100-mb-value).
+One value of 100 MB (one row, SQL Server, over a simulated slow link) took 8.86 s with a raw sync `Read` and 48.0 s with raw `Default` and `ReadAsync`: 5.4 times as long. `Map<T>()` with `AsyncReads()` and sequential access took 8.86 s, as the raw `SequentialAccess` cell did. Every map reads with the default access mode, so with `AsyncReads()` on a very large value, add [`SequentialAccess()`](expressive-commands.md#sequential-access-for-very-large-values); without it the 48.0 s cell is the one that applies. ODX with `AsyncReads()` and default access on a 100 MB value was NOT measured: its cost is inferred from the raw cell. The chart and the table are on [Slow links and large values](benchmarks/slow-links-and-large-values.md#one-100-mb-value).
 
 The default, a synchronous `Read`, is the safe choice for large values.
 
@@ -101,4 +101,4 @@ The default, a synchronous `Read`, is the safe choice for large values.
 
 Every number on this page is on a benchmark page, with its chart, its table, and how it was made: [Sync reads against async reads](benchmarks/sync-vs-async.md) (the model) and [Slow links and large values](benchmarks/slow-links-and-large-values.md) (SQL Server over a simulated link).
 
-Two claims here are not measurements. Which reader behavior each map uses (`Map<T>()`: `SequentialAccess`; `Map(Func)`: `Default`, and each adds `SingleResult` after `.SingleResult()`) comes from the library source. That an async terminal calls `Read` and not `ReadAsync` by default, and the reverse after `AsyncReads()`, is pinned by `AsyncReadsTests` in the Core tests.
+Two claims here are not measurements. Which reader behavior each map uses (`Default`, adding `SingleResult` after `.SingleResult()` and `SequentialAccess` after `.SequentialAccess()`) comes from the library source. That an async terminal calls `Read` and not `ReadAsync` by default, and the reverse after `AsyncReads()`, is pinned by `AsyncReadsTests` in the Core tests.

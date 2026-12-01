@@ -221,4 +221,28 @@ public static class ExpressiveCommands
 
 		return (closedBefore, closedAfter, openBefore, openAfter);
 	}
+
+	public static async Task<long> CopyBodyAsync(
+		IDbConnectionFactory<SqliteConnection> connectionFactory,
+		int id,
+		MemoryStream destination,
+		CancellationToken cancellationToken)
+	{
+		#region sequential_stream
+		// One large value, copied as a stream: ask for sequential access,
+		// select the large column last, and read the columns in order.
+		await connectionFactory
+			.Command("select id, body from posts where id = @id")
+			.AddParam(id)
+			.SequentialAccess()
+			.ExecuteReaderAsync(async ValueTask (reader) =>
+			{
+				if (!await reader.ReadAsync(cancellationToken)) return;
+				await using Stream body = reader.GetStream(1);
+				await body.CopyToAsync(destination, cancellationToken);
+			}, cancellationToken: cancellationToken);
+		#endregion
+
+		return destination.Length;
+	}
 }

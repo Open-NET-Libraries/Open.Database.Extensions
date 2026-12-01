@@ -261,7 +261,7 @@ public static class MappedViewOwnershipTests
 
 		Assert.Equal("Open,ExecuteReader,DisposeReader,Close", probe.Log);
 		Assert.Equal(
-			CommandBehavior.SequentialAccess | CommandBehavior.CloseConnection,
+			CommandBehavior.CloseConnection,
 			probe.Behaviors.Single());
 	}
 
@@ -276,7 +276,7 @@ public static class MappedViewOwnershipTests
 		Assert.Single(await probe.Command.Map<Row>().ToListAsync(Ct));
 
 		Assert.Equal("ExecuteReader,DisposeReader", probe.Log);
-		Assert.Equal(CommandBehavior.SequentialAccess, probe.Behaviors.Single());
+		Assert.Equal(CommandBehavior.Default, probe.Behaviors.Single());
 	}
 
 	// ---- behaviors and read-through ----
@@ -293,11 +293,9 @@ public static class MappedViewOwnershipTests
 
 		Assert.Equal(
 			[
-				CommandBehavior.SequentialAccess | CommandBehavior.CloseConnection,
-				CommandBehavior.SingleResult | CommandBehavior.SequentialAccess
-					| CommandBehavior.CloseConnection,
-				CommandBehavior.SingleResult | CommandBehavior.SequentialAccess
-					| CommandBehavior.SingleRow | CommandBehavior.CloseConnection,
+				CommandBehavior.CloseConnection,
+				CommandBehavior.SingleResult | CommandBehavior.CloseConnection,
+				CommandBehavior.SingleResult | CommandBehavior.SingleRow | CommandBehavior.CloseConnection,
 				CommandBehavior.CloseConnection,
 				CommandBehavior.SingleResult | CommandBehavior.CloseConnection,
 			],
@@ -308,7 +306,7 @@ public static class MappedViewOwnershipTests
 		open.Map(r => r.GetInt32(0)).ToList();
 
 		Assert.Equal(
-			[CommandBehavior.SequentialAccess, CommandBehavior.Default],
+			[CommandBehavior.Default, CommandBehavior.Default],
 			open.Behaviors);
 	}
 

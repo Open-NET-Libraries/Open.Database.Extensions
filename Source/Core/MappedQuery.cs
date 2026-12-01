@@ -148,6 +148,7 @@ public static partial class CoreExtensions
 /// <param name="singleResult"><see langword="true"/> to stop after the first result set and not read through the later ones; otherwise, <see langword="false"/>.</param>
 /// <param name="asyncReads"><see langword="true"/> to read the rows of an asynchronous terminal with <c>ReadAsync</c>; otherwise, <see langword="false"/>, which reads them with <c>Read</c>.</param>
 /// <param name="cancelOnEarlyStop"><see langword="true"/> to cancel the command when a terminal stops before the last row; otherwise, <see langword="false"/>.</param>
+/// <param name="sequentialAccess"><see langword="true"/> to ask the reader for <see cref="CommandBehavior.SequentialAccess"/>; otherwise, <see langword="false"/>.</param>
 /// <param name="config">The pool, the clear rule, the chunk sizes and the bin the pooling terminals use.</param>
 readonly struct MappedQueryCore<T>(
 	IExecuteReader? command,
@@ -158,22 +159,17 @@ readonly struct MappedQueryCore<T>(
 	bool singleResult,
 	bool asyncReads,
 	bool cancelOnEarlyStop,
+	bool sequentialAccess,
 	ChunkConfig<T> config)
 	: IEquatable<MappedQueryCore<T>>
 {
-	/// <summary>
-	/// The reader behavior of a generated mapping.
-	/// </summary>
-	// Generated mappings read each column once, in order, so the provider may stream the row.
-	// A caller-supplied selector may read in any order, so it runs with the default access mode.
-	const CommandBehavior GeneratedMapping = CommandBehavior.SingleResult | CommandBehavior.SequentialAccess;
-
 	readonly IRowSource<T> _source = source;
 	readonly int _skip = skip;
 	readonly int _take = take; // -1 == unbounded.
 	readonly bool _singleResult = singleResult; // SingleResult() was called: stop after the first result set and do not read through the rest.
 	readonly bool _asyncReads = asyncReads; // AsyncReads() was called: the rows of an async terminal are read with ReadAsync (the default is Read).
 	readonly bool _cancelOnEarlyStop = cancelOnEarlyStop; // CancelOnEarlyStop() was called: see ReaderAbandon.
+	readonly bool _sequentialAccess = sequentialAccess; // SequentialAccess() was called on the query.
 
 	/// <summary>
 	/// The command, or <see langword="null"/> for a default value.
@@ -248,6 +244,7 @@ readonly struct MappedQueryCore<T>(
 		&& _singleResult == other._singleResult
 		&& _asyncReads == other._asyncReads
 		&& _cancelOnEarlyStop == other._cancelOnEarlyStop
+		&& _sequentialAccess == other._sequentialAccess
 		&& ReferenceEquals(Config, other.Config);
 
 	public override bool Equals(object? obj)
@@ -262,6 +259,7 @@ readonly struct MappedQueryCore<T>(
 			h = h * 31 + _skip;
 			h = h * 31 + _take;
 			return h * 31
+				+ (_sequentialAccess ? 8 : 0)
 				+ (_cancelOnEarlyStop ? 4 : 0)
 				+ (_singleResult ? 2 : 0)
 				+ (_asyncReads ? 1 : 0)
@@ -273,15 +271,18 @@ readonly struct MappedQueryCore<T>(
 	/// Gets the <see cref="CommandBehavior"/> the reader is asked for.
 	/// </summary>
 	// Without SingleResult() the reader is asked for every result set, because a terminal reads through the later ones to report their failures.
-	CommandBehavior Behavior => _singleResult
-		? (_source is SelectorSource<T> ? CommandBehavior.SingleResult : GeneratedMapping)
-		: (_source is SelectorSource<T> ? CommandBehavior.Default : CommandBehavior.SequentialAccess);
+	// SequentialAccess() called on the command is added by the command itself when it opens the reader.
+	CommandBehavior Behavior
+		=> (_singleResult ? CommandBehavior.SingleResult : CommandBehavior.Default)
+		| (_sequentialAccess ? CommandBehavior.SequentialAccess : CommandBehavior.Default);
 
-	public MappedQueryCore<T> WithSingleResult() => Checked(new(_command, _call, _source, _skip, _take, true, _asyncReads, _cancelOnEarlyStop, Config));
+	public MappedQueryCore<T> WithSingleResult() => Checked(new(_command, _call, _source, _skip, _take, true, _asyncReads, _cancelOnEarlyStop, _sequentialAccess, Config));
 
-	public MappedQueryCore<T> WithAsyncReads() => Checked(new(_command, _call, _source, _skip, _take, _singleResult, true, _cancelOnEarlyStop, Config));
+	public MappedQueryCore<T> WithAsyncReads() => Checked(new(_command, _call, _source, _skip, _take, _singleResult, true, _cancelOnEarlyStop, _sequentialAccess, Config));
 
-	public MappedQueryCore<T> WithCancelOnEarlyStop() => Checked(new(_command, _call, _source, _skip, _take, _singleResult, _asyncReads, true, Config));
+	public MappedQueryCore<T> WithCancelOnEarlyStop() => Checked(new(_command, _call, _source, _skip, _take, _singleResult, _asyncReads, true, _sequentialAccess, Config));
+
+	public MappedQueryCore<T> WithSequentialAccess() => Checked(new(_command, _call, _source, _skip, _take, _singleResult, _asyncReads, _cancelOnEarlyStop, true, Config));
 
 	/// <summary>
 	/// Gets the configuration the query was given.
@@ -318,11 +319,11 @@ readonly struct MappedQueryCore<T>(
 	/// <param name="config">The configuration to use.</param>
 	/// <returns>A copy of the query that uses <paramref name="config"/>.</returns>
 	public MappedQueryCore<T> WithConfig(ChunkConfig<T> config)
-		=> Checked(new(_command, _call, _source, _skip, _take, _singleResult, _asyncReads, _cancelOnEarlyStop, config));
+		=> Checked(new(_command, _call, _source, _skip, _take, _singleResult, _asyncReads, _cancelOnEarlyStop, _sequentialAccess, config));
 
 	/// <summary>Returns the same query over another call.</summary>
 	public MappedQueryCore<T> WithCall(DbQueryCall call)
-		=> new(null, call, _source, _skip, _take, _singleResult, _asyncReads, _cancelOnEarlyStop, Config);
+		=> new(null, call, _source, _skip, _take, _singleResult, _asyncReads, _cancelOnEarlyStop, _sequentialAccess, Config);
 
 	public MappedQueryCore<T> WithSkip(int count)
 		=> count >= 0
@@ -335,6 +336,7 @@ readonly struct MappedQueryCore<T>(
 				_singleResult,
 				_asyncReads,
 				_cancelOnEarlyStop,
+				_sequentialAccess,
 				Config))
 			: throw new ArgumentOutOfRangeException(nameof(count), count, "Cannot be negative.");
 
@@ -357,6 +359,7 @@ readonly struct MappedQueryCore<T>(
 				_singleResult,
 				_asyncReads,
 				_cancelOnEarlyStop,
+				_sequentialAccess,
 				Config))
 			: throw new ArgumentOutOfRangeException(nameof(count), count, "Cannot be negative.");
 
@@ -801,9 +804,6 @@ readonly struct MappedQueryCore<T>(
 		return found ? row! : throw RowReader.NoRows(nameof(SingleAsync));
 	}
 
-	// AnyAsync and CountAsync map nothing and touch no column, so the provider may stream the row whatever the source is.
-	CommandBehavior NoColumnBehavior => _singleResult ? GeneratedMapping : CommandBehavior.SequentialAccess;
-
 	public ValueTask<bool> AnyAsync(CancellationToken cancellationToken)
 	{
 		ReaderAbandon? abandon = NewAbandon();
@@ -813,10 +813,7 @@ readonly struct MappedQueryCore<T>(
 			(_skip, _take, _asyncReads, abandon, token),
 			static (reader, s) => RowReader.AnyAsync(
 				reader, s._skip, s._take, s._asyncReads, s.token, s.abandon),
-			// As FirstBehavior.
-			UseSingleRow
-				? NoColumnBehavior | CommandBehavior.SingleRow
-				: NoColumnBehavior,
+			FirstBehavior,
 			abandon, linked, token);
 	}
 
@@ -829,7 +826,7 @@ readonly struct MappedQueryCore<T>(
 			(_skip, _take, _asyncReads, abandon, token),
 			static (reader, s) => RowReader.CountAsync(
 				reader, s._skip, s._take, s._asyncReads, s.token, s.abandon),
-			NoColumnBehavior, abandon, linked, token);
+			Behavior, abandon, linked, token);
 	}
 
 	public ImmutableArray<T> ToImmutableArray()
@@ -1212,6 +1209,16 @@ public readonly record struct MappedQuery<T>
 	/// <returns>The same query, reading its rows asynchronously.</returns>
 	// A selector map (Map(Func)) on one very large value reads slower and uses more memory with ReadAsync.
 	public MappedQuery<T> AsyncReads() => new(_core.WithAsyncReads());
+
+	/// <summary>Asks the reader for <see cref="CommandBehavior.SequentialAccess"/>, for very large text or binary values.</summary>
+	/// <remarks>
+	/// The provider then streams each row instead of buffering it, and a column can be read once, in ascending order:
+	/// a selector given to <c>Map</c> must read the columns in that order, or the provider throws.
+	/// Without it the library reads with the default access mode. It can be called in any order with <c>Skip</c>, <c>Take</c> and <c>SingleResult</c>.
+	/// To read one large value as a stream, call <c>SequentialAccess()</c> on the command and use <c>reader.GetStream</c> in a reader callback.
+	/// </remarks>
+	/// <returns>The same query, reading with sequential access.</returns>
+	public MappedQuery<T> SequentialAccess() => new(_core.WithSequentialAccess());
 
 	/// <summary>
 	/// Chooses the pool this query's pooled arrays are rented from, and
@@ -1767,6 +1774,9 @@ public readonly record struct MappedQueryWithSkip<T>
 	/// <inheritdoc cref="MappedQuery{T}.AsyncReads"/>
 	public MappedQueryWithSkip<T> AsyncReads() => new(_core.WithAsyncReads());
 
+	/// <inheritdoc cref="MappedQuery{T}.SequentialAccess"/>
+	public MappedQueryWithSkip<T> SequentialAccess() => new(_core.WithSequentialAccess());
+
 	/// <inheritdoc cref="MappedQuery{T}.UsePool(ArrayPool{T}, bool)"/>
 	public MappedQueryWithSkip<T> UsePool(ArrayPool<T> pool, bool clearOnReturn)
 		=> new(_core.WithPool(pool, clearOnReturn));
@@ -1906,6 +1916,9 @@ public readonly record struct MappedQueryWithTake<T>
 
 	/// <inheritdoc cref="MappedQuery{T}.AsyncReads"/>
 	public MappedQueryWithTake<T> AsyncReads() => new(_core.WithAsyncReads());
+
+	/// <inheritdoc cref="MappedQuery{T}.SequentialAccess"/>
+	public MappedQueryWithTake<T> SequentialAccess() => new(_core.WithSequentialAccess());
 
 	/// <inheritdoc cref="MappedQuery{T}.UsePool(ArrayPool{T}, bool)"/>
 	public MappedQueryWithTake<T> UsePool(ArrayPool<T> pool, bool clearOnReturn)

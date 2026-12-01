@@ -24,7 +24,7 @@ public static class ExecuteReaderEdgeTests
 		Assert.Equal([1, 2], loaded.Rows.Cast<DataRow>().Select(r => (int)r[0]).ToArray());
 		CommandBehavior behavior = Assert.Single(command.Behaviors);
 		Assert.True(behavior.HasFlag(CommandBehavior.SingleResult));
-		Assert.True(behavior.HasFlag(CommandBehavior.SequentialAccess));
+		Assert.False(behavior.HasFlag(CommandBehavior.SequentialAccess));
 	}
 
 	// ---- argument guards ----

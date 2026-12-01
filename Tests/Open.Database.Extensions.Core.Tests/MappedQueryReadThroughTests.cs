@@ -273,7 +273,7 @@ public static class MappedQueryReadThroughTests
 		Query(command).Take(1).FirstOrDefault();
 		command.Map<IdRow>().ToList();
 
-		Assert.Equal([CommandBehavior.Default, CommandBehavior.Default, CommandBehavior.SequentialAccess], command.Behaviors);
+		Assert.Equal([CommandBehavior.Default, CommandBehavior.Default, CommandBehavior.Default], command.Behaviors);
 	}
 
 	[Fact]
@@ -297,7 +297,7 @@ public static class MappedQueryReadThroughTests
 	}
 
 	[Fact]
-	public static async Task SingleResult_AsyncTerminals_NeverCallNextResult_AndAGeneratedMappingKeepsSequentialAccess()
+	public static async Task SingleResult_AsyncTerminals_NeverCallNextResult_AndAddNoSequentialAccess()
 	{
 		FakeExecuteReader command = Command(2, out Func<MultiSetReader> reader, failAt: 1);
 
@@ -307,7 +307,7 @@ public static class MappedQueryReadThroughTests
 		await foreach (int _ in Query(command).SingleResult().Stream(Timeout.InfiniteTimeSpan, Ct)) { }
 
 		Assert.Equal(
-			[CommandBehavior.SingleResult, CommandBehavior.SingleResult | CommandBehavior.SequentialAccess, CommandBehavior.SingleResult | CommandBehavior.SingleRow, CommandBehavior.SingleResult],
+			[CommandBehavior.SingleResult, CommandBehavior.SingleResult, CommandBehavior.SingleResult | CommandBehavior.SingleRow, CommandBehavior.SingleResult],
 			command.Behaviors);
 		Assert.Equal(0, reader().NextResultCalls);
 	}
