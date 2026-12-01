@@ -63,7 +63,7 @@ internal static class CancellationTokens
 			commandToken,
 			callToken,
 			out CancellationTokenSource? linked);
-		// When no linked source is needed there is no state machine and no allocation; a static lambda with a state keeps it that way for a call with at most one token.
+		// When no linked source is needed there is no state machine and no allocation.
 		return linked is null
 			? start(state, token)
 			: Linked(linked, token, state, start);
@@ -76,37 +76,6 @@ internal static class CancellationTokens
 		{
 			using (linked)
 				return await start(state, token).ConfigureAwait(false);
-		}
-	}
-
-	/// <inheritdoc cref="RunAsync{TState, TResult}(CancellationToken, CancellationToken, TState, Func{TState, CancellationToken, ValueTask{TResult}})"
-	/// path="/*[not(self::typeparam) and not(self::returns)]"/>
-	/// <typeparam name="TState">The type of the state.</typeparam>
-	/// <returns>A task that represents the call.</returns>
-	[SuppressMessage(
-		"Design", "CA1068:CancellationToken parameters must come last")]
-	public static ValueTask RunAsync<TState>(
-		CancellationToken commandToken,
-		CancellationToken callToken,
-		TState state,
-		Func<TState, CancellationToken, ValueTask> start)
-	{
-		CancellationToken token = Combine(
-			commandToken,
-			callToken,
-			out CancellationTokenSource? linked);
-		return linked is null
-			? start(state, token)
-			: Linked(linked, token, state, start);
-
-		static async ValueTask Linked(
-			CancellationTokenSource linked,
-			CancellationToken token,
-			TState state,
-			Func<TState, CancellationToken, ValueTask> start)
-		{
-			using (linked)
-				await start(state, token).ConfigureAwait(false);
 		}
 	}
 }

@@ -1050,7 +1050,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 				// A member of an object that the procedure does not take is simply not sent; an argument named by the caller must match.
 				if (p.FromObject) { names[i] = null; continue; } // the pooled slot holds whatever an earlier renter left: write it before it is read
 
-				throw NoMatch(expression, scan ? TextNameCache.Names(Command) : real!.Names);
+				throw NoMatch(expression, scan ? SqlTextParameters.Parse(Command) : real!.Names);
 			}
 
 			names[i] = name;
@@ -1078,7 +1078,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 			for (int j = i + 1; j < count; j++)
 			{
 				if (names[j] is { } second && DbQueryBinding.SameName(first, second))
-					throw Collision(first, list[i], list[j], scan ? TextNameCache.Names(Command) : real?.Names ?? default);
+					throw Collision(first, list[i], list[j], scan ? SqlTextParameters.Parse(Command) : real?.Names ?? default);
 			}
 		}
 
@@ -1312,7 +1312,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		CancellationToken cancellationToken)
 	{
 		ConnectionState state = connection.State;
-		if ((state & (ConnectionState.Open | ConnectionState.Broken)) == ConnectionState.Open)
+		if (!ConnectionExtensions.NeedsOpen(state))
 		{
 			return new ValueTask<ConnectionScope<TConnection>>(
 				pool is null

@@ -72,18 +72,15 @@ sealed class NameSet
 	{
 		internal static readonly BareComparer Instance = new();
 
-		static ReadOnlySpan<char> Bare(string name)
-			=> name.Length > 0 && name[0] == '@' ? name.AsSpan(1) : name.AsSpan();
-
 		public bool Equals(string? x, string? y)
-			=> Bare(x!).Equals(Bare(y!), StringComparison.OrdinalIgnoreCase);
+			=> DbQueryBinding.Bare(x!).Equals(DbQueryBinding.Bare(y!), StringComparison.OrdinalIgnoreCase);
 
 		public int GetHashCode(string obj)
 		{
 			unchecked
 			{
 				int h = 17;
-				foreach (char c in Bare(obj)) h = h * 31 + char.ToUpperInvariant(c);
+				foreach (char c in DbQueryBinding.Bare(obj)) h = h * 31 + char.ToUpperInvariant(c);
 				return h;
 			}
 		}

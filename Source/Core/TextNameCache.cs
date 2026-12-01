@@ -43,11 +43,6 @@ static class TextNameCache
 		return SqlTextParameters.NextMarker(text, ref position, out _, out _);
 	}
 
-	/// <summary>Gets the distinct markers of the text, for a message.</summary>
-	/// <param name="text">The SQL text.</param>
-	/// <returns>The markers, each with its <c>@</c>.</returns>
-	internal static ImmutableArray<string> Names(string text) => SqlTextParameters.Parse(text);
-
 	/// <summary>
 	/// Gets the marker (with its <c>@</c>) that the argument expression stands for, as the text spells it, or <see langword="null"/> when none fits.
 	/// </summary>

@@ -894,7 +894,12 @@ public readonly record struct MappedCommand<T>
 	public MappedCommand<T> UsePool(ArrayPool<T> pool, bool clearOnReturn)
 		=> new(_core.WithPool(pool, clearOnReturn));
 
-	/// <inheritdoc cref="MappedQuery{T}.WithConfig(ChunkConfig{T})"/>
+	/// <summary>
+	/// Returns the query with a whole configuration
+	/// (pool, clear, chunk sizes, bin), for a test or a benchmark.
+	/// </summary>
+	/// <param name="config">The configuration to use.</param>
+	/// <returns>A copy of the query that uses <paramref name="config"/>.</returns>
 	internal MappedCommand<T> WithConfig(ChunkConfig<T> config)
 		=> new(_core.WithConfig(config));
 

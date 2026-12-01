@@ -254,7 +254,7 @@ public sealed class PooledBuffer<T>
 	{
 		System.Diagnostics.Debug.Assert(rows.Length <= MaxFromRows);
 
-		if (rows.IsEmpty) return new([], 0, 1);
+		if (rows.IsEmpty) return CreateEmptyOwner();
 
 		// One array that is one first chunk: row i is at i, so the indexer always lands in chunk 0.
 		int firstRows = 1;

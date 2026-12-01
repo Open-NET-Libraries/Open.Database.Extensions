@@ -69,17 +69,6 @@ static class DbQueryBinding
 	}
 
 	/// <summary>
-	/// Gets the names of the members of an object.
-	/// </summary>
-	/// <typeparam name="T">The type of the object.</typeparam>
-	/// <param name="value">The object.</param>
-	/// <returns>The names of the members.</returns>
-	public static string[] MemberNames<T>(T value)
-		=> typeof(T) == typeof(object)
-			? RuntimeParamSource.Of(value!.GetType()).Names
-			: ParamSource<T>.Names;
-
-	/// <summary>
 	/// Adds a parameter of a written or derived name.
 	/// </summary>
 	/// <param name="command">The command to add the parameter to.</param>
@@ -308,7 +297,7 @@ static class DbQueryBinding
 	public static bool SameName(string a, string b)
 		=> Bare(a).Equals(Bare(b), StringComparison.OrdinalIgnoreCase);
 
-	static ReadOnlySpan<char> Bare(string name)
+	internal static ReadOnlySpan<char> Bare(string name)
 		=> name.Length > 0 && name[0] == '@'
 			? name.AsSpan(1)
 			: name.AsSpan();

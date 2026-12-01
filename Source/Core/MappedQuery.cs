@@ -1268,15 +1268,6 @@ public readonly record struct MappedQuery<T>
 	public MappedQuery<T> UsePool(ArrayPool<T> pool, bool clearOnReturn)
 		=> new(_core.WithPool(pool, clearOnReturn));
 
-	/// <summary>
-	/// Returns the query with a whole configuration
-	/// (pool, clear, chunk sizes, bin), for a test or a benchmark.
-	/// </summary>
-	/// <param name="config">The configuration to use.</param>
-	/// <returns>A copy of the query that uses <paramref name="config"/>.</returns>
-	internal MappedQuery<T> WithConfig(ChunkConfig<T> config)
-		=> new(_core.WithConfig(config));
-
 	/// <summary>Gets the query as a call when it was made from a <see cref="DbQuery"/> definition.</summary>
 	internal bool TryGetCall(out DbQueryCall call)
 		=> _core.TryGetCall(out call);
@@ -1781,10 +1772,6 @@ public readonly record struct MappedQueryWithSkip<T>
 	public MappedQueryWithSkip<T> UsePool(ArrayPool<T> pool, bool clearOnReturn)
 		=> new(_core.WithPool(pool, clearOnReturn));
 
-	/// <inheritdoc cref="MappedQuery{T}.WithConfig(ChunkConfig{T})"/>
-	internal MappedQueryWithSkip<T> WithConfig(ChunkConfig<T> config)
-		=> new(_core.WithConfig(config));
-
 	internal List<T> ToList() => _core.ToList();
 	/// <inheritdoc cref="MappedQuery{T}.ToListAsync"/>
 	public ValueTask<List<T>> ToListAsync(CancellationToken cancellationToken = default) => _core.ToListAsync(cancellationToken);
@@ -1923,10 +1910,6 @@ public readonly record struct MappedQueryWithTake<T>
 	/// <inheritdoc cref="MappedQuery{T}.UsePool(ArrayPool{T}, bool)"/>
 	public MappedQueryWithTake<T> UsePool(ArrayPool<T> pool, bool clearOnReturn)
 		=> new(_core.WithPool(pool, clearOnReturn));
-
-	/// <inheritdoc cref="MappedQuery{T}.WithConfig(ChunkConfig{T})"/>
-	internal MappedQueryWithTake<T> WithConfig(ChunkConfig<T> config)
-		=> new(_core.WithConfig(config));
 
 	internal List<T> ToList() => _core.ToList();
 	/// <inheritdoc cref="MappedQuery{T}.ToListAsync"/>

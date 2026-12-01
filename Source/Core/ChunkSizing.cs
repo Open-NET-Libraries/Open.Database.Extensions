@@ -52,7 +52,7 @@ internal sealed class ChunkSizes
 	/// most 2^20. The default is 16.
 	/// </param>
 	/// <param name="collectShift">
-	/// The doublings per chunk of the chain: 1 to 4. The default is 1.
+	/// The bit shift per chunk of the chain (1 doubles, 2 quadruples), 1 to 4. The default is 1.
 	/// </param>
 	/// <param name="collectMaxRows">
 	/// The rows in the largest chunk of the chain: a power of two, at most 2^26.
@@ -101,7 +101,7 @@ internal sealed class ChunkSizes
 	/// <summary>Gets the number of rows in the first chunk of the collecting chain.</summary>
 	public int CollectFirstRows { get; }
 
-	/// <summary>Gets the number of doublings per chunk of the chain.</summary>
+	/// <summary>Gets the bit shift per chunk of the chain (1 doubles, 2 quadruples).</summary>
 	public int CollectShift { get; }
 
 	/// <summary>Gets the number of rows in the largest chunk of the chain.</summary>
