@@ -1,5 +1,4 @@
 using Microsoft.Data.SqlClient;
-using System.Data;
 
 namespace Open.Database.Extensions.Generator.Tests;
 
@@ -18,8 +17,7 @@ public class SqlServerReadTests
 		LocalDb.SkipUnlessAvailable();
 		using var connection = new SqlConnection(LocalDb.ConnectionString);
 		connection.Open();
-		using SqlCommand sql = connection.CreateCommand();
-		IDbCommand command = sql;
+		using SqlCommand command = connection.CreateCommand();
 		command.CommandText = "SELECT CAST(1 AS bigint) AS Total";
 
 		var start = Counts.Now();
