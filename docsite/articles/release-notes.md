@@ -4,6 +4,10 @@ Version 11 is `11.0.0-rc.16`. For moving a 10.x codebase, read [Coming from earl
 
 ## Version 11 release candidates
 
+### Changes since rc.16
+
+- **Generated row readers for `DbQuery` too.** A plain `Map<T>()` on a `DbQuery`, a `DbQuery<TParams>` or a query bound with `Using` now gets its row reader written at build time, as on a command or a reader; before, it used the runtime map. The runtime map's conversions are therefore no longer applied there: see [Generated readers](mapping.md#generated-readers) for the differences and the switch.
+
 ### Changes since rc.15
 
 - **Changed: sequential access is opt-in.** The library reads with the default access mode on every path; it no longer asks for `CommandBehavior.SequentialAccess` itself, as `Map<T>()`, `AsObjectArrays()`, `AsDictionaryRows()`, `AnyAsync`, `CountAsync` and `LoadTable`/`LoadTables` did, and the default `behavior` of `ToDataTable` and `ToDataTables` on an `IDbCommand` is now `CommandBehavior.Default`. SqlClient's default mode reads each row whole before your code reads it. Call `SequentialAccess()` on a command, a mapped view or a definition to opt in, above all for very large values; with `AsyncReads()` on such a value, opt in. See [Sequential access](expressive-commands.md#sequential-access-for-very-large-values).

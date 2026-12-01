@@ -5,9 +5,10 @@ It ships inside the `Open.Database.Extensions.Core` package, on by default; it i
 
 ## What it does
 
-For each call `x.Map<T>()` with a closed model type `T`, where `x` is an `IExecuteReader`, an `IDbCommand` or an `IDataReader`,
-it emits an interceptor `CoreExtensions.Map<T>(x, M_T.Map)`: the existing public overload `Map(RowMap<T>?)`, with one map per model type made by
-Core's hidden entry `GeneratedRowMap.Create<T>(Bind)` (for this generator only; not for direct use).
+For each call `x.Map<T>()` with a closed model type `T`, where `x` is an `IExecuteReader`, an `IDbCommand`, an `IDataReader`,
+a `DbQuery`, a `DbQuery<TParams>`, a `DbQueryCall` or a `DbQueryUsing`, it emits an interceptor that calls the receiver's existing public
+overload `Map(RowMap<T>?)`, with one map per model type made by Core's hidden entry `GeneratedRowMap.Create<T>(Bind)` (for this generator
+only; not for direct use). `TParams` may be a private type or a type parameter of the caller; `T` may not be.
 
 - **Binding.** Core's read loop calls `Bind` once per result set, after the first row is read and before it is mapped (not for a result set with no row to map). Except for a trusted model (below), `Bind` matches the reader's column count and names against a small
   cache of layouts (or resolves a new one) and returns that layout's row reader, or `null` for a layout it does not serve: the runtime map then serves
@@ -71,7 +72,7 @@ In this repository, a project uses it as an analyzer:
 Not intercepted (the call runs the runtime map): scalars, tuples, anonymous, abstract, open generic or inaccessible types, a model with more than one public constructor
 and no parameterless one, overridden or hidden properties, a required member fed by a constructor parameter, a required field or a required property without a public setter (unless the constructor sets the required members),
 a `ref struct` property that can be set or a `ref struct` constructor parameter, a constructor, setter, property or type marked `[Obsolete(…, true)]`,
-a file-local or extern-alias type, a constructor with an `OverloadResolutionPriority`, a `DataTable` receiver, and a call inside a generic method (`Map<T>()` with an open `T`).
+a file-local or extern-alias type, a constructor with an `OverloadResolutionPriority`, a `DataTable` receiver, a call written `x?.Map<T>()`, and a call inside a generic method (`Map<T>()` with an open `T`).
 A `dynamic` member is read as an `object` member. A model with a `char` member is not intercepted. A model that declares a NULL policy is not intercepted either, so the policy is never silently ignored: `NullPolicy` on the type or a base type, `NullPolicy`
 or `NullValue` on a property or on a constructor or positional record parameter.
 

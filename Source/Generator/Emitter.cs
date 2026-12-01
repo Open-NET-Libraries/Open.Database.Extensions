@@ -3,7 +3,8 @@ using System.Text;
 namespace Open.Database.Extensions.Generator;
 
 // Writes the one generated file. Shape (SG.md section 2), through Core's one hidden entry, GeneratedRowMap.Create:
-//   - per call site, an interceptor: Map_n(this <receiver> x) => CoreExtensions.Map<T>(x, M_T.Map), the existing Map(RowMap<T>?) overload;
+//   - per call site, an interceptor that passes M_T.Map to the receiver's existing Map(RowMap<T>?) overload: CoreExtensions.Map<T>(x, M_T.Map)
+//     for a reader or command, x.Map<T>(M_T.Map) for a query type (see Interceptor);
 //   - every member is read by its own type, as a hand-written reader reads it (ModelReader.MemberReadOf): the column's type is not looked at, and the
 //     provider converts or throws.
 //   - a model that declares every column's ordinal ([Column(Order = n)] on every mapped member) is trusted: Bind returns the literal reader and
@@ -104,18 +105,19 @@ static class Emitter
 		{
 			Site s = sites[i];
 			sb.AppendLine($"\t\t[global::System.Runtime.CompilerServices.InterceptsLocation({s.Version}, \"{s.Data}\")]");
+			(string signature, string? constraint, string call) = Interceptor(s, i, ids[s.Model]);
+			sb.AppendLine("\t\t" + signature);
+			if (constraint is not null) sb.AppendLine("\t\t\t" + constraint);
 			if (options.Counters)
 			{
-				sb.AppendLine($"\t\tpublic static {s.ReturnType} Map_{i}(this {s.ReceiverType} source)");
 				sb.AppendLine("\t\t{");
 				sb.AppendLine("\t\t\tglobal::System.Threading.Interlocked.Increment(ref OdxGeneratedCounters.Intercepted);");
-				sb.AppendLine($"\t\t\treturn {Ns}.CoreExtensions.Map<{s.Model.Type}>(source, {ids[s.Model]}.Map);");
+				sb.AppendLine($"\t\t\treturn {call};");
 				sb.AppendLine("\t\t}");
 			}
 			else
 			{
-				sb.AppendLine($"\t\tpublic static {s.ReturnType} Map_{i}(this {s.ReceiverType} source)");
-				sb.AppendLine($"\t\t\t=> {Ns}.CoreExtensions.Map<{s.Model.Type}>(source, {ids[s.Model]}.Map);");
+				sb.AppendLine($"\t\t\t=> {call};");
 			}
 
 			sb.AppendLine();
@@ -123,6 +125,30 @@ static class Emitter
 
 		sb.AppendLine("\t}");
 		sb.AppendLine();
+	}
+
+	// An interceptor takes the receiver as the method it replaces does: by value for a class or an extension's parameter, by `in` for the
+	// instance method of a readonly struct. It passes the model's map to that receiver's Map(RowMap<T>?).
+	static (string Signature, string? Constraint, string Call) Interceptor(Site s, int i, string id)
+	{
+		string model = s.Model.Type;
+		string map = id + ".Map";
+		if (s.Receiver == Receiver.TypedQuery)
+		{
+			// As generic as the method and its containing type together, so TParams is never named. T is the model at every call this
+			// replaces, which the cast restates.
+			string mapped = $"{Ns}.MappedDbQuery<TParams, T>";
+			return ($"public static {mapped} Map_{i}<TParams, T>(this {Ns}.DbQuery<TParams> source)",
+				"where TParams : struct, global::System.IEquatable<TParams>",
+				$"({mapped})(object)source.Map<{model}>({map})");
+		}
+
+		string self = s.Receiver is Receiver.QueryCall or Receiver.QueryUsing ? "this in" : "this";
+		string body = s.Receiver is Receiver.Query or Receiver.QueryCall or Receiver.QueryUsing
+			? $"source.Map<{model}>({map})"
+			: $"{Ns}.CoreExtensions.Map<{model}>(source, {map})";
+
+		return ($"public static {s.ReturnType} Map_{i}({self} {s.ReceiverType} source)", null, body);
 	}
 
 	// What every model shares: the slot table entry, the layout base, and RowMap.Match for a map with no pairs.

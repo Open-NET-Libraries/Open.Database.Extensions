@@ -70,6 +70,14 @@ public class ConsumerTests
 	const string PostColumns = "Id, Title, Created, State, Rank, Note";
 	const string OrderedColumns = "Id, Title, [Key], State, Rank";
 
+	// A parameter type the generated file cannot name. Written out: a positional record needs an init accessor, which net472 lacks.
+	readonly record struct AfterId
+	{
+		public AfterId(int id) => Id = id;
+
+		public int Id { get; }
+	}
+
 	// ---- what the generator did ----
 
 	static long Served()
@@ -154,6 +162,19 @@ public class ConsumerTests
 		List<OrderedPost> annotated = ServedBy(() => connection.Command(ordered).Map<OrderedPost>().ToList());
 		Assert.Equal(2, annotated.Count);
 		Assert.Equal(HandOrdered(connection, ordered), annotated.Select(Row));
+
+		// The query types' own Map<T>(): a definition, a typed definition, a bound query and a bound call.
+		DbQuery all = DbQuery.Text(posts);
+		List<Post> defined = ServedBy(() => all.Map<Post>().Using(connection).ToList());
+		Assert.Equal(unannotated.Select(Row), defined.Select(Row));
+		List<Post> bound = ServedBy(() => all.Using(connection).Map<Post>().ToList());
+		Assert.Equal(unannotated.Select(Row), bound.Select(Row));
+
+		DbQuery after = DbQuery.Text($"select {PostColumns} from {table} where Id > @id order by Id");
+		List<Post> called = ServedBy(() => after.Using(connection).AddParam("id", 1).Map<Post>().ToList());
+		Assert.Equal(unannotated.Skip(1).Select(Row), called.Select(Row));
+		List<Post> typed = ServedBy(() => after.Params<AfterId>().Map<Post>().Using(connection).AddParams(new(1)).ToList());
+		Assert.Equal(unannotated.Skip(1).Select(Row), typed.Select(Row));
 
 		// Two result sets from one reader, each mapped where the reader stands.
 		using DbCommand command = connection.CreateCommand();
