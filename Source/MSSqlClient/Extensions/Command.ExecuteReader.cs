@@ -19,11 +19,15 @@ public static partial class SqlCommandExtensions
 	static ValueTask<SqlDataReader> OpenAndExecuteReaderAsync(this SqlCommand command, CommandBehavior behavior, CancellationToken cancellationToken)
 		=> CommandExtensions.OpenAndExecuteReaderAsync(command, behavior, static (c, b, ct) => c.ExecuteReaderAsync(b, ct), cancellationToken);
 
-	// Every handler and transform overload ends up in one of these two cores, which own opening the connection and disposing the reader.
-	// There are two because a ValueTask cannot wrap a ValueTask<T> without a second state machine.
-	// The overload passes its handler as the argument together with a static lambda that calls it, so there is no closure.
-	// The null checks are here, inside the async method, so a null is still reported through the returned task.
-	private static async ValueTask ExecuteReaderCoreAsync<TArg>(
+	// Every handler and transform overload ends up in one of these two cores,
+	// which own opening the connection and disposing the reader.
+	// There are two because a ValueTask cannot wrap a ValueTask<T>
+	// without a second state machine.
+	// The overload passes its handler as the argument together with a static
+	// lambda that calls it, so there is no closure.
+	// The null checks are here, inside the async method,
+	// so a null is still reported through the returned task.
+	static async ValueTask ExecuteReaderCoreAsync<TArg>(
 		SqlCommand command,
 		TArg arg,
 		string argName,
@@ -44,7 +48,7 @@ public static partial class SqlCommandExtensions
 		await handle(reader, arg).ConfigureAwait(false);
 	}
 
-	private static async ValueTask<TResult> ExecuteReaderCoreAsync<TArg, TResult>(
+	static async ValueTask<TResult> ExecuteReaderCoreAsync<TArg, TResult>(
 		SqlCommand command,
 		TArg arg,
 		string argName,
