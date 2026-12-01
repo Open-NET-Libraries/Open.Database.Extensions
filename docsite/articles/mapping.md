@@ -221,11 +221,11 @@ The attributes are read by their full name, so a model's own copy of them counts
 
 The Core package carries a source generator. With C# 12 or later and the .NET 9.0.300 SDK or Visual Studio 17.14, or newer, a plain `Map<T>()` on a command or a reader gets its row reader written at build time. The call and its terminals are the same, and so are the results except as below. Where the generator cannot describe a model or a result exactly, and with an older compiler, the runtime map described on this page reads the rows. A `Map<T>()` on a `DbQuery` definition, or with a map or selector, is not generated.
 
-Two differences:
+Unless the model declares every column's ordinal, a generated reader matches the columns by name once per result set; it then reads each member with the provider's getter for the member's type, as a hand-written reader does. Three differences follow:
 
-- A model whose mapped members **all** declare `[Column(Order = n)]` is trusted. Its reader takes those positions with each member's own getter and looks at nothing else in the result, as a hand-written reader does: no declared name or column count is checked, and only what the provider's getter converts is converted.
-- A NULL in a non-nullable `byte[]` or class member can be reported with `InvalidCastException` inside the `ValueMappingException`, where the runtime map reports `SqlNullValueException`.
-
+- **No conversions.** Only what the provider's getter converts is converted: elsewhere the read fails (`ValueMappingException`). What a provider does with a column of another kind (convert, coerce or throw), and the value it then gives, is the provider's: SQLite reads the text `'true'` into a `bool` as `false`. The [generator's README](https://github.com/Open-NET-Libraries/Open.Database.Extensions/blob/master/Source/Generator/README.md#known-differences-from-the-runtime-map) lists the conversions the runtime map makes that a generated reader does not. Make the member the column's type, store an enum or a `Guid` as text only for a `string` member, or switch the generator off.
+- A model whose mapped members **all** declare `[Column(Order = n)]` is trusted. Its reader takes those positions and looks at nothing else in the result: no declared name or column count is checked.
+- A NULL in a non-nullable member is reported with the provider's or the cast's own exception inside the `ValueMappingException`, where the runtime map may report `SqlNullValueException`.
 To switch the generator off for a project (the setting applies to the project it is in: a library built with the generator keeps its generated readers):
 
 ```xml
@@ -238,7 +238,7 @@ The [generator's README](https://github.com/Open-NET-Libraries/Open.Database.Ext
 
 ## Types and NULL
 
-Values are read with the provider's typed getters (`GetInt32`, `GetString`, ...), so nothing is boxed on the common path. When the column type and the property type differ:
+This section, and the NULL messages below, describe the runtime map; a [generated reader](#generated-readers) reads each member with its type's getter and converts nothing of its own. Values are read with the provider's typed getters (`GetInt32`, `GetString`, ...), so nothing is boxed on the common path. When the column type and the property type differ:
 
 - integers convert to other integer types and to enums, range-checked (an overflow throws `ValueMappingException`);
 - integers and floating-point values widen to `float`, `double` and `decimal`;

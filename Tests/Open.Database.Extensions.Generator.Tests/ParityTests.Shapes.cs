@@ -335,11 +335,11 @@ public partial class ParityTests
 			() => nulls.Map<DynamicPost>().ToList(),
 			typeof(DynamicPost), 0);
 
-		// An int column: no generated read for it, so the runtime map serves the result set.
+		// An int column: the member's read is a cast of GetValue, which takes any value.
 		var numbers = new TableQuery([Col.Of<int>("Id"), Col.Of<int>("Value")], [1, 5]);
 		var start = Counts.Now();
 		var generated = numbers.Map<DynamicRecord>().ToList();
-		Declined(Counts.Now().Since(start));
+		Served(Counts.Now().Since(start));
 		Parity.SameRows(numbers.Map(RowMap<DynamicRecord>.Default).ToList(), generated);
 	}
 

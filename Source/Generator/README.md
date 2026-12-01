@@ -9,10 +9,13 @@ For each call `x.Map<T>()` with a closed model type `T`, where `x` is an `IExecu
 it emits an interceptor `CoreExtensions.Map<T>(x, M_T.Map)`: the existing public overload `Map(RowMap<T>?)`, with one map per model type made by
 Core's hidden entry `GeneratedRowMap.Create<T>(Bind)` (for this generator only; not for direct use).
 
-- **Binding.** Core's read loop calls `Bind` once per result set, after the first row is read and before it is mapped (not for a result set with no row to map). Except for a trusted model (below), `Bind` matches the reader's names and types against a small
+- **Binding.** Core's read loop calls `Bind` once per result set, after the first row is read and before it is mapped (not for a result set with no row to map). Except for a trusted model (below), `Bind` matches the reader's column count and names against a small
   cache of layouts (or resolves a new one) and returns that layout's row reader, or `null` for a layout it does not serve: the runtime map then serves
   that result set exactly as the default map would. A next result set is bound again, at its own ordinals. `Bind` is thread-safe.
-- **The row reader is the reads and nothing else**: typed getters at the layout's ordinals, a NULL test only on a nullable member, the model built.
+- **Each member is read by its own type**, as a hand-written reader reads it: a typed getter (`GetInt32`, `GetString` and so on), an enum its
+  underlying type's getter, `byte[]`, `object`, interfaces and `dynamic` a cast of `GetValue`, and any other type (`DateOnly`, `TimeSpan`, `uint`
+  and so on) `GetFieldValue<T>`. The column's type is not looked at: the provider converts or throws.
+- **The row reader is the reads and nothing else**: those reads at the layout's ordinals, a NULL test only on a nullable member, the model built.
   No try region, no row counter, no layout check per row. Identity layouts and trusted models use a `static` lambda reading literal ordinals; the
   other layouts use an instance method of the layout (a delegate closed over it).
 - **NULL.** A member declared non-nullable (a value type other than `Nullable<T>`, a reference annotated non-nullable) is read with its typed getter
@@ -26,23 +29,26 @@ Core's hidden entry `GeneratedRowMap.Create<T>(Bind)` (for this generator only; 
 
 ## Known differences from the runtime map
 
-- **A model that declares every column's ordinal is trusted.** When every mapped member has `[Column(Order = n)]`, the generated reader reads those
-  positions with each member's own getter and looks at nothing else in the result: no name, type or count, as a hand-written reader reads. A member
-  with a typed getter uses it (`GetInt32`, `GetString` and so on), an enum its underlying type's getter, `byte[]`, `object`, interfaces and
-  `dynamic` a cast of `GetValue`, and any other type (`DateOnly`, `TimeSpan`, `uint` and so on) `GetFieldValue<T>`. The runtime map checks the declarations and converts. The
-  generated reader instead:
-  - gives the value at that position, with no error, where another column the getter accepts sits there (a swapped or inserted column);
-  - converts only what the provider's getter converts. Where the column is missing or the getter refuses its type, the read fails
-    (`ValueMappingException`; a provider's own `DbException` passes through): with SqlClient an `int` member over a `smallint` or `bigint` column
-    fails on every row, as does an enum over `uint`, `ushort`, `sbyte` or `ulong`, whose column types SQL Server does not have. SQLite's getters
-    convert more, and without an error.
+- **The runtime map converts; a generated reader does not.** Only what the provider's getter converts is converted: elsewhere the read fails
+  (`ValueMappingException`; a provider's own `DbException` passes through). The runtime map converts, and a generated reader does not:
+  - integers to other integer widths and to enums, numbers to `bool` and `bool` to numbers;
+  - between `float`, `double` and `decimal` in either direction, and fractions to integers (rounded);
+  - text to numbers, `bool`, `DateTime`, `DateTimeOffset`, `TimeSpan`, `DateOnly`, `TimeOnly`, `Guid` and enums, and bytes to `Guid`;
+  - any value but bytes to `string`;
+  - `DateTime` to `DateTimeOffset`, `DateOnly`, `TimeOnly` or `TimeSpan`, `TimeSpan` to `TimeOnly`, `DateTimeOffset` to `DateOnly` or `TimeOnly`;
+  - and any other pair `Convert.ChangeType` converts.
 
-  So a result for such a model must have its columns at the declared positions, with types the members' getters accept. A reader that is not a
-  `DbDataReader`, `object[]` rows and a converted map use the runtime map, which checks. Pinned by tests.
-- **A NULL into a non-nullable reference a cast of `DBNull` does not fit, read by `GetValue`** (`byte[]`, a class, an interface `DBNull`
-  does not implement; a trusted model's classes use `GetFieldValue<T>`, which reports the provider's own NULL exception): the runtime map reports `SqlNullValueException` inside, with its NULL message; the generated reader, a plain cast as a
-  hand-written reader casts, reports the cast's `InvalidCastException` (same row, same model). Agreeing would cost the generated hot path a NULL
-  check, or cost the runtime map its clear NULL message for these types. Pinned by tests.
+  What a provider does with a column of another kind (convert it, coerce it or throw) is the provider's, and so is the value it gives: SQLite, for one,
+  reads the text `'true'` into a `bool` member as `false`, without an error. Store an enum or a `Guid` as text only for a `string` member.
+- **A model that declares every column's ordinal is trusted.** When every mapped member has `[Column(Order = n)]`, the generated reader reads those
+  positions and looks at nothing else in the result: no name or count, as a hand-written reader reads. Where another column the getter accepts sits
+  at a position (a swapped or inserted column), it gives that value with no error; a missing column fails the read. The runtime map checks the
+  declarations. A reader that is not a `DbDataReader`, `object[]` rows and a converted map use the runtime map, which checks. Pinned by tests.
+- **A NULL into a non-nullable member** reports the exception of the getter or the cast that read it, where the runtime map may report
+  `SqlNullValueException` with its NULL message: for `byte[]` and an interface `DBNull` does not implement, the generated reader's plain cast, as a
+  hand-written reader casts, reports `InvalidCastException`; a class reads with `GetFieldValue<T>`, which reports the provider's own error, and a
+  provider type with a null value of its own (`SqlInt32` and so on) takes it. Same row, same model. Agreeing would cost the generated hot path a NULL
+  check, or cost the runtime map its clear NULL message. Pinned by tests.
 - **NULL policies are not generated.** A model with `NullPolicy` or `NullValue` is declined to the runtime map (below).
 
 ## Use
@@ -74,7 +80,7 @@ help the build: where another generator gives a constructor to a partial model t
 does not compile (CS1729, CS7036 or CS9035). Declare the constructor in your part of the model, or switch the generator off. Attributes another
 generator puts on a partial member are not seen either.
 
-Per result set, handed to the runtime map (never for a trusted model, above): a column whose type has no exact or converting typed read, declared columns that do not match (the runtime then throws its own exception),
+Per result set, handed to the runtime map (never for a trusted model, above): declared columns that do not match (the runtime then throws its own exception),
 and a layout that leaves an init-only or required member without a column. Such a result set reports a failed row as the runtime map does, with its row.
 
 ## Tests

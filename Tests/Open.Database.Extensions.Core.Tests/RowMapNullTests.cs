@@ -105,7 +105,7 @@ public static class RowMapNullTests
 		}
 
 		// Map<T>() with no map is the same.
-		NullAssert.Model<Solid>(0, () => Cmd(SolidColumns, SolidRow(column)).Map<Solid>().ToList());
+		NullAssert.Model<Solid>(0, () => Cmd(SolidColumns, SolidRow(column)).Map(RowMap<Solid>.Default).ToList());
 	}
 
 	[Fact]

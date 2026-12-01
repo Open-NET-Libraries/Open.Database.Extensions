@@ -174,7 +174,6 @@ public abstract class GateShapes
 		// The oracle, read with plain ADO.NET: a process times one rung, and no other reading may go through the library's shared read loop first.
 		_expected = Oracle();
 		if (_expected.Count != Rows) throw new InvalidOperationException($"{_expected.Count} rows, expected {Rows}.");
-		GeneratedServesUnannotated = Source != RealProviderParams.Sqlite;
 
 		// One line per process in the log: which case it ran.
 		Console.WriteLine($"// GATE-PID {Environment.ProcessId} {System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription} {GetType().Name} {Source} width={Width} rows={Rows}");
@@ -210,9 +209,6 @@ public abstract class GateShapes
 	[GlobalCleanup]
 	public void Cleanup() => _case?.Cleanup();
 
-	// SQLite stores a Guid as text, which the generated reader of an undecorated model leaves to the runtime map.
-	protected bool GeneratedServesUnannotated { get; private set; }
-
 	static ExpressiveDbCommand Command(ReadModeConnection connection) => connection.Command(RealProviderVariants.Sql);
 
 	protected object Hand(ReadModeConnection c)
@@ -225,10 +221,7 @@ public abstract class GateShapes
 		=> Width == 10 ? GeneratedReads.GenDT10(Command(c)) : GeneratedReads.GenDT20(Command(c));
 
 	protected object Unannotated(ReadModeConnection c)
-	{
-		if (!GeneratedServesUnannotated) throw new NotSupportedException("Gen_T is not served by generated code on SQLite.");
-		return Width == 10 ? GeneratedReads.GenT10(Command(c)) : GeneratedReads.GenT20(Command(c));
-	}
+		=> Width == 10 ? GeneratedReads.GenT10(Command(c)) : GeneratedReads.GenT20(Command(c));
 
 	protected object Written(ReadModeConnection c)
 		=> Width == 10 ? GeneratedControl.ControlT10(Command(c)) : GeneratedControl.ControlT20(Command(c));
@@ -258,7 +251,7 @@ public abstract class GateRungs : GateShapes
 		CheckRung(nameof(CtlH_T), CtlH_T);
 		CheckRung(nameof(CtlH_T2), CtlH_T2);
 		CheckRung(nameof(GenD_T), GenD_T, generated: true);
-		if (GeneratedServesUnannotated) CheckRung(nameof(Gen_T), Gen_T, generated: true);
+		CheckRung(nameof(Gen_T), Gen_T, generated: true);
 		CheckRung(nameof(Selector), Selector);
 	}
 
@@ -272,11 +265,7 @@ public abstract class GateRungs : GateShapes
 	public void SetupGenD_T() { Prepare(); CheckRung(nameof(GenD_T), GenD_T, generated: true); }
 
 	[GlobalSetup(Target = nameof(Gen_T))]
-	public void SetupGen_T()
-	{
-		Prepare();
-		if (GeneratedServesUnannotated) CheckRung(nameof(Gen_T), Gen_T, generated: true);
-	}
+	public void SetupGen_T() { Prepare(); CheckRung(nameof(Gen_T), Gen_T, generated: true); }
 
 	[GlobalSetup(Target = nameof(Selector))]
 	public void SetupSelector() { Prepare(); CheckRung(nameof(Selector), Selector); }

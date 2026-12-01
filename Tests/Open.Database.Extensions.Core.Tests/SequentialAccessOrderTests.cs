@@ -92,7 +92,7 @@ public static class SequentialAccessOrderTests
 		SequentialReader? reader = null;
 		var command = new FakeExecuteReader(() => reader = NewReader(3));
 
-		var items = command.Map<Declared>().ToList();
+		var items = command.Map(RowMap<Declared>.Default).ToList();
 
 		Assert.Equal(3, items.Count);
 		for (int n = 1; n <= 3; n++)
@@ -110,7 +110,7 @@ public static class SequentialAccessOrderTests
 		SequentialReader? reader = null;
 		var command = new FakeExecuteReader(() => reader = NewReader(2, withNulls: true));
 
-		var items = command.Map<Declared>().ToList();
+		var items = command.Map(RowMap<Declared>.Default).ToList();
 
 		Assert.All(items, item =>
 		{
@@ -122,7 +122,7 @@ public static class SequentialAccessOrderTests
 
 		// A NULL into the non-nullable Alpha, the last column read, is the error of that row.
 		var alphaNull = new SequentialReader(Columns, [Row(1), [.. Row(2)[..^1], null]]);
-		NullAssert.Model<Declared>(1, () => new FakeExecuteReader(() => alphaNull).Map<Declared>().ToList());
+		NullAssert.Model<Declared>(1, () => new FakeExecuteReader(() => alphaNull).Map(RowMap<Declared>.Default).ToList());
 	}
 
 	[Fact]
@@ -155,7 +155,7 @@ public static class SequentialAccessOrderTests
 		SequentialReader? reader = null;
 		var command = new FakeExecuteReader(() => reader = NewReader(2));
 
-		List<Declared> items = await command.Map<Declared>().ToListAsync(TestContext.Current.CancellationToken);
+		List<Declared> items = await command.Map(RowMap<Declared>.Default).ToListAsync(TestContext.Current.CancellationToken);
 
 		Assert.Equal(2, items.Count);
 		AssertAscendingAndComplete(reader!, 2);
@@ -205,7 +205,7 @@ public static class SequentialAccessOrderTests
 		SequentialReader? reader = null;
 		var command = new FakeExecuteReader(() => reader = NewReader(3));
 
-		var items = command.Map<DeclaredRecord>().ToList();
+		var items = command.Map(RowMap<DeclaredRecord>.Default).ToList();
 
 		Assert.Equal(3, items.Count);
 		for (int n = 1; n <= 3; n++)
@@ -223,7 +223,7 @@ public static class SequentialAccessOrderTests
 		SequentialReader? reader = null;
 		var command = new FakeExecuteReader(() => reader = NewReader(2));
 
-		var items = command.Map<LeadingParameters>().ToList();
+		var items = command.Map(RowMap<LeadingParameters>.Default).ToList();
 
 		Assert.Equal(2, items.Count);
 		for (int n = 1; n <= 2; n++)
@@ -239,7 +239,7 @@ public static class SequentialAccessOrderTests
 	public static void AGeneralPathProperty_OfAConstructorModel_IsReadOnce_AndSetAfterTheConstructor()
 	{
 		SequentialReader? reader = null;
-		var items = new FakeExecuteReader(() => reader = NewReader(2)).Map<GeneralPathProperty>().ToList();
+		var items = new FakeExecuteReader(() => reader = NewReader(2)).Map(RowMap<GeneralPathProperty>.Default).ToList();
 
 		Assert.Equal(2, items.Count);
 		Assert.All(items, item => Assert.Equal(Shade.Green, item.Epsilon));
@@ -248,7 +248,7 @@ public static class SequentialAccessOrderTests
 		// A NULL text cell into the non-nullable property is an error, and the cell was read once.
 		ImmutableArray<ColumnDef> columns = [("Eta", typeof(int)), ("Epsilon", typeof(string)), ("Delta", typeof(int))];
 		var nulls = new SequentialReader(columns, [[1, null, null]]);
-		NullAssert.Model<GeneralPathProperty>(0, () => new FakeExecuteReader(() => nulls).Map<GeneralPathProperty>().ToList());
+		NullAssert.Model<GeneralPathProperty>(0, () => new FakeExecuteReader(() => nulls).Map(RowMap<GeneralPathProperty>.Default).ToList());
 		Assert.Equal(1, nulls.TouchedPerRow.Single().Count(o => o == 1));
 	}
 
@@ -258,7 +258,7 @@ public static class SequentialAccessOrderTests
 		SequentialReader? reader = null;
 		var command = new FakeExecuteReader(() => reader = NewReader(2, withNulls: true));
 
-		var records = command.Map<DeclaredRecord>().ToList();
+		var records = command.Map(RowMap<DeclaredRecord>.Default).ToList();
 		Assert.All(records, item =>
 		{
 			Assert.Null(item.Beta);
@@ -267,7 +267,7 @@ public static class SequentialAccessOrderTests
 		Assert.Equal([3, 4], records.Select(r => r.Alpha));
 		AssertEachCellOnceInOrder(reader!, 2);
 
-		var leading = new FakeExecuteReader(() => reader = NewReader(2, withNulls: true)).Map<LeadingParameters>().ToList();
+		var leading = new FakeExecuteReader(() => reader = NewReader(2, withNulls: true)).Map(RowMap<LeadingParameters>.Default).ToList();
 		Assert.All(leading, item =>
 		{
 			Assert.Null(item.Beta);
@@ -309,7 +309,7 @@ public static class SequentialAccessOrderTests
 		SequentialReader? reader = null;
 		var command = new FakeExecuteReader(() => reader = NewReader(2));
 
-		List<DeclaredRecord> items = await command.Map<DeclaredRecord>().ToListAsync(TestContext.Current.CancellationToken);
+		List<DeclaredRecord> items = await command.Map(RowMap<DeclaredRecord>.Default).ToListAsync(TestContext.Current.CancellationToken);
 
 		Assert.Equal(2, items.Count);
 		AssertEachCellOnceInOrder(reader!, 2);

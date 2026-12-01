@@ -60,6 +60,22 @@ internal static class FakeReader
 		reader.Read().Returns(_ => c.MoveNext());
 
 		reader.GetValue(Arg.Any<int>()).Returns(ci => AsDbValue(c.Current[ci.Arg<int>()]));
+
+		// The typed getters, as a provider has them: the value cast to the getter's type, never converted, so a NULL or another type throws.
+		object Cell(NSubstitute.Core.CallInfo ci) => AsDbValue(c.Current[ci.Arg<int>()]);
+		reader.IsDBNull(Arg.Any<int>()).Returns(ci => Cell(ci) is DBNull);
+		reader.GetBoolean(Arg.Any<int>()).Returns(ci => (bool)Cell(ci));
+		reader.GetByte(Arg.Any<int>()).Returns(ci => (byte)Cell(ci));
+		reader.GetInt16(Arg.Any<int>()).Returns(ci => (short)Cell(ci));
+		reader.GetInt32(Arg.Any<int>()).Returns(ci => (int)Cell(ci));
+		reader.GetInt64(Arg.Any<int>()).Returns(ci => (long)Cell(ci));
+		reader.GetFloat(Arg.Any<int>()).Returns(ci => (float)Cell(ci));
+		reader.GetDouble(Arg.Any<int>()).Returns(ci => (double)Cell(ci));
+		reader.GetDecimal(Arg.Any<int>()).Returns(ci => (decimal)Cell(ci));
+		reader.GetString(Arg.Any<int>()).Returns(ci => (string)Cell(ci));
+		reader.GetDateTime(Arg.Any<int>()).Returns(ci => (DateTime)Cell(ci));
+		reader.GetGuid(Arg.Any<int>()).Returns(ci => (Guid)Cell(ci));
+
 		reader[Arg.Any<int>()].Returns(ci => AsDbValue(c.Current[ci.Arg<int>()]));
 		reader[Arg.Any<string>()].Returns(ci => AsDbValue(c.Current[OrdinalOf(columns, ci.Arg<string>())]));
 

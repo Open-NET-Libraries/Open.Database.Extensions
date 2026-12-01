@@ -269,15 +269,11 @@ public partial class ParityTests
 		FaultReport(PostRuntime, PostGenerated, typeof(PlainPost), partial, partialRows, 1, 2, c => c.Guarded);
 		FaultReport(PostRuntime, PostGenerated, typeof(PlainPost), partial, partialRows, 1, 2, c => c.Guarded, sequential: true);
 
-		// A constructor parameter and a member set after the constructor, at constant ordinals (5) and through converting reads (4).
+		// A constructor parameter and a member set after the constructor, at constant ordinals (4).
 		Col[] record = [Col.Of<int>("Id"), Col.Of<string>("Title"), Col.Of<int>("Qty"), Col.Of<int>("State"), Col.Of<string>("Tag"), Col.Of<string>("Note")];
 		object?[][] recordRows = [[1, "one", 2, 1, "t", "n"], [2, "two", 3, 2, "u", "m"]];
 		FaultReport(RecordRuntime, RecordGenerated, typeof(PlainRecord), record, recordRows, 1, 3, c => c.Identity);
 		FaultReport(RecordRuntime, RecordGenerated, typeof(PlainRecord), record, recordRows, 1, 5, c => c.Identity);
-		Col[] converting = [Col.Of<long>("Id"), Col.Of<string>("Title"), Col.Of<long>("Qty"), Col.Of<int>("State"), Col.Of<string>("Tag"), Col.Of<string>("Note")];
-		object?[][] convertingRows = [[1L, "one", 2L, 1, "t", "n"], [2L, "two", 3L, 2, "u", "m"]];
-		FaultReport(RecordRuntime, RecordGenerated, typeof(PlainRecord), converting, convertingRows, 1, 2, c => c.Converting);
-		FaultReport(RecordRuntime, RecordGenerated, typeof(PlainRecord), converting, convertingRows, 1, 5, c => c.Converting);
 	}
 
 	[Fact]

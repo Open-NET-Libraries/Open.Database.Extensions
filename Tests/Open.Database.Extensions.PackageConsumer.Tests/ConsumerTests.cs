@@ -186,15 +186,9 @@ public class ConsumerTests
 
 			Check(connection, "Posts");
 
-			// SQLite stores a Guid as text. Without annotations the runtime map reads that result set; the values are the same.
-			long declined = Declined();
-			List<KeyedPost> keyed = connection.Command("select Id, [Key] from Posts order by Id").Map<KeyedPost>().ToList();
+			// SQLite stores a Guid as text: the member's getter, GetGuid, reads it.
+			List<KeyedPost> keyed = ServedBy(() => connection.Command("select Id, [Key] from Posts order by Id").Map<KeyedPost>().ToList());
 			Assert.Equal([(1, key), (2, key)], keyed.Select(p => (p.Id, p.Key)));
-#if ODX_GENERATED
-			Assert.Equal(1, Declined() - declined);
-#else
-			_ = declined;
-#endif
 		}
 		finally
 		{

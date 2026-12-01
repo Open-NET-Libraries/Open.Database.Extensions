@@ -108,7 +108,6 @@ internal readonly record struct Counts(
 	long Full,
 	long Guarded,
 	long Literal,
-	long Converting,
 	long Identity)
 {
 	public static Counts Now() => new(
@@ -118,8 +117,7 @@ internal readonly record struct Counts(
 		Interlocked.Read(ref OdxGeneratedCounters.Modes[1]),
 		Interlocked.Read(ref OdxGeneratedCounters.Modes[2]),
 		Interlocked.Read(ref OdxGeneratedCounters.Modes[3]),
-		Interlocked.Read(ref OdxGeneratedCounters.Modes[4]),
-		Interlocked.Read(ref OdxGeneratedCounters.Modes[5]));
+		Interlocked.Read(ref OdxGeneratedCounters.Modes[4]));
 
 	public Counts Since(Counts start) => new(
 		Intercepted - start.Intercepted,
@@ -128,7 +126,6 @@ internal readonly record struct Counts(
 		Full - start.Full,
 		Guarded - start.Guarded,
 		Literal - start.Literal,
-		Converting - start.Converting,
 		Identity - start.Identity);
 }
 
