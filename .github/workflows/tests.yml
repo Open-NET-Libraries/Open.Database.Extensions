@@ -1,7 +1,7 @@
 name: Tests
 
 # Runs the Core test suite on every pull request and every push to master, and checks the packages for known vulnerabilities.
-# The suite runs on net10.0 and net11.0 in Release, and on net11.0 in Debug (Debug.Assert is live there).
+# The suite runs on net11.0 in Release and in Debug (Debug.Assert is live there). net10.0 is still built and shipped; its tests run only where it differs (the LegacyCompiler job).
 # A separate job runs the LegacyCompiler tests, which compile the public call shapes with older C# language versions.
 # Another runs the source generator's tests and the package consumer tests (see its steps).
 # Another job builds the Benchmarks project (it is not in the solution), so a change to the public API cannot leave its call sites behind.
@@ -40,9 +40,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: net10.0-Release
-            tfm: net10.0
-            configuration: Release
           - name: net11.0-Release
             tfm: net11.0
             configuration: Release
@@ -146,14 +143,14 @@ jobs:
           & $exe info MSSQLLocalDB
 
       # The generator runs as an analyzer of the test project and intercepts its Map<T>() calls on the models of another assembly;
-      # each test compares those rows, or that exception, with the runtime map's on the same data. No -f: net10.0 and net11.0.
+      # each test compares those rows, or that exception, with the runtime map's on the same data. One target framework: net11.0.
       - name: Run the generator tests
         env:
           ODX_REQUIRE_SQL: 1
         run: dotnet test Tests/Open.Database.Extensions.Generator.Tests -c Release --logger "trx;LogFilePrefix=generator" --results-directory TestResults/generator
 
       # What a NuGet user gets: the packages are packed, and a project that references only them is built and run with the generator on,
-      # arriving through MSSqlClient alone, switched off, and with C# 12. It runs on net472, net10.0 and net11.0, against LocalDB and SQLite.
+      # arriving through MSSqlClient alone, switched off, and with C# 12. It runs on net472 and net11.0, against LocalDB and SQLite.
       - name: Run the package consumer tests
         env:
           ODX_REQUIRE_SQL: 1

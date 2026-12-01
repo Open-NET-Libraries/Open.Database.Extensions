@@ -7,7 +7,7 @@ namespace Open.Database.Extensions.Tests;
 // The call shapes of RowMap<T>.From, against the overload set of the pairs form (shipped) and the factory form:
 // each shape compiles (an ambiguity, CS0121, would break the build), and what it does shows which overload bound:
 // the pairs form returns Default for no pairs and otherwise builds the model through its constructor, a factory form builds the row by the function (it adds 100 to the id).
-// This project compiles at the SDK's default language version (C# 14 on net10.0); the language versions before it are LegacyCompiler.Tests (C# 12 on net10.0),
+// This project compiles at the SDK's default language version (on net11.0); the language versions before it are LegacyCompiler.Tests (C# 12 on net10.0),
 // and C# 13 was checked by a scratch probe of the same overload set, with and without the attribute (the A1 task output).
 [ExcludeFromCodeCoverage]
 public static class FromBindingTests
