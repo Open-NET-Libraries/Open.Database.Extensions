@@ -11,8 +11,8 @@
 		<ServerGarbageCollector>false</ServerGarbageCollector>
 		<ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
 		<TieredPGO>true</TieredPGO>
-		<NoWarn>$(NoWarn);CS1591;DAP219;DAP231;DAP241</NoWarn>
-		<!-- DAP219, DAP231 and DAP241 are Dapper.AOT advisor warnings about the SQL text of the existing benchmark queries (select *, single row without WHERE, interpolated values); they are not defects of the code under test. -->
+		<NoWarn>$(NoWarn);CS1591;DAP043;DAP219;DAP231;DAP241</NoWarn>
+		<!-- DAP219, DAP231 and DAP241 are Dapper.AOT advisor warnings about the SQL text of the existing benchmark queries (select *, single row without WHERE, interpolated values); they are not defects of the code under test. DAP043 asks for Dapper's column attribute on models that carry [Column(Order)] for the generated reader; Dapper matches those columns by name, as they are named. -->
 		<!-- Dapper.AOT intercepts the calls of the code that carries [DapperAot] (SyntheticDapperAot.cs only); the compiler must allow interceptors in its namespace (each SDK reads one of the two names). -->
 		<InterceptorsNamespaces>$(InterceptorsNamespaces);Dapper.AOT</InterceptorsNamespaces>
 		<InterceptorsPreviewNamespaces>$(InterceptorsPreviewNamespaces);Dapper.AOT</InterceptorsPreviewNamespaces>
