@@ -408,24 +408,14 @@ sealed class CaptureSet : CaptureHolder
 	/// <param name="source">The new capture.</param>
 	/// <param name="onQuery"><see langword="true"/> when it is attached on a
 	/// mapped query.</param>
-	/// <param name="isProcedure">Whether the command is a stored
-	/// procedure.</param>
 	/// <returns>The new set.</returns>
-	/// <exception cref="InvalidOperationException">The capture reads the return
-	/// code of a command that is not a stored procedure, or reads what another
-	/// capture reads.</exception>
+	/// <exception cref="InvalidOperationException">The capture reads what
+	/// another capture reads.</exception>
 	public static CaptureSet With(
 		CaptureSet? set,
 		ICaptureSource source,
-		bool onQuery,
-		bool isProcedure)
+		bool onQuery)
 	{
-		if (source.ReadsReturn && !isProcedure)
-		{
-			throw new InvalidOperationException(
-				CaptureMessages.NotProcedure(source));
-		}
-
 		if (set is null) return new([source], onQuery);
 
 		string noun = onQuery ? "query" : "command";

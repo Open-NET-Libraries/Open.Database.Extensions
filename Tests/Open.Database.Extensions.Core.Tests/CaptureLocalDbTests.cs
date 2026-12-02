@@ -135,6 +135,31 @@ public static class CaptureLocalDbTests
 		}
 	}
 
+	// The loop's exit waits for the rest of the response: the output is set
+	// after 50000 rows, so it arrives only because closing the reader read
+	// them all. (The fake provider cannot tell: it does not read.)
+	[Fact]
+	public static async Task ABreak_AfterOneRow_StillFillsIt_BecauseTheRestIsRead()
+	{
+		LocalDbFixture.SkipUnlessAvailable();
+		using LocalDbFixture.Scratch procedure = Procedure(
+			"@total int output",
+			ManyRows + " set @total = 42;");
+		await using SqlConnection connection = await OpenAsync();
+		MappedQuery<Row> query = connection
+			.StoredProcedure("dbo." + procedure.Name)
+			.Map<Row>()
+			.CaptureOutput<int>("total", out DbCapture<int> total);
+
+		await foreach (Row row in query.ToPooledStream(Token))
+		{
+			Assert.Equal(1, row.Id);
+			break;
+		}
+
+		Assert.Equal(42, await total);
+	}
+
 	[Fact]
 	public static async Task ALaterError_FaultsIt_WithTheProvidersError()
 	{

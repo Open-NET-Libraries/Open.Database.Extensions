@@ -40,8 +40,7 @@ readonly partial struct MappedQueryCore<T>
 	/// </summary>
 	/// <param name="source">The capture, its arguments checked.</param>
 	/// <returns>A copy of the query that carries the capture.</returns>
-	/// <exception cref="InvalidOperationException">A default value, a capture
-	/// of the return code of a command that is not a stored procedure, or a
+	/// <exception cref="InvalidOperationException">A default value, or a
 	/// capture that reads what another one reads.</exception>
 	/// <exception cref="NotSupportedException">The query does not read from an
 	/// expressive command, or the command's type re-implements
@@ -80,7 +79,7 @@ readonly partial struct MappedQueryCore<T>
 
 		CaptureSet captures = CaptureSet.With(
 			_captures as CaptureSet,
-			source, onQuery: true, runner.IsProcedure);
+			source, onQuery: true);
 		return new(
 			_command, _call, _source,
 			_skip, _take, Options, Config, captures);

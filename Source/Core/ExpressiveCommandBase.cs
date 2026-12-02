@@ -1947,6 +1947,13 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// <typeparamref name="T"/>.
 	/// </summary>
 	/// <inheritdoc cref="SyncExpressiveExtensions.ExecuteReturn{T}(IExecuteCommand)"/>
+	/// <exception cref="InvalidOperationException">
+	/// At the call, before anything runs and not in the returned task:
+	/// <typeparamref name="T"/> is a model, which cannot hold the return code.
+	/// Use <c>int</c> (or <c>int?</c>, <c>long</c>, an enum), or read it with
+	/// a <c>ReturnValue</c> member of an output model
+	/// (<c>ExecuteOutputAsync&lt;TOut&gt;()</c>).
+	/// </exception>
 	/// <include file="Commands.docs.xml" path="docs/members[@name='token']/*" />
 	public ValueTask<T> ExecuteReturnAsync<T>(
 		CancellationToken cancellationToken = default)

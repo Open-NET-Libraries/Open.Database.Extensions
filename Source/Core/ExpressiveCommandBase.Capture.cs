@@ -17,10 +17,6 @@ interface ICaptureRunner
 	/// <see langword="null"/>.</summary>
 	CaptureSet? Captures { get; }
 
-	/// <summary>Gets whether the command is a stored procedure, which has a
-	/// return code.</summary>
-	bool IsProcedure { get; }
-
 	/// <summary>Gets whether the command's type re-implements
 	/// <see cref="IExecuteReader"/>, which a capture cannot read
 	/// through.</summary>
@@ -186,14 +182,10 @@ public abstract partial class ExpressiveCommandBase<
 		=> _captures = CaptureSet.With(
 			_captures,
 			source,
-			onQuery: false,
-			Type == CommandType.StoredProcedure);
+			onQuery: false);
 
 	CaptureSet? ICaptureRunner.Captures
 		=> _captures;
-
-	bool ICaptureRunner.IsProcedure
-		=> Type == CommandType.StoredProcedure;
 
 	/// <summary>
 	/// Gets whether this is exactly one of the library's own command types,
@@ -261,8 +253,8 @@ public abstract partial class ExpressiveCommandBase<
 				"ExecuteOutputAsync refuses a command that carries a capture "
 				+ "at its call.");
 
-			// The kind was checked at the capture call; the command's type can
-			// change after it.
+			// Checked here, not at the capture call: the command's type can be
+			// set after a capture is added.
 			if (run.Set.ReadsReturn && Type != CommandType.StoredProcedure)
 			{
 				throw run.Set.NotProcedure();

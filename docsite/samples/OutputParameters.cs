@@ -161,7 +161,8 @@ public static class OutputParameters
 
 				await command.ExecuteNonQueryAsync(cancellationToken);
 
-				// Read the values after the command has run.
+				// Read the values after the command has run. A NULL output is DBNull,
+			// which the cast throws on: cast only what the procedure always sets.
 				id = (int)output.Value!;
 				returned = (int)returnCode.Value!;
 			});

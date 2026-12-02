@@ -156,7 +156,6 @@
     <exception cref="InvalidOperationException">
       At the call: <typeparamref name="TOut"/> cannot be read from output parameters
       (a single value, or a type with no member to set);
-      or a <c>ReturnValue</c> member reads the return code of a command that is not a stored procedure;
       or another capture reads the same outputs (a model reads them all: use one model capture, or named captures only)
       or the return code (remove one) (for a capture added to the command after the query was made, when the terminal or stream is called).
     </exception>
@@ -206,7 +205,7 @@
     <typeparam name="TValue">The type the return code converts to: <see cref="int"/>, a nullable or wider integer, or an enum.</typeparam>
     <param name="returnCode">The capture: await it after the terminal.</param>
     <exception cref="InvalidOperationException">
-      At the call: <typeparamref name="TValue"/> is a model; or the command is not a stored procedure, which has no return code;
+      At the call: <typeparamref name="TValue"/> is a model;
       or another capture reads the return code (for a capture added to the command after the query was made, when the terminal or stream is called).
     </exception>
   </members>
@@ -214,6 +213,9 @@
   <members name="capture-returns-command">
     <returns>The command, which carries the capture; its next async terminal fills it.</returns>
     <remarks>
+      <para>
+        A capture of the return code (<c>CaptureReturn</c>, or a model with a <c>ReturnValue</c> member) is refused when the run starts if the command is not a stored procedure, which has no return code: the type can be set after the capture, so the run, not the call, decides.
+      </para>
       <para>
         The capture adds its output parameters when the terminal runs the command, and is complete when the terminal's task is.
         A query that <c>Map</c> made from this command uses the command's captures too; the first run, by either route, fills them.
@@ -233,13 +235,16 @@
     <returns>A copy of the query that carries the capture; its async terminal fills it.</returns>
     <remarks>
       <para>
+        A capture of the return code is refused when the run starts if the command is not a stored procedure.
         The capture belongs to the copy, which also fills every capture its command has when the run starts, including one added to the command after this call; the first run fills them.
         A stream or a buffer takes the command's captures when it is made: a capture added to the command after that is not part of its run.
         The capture is complete when the terminal's task is.
         A stream's capture completes when its enumerator is disposed: await it after the loop.
         A loop that stops early (a <see langword="break"/>) still fills it, since the read is closed, not canceled.
         That stop waits for the server to finish sending the response, which closing the reader reads through;
-        the stall timeout does not bound that wait.
+        the stall timeout does not bound that wait, so a response that is slow or large keeps the loop's exit waiting.
+        A token the caller passed (to the call, the enumerator or the command) still cancels the read, and the capture is then canceled.
+        To stop without waiting, do not capture on a stream that may stop early; read the outputs with <c>ExecuteOutputAsync</c> instead.
       </para>
       <para>
         A query that carries a capture runs once, with an async terminal only:

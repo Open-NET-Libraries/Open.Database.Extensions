@@ -366,21 +366,10 @@ public static class CaptureTests
 	}
 
 	[Fact]
-	public static void TheReturnCode_NeedsAStoredProcedure_AndAnInteger()
+	public static void TheReturnCode_NeedsAnInteger()
 	{
 		var c = new CaptureConnection();
 
-		Contains(
-			Assert.Throws<InvalidOperationException>(() => c
-				.Command("select 1")
-				.CaptureReturn(out DbCapture<int> _)),
-			"CaptureReturn<Int32> needs a stored procedure",
-			"StoredProcedure(…)");
-		Contains(
-			Assert.Throws<InvalidOperationException>(() => c
-				.Command("select 1")
-				.CaptureOutput(out DbCapture<Touched> _)),
-			"the ReturnValue member of Touched, which needs a stored procedure");
 		Contains(
 			Assert.Throws<InvalidOperationException>(() => c
 				.StoredProcedure("p")
@@ -1068,6 +1057,79 @@ public static class CaptureTests
 			Assert.Throws<InvalidOperationException>(
 				() => query.ToPooledStream(Token)),
 			"reads output parameter @total twice");
+		Assert.Equal(0, c.Executed);
+	}
+
+	// ---- the return code: the run decides, the command's type can change ----
+
+	[Fact]
+	public static async Task ACommandTypeSetAfterCaptureReturn_IsHonored()
+	{
+		var c = new CaptureConnection(("", 7));
+		var command = c.Command("p")
+			.CaptureReturn(out DbCapture<int> code);
+
+		command.Type = CommandType.StoredProcedure;
+		await command.ExecuteNonQueryAsync(Token);
+
+		Assert.Equal(7, await code);
+	}
+
+	[Fact]
+	public static async Task AReturnCode_OnATextCommand_IsRefusedAtTheRun()
+	{
+		var c = new CaptureConnection(("", 7));
+		var command = c.Command("select 1")
+			.CaptureReturn(out DbCapture<int> code);
+
+		Contains(
+			await Assert.ThrowsAsync<InvalidOperationException>(
+				async () => await command.ExecuteNonQueryAsync(Token)),
+			"CaptureReturn<Int32> needs a stored procedure",
+			"StoredProcedure(…)");
+		Contains(
+			await Assert.ThrowsAsync<InvalidOperationException>(
+				async () => await code),
+			"needs a stored procedure");
+		Assert.Equal(0, c.Executed);
+	}
+
+	[Fact]
+	public static async Task AModelWithAReturnValue_OnATextCommand_IsRefusedAtTheRun()
+	{
+		var c = new CaptureConnection(("Count", 1), ("", 7));
+		MappedQuery<Row> query = c.Command("select 1")
+			.Map<Row>()
+			.CaptureOutput(out DbCapture<Touched> touched);
+
+		Contains(
+			await Assert.ThrowsAsync<InvalidOperationException>(
+				async () => await query.ToListAsync(Token)),
+			"the ReturnValue member of Touched, which needs a stored procedure");
+		Contains(
+			await Assert.ThrowsAsync<InvalidOperationException>(
+				async () => await touched),
+			"which needs a stored procedure");
+		Assert.Equal(0, c.Executed);
+	}
+
+	// ---- ExecuteReturnAsync with a model ---------------------------------
+
+	// Takes the value task as an argument: the call under test must throw
+	// before one exists, so nothing is awaited.
+	static void Discard<T>(ValueTask<T> _) { }
+
+	[Fact]
+	public static void ExecuteReturnAsync_OfAModel_ThrowsAtTheCall()
+	{
+		var c = new CaptureConnection(("", 1));
+		var command = c.StoredProcedure("p");
+
+		// Not in a task: it throws before one exists.
+		Contains(
+			Assert.Throws<InvalidOperationException>(
+				() => Discard(command.ExecuteReturnAsync<Touched>(Token))),
+			"cannot hold it");
 		Assert.Equal(0, c.Executed);
 	}
 }
