@@ -172,8 +172,7 @@ static class ModelReader
 
 	// Whether the model or a base type is declared partial in this compilation. A type from a referenced assembly is already whole.
 	static bool IsPartial(INamedTypeSymbol t)
-		=> TypeAndBaseTypes(t).Any(static c => c.DeclaringSyntaxReferences
-			.Any(static r => r.GetSyntax() is TypeDeclarationSyntax type && type.Modifiers.Any(SyntaxKind.PartialKeyword)));
+		=> TypeAndBaseTypes(t).Any(static c => c.DeclaringSyntaxReferences.Any(static r => r.GetSyntax() is TypeDeclarationSyntax type && type.Modifiers.Any(SyntaxKind.PartialKeyword)));
 
 	// The type, then each base type up to object: the order reflection reads members in.
 	static IEnumerable<INamedTypeSymbol> TypeAndBaseTypes(INamedTypeSymbol t)
@@ -371,10 +370,12 @@ static class ModelReader
 		return declared.NullableAnnotation == NullableAnnotation.NotAnnotated;
 	}
 
-	static bool IsNullableValue(ITypeSymbol t) => t.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T;
+	static bool IsNullableValue(ITypeSymbol t)
+		=> t.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T;
 
 	// T of a Nullable<T>, else the type itself.
-	static ITypeSymbol Underlying(ITypeSymbol t) => IsNullableValue(t) ? ((INamedTypeSymbol)t).TypeArguments[0] : t;
+	static ITypeSymbol Underlying(ITypeSymbol t)
+		=> IsNullableValue(t) ? ((INamedTypeSymbol)t).TypeArguments[0] : t;
 
 	static bool IsReference(ITypeSymbol t) => !t.IsValueType && t.TypeKind is not (TypeKind.TypeParameter or TypeKind.Pointer or TypeKind.FunctionPointer);
 
