@@ -127,6 +127,16 @@ static class OutputBinding
 					continue;
 				}
 
+				if (layout.Members[i].Form == OutputForm.Capture
+					&& layout.Members[i].Named
+					&& layout.Members[j].Named)
+				{
+					throw new InvalidOperationException(
+						$"{layout.Members[i].Display} and {layout.Members[j].Display} both resolve to the output parameter '{first}' of {where}, so two captures would read one value. "
+						+ "Name one of them exactly as the parameter is declared, passing the name last (CaptureOutput(out DbCapture<int> x, \"name\")): a name that matches exactly wins over one that matches only ignoring case or underscores. "
+						+ "Or capture the parameter once.");
+				}
+
 				throw new InvalidOperationException(
 					$"{layout.Members[i].Display} and {layout.Members[j].Display} both resolve to the output parameter '{first}' of {where}, so one value would be read under two meanings. "
 					+ (layout.Members[i].Named || layout.Members[j].Named
@@ -146,9 +156,7 @@ static class OutputBinding
 		if (member.Exact) return real.Find(member.Name)?.Real;
 		if (!member.Named) return real.Match(member.Name, commandText, member.Display);
 
-		string fix = member.Form == OutputForm.Execute
-			? "Pass the exact parameter name, naming one of those two."
-			: "Pass the exact name of the parameter.";
+		string fix = OutputArguments.ExactNameFix(member.Form);
 
 		// One candidate, the name as given: remembered by that name.
 		if (member.Candidates.IsDefault)
@@ -185,9 +193,10 @@ static class OutputBinding
 				? member.Form switch
 				{
 					OutputForm.Capture
-						=> "Pass one of those names to CaptureOutput<decimal>(name, "
-						+ "precision, scale, out …) or CaptureOutputDecimal(name, "
-						+ "precision, scale, out …)",
+						=> "Pass one of those names last to "
+						+ "CaptureOutput(out DbCapture<decimal> x, precision, scale, name) "
+						+ "or CaptureOutputDecimal(out DbCapture<decimal?> x, precision, "
+						+ "scale, name)",
 					OutputForm.Definition
 						=> "Pass one of those names to Output<decimal>(name, "
 						+ "precision, scale) or OutputDecimal(name, precision, "
@@ -208,6 +217,17 @@ static class OutputBinding
 			return new(
 				$"{member.Display} names its parameter '{member.Name}' with [Column], but {where} declares no parameter of that name (it declares: {declared}). "
 				+ "Change the [Column] name to one it declares, or add the parameter.");
+		}
+
+		if (member.ReceivedName is { } received)
+		{
+			// A model capture maps by its members: the name it was given (typed,
+			// or its variable's) is not used.
+			return new(
+				$"{member.Display} has no matching parameter on {where} (tried {string.Join(", ", ParameterNames.Candidates(member.Name))}; it declares: {declared}). "
+				+ $"The name '{received}' was not used: a model is read by its members, not by a name. "
+				+ $"To read one value into that name, use a single-value type (CaptureOutput(out DbCapture<int> x, \"{received}\")); "
+				+ "otherwise give the model members named after the parameters, or [Column(\"name\")].");
 		}
 
 		return new(

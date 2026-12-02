@@ -33,7 +33,7 @@ enum CaptureKind : byte
 	Model,
 
 	/// <summary>One output parameter by name:
-	/// <c>CaptureOutput&lt;TValue&gt;(name, …)</c> and
+	/// <c>CaptureOutput(out DbCapture&lt;int&gt; total)</c> and
 	/// <c>CaptureOutputDecimal</c>.</summary>
 	Named,
 
@@ -215,20 +215,23 @@ abstract class CaptureSource<T>(string display, CaptureKind kind)
 /// </summary>
 /// <typeparam name="TOut">The model type.</typeparam>
 /// <param name="layout">The model's layout.</param>
-sealed class ModelCapture<TOut>(OutputLayout layout)
+/// <param name="receivedName">The name the capture was given, which a model does not use, or <see langword="null"/>.</param>
+sealed class ModelCapture<TOut>(OutputLayout layout, string? receivedName)
 	: CaptureSource<TOut>(
-		$"CaptureOutput<{Shape.TypeName(typeof(TOut))}>",
+		$"CaptureOutput(out DbCapture<{Shape.TypeName(typeof(TOut))}>)",
 		CaptureKind.Model)
 {
 	// The members named for the messages as members of this capture.
 	public override ImmutableArray<OutputMember> Members { get; }
-		= Named(layout);
+		= Named(layout, receivedName);
 
 	public override bool ReadsReturn => layout.HasReturnValue;
 
-	static ImmutableArray<OutputMember> Named(OutputLayout layout)
+	static ImmutableArray<OutputMember> Named(
+		OutputLayout layout,
+		string? receivedName)
 	{
-		string capture = $"CaptureOutput<{Shape.TypeName(typeof(TOut))}>";
+		string capture = $"CaptureOutput(out DbCapture<{Shape.TypeName(typeof(TOut))}>)";
 		var members = ImmutableArray.CreateBuilder<OutputMember>(
 			layout.Members.Length);
 		foreach (OutputMember member in layout.Members)
@@ -236,7 +239,8 @@ sealed class ModelCapture<TOut>(OutputLayout layout)
 			members.Add(new OutputMember(
 				member,
 				$"{member.Display} of {capture}",
-				OutputForm.Capture));
+				OutputForm.Capture,
+				receivedName));
 		}
 
 		return members.MoveToImmutable();
@@ -829,97 +833,104 @@ static class Captures
 {
 	/// <summary>Makes the capture of an output model.</summary>
 	/// <typeparam name="TOut">The model type.</typeparam>
+	/// <param name="receivedName">The name the capture was given, which a model
+	/// does not use, or <see langword="null"/>.</param>
 	/// <returns>The capture.</returns>
 	/// <exception cref="InvalidOperationException"><typeparamref name="TOut"/>
 	/// cannot be read from output parameters.</exception>
-	public static CaptureSource<TOut> Model<TOut>()
-		=> new ModelCapture<TOut>(OutputLayout<TOut>.Get(OutputForm.Capture));
+	public static CaptureSource<TOut> Model<TOut>(string? receivedName = null)
+		=> new ModelCapture<TOut>(
+			OutputLayout<TOut>.Get(OutputForm.Capture),
+			receivedName);
 
 	/// <summary>Makes the capture of an output model, or, when
-	/// <typeparamref name="TOut"/> is a single value, of the parameter the name
+	/// <typeparamref name="TOut"/> is a single value, of the parameter its name
 	/// gives.</summary>
 	/// <typeparam name="TOut">The model type, or the type of the value.</typeparam>
-	/// <param name="name">The name of the parameter of a single value; a model
-	/// ignores it.</param>
+	/// <param name="name">The text of the capture's name argument: the
+	/// variable's declaration, or what the caller typed. A model never derives
+	/// or refuses a name.</param>
 	/// <returns>The capture.</returns>
+	/// <exception cref="ArgumentException">A single value has no name in
+	/// <paramref name="name"/>.</exception>
 	public static CaptureSource<TOut> Output<TOut>(string? name)
 		=> Shape.IsScalar(typeof(TOut))
-			? Named<TOut>(name!)
-			: Model<TOut>();
+			? Named<TOut>(CaptureNames.From(name))
+			: Model<TOut>(CaptureNames.TryFrom(name)?.Name);
 
 	/// <summary>Makes the capture of one output parameter by name.</summary>
 	/// <typeparam name="TValue">The type of the value.</typeparam>
 	/// <param name="name">The parameter's name.</param>
 	/// <returns>The capture.</returns>
-	public static CaptureSource<TValue> Named<TValue>(string name)
+	public static CaptureSource<TValue> Named<TValue>(CaptureName name)
 	{
-		OutputArguments.ThrowIfNoName(name, OutputForm.Capture);
-		OutputLayout layout = OutputValue<TValue>.Get(name, OutputForm.Capture);
+		OutputLayout layout = OutputValue<TValue>.Get(
+			name.Name,
+			OutputForm.Capture,
+			name.Candidates);
 		return new NamedCapture<TValue>(
 			layout,
-			name,
+			name.Name,
 			layout.Members[0].Display);
 	}
 
-	/// <summary>Makes the capture of one decimal output parameter, read as
-	/// <typeparamref name="TValue"/>.</summary>
-	/// <typeparam name="TValue"><see cref="decimal"/>, or a
-	/// <see cref="Nullable{T}"/> of it.</typeparam>
-	/// <param name="name">The parameter's name.</param>
+	/// <summary>Makes the capture of one decimal output parameter, read as a
+	/// <see cref="decimal"/>.</summary>
+	/// <param name="name">The text of the capture's name argument.</param>
 	/// <param name="precision">The precision.</param>
 	/// <param name="scale">The scale.</param>
 	/// <returns>The capture.</returns>
-	public static CaptureSource<TValue> Shaped<TValue>(
-		string name,
+	public static CaptureSource<decimal> Shaped(
+		string? name,
 		byte precision,
 		byte scale)
 	{
-		OutputArguments.ThrowIfNoName(name, OutputForm.Capture);
-		OutputValue<TValue>.ThrowUnlessDecimal(name, OutputForm.Capture);
-		return Decimal<TValue>(
-			name,
+		CaptureName derived = CaptureNames.From(name);
+		return Decimal<decimal>(
+			derived,
 			precision,
 			scale,
-			$"CaptureOutput<{Shape.TypeName(typeof(TValue))}>"
-				+ $"(\"{name}\", {precision}, {scale})");
+			$"CaptureOutput(out DbCapture<decimal> {derived.Name}, "
+				+ $"{precision}, {scale})");
 	}
 
 	/// <summary>Makes the capture of one decimal output parameter, read as a
 	/// <see cref="Nullable{T}"/> of <see cref="decimal"/>.</summary>
-	/// <param name="name">The parameter's name.</param>
+	/// <param name="name">The text of the capture's name argument.</param>
 	/// <param name="precision">The precision.</param>
 	/// <param name="scale">The scale.</param>
 	/// <returns>The capture.</returns>
 	public static CaptureSource<decimal?> Decimal(
-		string name,
+		string? name,
 		byte precision,
 		byte scale)
 	{
-		OutputArguments.ThrowIfNoName(name, OutputForm.Capture);
+		CaptureName derived = CaptureNames.From(name);
 		return Decimal<decimal?>(
-			name,
+			derived,
 			precision,
 			scale,
-			$"CaptureOutputDecimal(\"{name}\", {precision}, {scale})");
+			$"CaptureOutputDecimal(out DbCapture<decimal?> {derived.Name}, "
+				+ $"{precision}, {scale})");
 	}
 
 	// The one implementation of both decimal forms.
 	static NamedCapture<TValue> Decimal<TValue>(
-		string name,
+		CaptureName name,
 		byte precision,
 		byte scale,
 		string display)
 	{
 		OutputArguments.ThrowIfBadShape(
-			name,
+			name.Name,
 			precision,
 			scale,
 			OutputForm.Capture);
 		return new NamedCapture<TValue>(
 			OutputValue<decimal?>.Shaped(
-				name, precision, scale,
-				display, OutputForm.Capture),
-			name,
+				name.Name, precision, scale,
+				display, OutputForm.Capture, name.Candidates),
+			name.Name,
 			display);
 	}
 

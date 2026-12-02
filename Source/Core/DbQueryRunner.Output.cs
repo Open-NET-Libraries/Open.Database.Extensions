@@ -267,12 +267,8 @@ static partial class DbQueryRunner
 						cancellationToken)
 					.ConfigureAwait(false);
 				built = MakeWithOutput(
-					lease.Connection,
-					lease.Transaction,
-					definition,
-					call,
-					names,
-					output);
+					lease.Connection, lease.Transaction,
+					definition, call, names, output);
 			}
 			catch (Exception ex) when (ProcedureParameterNames.ForgetUnlessCanceled(names, ex))
 			{
@@ -352,12 +348,8 @@ static partial class DbQueryRunner
 							cancellationToken)
 						.ConfigureAwait(false);
 					built = MakeWithOutput(
-						lease.Connection,
-						lease.Transaction,
-						definition,
-						call,
-						names,
-						output);
+						lease.Connection, lease.Transaction,
+						definition, call, names, output);
 				}
 				catch (Exception ex) when (ProcedureParameterNames.ForgetUnlessCanceled(names, ex))
 				{

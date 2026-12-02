@@ -399,9 +399,9 @@ public static class BoundCallExtensions
 	/// variable.
 	/// </summary>
 	/// <include file="Output.docs.xml" path="docs/members[@name='capture-model']/*" />
+	/// <include file="Output.docs.xml" path="docs/members[@name='out-name-param']/*" />
 	/// <include file="Output.docs.xml" path="docs/members[@name='capture-call']/*" />
 	/// <param name="call">The bound write.</param>
-	/// <param name="name">The name of the output parameter of a single value; the compiler supplies the variable's name when it is left out.</param>
 	public static BoundCall<NonQueryKind> CaptureOutput<TOut>(
 		this BoundCall<NonQueryKind> call,
 		out DbCapture<TOut> output,
@@ -429,10 +429,7 @@ public static class BoundCallExtensions
 		byte scale,
 		[CallerArgumentExpression(nameof(value))] string? name = null)
 	{
-		CaptureSource<decimal> source = Captures.Shaped<decimal>(
-			name!,
-			precision,
-			scale);
+		CaptureSource<decimal> source = Captures.Shaped(name, precision, scale);
 		BoundCall<NonQueryKind> captured = WithCapture(call, source);
 		value = new(source);
 		return captured;
@@ -453,10 +450,7 @@ public static class BoundCallExtensions
 		byte scale,
 		[CallerArgumentExpression(nameof(value))] string? name = null)
 	{
-		CaptureSource<decimal?> source = Captures.Decimal(
-			name!,
-			precision,
-			scale);
+		CaptureSource<decimal?> source = Captures.Decimal(name, precision, scale);
 		BoundCall<NonQueryKind> captured = WithCapture(call, source);
 		value = new(source);
 		return captured;
@@ -486,9 +480,9 @@ public static class BoundCallExtensions
 	/// </summary>
 	/// <typeparam name="T">The type of the scalar, from the call.</typeparam>
 	/// <include file="Output.docs.xml" path="docs/members[@name='capture-model']/*" />
+	/// <include file="Output.docs.xml" path="docs/members[@name='out-name-param']/*" />
 	/// <include file="Output.docs.xml" path="docs/members[@name='capture-call']/*" />
 	/// <param name="call">The bound scalar query.</param>
-	/// <param name="name">The name of the output parameter of a single value; the compiler supplies the variable's name when it is left out.</param>
 	public static BoundCall<ScalarKind<T>> CaptureOutput<T, TOut>(
 		this BoundCall<ScalarKind<T>> call,
 		out DbCapture<TOut> output,
@@ -517,10 +511,7 @@ public static class BoundCallExtensions
 		byte scale,
 		[CallerArgumentExpression(nameof(value))] string? name = null)
 	{
-		CaptureSource<decimal> source = Captures.Shaped<decimal>(
-			name!,
-			precision,
-			scale);
+		CaptureSource<decimal> source = Captures.Shaped(name, precision, scale);
 		BoundCall<ScalarKind<T>> captured = WithCapture(call, source);
 		value = new(source);
 		return captured;
@@ -542,10 +533,7 @@ public static class BoundCallExtensions
 		byte scale,
 		[CallerArgumentExpression(nameof(value))] string? name = null)
 	{
-		CaptureSource<decimal?> source = Captures.Decimal(
-			name!,
-			precision,
-			scale);
+		CaptureSource<decimal?> source = Captures.Decimal(name, precision, scale);
 		BoundCall<ScalarKind<T>> captured = WithCapture(call, source);
 		value = new(source);
 		return captured;

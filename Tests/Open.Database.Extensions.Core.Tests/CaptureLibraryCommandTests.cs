@@ -20,14 +20,14 @@ public static class CaptureLibraryCommandTests
 		using var legacy = new System.Data.SqlClient.SqlConnection();
 		_ = new ExpressiveSqlCommand(legacy, CommandType.StoredProcedure, "p")
 			.Map<Row>()
-			.CaptureOutput<int>("total", out _);
+			.CaptureOutput(out DbCapture<int> _, "total");
 		using var connection = new Microsoft.Data.SqlClient.SqlConnection();
 		_ = new mssql::Open.Database.Extensions.ExpressiveSqlCommand(
 				connection,
 				CommandType.StoredProcedure,
 				"p")
 			.Map<Row>()
-			.CaptureOutput<int>("total", out _);
+			.CaptureOutput(out DbCapture<int> _, "total");
 
 		Assert.Equal(
 			0,

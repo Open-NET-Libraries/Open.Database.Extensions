@@ -149,53 +149,67 @@
   -->
   <members name="capture-model">
     <typeparam name="TOut">
-      The output model: a class or struct whose members name the output parameters,
-      as for <c>ExecuteOutputAsync&lt;TOut&gt;()</c>.
+      The output model (a class or struct whose members name the output parameters, as for <c>ExecuteOutputAsync&lt;TOut&gt;()</c>),
+      or the type of one output parameter's value, converted as <c>Map&lt;T&gt;()</c> converts a single column.
     </typeparam>
     <param name="output">The capture: await it after the terminal.</param>
+    <remarks>
+      <para>
+        <paramref name="name"/> is optional. A single value reads the parameter named after the variable (<c>out DbCapture&lt;int&gt; total</c>
+        reads <c>@total</c>; the last identifier of <c>out this.total</c> or <c>out state.total</c> is <c>total</c>), or the name passed last
+        (<c>CaptureOutput(out DbCapture&lt;int&gt; x, "total")</c>). One rule reads both: the last identifier, with a leading <c>@</c> or <c>:</c> dropped;
+        a field prefix (<c>m_</c>, <c>s_</c>, <c>_</c>) is also tried without it.
+        A model maps by its members and ignores the name: it never derives or refuses one, and a member that matches no parameter says so in its message.
+        Name the variable after the output parameter, or pass the name last; a variable named after an input parameter with a value is sent as
+        <see cref="ParameterDirection.InputOutput"/>, and a variable named after an input parameter without a default is refused by SQL Server (error 8162 for a procedure,
+        error 137 for a text command, before any data): the output path is not gated by provider, and is tested on SQL Server only.
+        A compiler older than C# 10 does not supply the variable's name: pass it last.
+      </para>
+    </remarks>
+    <exception cref="ArgumentException">
+      A single value has no name: a discard (<c>_</c>), an element access (<c>arr[0]</c>), <see langword="null"/> or an empty name
+      (the compiler did not supply it, or it was passed). Declare a variable named after the parameter, or pass the name last.
+    </exception>
     <exception cref="InvalidOperationException">
-      At the call: <typeparamref name="TOut"/> cannot be read from output parameters
-      (a single value, or a type with no member to set);
+      At the call: <typeparamref name="TOut"/> is a <see cref="decimal"/> (use the form with a precision and scale) or a model that cannot be read from output parameters
+      (no member to set);
       or a <c>ReturnValue</c> member reads the return code of a definition that is not a stored procedure;
       or another capture reads the same outputs (a model reads them all: use one model capture, or named captures only)
       or the return code (remove one) (for a capture added to the command after the query was made, when the terminal or stream is called).
     </exception>
   </members>
 
-  <members name="capture-named">
-    <typeparam name="TValue">The type the value converts to, as <c>Map&lt;T&gt;()</c> converts a single column.</typeparam>
-    <param name="value">The capture: await it after the terminal.</param>
-    <exception cref="ArgumentNullException"><paramref name="name"/> is <see langword="null"/>.</exception>
-    <exception cref="ArgumentException"><paramref name="name"/> is empty, white space or a bare <c>@</c>.</exception>
-    <exception cref="InvalidOperationException">
-      At the call: <typeparamref name="TValue"/> is not a single value, or is a <see cref="decimal"/>,
-      which needs its precision and scale (use the form that takes them);
-      or another capture reads the same parameter.
-    </exception>
-  </members>
-
   <members name="capture-shaped">
-    <typeparam name="TValue"><see cref="decimal"/>, which throws on NULL, or a <see cref="Nullable{T}"/> of it, which reads NULL as <see langword="null"/>.</typeparam>
+    <param name="value">The capture: await it after the terminal; a NULL faults it (use <c>CaptureOutputDecimal</c> for a parameter that can be NULL).</param>
     <param name="precision">The number of digits its SQL type declares, from 1 to 38.</param>
     <param name="scale">The number of those digits after the decimal point, from 0 to <paramref name="precision"/>.</param>
-    <param name="value">The capture: await it after the terminal.</param>
-    <exception cref="ArgumentNullException"><paramref name="name"/> is <see langword="null"/>.</exception>
-    <exception cref="ArgumentException"><paramref name="name"/> is empty, white space or a bare <c>@</c>.</exception>
+    <remarks>
+      <para>
+        <paramref name="name"/> is optional, as for <c>CaptureOutput(out DbCapture&lt;int&gt; total)</c>: the variable's name, or the name passed last.
+        This form takes only <see cref="decimal"/>, so a wrong type with a shape is a compile error.
+        <c>CaptureOutput&lt;decimal&gt;(out DbCapture&lt;decimal&gt; x, 19, 4)</c> with an explicit type argument no longer compiles:
+        write <c>CaptureOutput(out DbCapture&lt;decimal&gt; x, 19, 4)</c>, or <c>CaptureOutputDecimal(out DbCapture&lt;decimal?&gt; x, 19, 4)</c>.
+        A NULL output faults the capture with a message that names the nullable form; when the parameter can be NULL, use the nullable form.
+      </para>
+    </remarks>
+    <exception cref="ArgumentException">No name can be taken from the variable or the text passed last (a discard, an element access, <see langword="null"/>).</exception>
     <exception cref="ArgumentOutOfRangeException">
       <paramref name="precision"/> is 0 or more than 38, or <paramref name="scale"/> is more than <paramref name="precision"/>.
     </exception>
-    <exception cref="InvalidOperationException">
-      At the call: <typeparamref name="TValue"/> is not <see cref="decimal"/> or a <see cref="Nullable{T}"/> of it;
-      or another capture reads the same parameter.
-    </exception>
+    <exception cref="InvalidOperationException">At the call: another capture reads the same parameter.</exception>
   </members>
 
   <members name="capture-decimal">
+    <param name="value">The capture: await it after the terminal; NULL is <see langword="null"/>.</param>
     <param name="precision">The number of digits its SQL type declares, from 1 to 38.</param>
     <param name="scale">The number of those digits after the decimal point, from 0 to <paramref name="precision"/>.</param>
-    <param name="value">The capture: await it after the terminal; NULL is <see langword="null"/>.</param>
-    <exception cref="ArgumentNullException"><paramref name="name"/> is <see langword="null"/>.</exception>
-    <exception cref="ArgumentException"><paramref name="name"/> is empty, white space or a bare <c>@</c>.</exception>
+    <remarks>
+      <para>
+        <paramref name="name"/> is optional, as for <c>CaptureOutput(out DbCapture&lt;int&gt; total)</c>: the variable's name, or the name passed last.
+        Use this form when the parameter can be NULL.
+      </para>
+    </remarks>
+    <exception cref="ArgumentException">No name can be taken from the variable or the text passed last (a discard, an element access, <see langword="null"/>).</exception>
     <exception cref="ArgumentOutOfRangeException">
       <paramref name="precision"/> is 0 or more than 38, or <paramref name="scale"/> is more than <paramref name="precision"/>.
     </exception>

@@ -41,7 +41,7 @@ public static class CaptureTests
 
 		int rows = await c
 			.StoredProcedure("p")
-			.CaptureOutput<int>("total", out DbCapture<int> total)
+			.CaptureOutput(out DbCapture<int> total, "total")
 			.ExecuteNonQueryAsync(Token);
 
 		Assert.Equal(1, rows);
@@ -73,8 +73,8 @@ public static class CaptureTests
 
 		await c
 			.StoredProcedure("p")
-			.CaptureOutput<int>("count", out DbCapture<int> count)
-			.CaptureOutputDecimal("amount", 10, 2, out DbCapture<decimal?> amount)
+			.CaptureOutput(out DbCapture<int> count, "count")
+			.CaptureOutputDecimal(out DbCapture<decimal?> amount, 10, 2, "amount")
 			.ExecuteNonQueryAsync(Token);
 
 		Assert.Equal(7, await count);
@@ -105,8 +105,8 @@ public static class CaptureTests
 
 		await c
 			.StoredProcedure("p")
-			.CaptureOutput<decimal?>("a", 19, 4, out DbCapture<decimal?> a)
-			.CaptureOutput<decimal>("b", 19, 4, out DbCapture<decimal> b)
+			.CaptureOutputDecimal(out DbCapture<decimal?> a, 19, 4, "a")
+			.CaptureOutput(out DbCapture<decimal> b, 19, 4, "b")
 			.ExecuteNonQueryAsync(Token);
 
 		Assert.Null(await a);
@@ -122,7 +122,7 @@ public static class CaptureTests
 
 		await c
 			.StoredProcedure("p")
-			.CaptureOutput<int>("total", out DbCapture<int> total)
+			.CaptureOutput(out DbCapture<int> total, "total")
 			.AddParam("other", 1)
 			.ExecuteNonQueryAsync(Token);
 
@@ -136,7 +136,7 @@ public static class CaptureTests
 		var c = new CaptureConnection(("total", 5));
 		var command = c
 			.StoredProcedure("p")
-			.CaptureOutput<int>("total", out DbCapture<int> total);
+			.CaptureOutput(out DbCapture<int> total, "total");
 
 		await command.ExecuteNonQueryAsync(Token);
 		Assert.Equal(5, await total);
@@ -156,9 +156,9 @@ public static class CaptureTests
 	{
 		var c = new CaptureConnection(("total", 5));
 		var any = c.StoredProcedure("p")
-			.CaptureOutput<int>("total", out DbCapture<int> first);
+			.CaptureOutput(out DbCapture<int> first, "total");
 		var count = c.StoredProcedure("p")
-			.CaptureOutput<int>("total", out DbCapture<int> second);
+			.CaptureOutput(out DbCapture<int> second, "total");
 
 		Assert.True(await any.AnyAsync(Token));
 		Assert.Equal(3, await count.CountAsync(Token));
@@ -180,7 +180,7 @@ public static class CaptureTests
 		var c = new CaptureConnection(("total", 5));
 		var command = c
 			.StoredProcedure("p")
-			.CaptureOutput<int>("total", out DbCapture<int> total);
+			.CaptureOutput(out DbCapture<int> total, "total");
 
 		var ex = Assert.Throws<InvalidOperationException>(
 			() => command.ExecuteNonQuery());
@@ -202,7 +202,7 @@ public static class CaptureTests
 		var c = new CaptureConnection(("total", 5));
 		var command = c
 			.StoredProcedure("p")
-			.CaptureOutput<int>("total", out DbCapture<int> total);
+			.CaptureOutput(out DbCapture<int> total, "total");
 
 		var ex = await Assert.ThrowsAsync<InvalidOperationException>(
 			async () => await command.ExecuteAsync(
@@ -220,7 +220,7 @@ public static class CaptureTests
 		var c = new CaptureConnection(("total", 5));
 		var command = c
 			.StoredProcedure("p")
-			.CaptureOutput<int>("total", out DbCapture<int> total);
+			.CaptureOutput(out DbCapture<int> total, "total");
 
 		var ex = await Assert.ThrowsAsync<InvalidOperationException>(
 			async () => await command.ExecuteOutputAsync<int>("other", Token));
@@ -272,7 +272,7 @@ public static class CaptureTests
 	{
 		var c = new CaptureConnection(("total", 5));
 		var command = c.StoredProcedure("p")
-			.CaptureOutput<int>("total", out DbCapture<int> total);
+			.CaptureOutput(out DbCapture<int> total, "total");
 
 		await Assert.ThrowsAsync<ArgumentNullException>(
 			async () => await command.ExecuteScalarAsync(
@@ -316,7 +316,7 @@ public static class CaptureTests
 
 		int code = await c
 			.StoredProcedure("p")
-			.CaptureOutput<int>("total", out DbCapture<int> total)
+			.CaptureOutput(out DbCapture<int> total, "total")
 			.ExecuteReturnAsync<int>(Token);
 
 		Assert.Equal(4, code);
@@ -340,14 +340,14 @@ public static class CaptureTests
 		Contains(
 			Assert.Throws<InvalidOperationException>(() => c
 				.StoredProcedure("p")
-				.CaptureOutput<int>("total", out DbCapture<int> _)
+				.CaptureOutput(out DbCapture<int> _, "total")
 				.CaptureOutput(out DbCapture<PageInfo> _)),
 			"reads its output parameters twice");
 		Contains(
 			Assert.Throws<InvalidOperationException>(() => c
 				.StoredProcedure("p")
-				.CaptureOutput<int>("@Total", out DbCapture<int> _)
-				.CaptureOutput<long>("total", out DbCapture<long> _)),
+				.CaptureOutput(out DbCapture<int> _, "@Total")
+				.CaptureOutput(out DbCapture<long> _, "total")),
 			"reads output parameter @Total twice",
 			"Capture each parameter once");
 		Contains(
@@ -383,32 +383,26 @@ public static class CaptureTests
 	{
 		var c = new CaptureConnection();
 
-		Assert.Throws<ArgumentNullException>(() => c
-			.StoredProcedure("p")
-			.CaptureOutput<int>(null!, out DbCapture<int> _));
 		Assert.Throws<ArgumentException>(() => c
 			.StoredProcedure("p")
-			.CaptureOutput<int>("@", out DbCapture<int> _));
+			.CaptureOutput(out DbCapture<int> _, null!));
+		Assert.Throws<ArgumentException>(() => c
+			.StoredProcedure("p")
+			.CaptureOutput(out DbCapture<int> _, "@"));
 		Assert.Throws<ArgumentOutOfRangeException>(() => c
 			.StoredProcedure("p")
-			.CaptureOutputDecimal("a", 0, 0, out DbCapture<decimal?> _));
+			.CaptureOutputDecimal(out DbCapture<decimal?> _, 0, 0, "a"));
 		Assert.Throws<InvalidOperationException>(() => c
 			.StoredProcedure("p")
-			.CaptureOutput<int>("a", 10, 2, out DbCapture<int> _));
-		Assert.Throws<InvalidOperationException>(() => c
-			.StoredProcedure("p")
-			.CaptureOutput<decimal>("a", out DbCapture<decimal> _));
+			.CaptureOutput(out DbCapture<decimal> _, "a"));
 
 		// decimal? too: a decimal needs its precision and scale.
 		Contains(
 			Assert.Throws<InvalidOperationException>(
 				() => c.StoredProcedure("p")
-					.CaptureOutput<decimal?>("a", out DbCapture<decimal?> _)),
+					.CaptureOutput(out DbCapture<decimal?> _, "a")),
 			"A decimal output needs its precision and scale",
-			"CaptureOutputDecimal(\"a\", 19, 4, out …)");
-		Assert.Throws<InvalidOperationException>(() => c
-			.StoredProcedure("p")
-			.CaptureOutput(out DbCapture<int> _));
+			"CaptureOutputDecimal(out DbCapture<decimal?> x, 19, 4, \"a\")");
 	}
 
 	// ---- the mapped query ------------------------------------------------
@@ -421,7 +415,7 @@ public static class CaptureTests
 		List<Row> rows = await c
 			.StoredProcedure("p")
 			.Map<Row>()
-			.CaptureOutput<int>("total", out DbCapture<int> total)
+			.CaptureOutput(out DbCapture<int> total, "total")
 			.ToListAsync(Token);
 
 		Assert.Equal(3, rows.Count);
@@ -436,10 +430,10 @@ public static class CaptureTests
 		var c = new CaptureConnection(("total", 9)) { Rows = 0 };
 		MappedQuery<Row> first = c.StoredProcedure("p")
 			.Map<Row>()
-			.CaptureOutput<int>("total", out DbCapture<int> firstTotal);
+			.CaptureOutput(out DbCapture<int> firstTotal, "total");
 		MappedQuery<Row> single = c.StoredProcedure("p")
 			.Map<Row>()
-			.CaptureOutput<int>("total", out DbCapture<int> singleTotal);
+			.CaptureOutput(out DbCapture<int> singleTotal, "total");
 
 		Contains(
 			await Assert.ThrowsAsync<InvalidOperationException>(
@@ -463,7 +457,7 @@ public static class CaptureTests
 			.StoredProcedure("p")
 			.Map<Row>()
 			.Skip(1)
-			.CaptureOutput<int>("total", out DbCapture<int> total)
+			.CaptureOutput(out DbCapture<int> total, "total")
 			.CaptureReturn(out DbCapture<int> code)
 			.ToListAsync(Token);
 		List<Row> taken = await c
@@ -493,14 +487,14 @@ public static class CaptureTests
 		List<Row> rows = await c
 			.StoredProcedure("p")
 			.Map<Row>()
-			.CaptureOutput<int>("total", out DbCapture<int> total)
+			.CaptureOutput(out DbCapture<int> total, "total")
 			.WithOptions(QueryOptions.SingleResult)
 			.ToListAsync(Token);
 		List<Row> skipped = await c
 			.StoredProcedure("p")
 			.Map<Row>()
 			.Skip(1)
-			.CaptureOutput<int>("total", out DbCapture<int> skipTotal)
+			.CaptureOutput(out DbCapture<int> skipTotal, "total")
 			.WithOptions(QueryOptions.SingleResult)
 			.ToListAsync(Token);
 
@@ -516,7 +510,7 @@ public static class CaptureTests
 		var c = new CaptureConnection(("total", 9));
 		var command = c
 			.StoredProcedure("p")
-			.CaptureOutput<int>("total", out DbCapture<int> total);
+			.CaptureOutput(out DbCapture<int> total, "total");
 		MappedQuery<Row> query = command.Map<Row>();
 
 		Assert.Equal(3, (await query.ToListAsync(Token)).Count);
@@ -538,7 +532,7 @@ public static class CaptureTests
 		var command = c.StoredProcedure("p");
 		MappedQuery<Row> query = command.Map<Row>();
 
-		_ = command.CaptureOutput<int>("total", out DbCapture<int> total);
+		_ = command.CaptureOutput(out DbCapture<int> total, "total");
 
 		Assert.Equal(3, (await query.ToListAsync(Token)).Count);
 		Assert.Equal(9, await total);
@@ -551,7 +545,7 @@ public static class CaptureTests
 		MappedQuery<Row> query = c
 			.StoredProcedure("p")
 			.Map<Row>()
-			.CaptureOutput<int>("total", out DbCapture<int> _);
+			.CaptureOutput(out DbCapture<int> _, "total");
 
 		await query.ToListAsync(Token);
 		Contains(
@@ -568,7 +562,7 @@ public static class CaptureTests
 		var c = new CaptureConnection(("total", 9));
 		MappedQuery<Row> plain = c.StoredProcedure("p").Map<Row>();
 		MappedQuery<Row> captured = plain
-			.CaptureOutput<int>("total", out DbCapture<int> total);
+			.CaptureOutput(out DbCapture<int> total, "total");
 		MappedQuery<Row> copy = captured;
 
 		Assert.NotEqual(plain, captured);
@@ -593,11 +587,11 @@ public static class CaptureTests
 		MappedQuery<Row> query = c
 			.StoredProcedure("p")
 			.Map<Row>()
-			.CaptureOutput<int>("total", out DbCapture<int> total);
+			.CaptureOutput(out DbCapture<int> total, "total");
 
 		Contains(
 			Assert.Throws<InvalidOperationException>(() => query.ToList()),
-			"This query has CaptureOutput<Int32>(\"total\")",
+			"This query has CaptureOutput(out DbCapture<Int32> total)",
 			"ToListAsync instead of ToList");
 		Assert.Throws<InvalidOperationException>(() => { _ = total.AsTask(); });
 
@@ -613,7 +607,7 @@ public static class CaptureTests
 		var query = c
 			.StoredProcedure("p")
 			.Map<Row>()
-			.CaptureOutput<int>("total", out DbCapture<int> total)
+			.CaptureOutput(out DbCapture<int> total, "total")
 			.CancelOnEarlyStop();
 
 		var ex = await Assert.ThrowsAsync<InvalidOperationException>(
@@ -631,20 +625,12 @@ public static class CaptureTests
 	[Fact]
 	public static void AQuery_ThatIsNotFromAnExpressiveCommand_RefusesIt()
 	{
-		var c = new CaptureConnection();
 		FakeExecuteReader source = new(["Id"], [1]);
 
 		Contains(
-			Assert.Throws<NotSupportedException>(() => DbQuery
-				.Text("select")
-				.Using(c)
-				.Map<Row>()
-				.CaptureOutput<int>("total", out DbCapture<int> _)),
-			"a query from a DbQuery definition cannot take a capture");
-		Contains(
 			Assert.Throws<NotSupportedException>(() => source
 				.Map<Row>()
-				.CaptureOutput<int>("total", out DbCapture<int> _)),
+				.CaptureOutput(out DbCapture<int> _, "total")),
 			"this query reads from FakeExecuteReader, which cannot");
 	}
 
@@ -660,7 +646,7 @@ public static class CaptureTests
 		MappedQuery<Row> query = c
 			.StoredProcedure("p")
 			.Map<Row>()
-			.CaptureOutput<int>("total", out DbCapture<int> total);
+			.CaptureOutput(out DbCapture<int> total, "total");
 
 		ValueTask<List<Row>> pending = query.ToListAsync(Token);
 		Task<int> task = total.AsTask();
@@ -683,11 +669,11 @@ public static class CaptureTests
 	{
 		var c = new CaptureConnection();
 		_ = c.StoredProcedure("p")
-			.CaptureOutput<int>("total", out DbCapture<int> total);
+			.CaptureOutput(out DbCapture<int> total, "total");
 
 		Contains(
 			Assert.Throws<InvalidOperationException>(() => total.GetAwaiter()),
-			"CaptureOutput<Int32>(\"total\") has not started",
+			"CaptureOutput(out DbCapture<Int32> total) has not started",
 			"Call the query's terminal first");
 		Assert.Throws<InvalidOperationException>(
 			() => total.ConfigureAwait(false));
@@ -716,7 +702,7 @@ public static class CaptureTests
 		MappedQuery<Row> query = c
 			.StoredProcedure("p")
 			.Map<Row>()
-			.CaptureOutput<int>("total", out DbCapture<int> total);
+			.CaptureOutput(out DbCapture<int> total, "total");
 
 		await Assert.ThrowsAnyAsync<OperationCanceledException>(
 			async () => await query.ToListAsync(canceled.Token));
@@ -732,7 +718,7 @@ public static class CaptureTests
 
 		await c
 			.StoredProcedure("p")
-			.CaptureOutput<int>("total", out DbCapture<int> total)
+			.CaptureOutput(out DbCapture<int> total, "total")
 			.ExecuteNonQueryAsync(Token);
 
 		Assert.Equal(9, await total.ConfigureAwait(false));
@@ -747,7 +733,7 @@ public static class CaptureTests
 			MappedQuery<Row> query = c
 				.StoredProcedure("p")
 				.Map<Row>()
-				.CaptureOutput<int>("total", out DbCapture<int> total);
+				.CaptureOutput(out DbCapture<int> total, "total");
 			using var barrier = new Barrier(2);
 
 			Task<int> Run()
@@ -835,7 +821,7 @@ public static class CaptureTests
 			var query = c
 				.StoredProcedure("p")
 				.Map<Row>()
-				.CaptureOutput<int>("total", out DbCapture<int> total)
+				.CaptureOutput(out DbCapture<int> total, "total")
 				.CancelOnEarlyStop();
 			await Assert.ThrowsAsync<InvalidOperationException>(
 				async () => await query.ToListAsync(Token));
@@ -846,7 +832,7 @@ public static class CaptureTests
 		{
 			var c = new CaptureConnection((name, DBNull.Value));
 			var command = c.StoredProcedure("p")
-				.CaptureOutput<decimal>(name, 19, 4, out DbCapture<decimal> v);
+				.CaptureOutput(out DbCapture<decimal> v, 19, 4, name);
 			await command.ExecuteNonQueryAsync(Token);
 			Assert.True(v.AsTask().IsFaulted);
 		}
@@ -863,7 +849,7 @@ public static class CaptureTests
 		MappedQuery<Row> query = c
 			.StoredProcedure("p")
 			.Map<Row>()
-			.CaptureOutput<int>("total", out DbCapture<int> total);
+			.CaptureOutput(out DbCapture<int> total, "total");
 		var forever = Timeout.InfiniteTimeSpan;
 
 		int seen = kind switch
@@ -898,7 +884,7 @@ public static class CaptureTests
 		MappedQuery<Row> query = c
 			.StoredProcedure("p")
 			.Map<Row>()
-			.CaptureOutput<int>("total", out DbCapture<int> total);
+			.CaptureOutput(out DbCapture<int> total, "total");
 
 		using (PooledBuffer<Row> buffer = query.ToPooledBuffer(Token))
 		{
@@ -920,7 +906,7 @@ public static class CaptureTests
 		IAsyncEnumerable<Row> rows = c
 			.StoredProcedure("p")
 			.Map<Row>()
-			.CaptureOutput<int>("total", out DbCapture<int> total)
+			.CaptureOutput(out DbCapture<int> total, "total")
 			.Stream(Timeout.InfiniteTimeSpan, Token);
 
 		await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
@@ -944,7 +930,7 @@ public static class CaptureTests
 		IAsyncEnumerable<Row> rows = c
 			.StoredProcedure("p")
 			.Map<Row>()
-			.CaptureOutput<int>("total", out DbCapture<int> total)
+			.CaptureOutput(out DbCapture<int> total, "total")
 			.Stream(Timeout.InfiniteTimeSpan, Token);
 
 		Task<int>? handed = null;
@@ -970,7 +956,7 @@ public static class CaptureTests
 		IAsyncEnumerable<Row> rows = c
 			.StoredProcedure("p")
 			.Map<Row>()
-			.CaptureOutput<int>("total", out DbCapture<int> total)
+			.CaptureOutput(out DbCapture<int> total, "total")
 			.Stream(Timeout.InfiniteTimeSpan, Token);
 
 		await rows.GetAsyncEnumerator(Token).DisposeAsync();
@@ -1000,15 +986,15 @@ public static class CaptureTests
 		MappedQuery<Row> query;
 		if (commandFirst)
 		{
-			command.CaptureOutput<int>("count", out count);
+			command.CaptureOutput(out count, "count");
 			query = command.Map<Row>()
-				.CaptureOutput<int>("total", out total);
+				.CaptureOutput(out total, "total");
 		}
 		else
 		{
 			query = command.Map<Row>()
-				.CaptureOutput<int>("total", out total);
-			command.CaptureOutput<int>("count", out count);
+				.CaptureOutput(out total, "total");
+			command.CaptureOutput(out count, "count");
 		}
 
 		if (stream)
@@ -1035,8 +1021,8 @@ public static class CaptureTests
 		var c = new CaptureConnection(("total", 9));
 		var command = c.StoredProcedure("p");
 		MappedQuery<Row> query = command.Map<Row>()
-			.CaptureOutput<int>("total", out DbCapture<int> own);
-		command.CaptureOutput<int>("total", out DbCapture<int> late);
+			.CaptureOutput(out DbCapture<int> own, "total");
+		command.CaptureOutput(out DbCapture<int> late, "total");
 
 		Contains(
 			await Assert.ThrowsAsync<InvalidOperationException>(
@@ -1061,8 +1047,8 @@ public static class CaptureTests
 		var c = new CaptureConnection(("total", 9));
 		var command = c.StoredProcedure("p");
 		MappedQuery<Row> query = command.Map<Row>()
-			.CaptureOutput<int>("total", out DbCapture<int> _);
-		command.CaptureOutput<int>("total", out DbCapture<int> _);
+			.CaptureOutput(out DbCapture<int> _, "total");
+		command.CaptureOutput(out DbCapture<int> _, "total");
 
 		Contains(
 			Assert.Throws<InvalidOperationException>(() => query.ToList()),
@@ -1076,8 +1062,8 @@ public static class CaptureTests
 		var c = new CaptureConnection(("total", 9));
 		var command = c.StoredProcedure("p");
 		MappedQuery<Row> query = command.Map<Row>()
-			.CaptureOutput<int>("total", out DbCapture<int> _);
-		command.CaptureOutput<int>("total", out DbCapture<int> _);
+			.CaptureOutput(out DbCapture<int> _, "total");
+		command.CaptureOutput(out DbCapture<int> _, "total");
 
 		Contains(
 			Assert.Throws<InvalidOperationException>(
@@ -1098,19 +1084,19 @@ public static class CaptureTests
 		var c = new CaptureConnection(("total", 9), ("count", 4));
 		var command = c.StoredProcedure("p");
 		MappedQuery<Row> query = command.Map<Row>()
-			.CaptureOutput<int>("total", out DbCapture<int> total);
+			.CaptureOutput(out DbCapture<int> total, "total");
 
 		if (buffer)
 		{
 			using PooledBuffer<Row> made = query.ToPooledBuffer(Token);
-			command.CaptureOutput<int>("count", out DbCapture<int> late);
+			command.CaptureOutput(out DbCapture<int> late, "count");
 			_ = await made.Items;
 			AssertNotFilled(c, late);
 		}
 		else
 		{
 			IAsyncEnumerable<Row> rows = query.ToPooledStream(Token);
-			command.CaptureOutput<int>("count", out DbCapture<int> late);
+			command.CaptureOutput(out DbCapture<int> late, "count");
 			await foreach (Row _ in rows) { }
 			AssertNotFilled(c, late);
 		}

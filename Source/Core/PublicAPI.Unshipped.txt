@@ -96,25 +96,9 @@ Open.Database.Extensions.DbCapture<T>.ConfiguredAwaiter.GetResult() -> T
 Open.Database.Extensions.DbCapture<T>.ConfiguredAwaiter.IsCompleted.get -> bool
 Open.Database.Extensions.DbCapture<T>.ConfiguredAwaiter.OnCompleted(System.Action! continuation) -> void
 Open.Database.Extensions.DbCapture<T>.ConfiguredAwaiter.UnsafeOnCompleted(System.Action! continuation) -> void
-Open.Database.Extensions.ExpressiveCommandBase<TConnection, TCommand, TReader, TDbType, TThis>.CaptureOutput<TOut>(out Open.Database.Extensions.DbCapture<TOut> output) -> TThis!
-Open.Database.Extensions.ExpressiveCommandBase<TConnection, TCommand, TReader, TDbType, TThis>.CaptureOutput<TValue>(string! name, out Open.Database.Extensions.DbCapture<TValue> value) -> TThis!
-Open.Database.Extensions.ExpressiveCommandBase<TConnection, TCommand, TReader, TDbType, TThis>.CaptureOutput<TValue>(string! name, byte precision, byte scale, out Open.Database.Extensions.DbCapture<TValue> value) -> TThis!
-Open.Database.Extensions.ExpressiveCommandBase<TConnection, TCommand, TReader, TDbType, TThis>.CaptureOutputDecimal(string! name, byte precision, byte scale, out Open.Database.Extensions.DbCapture<decimal?> value) -> TThis!
 Open.Database.Extensions.ExpressiveCommandBase<TConnection, TCommand, TReader, TDbType, TThis>.CaptureReturn<TValue>(out Open.Database.Extensions.DbCapture<TValue> returnCode) -> TThis!
-Open.Database.Extensions.MappedQuery<T>.CaptureOutput<TOut>(out Open.Database.Extensions.DbCapture<TOut> output) -> Open.Database.Extensions.MappedQuery<T>
-Open.Database.Extensions.MappedQuery<T>.CaptureOutput<TValue>(string! name, out Open.Database.Extensions.DbCapture<TValue> value) -> Open.Database.Extensions.MappedQuery<T>
-Open.Database.Extensions.MappedQuery<T>.CaptureOutput<TValue>(string! name, byte precision, byte scale, out Open.Database.Extensions.DbCapture<TValue> value) -> Open.Database.Extensions.MappedQuery<T>
-Open.Database.Extensions.MappedQuery<T>.CaptureOutputDecimal(string! name, byte precision, byte scale, out Open.Database.Extensions.DbCapture<decimal?> value) -> Open.Database.Extensions.MappedQuery<T>
 Open.Database.Extensions.MappedQuery<T>.CaptureReturn<TValue>(out Open.Database.Extensions.DbCapture<TValue> returnCode) -> Open.Database.Extensions.MappedQuery<T>
-Open.Database.Extensions.MappedQueryWithSkip<T>.CaptureOutput<TOut>(out Open.Database.Extensions.DbCapture<TOut> output) -> Open.Database.Extensions.MappedQueryWithSkip<T>
-Open.Database.Extensions.MappedQueryWithSkip<T>.CaptureOutput<TValue>(string! name, out Open.Database.Extensions.DbCapture<TValue> value) -> Open.Database.Extensions.MappedQueryWithSkip<T>
-Open.Database.Extensions.MappedQueryWithSkip<T>.CaptureOutput<TValue>(string! name, byte precision, byte scale, out Open.Database.Extensions.DbCapture<TValue> value) -> Open.Database.Extensions.MappedQueryWithSkip<T>
-Open.Database.Extensions.MappedQueryWithSkip<T>.CaptureOutputDecimal(string! name, byte precision, byte scale, out Open.Database.Extensions.DbCapture<decimal?> value) -> Open.Database.Extensions.MappedQueryWithSkip<T>
 Open.Database.Extensions.MappedQueryWithSkip<T>.CaptureReturn<TValue>(out Open.Database.Extensions.DbCapture<TValue> returnCode) -> Open.Database.Extensions.MappedQueryWithSkip<T>
-Open.Database.Extensions.MappedQueryWithTake<T>.CaptureOutput<TOut>(out Open.Database.Extensions.DbCapture<TOut> output) -> Open.Database.Extensions.MappedQueryWithTake<T>
-Open.Database.Extensions.MappedQueryWithTake<T>.CaptureOutput<TValue>(string! name, out Open.Database.Extensions.DbCapture<TValue> value) -> Open.Database.Extensions.MappedQueryWithTake<T>
-Open.Database.Extensions.MappedQueryWithTake<T>.CaptureOutput<TValue>(string! name, byte precision, byte scale, out Open.Database.Extensions.DbCapture<TValue> value) -> Open.Database.Extensions.MappedQueryWithTake<T>
-Open.Database.Extensions.MappedQueryWithTake<T>.CaptureOutputDecimal(string! name, byte precision, byte scale, out Open.Database.Extensions.DbCapture<decimal?> value) -> Open.Database.Extensions.MappedQueryWithTake<T>
 Open.Database.Extensions.MappedQueryWithTake<T>.CaptureReturn<TValue>(out Open.Database.Extensions.DbCapture<TValue> returnCode) -> Open.Database.Extensions.MappedQueryWithTake<T>
 Open.Database.Extensions.QueryOptions
 Open.Database.Extensions.QueryOptions.AsyncReads = 1 -> Open.Database.Extensions.QueryOptions
@@ -164,3 +148,15 @@ static Open.Database.Extensions.BoundCallExtensions.CaptureOutput<T, TOut>(this 
 static Open.Database.Extensions.BoundCallExtensions.CaptureOutput<T>(this Open.Database.Extensions.BoundCall<Open.Database.Extensions.ScalarKind<T>> call, out Open.Database.Extensions.DbCapture<decimal> value, byte precision, byte scale, string? name = null) -> Open.Database.Extensions.BoundCall<Open.Database.Extensions.ScalarKind<T>>
 static Open.Database.Extensions.BoundCallExtensions.CaptureOutputDecimal<T>(this Open.Database.Extensions.BoundCall<Open.Database.Extensions.ScalarKind<T>> call, out Open.Database.Extensions.DbCapture<decimal?> value, byte precision, byte scale, string? name = null) -> Open.Database.Extensions.BoundCall<Open.Database.Extensions.ScalarKind<T>>
 static Open.Database.Extensions.BoundCallExtensions.CaptureReturn<T, TValue>(this Open.Database.Extensions.BoundCall<Open.Database.Extensions.ScalarKind<T>> call, out Open.Database.Extensions.DbCapture<TValue> returnCode) -> Open.Database.Extensions.BoundCall<Open.Database.Extensions.ScalarKind<T>>
+Open.Database.Extensions.ExpressiveCommandBase<TConnection, TCommand, TReader, TDbType, TThis>.CaptureOutput<TOut>(out Open.Database.Extensions.DbCapture<TOut> output, string? name = null) -> TThis!
+Open.Database.Extensions.ExpressiveCommandBase<TConnection, TCommand, TReader, TDbType, TThis>.CaptureOutput(out Open.Database.Extensions.DbCapture<decimal> value, byte precision, byte scale, string? name = null) -> TThis!
+Open.Database.Extensions.ExpressiveCommandBase<TConnection, TCommand, TReader, TDbType, TThis>.CaptureOutputDecimal(out Open.Database.Extensions.DbCapture<decimal?> value, byte precision, byte scale, string? name = null) -> TThis!
+Open.Database.Extensions.MappedQuery<T>.CaptureOutput<TOut>(out Open.Database.Extensions.DbCapture<TOut> output, string? name = null) -> Open.Database.Extensions.MappedQuery<T>
+Open.Database.Extensions.MappedQuery<T>.CaptureOutput(out Open.Database.Extensions.DbCapture<decimal> value, byte precision, byte scale, string? name = null) -> Open.Database.Extensions.MappedQuery<T>
+Open.Database.Extensions.MappedQuery<T>.CaptureOutputDecimal(out Open.Database.Extensions.DbCapture<decimal?> value, byte precision, byte scale, string? name = null) -> Open.Database.Extensions.MappedQuery<T>
+Open.Database.Extensions.MappedQueryWithSkip<T>.CaptureOutput<TOut>(out Open.Database.Extensions.DbCapture<TOut> output, string? name = null) -> Open.Database.Extensions.MappedQueryWithSkip<T>
+Open.Database.Extensions.MappedQueryWithSkip<T>.CaptureOutput(out Open.Database.Extensions.DbCapture<decimal> value, byte precision, byte scale, string? name = null) -> Open.Database.Extensions.MappedQueryWithSkip<T>
+Open.Database.Extensions.MappedQueryWithSkip<T>.CaptureOutputDecimal(out Open.Database.Extensions.DbCapture<decimal?> value, byte precision, byte scale, string? name = null) -> Open.Database.Extensions.MappedQueryWithSkip<T>
+Open.Database.Extensions.MappedQueryWithTake<T>.CaptureOutput<TOut>(out Open.Database.Extensions.DbCapture<TOut> output, string? name = null) -> Open.Database.Extensions.MappedQueryWithTake<T>
+Open.Database.Extensions.MappedQueryWithTake<T>.CaptureOutput(out Open.Database.Extensions.DbCapture<decimal> value, byte precision, byte scale, string? name = null) -> Open.Database.Extensions.MappedQueryWithTake<T>
+Open.Database.Extensions.MappedQueryWithTake<T>.CaptureOutputDecimal(out Open.Database.Extensions.DbCapture<decimal?> value, byte precision, byte scale, string? name = null) -> Open.Database.Extensions.MappedQueryWithTake<T>

@@ -62,8 +62,15 @@ sealed class OutputMember
 	/// <param name="member">The member.</param>
 	/// <param name="display">The name for the messages.</param>
 	/// <param name="form">The members the call comes from.</param>
-	public OutputMember(OutputMember member, string display, OutputForm form)
+	/// <param name="receivedName">The name a model capture was given, which it
+	/// does not use, for the message of a member that matches nothing.</param>
+	public OutputMember(
+		OutputMember member,
+		string display,
+		OutputForm form,
+		string? receivedName = null)
 	{
+		ReceivedName = receivedName;
 		Name = member.Name;
 		Exact = member.Exact;
 		Label = member.Label;
@@ -88,6 +95,11 @@ sealed class OutputMember
 
 	/// <summary>The member for the messages: <c>Model.Member</c>, or <c>The output parameter 'name'</c> in the named form.</summary>
 	public readonly string Display;
+
+	/// <summary>The name a model capture received (typed or from its variable),
+	/// or <see langword="null"/>: a model maps by its members and ignores
+	/// it.</summary>
+	public readonly string? ReceivedName;
 
 	/// <summary>The names a non-exact named output is matched by through the
 	/// tiers, most specific first; the default value means <see cref="Name"/>.</summary>
@@ -533,16 +545,19 @@ static class OutputValue<T>
 	/// <param name="name">The parameter's name.</param>
 	/// <param name="form">The members the call comes from: the display of the
 	/// value and the fixes of the messages.</param>
+	/// <param name="candidates">The names a capture is matched by, most specific
+	/// first, or the default value for <paramref name="name"/> alone.</param>
 	/// <returns>The layout.</returns>
 	/// <exception cref="InvalidOperationException"><typeparamref name="T"/> cannot be read as one output parameter.</exception>
 	public static OutputLayout Get(
 		string name,
-		OutputForm form = OutputForm.Execute)
+		OutputForm form = OutputForm.Execute,
+		ImmutableArray<string> candidates = default)
 	{
 		string display = form switch
 		{
 			OutputForm.Capture
-				=> $"CaptureOutput<{Shape.TypeName(typeof(T))}>(\"{name}\")",
+				=> $"CaptureOutput(out DbCapture<{Shape.TypeName(typeof(T))}> {name})",
 			OutputForm.Definition
 				=> OutputArguments.NamedCall(
 					form,
@@ -560,7 +575,8 @@ static class OutputValue<T>
 				wire,
 				display,
 				named: true,
-				form));
+				form,
+				candidates));
 	}
 
 	/// <summary>
@@ -604,13 +620,16 @@ static class OutputValue<T>
 	/// <see langword="null"/> for the one of <c>ExecuteOutputAsync</c>.</param>
 	/// <param name="form">The members the call comes from, for the fixes the
 	/// messages give.</param>
+	/// <param name="candidates">The names a capture is matched by, most specific
+	/// first, or the default value for <paramref name="name"/> alone.</param>
 	/// <returns>The layout; <typeparamref name="T"/> is checked by the caller, which has called <see cref="ThrowUnlessDecimal"/>.</returns>
 	public static OutputLayout Shaped(
 		string name,
 		byte precision,
 		byte scale,
 		string? display = null,
-		OutputForm form = OutputForm.Execute)
+		OutputForm form = OutputForm.Execute,
+		ImmutableArray<string> candidates = default)
 	{
 		Debug.Assert(Reason == OutputValueRefusal.DecimalNeedsShape);
 		display ??= $"The output parameter '{name}'";
@@ -622,7 +641,8 @@ static class OutputValue<T>
 				new OutputWire(DbType.Decimal, 0, precision, scale),
 				display,
 				named: true,
-				form));
+				form,
+				candidates));
 	}
 
 	static string Message(string name, string display, OutputForm form)
@@ -825,6 +845,22 @@ static class ReturnCode<T>
 static class OutputArguments
 {
 	/// <summary>
+	/// Gets what to do about a name that fits two parameters equally well.
+	/// </summary>
+	/// <param name="form">The members the call comes from.</param>
+	/// <returns>The fix, ending the message.</returns>
+	public static string ExactNameFix(OutputForm form)
+		=> form switch
+		{
+			OutputForm.Capture
+				=> "Pass the exact name of the parameter last: "
+				+ "CaptureOutput(out DbCapture<int> x, \"exact_name\").",
+			OutputForm.Definition
+				=> "Pass the exact name of the parameter to Output<T>(name).",
+			_ => "Pass the exact parameter name, naming one of those two.",
+		};
+
+	/// <summary>
 	/// Gets the call that reads a model, as a message tells the caller to
 	/// write it.
 	/// </summary>
@@ -854,7 +890,8 @@ static class OutputArguments
 		string argument)
 		=> form switch
 		{
-			OutputForm.Capture => $"CaptureOutput<{type}>({argument}, out …)",
+			OutputForm.Capture
+				=> $"CaptureOutput(out DbCapture<{type}> x, {argument})",
 			OutputForm.Definition => $"Output<{type}>({argument})",
 			_ => $"ExecuteOutputAsync<{type}>({argument})",
 		};
@@ -870,7 +907,7 @@ static class OutputArguments
 		=> form switch
 		{
 			OutputForm.Capture
-				=> $"CaptureOutput<decimal>({argument}, 19, 4, out …)",
+				=> $"CaptureOutput(out DbCapture<decimal> x, 19, 4, {argument})",
 			OutputForm.Definition => $"Output<decimal>({argument}, 19, 4)",
 			_ => $"ExecuteOutputAsync<decimal>({argument}, 19, 4)",
 		};
@@ -886,7 +923,7 @@ static class OutputArguments
 		=> form switch
 		{
 			OutputForm.Capture
-				=> $"CaptureOutputDecimal({argument}, 19, 4, out …)",
+				=> $"CaptureOutputDecimal(out DbCapture<decimal?> x, 19, 4, {argument})",
 			OutputForm.Definition => $"OutputDecimal({argument}, 19, 4)",
 			_ => $"ExecuteOutputDecimalAsync({argument}, 19, 4)",
 		};
@@ -978,10 +1015,8 @@ static class OutputArguments
 			+ form switch
 			{
 				OutputForm.Capture
-					=> $"Read it as decimal? (CaptureOutput<decimal?>(\"{name}\", "
-					+ "precision, scale, out …)) "
-					+ $"or with CaptureOutputDecimal(\"{name}\", precision, scale, "
-					+ "out …), which give null for NULL.",
+					=> "Read it with CaptureOutputDecimal(out DbCapture<decimal?> "
+					+ $"{name}, precision, scale), which gives null for NULL.",
 				OutputForm.Definition
 					=> $"Read it as decimal? (Output<decimal?>(\"{name}\", "
 					+ "precision, scale)) "

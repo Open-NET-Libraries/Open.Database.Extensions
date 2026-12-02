@@ -52,7 +52,7 @@ public static class CaptureLocalDbTests
 		string name = "dbo." + procedure.Name;
 
 		List<Row> rows = await connection.StoredProcedure(name)
-			.CaptureOutput<int>("total", out DbCapture<int> total)
+			.CaptureOutput(out DbCapture<int> total, "total")
 			.CaptureReturn<int>(out DbCapture<int> code)
 			.Map<Row>()
 			.ToListAsync(Token);
@@ -78,7 +78,7 @@ public static class CaptureLocalDbTests
 		Row? row = await connection.StoredProcedure(name)
 			.Map<Row>()
 			.SingleResult()
-			.CaptureOutput<int>("total", out DbCapture<int> total)
+			.CaptureOutput(out DbCapture<int> total, "total")
 			.FirstOrDefaultAsync(Token);
 
 		Assert.Equal(new Row(1), row);
@@ -103,7 +103,7 @@ public static class CaptureLocalDbTests
 		string name = "dbo." + procedure.Name;
 		MappedQuery<Row> query = connection.StoredProcedure(name)
 			.Map<Row>()
-			.CaptureOutput<int>("total", out DbCapture<int> total);
+			.CaptureOutput(out DbCapture<int> total, "total");
 		var forever = Timeout.InfiniteTimeSpan;
 
 		switch (kind)
@@ -149,7 +149,7 @@ public static class CaptureLocalDbTests
 		MappedQuery<Row> query = connection
 			.StoredProcedure("dbo." + procedure.Name)
 			.Map<Row>()
-			.CaptureOutput<int>("total", out DbCapture<int> total);
+			.CaptureOutput(out DbCapture<int> total, "total");
 
 		await foreach (Row row in query.ToPooledStream(Token))
 		{
@@ -173,7 +173,7 @@ public static class CaptureLocalDbTests
 
 		MappedQuery<Row> query = connection.StoredProcedure(name)
 			.Map<Row>()
-			.CaptureOutput<int>("total", out DbCapture<int> total);
+			.CaptureOutput(out DbCapture<int> total, "total");
 
 		SqlException ex = await Assert.ThrowsAsync<SqlException>(
 			async () => await query.ToListAsync(Token));
@@ -198,7 +198,7 @@ public static class CaptureLocalDbTests
 		string name = "dbo." + procedure.Name;
 		IAsyncEnumerable<Row> rows = connection.StoredProcedure(name)
 			.Map<Row>()
-			.CaptureOutput<int>("total", out DbCapture<int> total)
+			.CaptureOutput(out DbCapture<int> total, "total")
 			.StreamBuffered(Timeout.InfiniteTimeSpan, bufferSize, Token);
 		using var stop = CancellationTokenSource.CreateLinkedTokenSource(Token);
 
@@ -226,14 +226,14 @@ public static class CaptureLocalDbTests
 
 		Assert.Single(await connection.StoredProcedure(name)
 			.Map<Row>()
-			.CaptureOutput<Totals>(out DbCapture<Totals> totals)
+			.CaptureOutput(out DbCapture<Totals> totals)
 			.ToListAsync(Token));
 		Assert.Equal(new Totals(12.34m, 2), await totals);
 
 		Assert.Single(await connection.StoredProcedure(name)
 			.Map<Row>()
-			.CaptureOutputDecimal("total", 10, 2, out DbCapture<decimal?> total)
-			.CaptureOutput<int>("count", out DbCapture<int> count)
+			.CaptureOutputDecimal(out DbCapture<decimal?> total, 10, 2, "total")
+			.CaptureOutput(out DbCapture<int> count, "count")
 			.ToListAsync(Token));
 		Assert.Equal(12.34m, await total);
 		Assert.Equal(2, await count);
@@ -249,7 +249,7 @@ public static class CaptureLocalDbTests
 		await using SqlConnection connection = await OpenAsync();
 
 		List<Row> rows = await connection.StoredProcedure("dbo." + procedure.Name)
-			.CaptureOutput<int>("totalCount", out DbCapture<int> total)
+			.CaptureOutput(out DbCapture<int> total, "totalCount")
 			.Map<Row>()
 			.ToListAsync(Token);
 
@@ -268,8 +268,8 @@ public static class CaptureLocalDbTests
 
 		// The call compares the names as written, so only the run finds the collision.
 		var query = connection.StoredProcedure("dbo." + procedure.Name)
-			.CaptureOutput<int>("total_count", out DbCapture<int> first)
-			.CaptureOutput<int>("totalCount", out DbCapture<int> second)
+			.CaptureOutput(out DbCapture<int> first, "total_count")
+			.CaptureOutput(out DbCapture<int> second, "totalCount")
 			.Map<Row>();
 
 		var ex = await Assert.ThrowsAsync<InvalidOperationException>(async () => await query.ToListAsync(Token));
@@ -292,7 +292,7 @@ public static class CaptureLocalDbTests
 		string name = "dbo." + procedure.Name;
 
 		List<Row> rows = await connection.StoredProcedure(name)
-			.CaptureOutput<int>("total", out DbCapture<int> total)
+			.CaptureOutput(out DbCapture<int> total, "total")
 			.Map<Row>()
 			.ToListAsync(Token);
 
@@ -316,7 +316,7 @@ public static class CaptureLocalDbTests
 		string sql = $"exec dbo.[{procedure.Name}] @total output";
 
 		List<Row> rows = await connection.Command(sql)
-			.CaptureOutput<int>("total", out DbCapture<int> total)
+			.CaptureOutput(out DbCapture<int> total, "total")
 			.Map<Row>()
 			.ToListAsync(Token);
 
