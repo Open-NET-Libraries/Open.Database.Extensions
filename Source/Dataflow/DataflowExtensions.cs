@@ -30,7 +30,7 @@ public static partial class DataflowExtensions
 	/// </remarks>
 	/// <typeparam name="T">The type of each row.</typeparam>
 	/// <param name="source">The mapped query to read.</param>
-	/// <param name="cancellationToken">Cancels the read.</param>
+	/// <include file="../Core/Mapped.docs.xml" path="docs/members[@name='token-read']/*" />
 	/// <returns>The new block.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="source"/> is <see langword="null"/>.</exception>
 	/// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> is already canceled.</exception>
@@ -51,7 +51,7 @@ public static partial class DataflowExtensions
 	/// A bound limits the block, not memory: the query is still read at full
 	/// speed, and the rows the block has no room for wait in an internal queue.
 	/// </param>
-	/// <param name="cancellationToken">Cancels the read.</param>
+	/// <include file="../Core/Mapped.docs.xml" path="docs/members[@name='token-read']/*" />
 	/// <returns>The new block.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="source"/> or <paramref name="options"/> is <see langword="null"/>.</exception>
 	/// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> is already canceled.</exception>
@@ -137,7 +137,7 @@ public static partial class DataflowExtensions
 	/// <typeparam name="T">The type of each row.</typeparam>
 	/// <param name="source">The mapped query to read.</param>
 	/// <param name="target">The block to send to.</param>
-	/// <param name="cancellationToken">Cancels the pass.</param>
+	/// <include file="../Core/Mapped.docs.xml" path="docs/members[@name='token-pass']/*" />
 	/// <returns>The number of rows the block accepted.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="source"/> or <paramref name="target"/> is <see langword="null"/>.</exception>
 	/// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> is already canceled.</exception>
@@ -169,7 +169,7 @@ public static partial class DataflowExtensions
 	/// <see langword="true"/> to complete the block when the pass ends,
 	/// or to fault it with the exception that ended the pass, a cancel included.
 	/// </param>
-	/// <param name="cancellationToken">Cancels the pass.</param>
+	/// <include file="../Core/Mapped.docs.xml" path="docs/members[@name='token-pass']/*" />
 	/// <returns>The number of rows the block accepted.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="source"/> or <paramref name="target"/> is <see langword="null"/>.</exception>
 	/// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> is already canceled.</exception>
@@ -218,7 +218,7 @@ public static partial class DataflowExtensions
 	/// The longest the block may take no row while the reader is held.
 	/// Required; passed to <c>Stream</c>.
 	/// </param>
-	/// <param name="cancellationToken">Cancels the pass.</param>
+	/// <include file="../Core/Mapped.docs.xml" path="docs/members[@name='token-pass']/*" />
 	/// <returns>The number of rows the block accepted.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="source"/> or <paramref name="target"/> is <see langword="null"/>.</exception>
 	/// <exception cref="ArgumentOutOfRangeException"><paramref name="stallTimeout"/> is zero or negative and not <see cref="Timeout.InfiniteTimeSpan"/>.</exception>
@@ -263,7 +263,7 @@ public static partial class DataflowExtensions
 	/// <see langword="true"/> to complete the block when the pass ends,
 	/// or to fault it with the exception that ended the pass, a cancel included.
 	/// </param>
-	/// <param name="cancellationToken">Cancels the pass.</param>
+	/// <include file="../Core/Mapped.docs.xml" path="docs/members[@name='token-pass']/*" />
 	/// <returns>The number of rows the block accepted.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="source"/> or <paramref name="target"/> is <see langword="null"/>.</exception>
 	/// <exception cref="ArgumentOutOfRangeException"><paramref name="stallTimeout"/> is zero or negative and not <see cref="Timeout.InfiniteTimeSpan"/>.</exception>

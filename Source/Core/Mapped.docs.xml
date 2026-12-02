@@ -7,6 +7,8 @@
   (the file path is relative to the source file that includes it, so
   Extensions\*.cs say ../Mapped.docs.xml), so a sentence used by many members
   is written here once and cannot drift between them.
+  The Channel and Dataflow packages include the token keys from here
+  (../Core/Mapped.docs.xml), so one wording serves all three.
   The pooled-memory text is the other file, PooledMemory.docs.xml.
   Every key is a fragment: parameters, type parameters, exceptions, returns
   or paragraphs that go into the including member's own <remarks>.
@@ -56,6 +58,13 @@
     </exception>
   </members>
 
+  <members name="default-or-second">
+    <exception cref="System.InvalidOperationException">
+      This is a <see langword="default"/> value, which is bound to nothing,
+      or the stream was enumerated before.
+    </exception>
+  </members>
+
   <members name="returns-mapped-query">
     <returns>The mapped query, to be read with a terminal.</returns>
   </members>
@@ -83,6 +92,25 @@
       Cancels the read: a consumer then sees the cancel after what was
       already delivered.
     </param>
+  </members>
+
+  <members name="token-read">
+    <param name="cancellationToken">The token that cancels the read.</param>
+  </members>
+
+  <members name="token-read-throws">
+    <param name="cancellationToken">
+      The token that cancels the read; the enumeration then throws
+      <see cref="System.OperationCanceledException"/>.
+    </param>
+  </members>
+
+  <members name="token-pass">
+    <param name="cancellationToken">The token that cancels the pass.</param>
+  </members>
+
+  <members name="token-call">
+    <param name="cancellationToken">The token that governs the call.</param>
   </members>
 
   <members name="buffered">

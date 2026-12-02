@@ -13,7 +13,7 @@ public static partial class TransactionExtensions
 	/// <include file="Connections.docs.xml" path="docs/members[@name='create-timeout']/*" />
 	/// <returns>A new <see cref="IDbCommand"/> that the caller owns and disposes. Its <see cref="IDbCommand.Transaction"/> is <paramref name="transaction"/>.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="transaction"/> or <paramref name="commandText"/> is <see langword="null"/>.</exception>
-	/// <exception cref="InvalidOperationException">The transaction has no connection.</exception>
+	/// <include file="Connections.docs.xml" path="docs/members[@name='transaction-no-connection']/*" />
 	public static IDbCommand CreateCommand(this IDbTransaction transaction,
 		CommandType type, string commandText, int secondsTimeout = CommandTimeout.DEFAULT_SECONDS)
 	{
@@ -44,7 +44,7 @@ public static partial class TransactionExtensions
 	/// <include file="Connections.docs.xml" path="docs/members[@name='create-timeout']/*" />
 	/// <returns>A new <see cref="IDbCommand"/> that the caller owns and disposes. Its <see cref="IDbCommand.Transaction"/> is <paramref name="transaction"/>.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="transaction"/> or <paramref name="commandText"/> is <see langword="null"/>.</exception>
-	/// <exception cref="InvalidOperationException">The transaction has no connection.</exception>
+	/// <include file="Connections.docs.xml" path="docs/members[@name='transaction-no-connection']/*" />
 	public static IDbCommand CreateTextCommand(this IDbTransaction transaction,
 		string commandText, int secondsTimeout = CommandTimeout.DEFAULT_SECONDS)
 		=> transaction.CreateCommand(CommandType.Text, commandText, secondsTimeout);
@@ -57,7 +57,7 @@ public static partial class TransactionExtensions
 	/// <include file="Connections.docs.xml" path="docs/members[@name='create-timeout']/*" />
 	/// <returns>A new <see cref="IDbCommand"/> that the caller owns and disposes. Its <see cref="IDbCommand.Transaction"/> is <paramref name="transaction"/>.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="transaction"/> or <paramref name="procedureName"/> is <see langword="null"/>.</exception>
-	/// <exception cref="InvalidOperationException">The transaction has no connection.</exception>
+	/// <include file="Connections.docs.xml" path="docs/members[@name='transaction-no-connection']/*" />
 	public static IDbCommand CreateStoredProcedureCommand(this IDbTransaction transaction,
 		string procedureName, int secondsTimeout = CommandTimeout.DEFAULT_SECONDS)
 		=> transaction.CreateCommand(CommandType.StoredProcedure, procedureName, secondsTimeout);

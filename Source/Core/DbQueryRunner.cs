@@ -96,7 +96,7 @@ static class DbQueryRunner
 		/// needs to be.
 		/// </summary>
 		/// <param name="source">The connection, transaction, pool or factory.</param>
-		/// <param name="cancellationToken">The token that governs the call.</param>
+		/// <include file="Mapped.docs.xml" path="docs/members[@name='token-call']/*" />
 		/// <returns>A task that represents the asynchronous operation; its result is the lease.</returns>
 		/// <inheritdoc cref="Open(object)" path="/exception"/>
 		public static async ValueTask<Lease> OpenAsync(
@@ -334,7 +334,7 @@ static class DbQueryRunner
 	/// <param name="definition">The query definition.</param>
 	/// <param name="source">The connection, transaction, pool or factory.</param>
 	/// <param name="connection">The connection of the run.</param>
-	/// <param name="cancellationToken">The token that governs the call.</param>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='token-call']/*" />
 	/// <returns>A task that represents the asynchronous operation; its result is the set of names, or <see langword="null"/> when they are not known.</returns>
 	// Not an async method itself: when the names are remembered (the usual
 	// case) it finishes without a state machine; only reading them is
@@ -440,7 +440,7 @@ static class DbQueryRunner
 	/// <param name="state">The state to pass to <paramref name="transform"/>.</param>
 	/// <param name="transform">The function that reads the reader.</param>
 	/// <param name="behavior">The behavior to run the reader with.</param>
-	/// <param name="cancellationToken">The token that governs the call.</param>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='token-call']/*" />
 	/// <returns>A task that represents the asynchronous operation; its result is the result of <paramref name="transform"/>.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="transform"/> is <see langword="null"/>.</exception>
 	/// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> is already canceled.</exception>
@@ -565,7 +565,7 @@ static class DbQueryRunner
 	/// <param name="call">The bound parameters, or <see langword="default"/> for none.</param>
 	/// <param name="execute">Runs the command.</param>
 	/// <param name="convert">Converts what the command returned; it runs with the connection released.</param>
-	/// <param name="cancellationToken">The token that governs the call.</param>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='token-call']/*" />
 	// One state machine for the whole call.
 	static async ValueTask<TResult> ExecuteAsync<TValue, TResult>(
 		DbQuery definition,

@@ -192,7 +192,7 @@ readonly struct MappedQueryCore<T>(
 	/// <summary>
 	/// Gets the command the query reads from: its own command, or the call of a <see cref="DbQuery"/> definition.
 	/// </summary>
-	/// <exception cref="InvalidOperationException">A default value was not created by <c>Map</c>.</exception>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='default-bound']/*" />
 	// The call is boxed here.
 	public IExecuteReader Command
 		=> _command ?? (_call.IsBound
@@ -202,7 +202,7 @@ readonly struct MappedQueryCore<T>(
 	/// <summary>
 	/// Throws when this is a default value, which has no command.
 	/// </summary>
-	/// <exception cref="InvalidOperationException">A default value was not created by <c>Map</c>.</exception>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='default-bound']/*" />
 	public void EnsureCommand()
 	{
 		if (_command is null && !_call.IsBound) throw Default();
@@ -223,7 +223,7 @@ readonly struct MappedQueryCore<T>(
 	/// </summary>
 	/// <param name="call">The call.</param>
 	/// <returns><see langword="true"/> if the query was made from a definition; otherwise, <see langword="false"/>.</returns>
-	/// <exception cref="InvalidOperationException">A default value was not created by <c>Map</c>.</exception>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='default-bound']/*" />
 	public bool TryGetCall(out DbQueryCall call)
 	{
 		EnsureCommand();
@@ -1106,7 +1106,7 @@ readonly struct MappedQueryCore<T>(
 	/// They rent from the pool of <c>UsePool</c> (the shared array pool when
 	/// there was none).
 	/// </remarks>
-	/// <param name="cancellationToken">The token that cancels the read.</param>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='token-read']/*" />
 	/// <returns>The buffer, already reading.</returns>
 	// The producer is in ChunkProducer.cs; the clear follows the rule of PoolClearing.
 	public PooledBuffer<T> ToPooledBuffer(
@@ -1235,7 +1235,7 @@ public readonly record struct MappedQuery<T>
 	/// <remarks>
 	/// Use it to key a cache on the query. Nothing runs by reading it.
 	/// </remarks>
-	/// <exception cref="InvalidOperationException">A default value was not created by <c>Map</c>.</exception>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='default-bound']/*" />
 	public IExecuteReader Command => _core.Command;
 
 	/// <summary>Skips the first <paramref name="count"/> mapped rows.</summary>
@@ -1770,10 +1770,10 @@ public readonly record struct MappedQuery<T>
 	/// <see cref="Timeout.InfiniteTimeSpan"/> (or a span over <see cref="int.MaxValue"/> milliseconds, about 24.8 days) accepts an unbounded hold.
 	/// It does not limit the whole call: use a token from <c>CancellationTokenSource.CancelAfter</c> for that.
 	/// </param>
-	/// <param name="cancellationToken">Cancels the read; the enumeration then throws <see cref="OperationCanceledException"/>.</param>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='token-read-throws']/*" />
 	/// <returns>The rows, in the order the reader returns them. The enumeration can be taken once.</returns>
 	/// <exception cref="ArgumentOutOfRangeException"><paramref name="stallTimeout"/> is zero or negative and not <see cref="Timeout.InfiniteTimeSpan"/>.</exception>
-	/// <exception cref="InvalidOperationException">The query is a default value, or a second enumeration is taken.</exception>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='default-or-second']/*" />
 	public IAsyncEnumerable<T> Stream(
 		TimeSpan stallTimeout,
 		CancellationToken cancellationToken = default)
@@ -1800,10 +1800,10 @@ public readonly record struct MappedQuery<T>
 	/// The longest you may go without pulling the next row once the buffer is full. Required; there is no default.
 	/// <see cref="Timeout.InfiniteTimeSpan"/> (or a span over <see cref="int.MaxValue"/> milliseconds, about 24.8 days) accepts an unbounded hold.
 	/// </param>
-	/// <param name="cancellationToken">Cancels the read; the enumeration then throws <see cref="OperationCanceledException"/>.</param>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='token-read-throws']/*" />
 	/// <returns>The rows, in the order the reader returns them. The enumeration can be taken once.</returns>
 	/// <exception cref="ArgumentOutOfRangeException"><paramref name="stallTimeout"/> is zero or negative and not <see cref="Timeout.InfiniteTimeSpan"/>.</exception>
-	/// <exception cref="InvalidOperationException">The query is a default value, or a second enumeration is taken.</exception>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='default-or-second']/*" />
 	public IAsyncEnumerable<T> StreamBuffered(
 		TimeSpan stallTimeout,
 		CancellationToken cancellationToken = default)
@@ -1818,10 +1818,10 @@ public readonly record struct MappedQuery<T>
 	/// </remarks>
 	/// <param name="stallTimeout">The longest you may go without pulling the next row once the buffer is full. Required; there is no default.</param>
 	/// <param name="bufferSize">The most rows the read runs ahead of your loop, besides the one it holds while it waits for room; 0 reads as <c>Stream</c> does (no channel, nothing ahead), and a negative size throws.</param>
-	/// <param name="cancellationToken">Cancels the read; the enumeration then throws <see cref="OperationCanceledException"/>.</param>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='token-read-throws']/*" />
 	/// <returns>The rows, in the order the reader returns them. The enumeration can be taken once.</returns>
 	/// <exception cref="ArgumentOutOfRangeException"><paramref name="stallTimeout"/> is zero or negative and not <see cref="Timeout.InfiniteTimeSpan"/>, or <paramref name="bufferSize"/> is negative.</exception>
-	/// <exception cref="InvalidOperationException">The query is a default value, or a second enumeration is taken.</exception>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='default-or-second']/*" />
 	public IAsyncEnumerable<T> StreamBuffered(
 		TimeSpan stallTimeout,
 		int bufferSize,

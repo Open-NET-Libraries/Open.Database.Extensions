@@ -227,7 +227,7 @@ internal sealed class ReaderAbandon
 	/// </summary>
 	/// <param name="reader">The reader, positioned on the last row the terminal needs.</param>
 	/// <param name="useReadAsync">Whether to read with <c>ReadAsync</c>.</param>
-	/// <param name="cancellationToken">The token that cancels the read.</param>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='token-read']/*" />
 	/// <returns>A task that represents the asynchronous operation.</returns>
 	public async ValueTask CancelIfMoreAsync(IDataReader reader, bool useReadAsync, CancellationToken cancellationToken)
 	{

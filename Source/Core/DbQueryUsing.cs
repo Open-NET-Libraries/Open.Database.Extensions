@@ -41,7 +41,7 @@ public readonly struct DbQueryUsing
 	/// The connection, transaction, pool or factory the query is bound to.
 	/// </summary>
 	/// <value>The connection, transaction, pool or factory the query was bound to with <c>Using</c>.</value>
-	/// <exception cref="InvalidOperationException">This is a <see langword="default"/> value, which is bound to nothing.</exception>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='default-bound']/*" />
 	public object Source => SourceOrThrow;
 
 	/// <inheritdoc cref="DbQueryCall.Map{T}()"/>
@@ -76,14 +76,14 @@ public readonly struct DbQueryUsing
 		=> ToCall().AsDictionaryRows();
 
 	/// <inheritdoc cref="CoreExtensions.AnyAsync(IExecuteReader, CancellationToken)" path="/*[not(self::param[@name='command']) and not(self::exception)]"/>
-	/// <exception cref="InvalidOperationException">This is a <see langword="default"/> value, which is bound to nothing.</exception>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='default-bound']/*" />
 	// A member, so the value is not boxed as it would be for the extension.
 	public ValueTask<bool> AnyAsync(
 		CancellationToken cancellationToken = default)
 		=> ToCall().AnyAsync(cancellationToken);
 
 	/// <inheritdoc cref="CoreExtensions.CountAsync(IExecuteReader, CancellationToken)" path="/*[not(self::param[@name='command']) and not(self::exception)]"/>
-	/// <exception cref="InvalidOperationException">This is a <see langword="default"/> value, which is bound to nothing.</exception>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='default-bound']/*" />
 	public ValueTask<int> CountAsync(
 		CancellationToken cancellationToken = default)
 		=> ToCall().CountAsync(cancellationToken);

@@ -327,7 +327,7 @@ public readonly struct MappedDbQueryUsing<TParams, T>
 	/// <summary>Adds the parameters.</summary>
 	/// <param name="values">The parameters.</param>
 	/// <returns>The mapped query, to be read with a terminal.</returns>
-	/// <exception cref="InvalidOperationException">This is <see langword="default"/>.</exception>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='default-bound']/*" />
 	public MappedQuery<T> AddParams(TParams values)
 		=> (_definition ?? throw DbQueryRunner.Unbound()).View(_using.AddParams(values));
 }
@@ -377,7 +377,7 @@ public readonly struct UnboundCall<T>
 	/// <param name="connection">The connection. It is opened if it is not open, and closed again if the query opened it.</param>
 	/// <returns>The mapped query, to be read with a terminal.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="connection"/> is <see langword="null"/>.</exception>
-	/// <exception cref="InvalidOperationException">This is <see langword="default"/>.</exception>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='default-bound']/*" />
 	public MappedQuery<T> Using(DbConnection connection)
 		// DbQuery.Using throws ArgumentNullException for a null source.
 		=> Bind(Definition.Query.Using(connection));
@@ -386,7 +386,7 @@ public readonly struct UnboundCall<T>
 	/// <param name="transaction">The transaction. Its connection must be open when a terminal runs; it is used and left open.</param>
 	/// <returns>The mapped query, to be read with a terminal.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="transaction"/> is <see langword="null"/>.</exception>
-	/// <exception cref="InvalidOperationException">This is <see langword="default"/>.</exception>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='default-bound']/*" />
 	public MappedQuery<T> Using(DbTransaction transaction)
 		// DbQuery.Using throws ArgumentNullException for a null source.
 		=> Bind(Definition.Query.Using(transaction));
@@ -396,7 +396,7 @@ public readonly struct UnboundCall<T>
 	/// <param name="pool">The pool. A connection is taken for the call and given back when it ends.</param>
 	/// <returns>The mapped query, to be read with a terminal.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="pool"/> is <see langword="null"/>.</exception>
-	/// <exception cref="InvalidOperationException">This is <see langword="default"/>.</exception>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='default-bound']/*" />
 	public MappedQuery<T> Using<TConnection>(IDbConnectionPool<TConnection> pool)
 		where TConnection : DbConnection
 		// DbQuery.Using throws ArgumentNullException for a null source.
@@ -407,7 +407,7 @@ public readonly struct UnboundCall<T>
 	/// <param name="factory">The factory. A connection is made for the call and disposed when it ends.</param>
 	/// <returns>The mapped query, to be read with a terminal.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="factory"/> is <see langword="null"/>.</exception>
-	/// <exception cref="InvalidOperationException">This is <see langword="default"/>.</exception>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='default-bound']/*" />
 	public MappedQuery<T> Using<TConnection>(IDbConnectionFactory<TConnection> factory)
 		where TConnection : DbConnection
 		// DbQuery.Using throws ArgumentNullException for a null source.
