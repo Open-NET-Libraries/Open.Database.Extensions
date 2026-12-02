@@ -931,12 +931,11 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 			ProcedureKey key = ProcedureKey(connection);
 			return ProcedureParameterNames.Find(NameCacheOwner, key) is { } kept
 				? NeedsMetadata(kept)
-					? ReadMetadataAsync(connection, kept, cancellationToken)
+					? NamesWithMetadataAsync(connection, kept, cancellationToken)
 					: new(kept)
 				: ReadNamesAndMetadataAsync(connection, key, cancellationToken);
 		}
 
-		// The @name markers of a text have no metadata.
 		return ResolveDerivedNamesAsync(connection, cancellationToken);
 	}
 
@@ -971,7 +970,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 			.ConfigureAwait(false);
 
 		return names is not null && NeedsMetadata(names)
-			? await ReadMetadataAsync(connection, names, cancellationToken)
+			? await NamesWithMetadataAsync(connection, names, cancellationToken)
 				.ConfigureAwait(false)
 			: names;
 	}
@@ -981,7 +980,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	static bool NeedsMetadata(NameSet names)
 		=> names is { Home: not null, Names.Length: > 0, Metadata: null };
 
-	async ValueTask<NameSet?> ReadMetadataAsync(
+	async ValueTask<NameSet?> NamesWithMetadataAsync(
 		TConnection connection,
 		NameSet names,
 		CancellationToken cancellationToken)

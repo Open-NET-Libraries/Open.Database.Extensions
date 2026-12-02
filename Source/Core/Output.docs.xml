@@ -132,7 +132,7 @@
   <members name="out-metadata">
     <para>
       When the call runs, before the command executes, and the procedure's parameter metadata is available:
-      a member reads a parameter the database reports as an input only, or a <see cref="decimal"/> member declares a scale lower than the procedure's parameter has (the value would be rounded).
+      a member reads a parameter whose mode the database reports as <c>IN</c> (an input parameter), or a <see cref="decimal"/> member declares a scale lower than the procedure's parameter has (the value would be rounded).
       A higher scale passes, and no precision is checked.
       Without the metadata (the provider has no <c>ProcedureParameters</c> schema collection, or it was refused) the call runs and the provider's own error applies.
       If the procedure was changed since it was first called, call again.

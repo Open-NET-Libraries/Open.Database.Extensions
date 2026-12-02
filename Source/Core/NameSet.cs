@@ -100,7 +100,8 @@ sealed class NameSet
 	/// <summary>
 	/// Gets what the database says about each parameter: <see langword="null"/> when it was not asked, <see cref="ParameterMetadata.Unknown"/> when it was asked and nothing is known.
 	/// </summary>
-	public ParameterMetadata? Metadata => Volatile.Read(ref _metadata);
+	public ParameterMetadata? Metadata
+		=> Volatile.Read(ref _metadata);
 
 	/// <summary>
 	/// Keeps what the database said about each parameter, unless another call has kept its answer first.

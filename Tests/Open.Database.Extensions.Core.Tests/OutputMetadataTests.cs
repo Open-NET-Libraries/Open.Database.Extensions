@@ -157,7 +157,7 @@ public static class OutputMetadataTests
 	// ---- when the metadata is asked ----------------------------------------------
 
 	[Fact]
-	public static async Task AnInputOnlyParameter_ThrowsBeforeTheRun_ForgetsTheEntry_AndTheNextCallReadsAgain()
+	public static async Task AnInputParameter_ThrowsBeforeTheRun_ForgetsTheEntry_AndTheNextCallReadsAgain()
 	{
 		MetaConnection connection = With(One("IN"));
 		string procedure = Proc();
@@ -165,7 +165,7 @@ public static class OutputMetadataTests
 		var ex = await Assert.ThrowsAsync<InvalidOperationException>(async () => await Total(connection, procedure, "@total"));
 
 		Assert.Contains("Whole.Total reads '@total' of " + procedure, ex.Message);
-		Assert.Contains("reports that parameter as an input only, so the call would be refused", ex.Message);
+		Assert.Contains("reports that parameter as an input parameter (mode IN), so the call would be refused", ex.Message);
 		Assert.Contains("Declare the parameter OUTPUT in the procedure, or remove the member. If the procedure was changed since it was first called, call again.", ex.Message);
 		Assert.Equal(0, connection.Executed);
 		Assert.Equal(1, connection.SchemaCalls);
@@ -209,7 +209,7 @@ public static class OutputMetadataTests
 		var ex = await Assert.ThrowsAsync<InvalidOperationException>(async () => await command.ExecuteOutputAsync<Scaled>(Token));
 		Assert.Contains($"Scaled.Total has the scale 2, but '@total' of ", ex.Message);
 		Assert.Contains($"has the scale {procedureScale}, so the value would be rounded to 2 decimal places", ex.Message);
-		Assert.Contains($"Declare the member as [Column(TypeName = \"decimal(10,{procedureScale})\")] or higher (a higher scale is fine), or lower the parameter's scale in the procedure.", ex.Message);
+		Assert.Contains($"Declare the member as [Column(TypeName = \"decimal(10,{procedureScale})\")] or higher, or declare the parameter in the procedure with the scale 2.", ex.Message);
 		Assert.Equal(0, connection.Executed);
 	}
 
@@ -221,7 +221,7 @@ public static class OutputMetadataTests
 
 		var generic = await Assert.ThrowsAsync<InvalidOperationException>(async () => await new NamedCommand(connection, procedure, "@total").ExecuteOutputAsync<decimal>("total", 10, 2, Token));
 		Assert.Contains("The output parameter 'total' has the scale 2, but '@total' of ", generic.Message);
-		Assert.Contains("Pass a scale of 3 or more (a higher scale is fine)", generic.Message);
+		Assert.Contains("Pass a scale of 3 or more", generic.Message);
 
 		var compiled = await Assert.ThrowsAsync<InvalidOperationException>(async () => await new NamedCommand(connection, procedure, "@total").ExecuteOutputDecimalAsync("total", 10, 2, Token));
 		Assert.Contains("has the scale 3", compiled.Message);
@@ -232,25 +232,25 @@ public static class OutputMetadataTests
 	}
 
 	[Fact]
-	public static async Task ANamedOutput_OnAnInputOnlyParameter_Throws()
+	public static async Task ANamedOutput_OnAnInputParameter_Throws()
 	{
 		MetaConnection connection = With(One("IN"));
 
 		var ex = await Assert.ThrowsAsync<InvalidOperationException>(async () => await new NamedCommand(connection, Proc(), "@total").ExecuteOutputAsync<int>("total", Token));
 
 		Assert.Contains("The output parameter 'total' reads '@total'", ex.Message);
-		Assert.Contains("an input only", ex.Message);
+		Assert.Contains("an input parameter (mode IN)", ex.Message);
 	}
 
 	// A value given to the parameter makes the member an InputOutput: the check covers it.
 	[Fact]
-	public static async Task AnInputOutputMember_OnAnInputOnlyParameter_Throws()
+	public static async Task AnInputOutputMember_OnAnInputParameter_Throws()
 	{
 		MetaConnection connection = With(One("IN"));
 
 		var ex = await Assert.ThrowsAsync<InvalidOperationException>(async () => await new NamedCommand(connection, Proc(), "@total").AddParam("total", 5).ExecuteOutputAsync<Whole>(Token));
 
-		Assert.Contains("an input only", ex.Message);
+		Assert.Contains("an input parameter (mode IN)", ex.Message);
 		Assert.Equal(0, connection.Executed);
 	}
 
@@ -279,7 +279,7 @@ public static class OutputMetadataTests
 
 		var ex = await Assert.ThrowsAsync<InvalidOperationException>(async () => await new NamedPooledCommand(pool, procedure, "@total").ExecuteOutputAsync<Whole>(Token));
 
-		Assert.Contains("an input only", ex.Message);
+		Assert.Contains("an input parameter (mode IN)", ex.Message);
 		Assert.Equal(0, connection.Executed);
 		Assert.Equal(1, connection.SchemaCalls);
 
@@ -343,7 +343,7 @@ public static class OutputMetadataTests
 	// ---- metadata is optional: a failed read never fails a call ---------------------
 
 	[Fact]
-	public static async Task AProviderWithoutTheCollection_IsKnownAsUnknown_AndNotAskedAgain()
+	public static async Task AProviderWithoutTheCollection_IsNotAskedAgain()
 	{
 		MetaConnection connection = With(null);
 		string procedure = Proc();
@@ -472,7 +472,7 @@ public static class OutputMetadataTests
 	}
 
 	[Fact]
-	public static async Task OnlyTheExactModeIN_IsInputOnly()
+	public static async Task OnlyTheExactModeIN_IsModeIn()
 	{
 		ParameterMetadata metadata = await Read(
 			Table(
@@ -484,7 +484,7 @@ public static class OutputMetadataTests
 				("dbo", 6, null, "@f", null)),
 			"@a", "@b", "@c", "@d", "@e", "@f");
 
-		Assert.Equal("YNNNNN", string.Concat(Enumerable.Range(0, 6).Select(i => metadata.IsInputOnly(i) ? 'Y' : 'N')));
+		Assert.Equal("YNNNNN", string.Concat(Enumerable.Range(0, 6).Select(i => metadata.IsModeIn(i) ? 'Y' : 'N')));
 	}
 
 	[Fact]
@@ -517,19 +517,19 @@ public static class OutputMetadataTests
 				("dbo", 4, "IN", "@unknown", 3)),
 			"@other", "@total");
 
-		Assert.True(metadata.IsInputOnly(0));
+		Assert.True(metadata.IsModeIn(0));
 		Assert.Equal(1, metadata.Scale(0));
-		Assert.False(metadata.IsInputOnly(1));
+		Assert.False(metadata.IsModeIn(1));
 		Assert.Equal(5, metadata.Scale(1));
 	}
 
 	[Fact]
-	public static async Task AParameterWithNoRow_IsNotInputOnlyAndHasNoScale()
+	public static async Task AParameterWithNoRow_IsNotModeInAndHasNoScale()
 	{
 		ParameterMetadata metadata = await Read(One("IN"), "@total", "@missing");
 
-		Assert.True(metadata.IsInputOnly(0));
-		Assert.False(metadata.IsInputOnly(1));
+		Assert.True(metadata.IsModeIn(0));
+		Assert.False(metadata.IsModeIn(1));
 		Assert.Equal(ParameterMetadata.NoScale, metadata.Scale(1));
 	}
 
@@ -540,14 +540,14 @@ public static class OutputMetadataTests
 		noScale.Columns.Remove("NUMERIC_SCALE");
 		ParameterMetadata mode = await Read(noScale, "@total");
 		Assert.True(mode.IsKnown);
-		Assert.True(mode.IsInputOnly(0));
+		Assert.True(mode.IsModeIn(0));
 		Assert.Equal(ParameterMetadata.NoScale, mode.Scale(0));
 
 		DataTable noMode = One("IN", 3);
 		noMode.Columns.Remove("PARAMETER_MODE");
 		ParameterMetadata scale = await Read(noMode, "@total");
 		Assert.True(scale.IsKnown);
-		Assert.False(scale.IsInputOnly(0));
+		Assert.False(scale.IsModeIn(0));
 		Assert.Equal(3, scale.Scale(0));
 	}
 
@@ -559,7 +559,7 @@ public static class OutputMetadataTests
 
 		ParameterMetadata metadata = await Read(table, "@total");
 
-		Assert.True(metadata.IsInputOnly(0));
+		Assert.True(metadata.IsModeIn(0));
 	}
 
 	[Fact]
@@ -611,7 +611,7 @@ public static class OutputMetadataTests
 		await ProcedureParameterMetadata.EnsureAsync(With(One("INOUT")), "dbo.p", set, Token);
 
 		Assert.Same(first, set.Metadata);
-		Assert.True(first.IsInputOnly(0));
+		Assert.True(first.IsModeIn(0));
 	}
 
 	[Fact]
@@ -625,6 +625,6 @@ public static class OutputMetadataTests
 		ParameterMetadata kept = set.Metadata!;
 		await ProcedureParameterMetadata.EnsureAsync(connection, "dbo.p", set, Token);
 		Assert.Same(kept, set.Metadata);
-		Assert.True(kept.IsInputOnly(0));
+		Assert.True(kept.IsModeIn(0));
 	}
 }

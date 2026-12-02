@@ -10,7 +10,7 @@ using Expressive = mssql::Open.Database.Extensions.ExpressiveSqlCommand;
 namespace Open.Database.Extensions.Tests;
 
 // What a call with output parameters checks before it runs, from the procedure's metadata (ProcedureParameters), against SQL Server:
-// an output on an input-only parameter, and a decimal whose scale is lower than the procedure's. Skipped without LocalDB (see LocalDbFixture).
+// an output on an input parameter (mode IN), and a decimal whose scale is lower than the procedure's. Skipped without LocalDB (see LocalDbFixture).
 [ExcludeFromCodeCoverage]
 [Collection("LocalDB DDL")]
 public static class OutputMetadataLocalDbTests
@@ -50,7 +50,7 @@ public static class OutputMetadataLocalDbTests
 	}
 
 	[Fact]
-	public static async Task AnInputOnlyParameter_ThrowsBeforeTheRun_ForAModelMember()
+	public static async Task AnInputParameter_ThrowsBeforeTheRun_ForAModelMember()
 	{
 		LocalDbFixture.SkipUnlessAvailable();
 		(LocalDbFixture.Scratch table, LocalDbFixture.Scratch procedure) = Recording("@id int");
@@ -62,14 +62,14 @@ public static class OutputMetadataLocalDbTests
 			var ex = await Assert.ThrowsAsync<InvalidOperationException>(async () => await connection.StoredProcedure("dbo." + procedure.Name).ExecuteOutputAsync<PostId>(Token));
 
 			Assert.Contains("PostId.Id reads '@id' of dbo.", ex.Message);
-			Assert.Contains("reports that parameter as an input only, so the call would be refused", ex.Message);
+			Assert.Contains("reports that parameter as an input parameter (mode IN), so the call would be refused", ex.Message);
 			Assert.Contains("Declare the parameter OUTPUT in the procedure, or remove the member", ex.Message);
 			Assert.Equal(0, LocalDbFixture.Count(table.Name));
 		}
 	}
 
 	[Fact]
-	public static async Task AnInputOnlyParameter_ThrowsBeforeTheRun_ForANamedOutputAndACapture()
+	public static async Task AnInputParameter_ThrowsBeforeTheRun_ForANamedOutputAndACapture()
 	{
 		LocalDbFixture.SkipUnlessAvailable();
 		(LocalDbFixture.Scratch table, LocalDbFixture.Scratch procedure) = Recording("@id int", "select 1 as N;");
@@ -81,7 +81,7 @@ public static class OutputMetadataLocalDbTests
 
 			var named = await Assert.ThrowsAsync<InvalidOperationException>(async () => await connection.StoredProcedure(name).ExecuteOutputAsync<int>("id", Token));
 			Assert.Contains("The output parameter 'id' reads '@id'", named.Message);
-			Assert.Contains("an input only", named.Message);
+			Assert.Contains("an input parameter (mode IN)", named.Message);
 
 			var captured = await Assert.ThrowsAsync<InvalidOperationException>(async () => await connection.StoredProcedure(name)
 				.CaptureOutput<int>("id", out DbCapture<int> id)
@@ -96,7 +96,7 @@ public static class OutputMetadataLocalDbTests
 
 	// A value given to an IN parameter makes the member an InputOutput: the server refuses that too, and so does the check.
 	[Fact]
-	public static async Task AnInputOutputMemberOnAnInputOnlyParameter_Throws()
+	public static async Task AnInputOutputMemberOnAnInputParameter_Throws()
 	{
 		LocalDbFixture.SkipUnlessAvailable();
 		using LocalDbFixture.Scratch procedure = Procedure("@id int", "select 1;");
@@ -107,7 +107,7 @@ public static class OutputMetadataLocalDbTests
 			.AddParam("id", 5)
 			.ExecuteOutputAsync<PostId>(Token));
 
-		Assert.Contains("an input only", ex.Message);
+		Assert.Contains("an input parameter (mode IN)", ex.Message);
 	}
 
 	// An OUTPUT parameter is reported as INOUT, and a procedure with a mix of the two checks each parameter by its own mode.
@@ -141,7 +141,7 @@ public static class OutputMetadataLocalDbTests
 			var ex = await Assert.ThrowsAsync<InvalidOperationException>(async () => await connection.StoredProcedure(name).ExecuteOutputAsync<Total2>(Token));
 			Assert.Contains("Total2.Total has the scale 2, but '@total' of dbo.", ex.Message);
 			Assert.Contains("has the scale 3, so the value would be rounded to 2 decimal places", ex.Message);
-			Assert.Contains("Declare the member as [Column(TypeName = \"decimal(10,3)\")] or higher (a higher scale is fine)", ex.Message);
+			Assert.Contains("Declare the member as [Column(TypeName = \"decimal(10,3)\")] or higher", ex.Message);
 			Assert.Equal(0, LocalDbFixture.Count(table.Name));
 
 			Assert.Equal(1.234m, (await connection.StoredProcedure(name).ExecuteOutputAsync<Total3>(Token)).Total);
@@ -159,7 +159,7 @@ public static class OutputMetadataLocalDbTests
 
 		var generic = await Assert.ThrowsAsync<InvalidOperationException>(async () => await connection.StoredProcedure(name).ExecuteOutputAsync<decimal>("total", 10, 2, Token));
 		Assert.Contains("The output parameter 'total' has the scale 2, but '@total' of dbo.", generic.Message);
-		Assert.Contains("Pass a scale of 3 or more (a higher scale is fine)", generic.Message);
+		Assert.Contains("Pass a scale of 3 or more", generic.Message);
 
 		var compiled = await Assert.ThrowsAsync<InvalidOperationException>(async () => await connection.StoredProcedure(name).ExecuteOutputDecimalAsync("total", 10, 2, Token));
 		Assert.Contains("has the scale 3", compiled.Message);
@@ -226,8 +226,8 @@ public static class OutputMetadataLocalDbTests
 		Assert.Equal(1.23m, (await connection.StoredProcedure(name).ExecuteOutputAsync<Total2>(Token)).Total);
 	}
 
-	// Both directions of an ALTER under a running process: an output turned input-only is the provider's error (which forgets the
-	// entry); an input-only turned output is one throw, then the call passes.
+	// Both directions of an ALTER under a running process: an output turned to mode IN is the provider's error (which forgets the
+	// entry); an input parameter turned to an output is one throw, then the call passes.
 	[Fact]
 	public static async Task AnAlterUnderARunningProcess_OneFailureThenItPasses_InBothDirections()
 	{
@@ -261,7 +261,7 @@ public static class OutputMetadataLocalDbTests
 
 			var ex = await Assert.ThrowsAsync<InvalidOperationException>(async () => await new Expressive(connection, CommandType.StoredProcedure, "dbo." + procedure.Name).ExecuteOutputAsync<PostId>(Token));
 
-			Assert.Contains("an input only", ex.Message);
+			Assert.Contains("an input parameter (mode IN)", ex.Message);
 			Assert.Equal(0, LocalDbFixture.Count(table.Name));
 		}
 	}
@@ -281,7 +281,7 @@ public static class OutputMetadataLocalDbTests
 			await using (SqlTransaction transaction = connection.BeginTransaction())
 			{
 				var ex = await Assert.ThrowsAsync<InvalidOperationException>(async () => await new Expressive(connection, transaction, CommandType.StoredProcedure, "dbo." + procedure.Name).ExecuteOutputAsync<PostId>(Token));
-				Assert.Contains("an input only", ex.Message);
+				Assert.Contains("an input parameter (mode IN)", ex.Message);
 				await transaction.RollbackAsync(Token);
 			}
 
