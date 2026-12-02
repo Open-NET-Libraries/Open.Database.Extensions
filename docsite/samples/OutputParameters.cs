@@ -6,11 +6,14 @@ namespace Samples;
 
 // The SQL Server procedures these samples call are created in tempdb by
 // OutputParametersSqlServer, and Program.cs runs the samples against them
-// when LocalDB is available; Blog is the factory it points at them.
+// when LocalDB is available, pointing Blog at them through ConnectionVariable.
 public static class OutputParameters
 {
-	public static SqlConnectionFactory Blog { get; set; }
-		= new(@"Server=(localdb)\MSSQLLocalDB;Database=Blog;Integrated Security=true");
+	public const string ConnectionVariable = "SAMPLES_BLOG_CONNECTION";
+
+	static readonly SqlConnectionFactory Blog = new(
+		Environment.GetEnvironmentVariable(ConnectionVariable)
+		?? @"Server=(localdb)\MSSQLLocalDB;Database=Blog;Integrated Security=true");
 
 	#region sql_server_output_def_model
 	// The procedure declares @id and @created_utc as OUTPUT and ends with a RETURN code.
@@ -19,7 +22,8 @@ public static class OutputParameters
 
 	// Declared once. The model is checked here, not on the first call.
 	static readonly OutputDbNonQuery<AddPostResult> AddPost
-		= DbNonQuery.Procedure("[dbo].[AddPost]").Output<AddPostResult>();
+		= DbNonQuery.Procedure("[dbo].[AddPost]")
+			.Output<AddPostResult>();
 
 	public static async Task<AddPostResult> Model(
 		string title,
@@ -39,8 +43,7 @@ public static class OutputParameters
 		string title,
 		CancellationToken cancellationToken)
 	{
-		AddPostResult created = await Blog
-			.StoredProcedure("[dbo].[AddPost]")
+		AddPostResult created = await Blog.StoredProcedure("[dbo].[AddPost]")
 			.AddParam(title)
 			.ExecuteOutputAsync<AddPostResult>(cancellationToken);
 
@@ -52,7 +55,8 @@ public static class OutputParameters
 	// One output parameter, read by its name. A name finds its parameter as
 	// AddParam's does, so "total" finds @total and "postId" finds @post_id.
 	static readonly OutputDbNonQuery<int> AddPostId
-		= DbNonQuery.Procedure("[dbo].[AddPost]").Output<int>("id");
+		= DbNonQuery.Procedure("[dbo].[AddPost]")
+			.Output<int>("id");
 
 	// One decimal output needs its precision and scale; OutputDecimal gives
 	// a decimal? for a procedure that can set the output to NULL.
@@ -88,19 +92,16 @@ public static class OutputParameters
 	{
 		#region sql_server_output_named
 		// One output parameter, read by its name.
-		int id = await Blog
-			.StoredProcedure("[dbo].[AddPost]")
+		int id = await Blog.StoredProcedure("[dbo].[AddPost]")
 			.AddParam(title)
 			.ExecuteOutputAsync<int>("id", cancellationToken);
 
 		// One decimal output needs its precision and scale.
-		decimal total = await Blog
-			.StoredProcedure("[dbo].[CountPosts]")
+		decimal total = await Blog.StoredProcedure("[dbo].[CountPosts]")
 			.ExecuteOutputAsync<decimal>("total", 19, 4, cancellationToken);
 
 		// The same, returning null when the procedure sets the output to NULL.
-		decimal? maybe = await Blog
-			.StoredProcedure("[dbo].[CountPosts]")
+		decimal? maybe = await Blog.StoredProcedure("[dbo].[CountPosts]")
 			.ExecuteOutputDecimalAsync("total", 19, 4, cancellationToken);
 		#endregion
 
@@ -114,7 +115,8 @@ public static class OutputParameters
 		[property: Column(TypeName = "decimal(19,4)")] decimal Total);
 
 	static readonly OutputDbNonQuery<Totals> CountPosts
-		= DbNonQuery.Procedure("[dbo].[CountPosts]").Output<Totals>();
+		= DbNonQuery.Procedure("[dbo].[CountPosts]")
+			.Output<Totals>();
 
 	public static async Task<Totals> Decimals(
 		CancellationToken cancellationToken)
@@ -171,8 +173,9 @@ public static class OutputParameters
 	public record PostPage(List<PostRow> Rows, int Total);
 
 	// A page of posts, and the total the procedure sets as an OUTPUT.
-	static readonly MappedDbQuery<PostRow> PagePosts = DbQuery.Procedure("[dbo].[PagePosts]")
-		.Map<PostRow>();
+	static readonly MappedDbQuery<PostRow> PagePosts
+		= DbQuery.Procedure("[dbo].[PagePosts]")
+			.Map<PostRow>();
 
 	public static async Task<PostPage> Page(
 		int page,
@@ -195,8 +198,7 @@ public static class OutputParameters
 		int page,
 		CancellationToken cancellationToken)
 	{
-		List<PostRow> rows = await Blog
-			.StoredProcedure("[dbo].[PagePosts]")
+		List<PostRow> rows = await Blog.StoredProcedure("[dbo].[PagePosts]")
 			.AddParam(page)
 			.Map<PostRow>()
 			.CaptureOutput(out DbCapture<int> total)
@@ -226,7 +228,8 @@ public static class OutputParameters
 
 	#region sql_server_output_def_capture_return
 	static readonly MappedDbQuery<PostRow> ArchivePosts
-		= DbQuery.Procedure("[dbo].[ArchivePosts]").Map<PostRow>();
+		= DbQuery.Procedure("[dbo].[ArchivePosts]")
+			.Map<PostRow>();
 
 	public static async Task<List<PostRow>> Archive(
 		DateTime before,
@@ -254,9 +257,8 @@ public static class OutputParameters
 		DateTime before,
 		CancellationToken cancellationToken)
 	{
-		// On the command: the query Map makes runs it, and fills it.
-		List<PostRow> archived = await Blog
-			.StoredProcedure("[dbo].[ArchivePosts]")
+		// On the command: the capture is filled when the Map query finishes.
+		List<PostRow> archived = await Blog.StoredProcedure("[dbo].[ArchivePosts]")
 			.AddParam(before)
 			.CaptureReturn(out DbCapture<int> status)
 			.Map<PostRow>()
@@ -280,7 +282,8 @@ public static class OutputParameters
 
 	// A scalar returns its value, and the outputs beside it.
 	static readonly ScalarDbQuery<int> PostCount
-		= DbQuery.Procedure("[dbo].[CountPosts]").Scalar<int>();
+		= DbQuery.Procedure("[dbo].[CountPosts]")
+			.Scalar<int>();
 
 	public static async Task<(int Rows, int Id)> Insert(
 		string title,
@@ -307,7 +310,8 @@ public static class OutputParameters
 
 	#region sql_server_output_def_capture_stream
 	static readonly MappedDbQuery<PostRow> ExportPosts
-		= DbQuery.Procedure("[dbo].[ExportPosts]").Map<PostRow>();
+		= DbQuery.Procedure("[dbo].[ExportPosts]")
+			.Map<PostRow>();
 
 	public static async Task<int> Export(
 		TextWriter writer,
@@ -335,8 +339,7 @@ public static class OutputParameters
 		TextWriter writer,
 		CancellationToken cancellationToken)
 	{
-		IAsyncEnumerable<PostRow> rows = Blog
-			.StoredProcedure("[dbo].[ExportPosts]")
+		IAsyncEnumerable<PostRow> rows = Blog.StoredProcedure("[dbo].[ExportPosts]")
 			.Map<PostRow>()
 			.CaptureOutput(out DbCapture<int> exported)
 			.ToPooledStream(cancellationToken);
@@ -358,7 +361,8 @@ public static class OutputParameters
 	// @total_count too.
 	public sealed class PagePager
 	{
-		// A field: the last identifier, _total, finds @total as total does.
+		// A field: the last identifier, _total, finds @total (underscores are ignored).
+		// It holds one call's capture, so use the pager for one call at a time.
 		DbCapture<int> _total;
 
 		public async Task<int> PageAsync(
@@ -406,7 +410,7 @@ public static class OutputParameters
 	}
 	#endregion
 
-	public static async Task<int> Raw(
+	public static async Task<(int Id, int ReturnCode)> Raw(
 		string title,
 		CancellationToken cancellationToken)
 	{
@@ -414,8 +418,7 @@ public static class OutputParameters
 		// To set a direction yourself, work on the raw command.
 		int id = 0;
 		int returned = 0;
-		await Blog
-			.StoredProcedure("[dbo].[AddPost]")
+		await Blog.StoredProcedure("[dbo].[AddPost]")
 			.ExecuteAsync(async command =>
 			{
 				command.AddParameter("title", title);
@@ -430,9 +433,8 @@ public static class OutputParameters
 				id = (int)output.Value!;
 				returned = (int)returnCode.Value!;
 			});
-		#endregion
 
-		_ = returned;
-		return id;
+		return (id, returned);
+		#endregion
 	}
 }

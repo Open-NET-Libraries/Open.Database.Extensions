@@ -9,7 +9,8 @@ public sealed class OutputParametersSqlServer : IAsyncDisposable
 {
 	static readonly string[] Names =
 	[
-		"AddPost", "CountPosts", "PagePosts", "ArchivePosts", "ExportPosts", "DeletePost",
+		"AddPost", "CountPosts", "PagePosts",
+		"ArchivePosts", "ExportPosts", "DeletePost",
 	];
 
 	OutputParametersSqlServer() { }
@@ -97,13 +98,15 @@ public sealed class OutputParametersSqlServer : IAsyncDisposable
 		=> new(ExecuteAsync(DropAll, CancellationToken.None));
 
 	static string DropAll
-		=> string.Concat(Names.Select(static name => $"drop procedure if exists dbo.{name}; "));
+		=> string.Concat(
+			Names.Select(static name => $"drop procedure if exists dbo.{name}; "));
 
 	static async Task ExecuteAsync(
 		string sql,
 		CancellationToken cancellationToken)
 	{
-		await using var connection = new SqlConnection(LittleCodeSqlServer.ConnectionString);
+		await using var connection = new SqlConnection(
+			LittleCodeSqlServer.ConnectionString);
 		await connection.OpenAsync(cancellationToken);
 		await using var command = connection.CreateCommand();
 		command.CommandText = sql;

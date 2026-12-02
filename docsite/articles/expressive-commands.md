@@ -136,7 +136,7 @@ A name you write is sent exactly as written: the library never adds or removes a
 For a stored procedure the name is settled when the command runs. The provider reports the procedure's real parameter names (SQL Server does), and each argument is matched to one of them:
 
 1. Exactly, else ignoring case, else ignoring case and underscores: `TitleContains` finds `@title_contains`.
-2. Else with one common parameter prefix dropped from the real name (`p_`, `in_`, `i_`, `prm_`, `par_`, `v_`, or a lone `p` before a capital letter): `Author` finds `@p_author` and `@pAuthor`. A field prefix on the argument (`m_author`, `s_author`, `_author`) is also tried without it.
+2. Else with one common parameter prefix dropped from the real name (`p_`, `in_`, `i_`, `prm_`, `par_`, `v_`, or a lone `p` before a capital letter): `Author` finds `@p_author` and `@pAuthor`. A field prefix on the argument (`m_author`, `s_author`) is also tried without it.
 3. A chain tries its longer endings first, each through all of those steps before the next: `order.Customer.Id` tries `orderCustomerId`, `CustomerId`, then `Id`, so `@customer_id` and `@p_customer_id` are chosen over a bare `@id`.
 
 For example `AddParam(search.Author)` sends `@p_author` when the procedure declares that, `@Author` or `@author` when it declares one of those, and throws when it declares none of them. The prefix step (rule 2) can bind a parameter whose name only starts like a prefix: `Stock` finds `@in_stock`, `Value` finds `@par_value` and `Progress` finds `@in_progress`. When that is not the parameter you mean, name it yourself: `AddParam("stock", stock)`.
@@ -255,11 +255,11 @@ The definition is declared once, in a `static readonly` field, and each call bin
 
 [!code-csharp[](../samples/OutputParameters.cs#sql_server_output_def_capture_list)]
 
-Ad hoc, a capture goes on a command, before `Map`:
+Ad hoc, a capture goes on the command:
 
 [!code-csharp[](../samples/OutputParameters.cs#sql_server_output_capture_list)]
 
-A capture takes the name of its variable: `CaptureOutput(out DbCapture<int> total)` reads the parameter `@total`, found by the four tiers a name is matched by (exactly, ignoring case, ignoring case and underscores, without a common prefix), so a variable `totalCount` finds `@total_count`. A local declared in the call, a local declared earlier and a field (`out this.total`) all name it. When the variable's name differs, pass the name last: `CaptureOutput(out DbCapture<int> count, "total")`. A discard (`out _`), an element access (`out totals[0]`) and a null name derive no name, and throw with that fix. A capture of a model needs no name: its members name the parameters, as they do for `Output<TOut>()`. The compiler fills the name from the variable in C# 10 and later; with an older language version, pass the name last.
+A capture takes the name of its variable: `CaptureOutput(out DbCapture<int> total)` reads the parameter `@total`, found by the four tiers a name is matched by (exactly, ignoring case, ignoring case and underscores, without a common prefix), so a variable `totalCount` finds `@total_count`. A local declared in the call, a local declared earlier and a field (`out this.total`) all name it. A field holds one call's capture, so use it for one call at a time. When the variable's name differs, pass the name last: `CaptureOutput(out DbCapture<int> count, "total")`. A discard (`out _`), an element access (`out totals[0]`) and a null name derive no name, and throw with that fix. A capture of a model needs no name: its members name the parameters, as they do for `Output<TOut>()`. The compiler fills the name from the variable in C# 10 and later; with an older language version, pass the name last.
 
 [!code-csharp[](../samples/OutputParameters.cs#sql_server_output_def_names)]
 

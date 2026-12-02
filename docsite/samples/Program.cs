@@ -608,7 +608,10 @@ await using (LittleCodeSqlServer? sqlServer = await LittleCodeSqlServer.TryStart
 			"how little code, task 4 (SQL Server): the stored procedure with two parameters returns the same row in all four");
 
 		// Output parameters: each sample runs against procedures created in tempdb.
-		OutputParameters.Blog = new SqlConnectionFactory(serverConnectionString);
+		// Set before OutputParameters is first used: its Blog reads it once.
+		Environment.SetEnvironmentVariable(
+			OutputParameters.ConnectionVariable,
+			serverConnectionString);
 		await using OutputParametersSqlServer outputProcedures = await OutputParametersSqlServer.StartAsync(littleCodeToken);
 		var createdAt = new DateTime(2026, 1, 2, 3, 4, 5);
 		var addPostResult = new OutputParameters.AddPostResult(7, createdAt, 3);
@@ -634,7 +637,8 @@ await using (LittleCodeSqlServer? sqlServer = await LittleCodeSqlServer.TryStart
 			&& definitionPage.Rows.Select(static row => row.Id).SequenceEqual([1, 2])
 			&& adHocPage.Rows.Select(static row => row.Id).SequenceEqual([1, 2]),
 			"output parameters: a capture on a call of a stored definition and on an ad hoc command give the rows and the output");
-		(List<OutputParameters.PostRow> infoRows, OutputParameters.PageInfo info) = await OutputParameters.PageWithInfo(1, littleCodeToken);
+		(List<OutputParameters.PostRow> infoRows, OutputParameters.PageInfo info)
+			= await OutputParameters.PageWithInfo(1, littleCodeToken);
 		Check(
 			infoRows.Count == 2 && info == new OutputParameters.PageInfo(42, 5),
 			"output parameters: a model capture reads several outputs beside the rows");
@@ -652,11 +656,16 @@ await using (LittleCodeSqlServer? sqlServer = await LittleCodeSqlServer.TryStart
 			await OutputParameters.Names(1, littleCodeToken) == 126
 			&& await new OutputParameters.PagePager().PageAsync(1, littleCodeToken) == 42,
 			"output parameters: a capture is named by a declared local, an earlier local, a field or a name passed last");
+		Check(
+			await OutputParameters.Raw("T", littleCodeToken) == (7, 3),
+			"output parameters: the raw command reads an output and the return code after it runs");
 		using StringWriter exported = new();
 		Check(
 			await OutputParameters.Export(exported, littleCodeToken) == 2
 			&& await OutputParameters.ExportAdHoc(exported, littleCodeToken) == 2
-			&& exported.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries).SequenceEqual(["One", "Two", "One", "Two"]),
+			&& exported.ToString()
+				.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries)
+				.SequenceEqual(["One", "Two", "One", "Two"]),
 			"output parameters: a capture on a stream is filled when the loop ends, on a definition and ad hoc");
 	}
 }
