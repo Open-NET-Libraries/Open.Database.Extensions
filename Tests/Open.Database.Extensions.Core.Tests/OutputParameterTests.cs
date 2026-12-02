@@ -46,6 +46,10 @@ public static class OutputParameterTests
 
 	public sealed record Ordered([property: Column(Order = 2)] int Total, int Count);
 
+	public sealed record Gapped(
+		[property: Column(Order = 0)] int First,
+		[property: Column(Order = 2)] int Third);
+
 	public sealed record Renamed([property: Column("@post_count")] int Count);
 
 	public sealed record Twice(int Total, [property: Column("total")] int Sum);
@@ -292,6 +296,28 @@ public static class OutputParameterTests
 		var c = new OutputConnection(Fill(("Total", 9), ("Count", 2)));
 
 		Assert.Equal(new Ordered(9, 2), await c.StoredProcedure("dbo.Count").ExecuteOutputAsync<Ordered>(Token));
+	}
+
+	// A pin, not a fix: orders 0 and 2 leave ordinal 1 with no member. The
+	// output model reads as a row model does: the gap is not read, and the
+	// map accepts the null label of the gap.
+	[Fact]
+	public static async Task AGapInTheOrdinals_BehavesAsInARowModel()
+	{
+		var c = new OutputConnection(Fill(("First", 1), ("Third", 3)));
+
+		Assert.Equal(
+			new Gapped(1, 3),
+			await c.StoredProcedure("dbo.Count").ExecuteOutputAsync<Gapped>(Token));
+
+		var row = new FakeExecuteReader(() => TypedReader.Create(
+			[("First", typeof(int)), ("Between", typeof(int)), ("Third", typeof(int))],
+			[1, 2, 3]));
+		Assert.Equal(new Gapped(1, 3), Assert.Single(row.Map<Gapped>().ToList()));
+
+		Func<object?[], Gapped> fromCells = RowMap<Gapped>.Default
+			.ArrayMapper(["First", null!, "Third"]);
+		Assert.Equal(new Gapped(1, 3), fromCells([1, null, 3]));
 	}
 
 	[Fact]

@@ -396,6 +396,10 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// A <paramref name="type"/> you pass always wins.
 	/// The <see cref="object"/> overloads have no type to use:
 	/// pass a database type.
+	/// A <see cref="DbType"/> passed as the value, as in
+	/// <c>AddParam("@id", DbType.Int32)</c> on a command whose database type
+	/// is not <see cref="DbType"/> (the SQL Server commands), is a value, and
+	/// is sent as one: pass the database type as the third argument.
 	/// </remarks>
 	/// <exception cref="ArgumentNullException"><paramref name="name"/> is <see langword="null"/>.</exception>
 	/// <exception cref="ArgumentException"><paramref name="name"/> is empty or white space.</exception>
@@ -1947,6 +1951,13 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// <typeparamref name="T"/>.
 	/// </summary>
 	/// <inheritdoc cref="SyncExpressiveExtensions.ExecuteReturn{T}(IExecuteCommand)"/>
+	/// <exception cref="InvalidOperationException">
+	/// At the call, before anything runs and not in the returned task:
+	/// <typeparamref name="T"/> is a model, which cannot hold the return code.
+	/// Use <c>int</c> (or <c>int?</c>, <c>long</c>, an enum), or read it with
+	/// a <c>ReturnValue</c> member of an output model
+	/// (<c>ExecuteOutputAsync&lt;TOut&gt;()</c>).
+	/// </exception>
 	/// <include file="Commands.docs.xml" path="docs/members[@name='token']/*" />
 	public ValueTask<T> ExecuteReturnAsync<T>(
 		CancellationToken cancellationToken = default)

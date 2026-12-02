@@ -12,7 +12,7 @@ sealed class OutputMember
 {
 	/// <summary>Initializes a member that is sent as an output parameter.</summary>
 	/// <param name="name">The member's name, its <c>[Column]</c> name, or the name the caller gave.</param>
-	/// <param name="exact"><see langword="true"/> when <paramref name="name"/> names the parameter exactly (<c>[Column]</c>, the named form).</param>
+	/// <param name="exact"><see langword="true"/> when <paramref name="name"/> names the parameter exactly (<c>[Column]</c>); <see langword="false"/> matches it through the tiers (the named form, and a member without <c>[Column]</c>).</param>
 	/// <param name="label">What the model's map reads the value as: the member's <c>[Column]</c> name, else its name.</param>
 	/// <param name="wire">How the parameter is sent.</param>
 	/// <param name="display">The member for the messages: <c>Model.Member</c>, or <c>The output parameter 'name'</c>.</param>
@@ -84,7 +84,7 @@ sealed class OutputMember
 	/// <summary>The member for the messages: <c>Model.Member</c>, or <c>The output parameter 'name'</c> in the named form.</summary>
 	public readonly string Display;
 
-	/// <summary>Whether <see cref="Name"/> names the parameter exactly, with or without its <c>@</c> and in any case, never through the tiers.</summary>
+	/// <summary>Whether <see cref="Name"/> names the parameter exactly (<c>[Column]</c>), with or without its <c>@</c> and in any case; otherwise the name is matched in the four tiers like the name of <c>AddParam</c>.</summary>
 	public readonly bool Exact;
 
 	/// <summary>What the model's map reads the value as.</summary>
@@ -539,7 +539,7 @@ static class OutputValue<T>
 		return new(
 			new OutputMember(
 				name,
-				exact: true,
+				exact: false,
 				name,
 				wire,
 				display,
@@ -610,7 +610,7 @@ static class OutputValue<T>
 		return new(
 			new OutputMember(
 				name,
-				exact: true,
+				exact: false,
 				name,
 				new OutputWire(DbType.Decimal, 0, precision, scale),
 				display,

@@ -76,14 +76,19 @@ public static class CaptureStreamTests
 		IAsyncEnumerable<Row> rows = Query(c, out DbCapture<int> total)
 			.StreamBuffered(TimeSpan.FromMilliseconds(50), bufferSize, Token);
 
-		await Assert.ThrowsAsync<TimeoutException>(async () =>
+		var thrown = await Assert.ThrowsAsync<TimeoutException>(async () =>
 		{
 			await foreach (Row _ in rows)
 			{
 				await Task.Delay(400, Token);
 			}
 		});
-		await Assert.ThrowsAsync<TimeoutException>(async () => await total);
+
+		// The capture faults with the loop's own exception: same type and
+		// message.
+		var captured = await Assert.ThrowsAsync<TimeoutException>(
+			async () => await total);
+		Assert.Equal(thrown.Message, captured.Message);
 	}
 
 	[Theory]
@@ -566,8 +571,8 @@ public static class CaptureStreamTests
 
 	// ---- a command that re-implements its reader -------------------------
 
-	// Its own reader function never adds the outputs: a captured run takes
-	// the command's own reader path, so the capture is claimed and filled.
+	// A captured run reads through the library's reader, so a command type
+	// that replaces it is refused, never bypassed.
 	sealed class OwnReaderCommand(CaptureConnection connection)
 		: ExpressiveCommand(
 			() => connection,
@@ -593,52 +598,186 @@ public static class CaptureStreamTests
 		}
 	}
 
+	sealed class PlainCommand(CaptureConnection connection)
+		: ExpressiveCommand(
+			() => connection,
+			CommandType.StoredProcedure,
+			"p");
+
+	sealed class PlainDbCommand(CaptureConnection connection)
+		: ExpressiveDbCommand(
+			() => connection,
+			CommandType.StoredProcedure,
+			"p");
+
+	const string Replaced = "re-implementing IExecuteReader";
+
+	static MappedQuery<Row> OnCommand(
+		OwnReaderCommand command,
+		out DbCapture<int> total)
+		=> command.CaptureOutput<int>("total", out total)
+			.Map<Row>();
+
 	[Fact]
-	public static async Task ACommandThatReimplementsItsReader_StillFillsIt()
+	public static void AQueryCapture_OnAReimplementingCommand_IsRefusedAtTheCall()
 	{
 		var c = new CaptureConnection(("total", 9));
 		var command = new OwnReaderCommand(c);
+		MappedQuery<Row> query = command.Map<Row>();
 
-		List<Row> rows = await command.CaptureOutput<int>(
-				"total",
-				out DbCapture<int> total)
-			.Map<Row>()
-			.ToListAsync(Token);
-
-		Assert.Equal(3, rows.Count);
-		Assert.Equal(9, await total);
+		var ex = Assert.Throws<NotSupportedException>(
+			() => query.CaptureOutput<int>("total", out _));
+		Contains(
+			ex,
+			nameof(OwnReaderCommand),
+			Replaced,
+			"read the outputs with ExecuteOutputAsync");
+		Assert.Throws<NotSupportedException>(
+			() => query.CaptureReturn<int>(out _));
+		Assert.Throws<NotSupportedException>(
+			() => query.Skip(1).CaptureOutput<int>("total", out _));
 		Assert.Equal(0, command.OwnReads);
-
-		// Without a capture, its own reader runs as before.
-		var plain = new OwnReaderCommand(c);
-		Assert.Single(await plain.Map<Row>()
-			.ToListAsync(Token));
-		Assert.Equal(1, plain.OwnReads);
+		Assert.Equal(0, c.Executed);
 	}
 
-	[Fact]
-	public static async Task ACommandThatReimplementsItsReader_OnAQueryCapture()
+	public static TheoryData<string> RefusedTerminals
+		=> new(
+			"ToListAsync", "AnyAsync", "SingleResult", "AsObjectArrays",
+			"Stream", "ToPooledBuffer",
+			"ToChannelReader", "AsSourceBlock", "ToTargetBlock");
+
+	// The command's capture reaches the one choke of the mapped query, at the
+	// first read of each terminal, and refuses there.
+	[Theory]
+	[MemberData(nameof(RefusedTerminals))]
+	public static async Task ACommandCapture_OnAReimplementingCommand_IsRefusedAtTheRun(
+		string terminal)
 	{
 		var c = new CaptureConnection(("total", 9));
 		var command = new OwnReaderCommand(c);
+		DbCapture<int> total;
+		var forever = Timeout.InfiniteTimeSpan;
 
-		List<Row> rows = await command.Map<Row>()
-			.CaptureOutput<int>("total", out DbCapture<int> total)
-			.ToListAsync(Token);
+		Func<Task> run;
+		switch (terminal)
+		{
+			case "ToListAsync":
+			{
+				MappedQuery<Row> query = OnCommand(command, out total);
+				run = async () => await query.ToListAsync(Token);
+				break;
+			}
+			case "Stream":
+			{
+				MappedQuery<Row> query = OnCommand(command, out total);
+				run = async () =>
+				{
+					await foreach (Row _ in query.Stream(forever, Token)) { }
+				};
+				break;
+			}
+			case "ToPooledBuffer":
+			{
+				MappedQuery<Row> query = OnCommand(command, out total);
+				run = async () =>
+				{
+					using PooledBuffer<Row> buffer = query.ToPooledBuffer(Token);
+					await foreach (Row _ in buffer.AsAsyncEnumerable(Token)) { }
+				};
+				break;
+			}
+			case "ToChannelReader":
+			{
+				MappedQuery<Row> query = OnCommand(command, out total);
+				ChannelReader<Row> reader = query.ToChannelReader(Token);
+				run = async () =>
+				{
+					await foreach (Row _ in reader.ReadAllAsync(Token)) { }
+				};
+				break;
+			}
+			case "AsSourceBlock":
+			{
+				MappedQuery<Row> query = OnCommand(command, out total);
+				IReceivableSourceBlock<Row> block = query.AsSourceBlock(Token);
+				run = async () => await block.Completion;
+				break;
+			}
+			case "ToTargetBlock":
+			{
+				MappedQuery<Row> query = OnCommand(command, out total);
+				var block = new BufferBlock<Row>();
+				run = async () => await query.ToTargetBlock(block, Token);
+				break;
+			}
+			case "AnyAsync":
+			{
+				MappedQuery<Row> query = OnCommand(command, out total);
+				run = async () => await query.AnyAsync(Token);
+				break;
+			}
+			case "AsObjectArrays":
+			{
+				command.CaptureOutput<int>("total", out total);
+				run = async () =>
+					await command.AsObjectArrays().ToListAsync(Token);
+				break;
+			}
+			default:
+			{
+				command.CaptureOutput<int>("total", out total);
+				run = async () => await command.SingleResult()
+					.Map<Row>()
+					.ToListAsync(Token);
+				break;
+			}
+		}
 
-		Assert.Equal(3, rows.Count);
-		Assert.Equal(9, await total);
+		var ex = await Assert.ThrowsAsync<InvalidOperationException>(run);
+		Contains(
+			ex,
+			nameof(OwnReaderCommand),
+			Replaced,
+			"read the outputs with ExecuteOutputAsync");
+
+		// Never pending: the capture completed with the same refusal.
+		Assert.True(total.AsTask().IsFaulted);
+		Assert.Same(
+			ex,
+			await Assert.ThrowsAsync<InvalidOperationException>(
+				async () => await total));
 		Assert.Equal(0, command.OwnReads);
+		Assert.Equal(0, c.Executed);
 	}
 
-	// The synchronous path is refused before its own reader is asked.
+	// CancelOnEarlyStop is refused before the reader is asked, so its own
+	// message holds; the run is still refused.
 	[Fact]
-	public static void ACommandThatReimplementsItsReader_RefusesSync()
+	public static async Task ACommandCapture_WithCancelOnEarlyStop_KeepsItsOwnMessage()
 	{
 		var c = new CaptureConnection(("total", 9));
 		var command = new OwnReaderCommand(c);
-		MappedQuery<Row> query = command.Map<Row>()
-			.CaptureOutput<int>("total", out DbCapture<int> total);
+		MappedQuery<Row> query = OnCommand(command, out DbCapture<int> total)
+			.CancelOnEarlyStop();
+
+		var ex = await Assert.ThrowsAsync<InvalidOperationException>(
+			async () => await query.ToListAsync(Token));
+		Contains(ex, "cannot be used with CancelOnEarlyStop()");
+		Assert.Same(
+			ex,
+			await Assert.ThrowsAsync<InvalidOperationException>(
+				async () => await total));
+		Assert.Equal(0, command.OwnReads);
+		Assert.Equal(0, c.Executed);
+	}
+
+	// The synchronous refusal comes first, so it keeps its message.
+	[Fact]
+	public static void ACommandCapture_OnAReimplementingCommand_RefusesSync()
+	{
+		var c = new CaptureConnection(("total", 9));
+		var command = new OwnReaderCommand(c);
+		MappedQuery<Row> query = OnCommand(command, out DbCapture<int> total);
 
 		Contains(
 			Assert.Throws<InvalidOperationException>(() => query.ToList()),
@@ -649,6 +788,97 @@ public static class CaptureStreamTests
 			Assert.Throws<InvalidOperationException>(
 				() => { _ = total.AsTask(); }),
 			"has not started");
+	}
+
+	// Without a capture, its own reader runs as before.
+	[Fact]
+	public static async Task AReimplementingCommand_WithoutACapture_RunsItsOwnReader()
+	{
+		var c = new CaptureConnection(("total", 9));
+		var plain = new OwnReaderCommand(c);
+
+		Assert.Single(await plain.Map<Row>()
+			.ToListAsync(Token));
+		Assert.Equal(1, plain.OwnReads);
+	}
+
+	// The way out the docs give a re-implementing command: it reads the
+	// outputs through the library, not through its own reader.
+	[Fact]
+	public static async Task AReimplementingCommand_ReadsItsOutputs_WithExecuteOutputAsync()
+	{
+		var c = new CaptureConnection(("total", 9));
+		var command = new OwnReaderCommand(c);
+
+		Assert.Equal(
+			9,
+			await command.ExecuteOutputAsync<int>("total", Token));
+		Assert.Equal(0, command.OwnReads);
+		Assert.Equal(1, c.Executed);
+	}
+
+	[Fact]
+	public static async Task APlainSubclass_FillsItsCapture_OnBothForms()
+	{
+		var c = new CaptureConnection(("total", 9));
+
+		List<Row> onCommand = await new PlainCommand(c)
+			.CaptureOutput<int>("total", out DbCapture<int> first)
+			.Map<Row>()
+			.ToListAsync(Token);
+		Assert.Equal(3, onCommand.Count);
+		Assert.Equal(9, await first);
+
+		List<Row> onQuery = await new PlainCommand(c)
+			.Map<Row>()
+			.CaptureOutput<int>("total", out DbCapture<int> second)
+			.ToListAsync(Token);
+		Assert.Equal(3, onQuery.Count);
+		Assert.Equal(9, await second);
+
+		List<Row> onDbCommand = await new PlainDbCommand(c)
+			.CaptureOutput<int>("total", out DbCapture<int> third)
+			.Map<Row>()
+			.ToListAsync(Token);
+		Assert.Equal(3, onDbCommand.Count);
+		Assert.Equal(9, await third);
+
+		List<Row> onDbQuery = await new PlainDbCommand(c)
+			.Map<Row>()
+			.CaptureOutput<int>("total", out DbCapture<int> fourth)
+			.ToListAsync(Token);
+		Assert.Equal(3, onDbQuery.Count);
+		Assert.Equal(9, await fourth);
+
+		// One lookup per type, however many captured runs.
+		Assert.Equal(1, ReaderReplacement.LookupCount(typeof(PlainCommand)));
+		Assert.Equal(1, ReaderReplacement.LookupCount(typeof(PlainDbCommand)));
+	}
+
+	// The library's own command types are decided without a lookup.
+	[Fact]
+	public static async Task ALibraryCommand_WithACapture_NeedsNoLookup()
+	{
+		var c = new CaptureConnection(("total", 9));
+
+		await new ExpressiveCommand(() => c, CommandType.StoredProcedure, "p")
+			.CaptureOutput<int>("total", out DbCapture<int> first)
+			.Map<Row>()
+			.ToListAsync(Token);
+		Assert.Equal(9, await first);
+
+		await new ExpressiveDbCommand(() => c, CommandType.StoredProcedure, "p")
+			.Map<Row>()
+			.CaptureOutput<int>("total", out DbCapture<int> second)
+			.ToListAsync(Token);
+		Assert.Equal(9, await second);
+
+		Assert.Equal(
+			0,
+			ReaderReplacement.LookupCount(typeof(ExpressiveCommand)));
+		Assert.Equal(
+			0,
+			ReaderReplacement.LookupCount(typeof(ExpressiveDbCommand)));
 	}
 
 	// ---- an argument guard -----------------------------------------------

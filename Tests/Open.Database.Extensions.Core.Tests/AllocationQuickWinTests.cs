@@ -256,12 +256,12 @@ public static class AllocationQuickWinTests
 		.GetMethod("BareNames", BindingFlags.Static | BindingFlags.NonPublic)!
 		.CreateDelegate<Func<ImmutableArray<string>, ImmutableArray<string>>>();
 
-	static readonly Func<ImmutableArray<string>, ImmutableArray<string>, ImmutableArray<string>, string, string, string?, string?> MatchBare = ParameterNamesType
+	static readonly Func<ImmutableArray<string>, ImmutableArray<string>, ImmutableArray<string>, string, string, string?, string?, string?> MatchBare = ParameterNamesType
 		.GetMethod("MatchBareAs", BindingFlags.Static | BindingFlags.NonPublic)!
-		.CreateDelegate<Func<ImmutableArray<string>, ImmutableArray<string>, ImmutableArray<string>, string, string, string?, string?>>();
+		.CreateDelegate<Func<ImmutableArray<string>, ImmutableArray<string>, ImmutableArray<string>, string, string, string?, string?, string?>>();
 
 	// The expression and the procedure only feed the message of an ambiguity; they cost nothing when there is none.
-	static string? Match(ImmutableArray<string> candidates, ImmutableArray<string> parameterNames) => MatchBare(candidates, parameterNames, BareNames(parameterNames), "argument", "dbo.procedure", null);
+	static string? Match(ImmutableArray<string> candidates, ImmutableArray<string> parameterNames) => MatchBare(candidates, parameterNames, BareNames(parameterNames), "argument", "dbo.procedure", null, null);
 
 	static readonly ImmutableArray<string> RealNames =
 	[

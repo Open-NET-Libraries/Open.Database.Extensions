@@ -42,11 +42,19 @@
     <exception cref="ArgumentException"><paramref name="name"/> is empty, white space or a bare <c>@</c>.</exception>
   </members>
 
-  <members name="out-name-exact">
+  <members name="out-name-rule">
     <para>
-      <paramref name="name"/> names the parameter exactly, with or without its <c>@</c> and in any case.
+      <paramref name="name"/> is matched to a parameter the way the name of <c>AddParam</c> is, with or without its <c>@</c>: exactly, else ignoring case, else ignoring case and underscores, else after one common prefix such as <c>p_</c> is removed from the declared name; a lower rule applies only when no higher one matches.
+      A name that matches two parameters by the same rule throws: pass the exact name.
       A value added under the same name makes it <see cref="ParameterDirection.InputOutput"/>.
     </para>
+  </members>
+
+  <members name="out-name-param">
+    <param name="name">
+      The name of the output parameter, with or without its <c>@</c>, matched the way the name of <c>AddParam</c> is.
+      Two captures that match one parameter only through a looser rule fail the run; the same name, ignoring case, fails at the call.
+    </param>
   </members>
 
   <members name="out-null-input">
@@ -148,15 +156,13 @@
     <exception cref="InvalidOperationException">
       At the call: <typeparamref name="TOut"/> cannot be read from output parameters
       (a single value, or a type with no member to set);
-      or a <c>ReturnValue</c> member reads the return code of a command that is not a stored procedure;
       or another capture reads the same outputs (a model reads them all: use one model capture, or named captures only)
-      or the return code (remove one).
+      or the return code (remove one) (for a capture added to the command after the query was made, when the terminal or stream is called).
     </exception>
   </members>
 
   <members name="capture-named">
     <typeparam name="TValue">The type the value converts to, as <c>Map&lt;T&gt;()</c> converts a single column.</typeparam>
-    <param name="name">The name of the output parameter, with or without its <c>@</c> and in any case.</param>
     <param name="value">The capture: await it after the terminal.</param>
     <exception cref="ArgumentNullException"><paramref name="name"/> is <see langword="null"/>.</exception>
     <exception cref="ArgumentException"><paramref name="name"/> is empty, white space or a bare <c>@</c>.</exception>
@@ -169,7 +175,6 @@
 
   <members name="capture-shaped">
     <typeparam name="TValue"><see cref="decimal"/>, which throws on NULL, or a <see cref="Nullable{T}"/> of it, which reads NULL as <see langword="null"/>.</typeparam>
-    <param name="name">The name of the output parameter, with or without its <c>@</c> and in any case.</param>
     <param name="precision">The number of digits its SQL type declares, from 1 to 38.</param>
     <param name="scale">The number of those digits after the decimal point, from 0 to <paramref name="precision"/>.</param>
     <param name="value">The capture: await it after the terminal.</param>
@@ -185,7 +190,6 @@
   </members>
 
   <members name="capture-decimal">
-    <param name="name">The name of the output parameter, with or without its <c>@</c> and in any case.</param>
     <param name="precision">The number of digits its SQL type declares, from 1 to 38.</param>
     <param name="scale">The number of those digits after the decimal point, from 0 to <paramref name="precision"/>.</param>
     <param name="value">The capture: await it after the terminal; NULL is <see langword="null"/>.</param>
@@ -201,7 +205,7 @@
     <typeparam name="TValue">The type the return code converts to: <see cref="int"/>, a nullable or wider integer, or an enum.</typeparam>
     <param name="returnCode">The capture: await it after the terminal.</param>
     <exception cref="InvalidOperationException">
-      At the call: <typeparamref name="TValue"/> is a model; or the command is not a stored procedure, which has no return code;
+      At the call: <typeparamref name="TValue"/> is a model;
       or another capture reads the return code.
     </exception>
   </members>
@@ -210,6 +214,9 @@
     <returns>The command, which carries the capture; its next async terminal fills it.</returns>
     <remarks>
       <para>
+        A capture of the return code (<c>CaptureReturn</c>, or a model with a <c>ReturnValue</c> member) is refused when the run starts if the command is not a stored procedure, which has no return code: the type can be set after the capture, so the run, not the call, decides.
+      </para>
+      <para>
         The capture adds its output parameters when the terminal runs the command, and is complete when the terminal's task is.
         A query that <c>Map</c> made from this command uses the command's captures too; the first run, by either route, fills them.
       </para>
@@ -217,6 +224,10 @@
         A command that carries a capture runs once, with an async terminal only:
         a synchronous terminal, <c>ExecuteAsync(command =&gt; …)</c> and <c>ExecuteOutputAsync</c> throw,
         and so does a second run, which needs a new command with a new capture.
+        A command whose type re-implements <c>IExecuteReader</c> cannot carry a capture, which reads through the library's reader.
+        A capture on the command is refused when a mapped query over it runs: that run throws <see cref="InvalidOperationException"/> (and completes the capture with it) before anything is executed.
+        The command's own terminals do not use the re-implemented reader.
+        Read the outputs with <c>ExecuteOutputAsync</c> instead.
       </para>
     </remarks>
   </members>
@@ -225,11 +236,16 @@
     <returns>A copy of the query that carries the capture; its async terminal fills it.</returns>
     <remarks>
       <para>
-        The capture belongs to the copy, which also shares any capture on its command, and is complete when the terminal's task is.
+        A capture of the return code is refused when the run starts if the command is not a stored procedure.
+        The capture belongs to the copy, which also fills every capture its command has when the run starts, including one added to the command after this call; the first run fills them.
+        A stream or a buffer takes the command's captures when it is made: a capture added to the command after that is not part of its run.
+        The capture is complete when the terminal's task is.
         A stream's capture completes when its enumerator is disposed: await it after the loop.
         A loop that stops early (a <see langword="break"/>) still fills it, since the read is closed, not canceled.
         That stop waits for the server to finish sending the response, which closing the reader reads through;
-        the stall timeout does not bound that wait.
+        the stall timeout does not bound that wait, so a response that is slow or large keeps the loop's exit waiting.
+        A token the caller passed (to the call, the enumerator or the command) still cancels the read, and the capture is then canceled.
+        To stop without waiting, do not capture on a stream that may stop early; read the outputs with <c>ExecuteOutputAsync</c> instead.
       </para>
       <para>
         A query that carries a capture runs once, with an async terminal only:
@@ -238,7 +254,7 @@
         one from a <c>DbQuery</c> definition throws.
       </para>
     </remarks>
-    <exception cref="NotSupportedException">The query is not built from an expressive command.</exception>
+    <exception cref="NotSupportedException">The query is not built from an expressive command, or its command re-implements <c>IExecuteReader</c> (thrown at the call).</exception>
   </members>
 
   <members name="capture-await">
