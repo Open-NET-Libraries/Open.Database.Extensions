@@ -32,7 +32,8 @@ sealed class NameSet
 	/// <param name="names">The names.</param>
 	/// <param name="home">Where a procedure's set is kept (see <see cref="Home"/>).</param>
 	/// <param name="key">What it is kept under.</param>
-	// Everything is set here, before the set is published, and never changes.
+	// The names are set here, before the set is published, and never change;
+	// the only field written afterwards is the metadata (once).
 	internal NameSet(ImmutableArray<string> names, WeakReference<ProcedureParameterNames.Entries>? home = null, ProcedureKey key = default)
 	{
 		Debug.Assert(!names.IsDefault, "A set is made from names, not from 'not known'.");
@@ -88,6 +89,28 @@ sealed class NameSet
 			}
 		}
 	}
+
+	/// <summary>What the database says about each parameter; <see langword="null"/> when it was not asked.</summary>
+	// Written at most once, and only by a call with output parameters (see
+	// ProcedureParameterMetadata): a set that was never asked for them holds nothing
+	// more. It lives and dies with the set, so the cap on the sets
+	// (ProcedureParameterNames) bounds it too, and there is no timer.
+	ParameterMetadata? _metadata;
+
+	/// <summary>
+	/// Gets what the database says about each parameter: <see langword="null"/> when it was not asked, <see cref="ParameterMetadata.Unknown"/> when it was asked and nothing is known.
+	/// </summary>
+	public ParameterMetadata? Metadata
+		=> Volatile.Read(ref _metadata);
+
+	/// <summary>
+	/// Keeps what the database said about each parameter, unless another call has kept its answer first.
+	/// </summary>
+	/// <param name="metadata">The metadata, aligned with <see cref="Names"/>.</param>
+	// Two threads may both ask; the first answer stays, and the answers are
+	// the same.
+	public void KeepMetadata(ParameterMetadata metadata)
+		=> Interlocked.CompareExchange(ref _metadata, metadata, null);
 
 	/// <summary>The entries by name, without the <c>@</c> and ignoring case; built when first asked, never changed.</summary>
 	Dictionary<string, Entry>? _entries;

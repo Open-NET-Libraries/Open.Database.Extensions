@@ -278,7 +278,10 @@ sealed class OutputLayout
 		Cells = cells;
 		Labels = labels;
 		foreach (OutputMember member in members)
+		{
 			HasReturnValue |= member.IsReturnValue;
+			HasOutputParameter |= !member.IsReturnValue;
+		}
 	}
 
 	/// <summary>Initializes the layout of the named form: one value.</summary>
@@ -302,6 +305,9 @@ sealed class OutputLayout
 
 	/// <summary>Whether a member reads the return code.</summary>
 	public readonly bool HasReturnValue;
+
+	/// <summary>Whether a member reads a parameter (not only the return code).</summary>
+	public readonly bool HasOutputParameter;
 }
 
 /// <summary>
