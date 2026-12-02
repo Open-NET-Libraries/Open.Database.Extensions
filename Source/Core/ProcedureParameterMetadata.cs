@@ -7,12 +7,12 @@ namespace Open.Database.Extensions;
 /// call with output parameters checks before it runs.
 /// </summary>
 /// <remarks>
-/// Immutable once built. A fact that the database did not report is "not
-/// known", and a check never fails a call over a fact that is not known.
+/// Immutable once built. Anything the database did not report is "not
+/// known", and a check never fails a call over what is not known.
 /// </remarks>
 /// <param name="inputOnly">Whether each parameter is an input only, aligned with the names of a set.</param>
 /// <param name="scales">The scale of each parameter, or <see cref="NoScale"/>.</param>
-sealed class ParameterFacts(bool[] inputOnly, int[] scales)
+sealed class ParameterMetadata(bool[] inputOnly, int[] scales)
 {
 	/// <summary>The scale of a parameter whose scale is not known.</summary>
 	public const int NoScale = -1;
@@ -22,7 +22,7 @@ sealed class ParameterFacts(bool[] inputOnly, int[] scales)
 	/// provider has no such collection, or reported nothing usable).
 	/// </summary>
 	// Compared by reference: a lookup that found nothing is never repeated.
-	public static readonly ParameterFacts Unknown = new([], []);
+	public static readonly ParameterMetadata Unknown = new([], []);
 
 	readonly bool[] _inputOnly = inputOnly;
 	readonly int[] _scales = scales;
@@ -52,7 +52,7 @@ sealed class ParameterFacts(bool[] inputOnly, int[] scales)
 /// fails any other way is not kept, so the next call asks again; only a
 /// cancellation is thrown.
 /// </remarks>
-static class ProcedureSchemaFacts
+static class ProcedureParameterMetadata
 {
 	/// <summary>
 	/// The name of the ADO.NET schema collection.
@@ -60,7 +60,7 @@ static class ProcedureSchemaFacts
 	const string Collection = "ProcedureParameters";
 
 	/// <summary>
-	/// Reads the facts of a procedure's parameters into its set, unless the set
+	/// Reads the metadata of a procedure's parameters into its set, unless the set
 	/// already holds them.
 	/// </summary>
 	/// <remarks>
@@ -79,16 +79,16 @@ static class ProcedureSchemaFacts
 		object connection, string procedure,
 		NameSet names, CancellationToken cancellationToken)
 	{
-		if (names.Facts is not null) return;
+		if (names.Metadata is not null) return;
 
 		if (ProcedureSchemaNames.Restrictions(procedure) is not { } restrictions
 			|| connection is not DbConnection db)
 		{
-			names.KeepFacts(ParameterFacts.Unknown);
+			names.KeepMetadata(ParameterMetadata.Unknown);
 			return;
 		}
 
-		ParameterFacts facts;
+		ParameterMetadata metadata;
 		try
 		{
 #if NET10_0_OR_GREATER
@@ -101,7 +101,7 @@ static class ProcedureSchemaFacts
 			cancellationToken.ThrowIfCancellationRequested();
 			DataTable table = db.GetSchema(Collection, restrictions);
 #endif
-			facts = Read(table, restrictions[1] is not null, names);
+			metadata = Read(table, restrictions[1] is not null, names);
 		}
 		catch (Exception ex) when (
 			ex is NotSupportedException
@@ -111,7 +111,7 @@ static class ProcedureSchemaFacts
 		{
 			// Not while the call is canceled: a cancellation surfaced as one of
 			// these stores nothing.
-			facts = ParameterFacts.Unknown;
+			metadata = ParameterMetadata.Unknown;
 		}
 		catch (Exception ex) when (ex is not OperationCanceledException)
 		{
@@ -122,16 +122,16 @@ static class ProcedureSchemaFacts
 			}
 
 			// Any other failure (for example a refusal inside a pending
-			// transaction): the call runs without the facts and the next call
+			// transaction): the call runs without the metadata and the next call
 			// asks.
 			return;
 		}
 
-		names.KeepFacts(facts);
+		names.KeepMetadata(metadata);
 	}
 
 	/// <summary>
-	/// Works out the facts of the set's parameters from the schema table.
+	/// Works out the metadata of the set's parameters from the schema table.
 	/// </summary>
 	/// <remarks>
 	/// Rows are matched to the set's names by name, as the set finds a name
@@ -142,18 +142,18 @@ static class ProcedureSchemaFacts
 	/// <param name="table">The schema table.</param>
 	/// <param name="schemaGiven"><see langword="true"/> if the procedure name included a schema; otherwise, <see langword="false"/>.</param>
 	/// <param name="names">The procedure's set.</param>
-	/// <returns>The facts; <see cref="ParameterFacts.Unknown"/> when the table tells nothing usable.</returns>
-	static ParameterFacts Read(
+	/// <returns>The metadata; <see cref="ParameterMetadata.Unknown"/> when the table tells nothing usable.</returns>
+	static ParameterMetadata Read(
 		DataTable? table, bool schemaGiven, NameSet names)
 	{
-		if (table is null) return ParameterFacts.Unknown;
+		if (table is null) return ParameterMetadata.Unknown;
 
 		DataColumnCollection columns = table.Columns;
 		bool hasMode = columns.Contains("PARAMETER_MODE");
 		bool hasScale = columns.Contains("NUMERIC_SCALE");
 		if (!columns.Contains("PARAMETER_NAME") || !hasMode && !hasScale)
 		{
-			return ParameterFacts.Unknown;
+			return ParameterMetadata.Unknown;
 		}
 
 		bool hasOrdinal = columns.Contains("ORDINAL_POSITION");
@@ -163,7 +163,7 @@ static class ProcedureSchemaFacts
 		bool[] inputOnly = new bool[count];
 		int[] scales = new int[count];
 		bool[] seen = new bool[count];
-		for (int i = 0; i < count; i++) scales[i] = ParameterFacts.NoScale;
+		for (int i = 0; i < count; i++) scales[i] = ParameterMetadata.NoScale;
 		bool any = false;
 		foreach (DataRow row in table.Rows)
 		{
@@ -176,7 +176,7 @@ static class ProcedureSchemaFacts
 						current,
 						StringComparison.OrdinalIgnoreCase))
 				{
-					return ParameterFacts.Unknown;
+					return ParameterMetadata.Unknown;
 				}
 			}
 
@@ -203,8 +203,8 @@ static class ProcedureSchemaFacts
 		}
 
 		return any
-			? new ParameterFacts(inputOnly, scales)
-			: ParameterFacts.Unknown;
+			? new ParameterMetadata(inputOnly, scales)
+			: ParameterMetadata.Unknown;
 	}
 
 	static bool IsReturnRow(object ordinal)
@@ -226,19 +226,19 @@ static class ProcedureSchemaFacts
 
 	static int ScaleOf(object value)
 	{
-		if (value is DBNull) return ParameterFacts.NoScale;
+		if (value is DBNull) return ParameterMetadata.NoScale;
 
 		try
 		{
 			int scale = Convert.ToInt32(value, CultureInfo.InvariantCulture);
-			return scale < 0 ? ParameterFacts.NoScale : scale;
+			return scale < 0 ? ParameterMetadata.NoScale : scale;
 		}
 		catch (Exception ex) when (
 			ex is FormatException
 				or InvalidCastException
 				or OverflowException)
 		{
-			return ParameterFacts.NoScale;
+			return ParameterMetadata.NoScale;
 		}
 	}
 }

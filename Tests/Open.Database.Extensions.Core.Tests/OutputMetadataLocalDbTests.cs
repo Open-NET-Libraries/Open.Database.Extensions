@@ -211,9 +211,9 @@ public static class OutputMetadataLocalDbTests
 	}
 
 	// The failed check forgot the entry: after the procedure is changed the next call reads again and passes. One throw after a change is
-	// accepted (the entry still holds the old facts until a call fails).
+	// accepted (the entry still holds the old metadata until a call fails).
 	[Fact]
-	public static async Task AFailedScaleCheck_HealsAfterTheProcedureIsAltered()
+	public static async Task AFailedScaleCheck_PassesAfterTheProcedureIsAltered()
 	{
 		LocalDbFixture.SkipUnlessAvailable();
 		using LocalDbFixture.Scratch procedure = Procedure("@total decimal(10,3) output", "set @total = 1.234;");
@@ -229,7 +229,7 @@ public static class OutputMetadataLocalDbTests
 	// Both directions of an ALTER under a running process: an output turned input-only is the provider's error (which forgets the
 	// entry); an input-only turned output is one throw, then the call passes.
 	[Fact]
-	public static async Task AnAlterUnderARunningProcess_OneFailureThenItHeals_InBothDirections()
+	public static async Task AnAlterUnderARunningProcess_OneFailureThenItPasses_InBothDirections()
 	{
 		LocalDbFixture.SkipUnlessAvailable();
 		using LocalDbFixture.Scratch procedure = Procedure("@id int output", "set @id = 1;");
@@ -241,14 +241,14 @@ public static class OutputMetadataLocalDbTests
 		var provider = await Assert.ThrowsAsync<SqlException>(async () => await connection.StoredProcedure(name).ExecuteOutputAsync<PostId>(Token));
 		Assert.Equal(8162, provider.Number);
 
-		// The failure forgot the entry: this call reads the new facts, and the check is the library's.
+		// The failure forgot the entry: this call reads the new metadata, and the check is the library's.
 		await Assert.ThrowsAsync<InvalidOperationException>(async () => await connection.StoredProcedure(name).ExecuteOutputAsync<PostId>(Token));
 
 		LocalDbFixture.Execute($"alter procedure dbo.[{procedure.Name}] @id int output as set @id = 2");
 		Assert.Equal(2, (await connection.StoredProcedure(name).ExecuteOutputAsync<PostId>(Token)).Id);
 	}
 
-	// The SQL Server package reads the names with its own query and the facts through Core's lookup.
+	// The SQL Server package reads the names with its own query and the metadata through Core's lookup.
 	[Fact]
 	public static async Task ASqlServerPackageCommand_IsCheckedToo()
 	{
@@ -319,7 +319,7 @@ public static class OutputMetadataLocalDbTests
 	}
 
 	// A refusal that is not "no such collection" (here an InvalidOperationException, as inside a transaction) is not kept: the call runs
-	// without the facts, and each call asks again.
+	// without the metadata, and each call asks again.
 	[Fact]
 	public static async Task AFailedMetadataRead_LetsTheCallRun_AndIsAskedAgainEveryCall()
 	{

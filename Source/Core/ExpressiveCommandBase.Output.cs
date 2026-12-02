@@ -340,7 +340,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// <typeparam name="TState">The type of the state of the run.</typeparam>
 	/// <param name="state">The state of the run.</param>
 	/// <returns><see langword="true"/> for a call that reads an output parameter.</returns>
-	static bool NeedsFacts<TState>(TState state)
+	static bool ReadsOutputs<TState>(TState state)
 		=> typeof(TState) == typeof(OutputRun)
 		&& ((OutputRun)(object)state!).Layout.HasOutputParameter;
 
@@ -443,7 +443,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 			}
 		}
 
-		// Only a procedure's own set holds facts (a text's markers never do),
+		// Only a procedure's own set holds metadata (a text's markers never do),
 		// and only once they were read.
 		if (names is { Home: not null })
 		{
@@ -457,7 +457,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// Checks the output members against what the database says about the parameters they resolved to, when it said.
 	/// </summary>
 	/// <remarks>
-	/// Only the exact mode <c>IN</c> is an input only; a mode that is anything else, or missing, is not (the facts keep no third state, because "not known" and "not an input only" never differ in what the call does). A scale is compared only when it is known.
+	/// Only the exact mode <c>IN</c> is an input only; a mode that is anything else, or missing, is not (the metadata has no third state, because "not known" and "not an input only" never differ in what the call does). A scale is compared only when it is known.
 	/// </remarks>
 	/// <param name="layout">The call's members.</param>
 	/// <param name="resolved">The parameter each member resolved to; <see langword="null"/> for the return code.</param>
@@ -470,7 +470,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		OutputLayout layout, string?[] resolved,
 		NameSet names, string where)
 	{
-		if (names.Facts is not { IsKnown: true } facts) return;
+		if (names.Metadata is not { IsKnown: true } metadata) return;
 
 		for (int i = 0; i < resolved.Length; i++)
 		{
@@ -482,7 +482,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 				continue;
 			}
 
-			if (facts.IsInputOnly(entry.Index))
+			if (metadata.IsInputOnly(entry.Index))
 			{
 				throw new InvalidOperationException(
 					$"{member.Display} reads '{entry.Real}' of {where} as an "
@@ -493,7 +493,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 					+ "changed since it was first called, call again.");
 			}
 
-			int declared = facts.Scale(entry.Index);
+			int declared = metadata.Scale(entry.Index);
 			if (member.Wire is { Type: DbType.Decimal, HasPrecision: true } wire
 				&& declared > wire.Scale)
 			{

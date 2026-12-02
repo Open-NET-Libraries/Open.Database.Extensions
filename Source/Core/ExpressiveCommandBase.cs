@@ -872,27 +872,20 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// the <c>@name</c> markers of the text.
 	/// </summary>
 	/// <param name="connection">An open connection to run the lookup on.</param>
-	/// <param name="needsFacts">
-	/// <see langword="true"/> for a call with output parameters, which also reads (once) what the database says about each parameter of a procedure.
-	/// </param>
 	/// <include file="Mapped.docs.xml" path="docs/members[@name='token-call']/*" />
 	/// <returns>
 	/// The set of names, or <see langword="null"/> when they are not known.
 	/// </returns>
 	ValueTask<NameSet?> ResolveDerivedNamesAsync(
 		TConnection connection,
-		bool needsFacts,
 		CancellationToken cancellationToken)
 	{
 		if (Type == CommandType.StoredProcedure)
 		{
 			ProcedureKey key = ProcedureKey(connection);
 			return ProcedureParameterNames.Find(NameCacheOwner, key) is { } kept
-				? needsFacts && WantsFacts(kept)
-					? ReadFactsAsync(connection, kept, cancellationToken)
-					: new(kept)
-				: ReadNamesAsync(
-					connection, key, needsFacts, cancellationToken);
+				? new(kept)
+				: ReadNamesAsync(connection, key, cancellationToken);
 		}
 
 		// The @name markers found in the text.
@@ -903,10 +896,10 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	}
 
 	async ValueTask<NameSet?> ReadNamesAsync(
-		TConnection connection, ProcedureKey key,
-		bool needsFacts, CancellationToken cancellationToken)
-	{
-		NameSet names = ProcedureParameterNames.Remember(
+		TConnection connection,
+		ProcedureKey key,
+		CancellationToken cancellationToken)
+		=> ProcedureParameterNames.Remember(
 			NameCacheOwner,
 			key,
 			await GetProcedureParameterNamesAsync(
@@ -915,27 +908,81 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 					cancellationToken)
 				.ConfigureAwait(false));
 
-		if (needsFacts && WantsFacts(names))
+	/// <summary>
+	/// Asynchronously finds the names as <see cref="ResolveDerivedNamesAsync"/>
+	/// does, and for a procedure also reads (once) its parameter metadata, which
+	/// a call with output parameters checks before it runs.
+	/// </summary>
+	/// <param name="connection">An open connection to run the lookups on.</param>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='token-call']/*" />
+	/// <returns>
+	/// The set of names, or <see langword="null"/> when they are not known.
+	/// </returns>
+	ValueTask<NameSet?> ResolveDerivedNamesAndMetadataAsync(
+		TConnection connection,
+		CancellationToken cancellationToken)
+	{
+		if (Type == CommandType.StoredProcedure)
 		{
-			await ProcedureSchemaFacts.EnsureAsync(
-					connection, Command, names, cancellationToken)
-				.ConfigureAwait(false);
+			ProcedureKey key = ProcedureKey(connection);
+			return ProcedureParameterNames.Find(NameCacheOwner, key) is { } kept
+				? NeedsMetadata(kept)
+					? ReadMetadataAsync(connection, kept, cancellationToken)
+					: new(kept)
+				: ReadNamesAndMetadataAsync(connection, key, cancellationToken);
 		}
 
-		return names;
+		// The @name markers of a text have no metadata.
+		return ResolveDerivedNamesAsync(connection, cancellationToken);
 	}
 
-	// Only a procedure's own set (a text's markers are never asked), with
-	// names, that has not been asked yet.
-	static bool WantsFacts(NameSet names)
-		=> names is { Home: not null, Names.Length: > 0, Facts: null };
+	/// <summary>
+	/// Asynchronously finds the names for a call: with the parameter metadata
+	/// when the call reads an output parameter (see
+	/// <see cref="ResolveDerivedNamesAndMetadataAsync"/>), otherwise the names
+	/// only (see <see cref="ResolveDerivedNamesAsync"/>).
+	/// </summary>
+	/// <typeparam name="TState">The type of the state of the run.</typeparam>
+	/// <param name="connection">An open connection to run the lookups on.</param>
+	/// <param name="state">The state of the run.</param>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='token-call']/*" />
+	/// <returns>
+	/// The set of names, or <see langword="null"/> when they are not known.
+	/// </returns>
+	// Not async: the one await stays in the run, which gains no field.
+	ValueTask<NameSet?> ResolveRunNamesAsync<TState>(
+		TConnection connection,
+		TState state,
+		CancellationToken cancellationToken)
+		=> ReadsOutputs(state)
+			? ResolveDerivedNamesAndMetadataAsync(connection, cancellationToken)
+			: ResolveDerivedNamesAsync(connection, cancellationToken);
 
-	async ValueTask<NameSet?> ReadFactsAsync(
+	async ValueTask<NameSet?> ReadNamesAndMetadataAsync(
+		TConnection connection,
+		ProcedureKey key,
+		CancellationToken cancellationToken)
+	{
+		NameSet? names = await ReadNamesAsync(connection, key, cancellationToken)
+			.ConfigureAwait(false);
+
+		return names is not null && NeedsMetadata(names)
+			? await ReadMetadataAsync(connection, names, cancellationToken)
+				.ConfigureAwait(false)
+			: names;
+	}
+
+	// Only a procedure's own set (a text's markers never have metadata), with
+	// names, that has not been asked yet.
+	static bool NeedsMetadata(NameSet names)
+		=> names is { Home: not null, Names.Length: > 0, Metadata: null };
+
+	async ValueTask<NameSet?> ReadMetadataAsync(
 		TConnection connection,
 		NameSet names,
 		CancellationToken cancellationToken)
 	{
-		await ProcedureSchemaFacts.EnsureAsync(
+		await ProcedureParameterMetadata.EnsureAsync(
 				connection, Command, names, cancellationToken)
 			.ConfigureAwait(false);
 
@@ -1341,10 +1388,8 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 				// No local outlives the await, so the state machine gains no field.
 				if (_hasDerivedParams || typeof(TState) == typeof(OutputRun))
 				{
-					names = await ResolveDerivedNamesAsync(
-							single,
-							NeedsFacts(state),
-							cancellationToken)
+					names = await ResolveRunNamesAsync(
+							single, state, cancellationToken)
 						.ConfigureAwait(false);
 					built = PrepareDerived(single, names, output: OutputOf(state));
 				}
@@ -1382,10 +1427,8 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		{
 			if (_hasDerivedParams || typeof(TState) == typeof(OutputRun))
 			{
-				leaseNames = await ResolveDerivedNamesAsync(
-						lease.Connection,
-						NeedsFacts(state),
-						cancellationToken)
+				leaseNames = await ResolveRunNamesAsync(
+						lease.Connection, state, cancellationToken)
 					.ConfigureAwait(false);
 				leaseBuilt = PrepareDerived(lease.Connection, leaseNames, output: OutputOf(state));
 			}

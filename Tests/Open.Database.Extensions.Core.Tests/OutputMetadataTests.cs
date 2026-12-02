@@ -464,17 +464,17 @@ public static class OutputMetadataTests
 
 	// ---- how the rows are read ---------------------------------------------------------
 
-	static async Task<ParameterFacts> Read(DataTable table, params string[] names)
+	static async Task<ParameterMetadata> Read(DataTable table, params string[] names)
 	{
 		var set = new NameSet([.. names]);
-		await ProcedureSchemaFacts.EnsureAsync(With(table), "dbo.p", set, Token);
-		return set.Facts!;
+		await ProcedureParameterMetadata.EnsureAsync(With(table), "dbo.p", set, Token);
+		return set.Metadata!;
 	}
 
 	[Fact]
 	public static async Task OnlyTheExactModeIN_IsInputOnly()
 	{
-		ParameterFacts facts = await Read(
+		ParameterMetadata metadata = await Read(
 			Table(
 				("dbo", 1, "IN", "@a", null),
 				("dbo", 2, "INOUT", "@b", null),
@@ -484,13 +484,13 @@ public static class OutputMetadataTests
 				("dbo", 6, null, "@f", null)),
 			"@a", "@b", "@c", "@d", "@e", "@f");
 
-		Assert.Equal("YNNNNN", string.Concat(Enumerable.Range(0, 6).Select(i => facts.IsInputOnly(i) ? 'Y' : 'N')));
+		Assert.Equal("YNNNNN", string.Concat(Enumerable.Range(0, 6).Select(i => metadata.IsInputOnly(i) ? 'Y' : 'N')));
 	}
 
 	[Fact]
 	public static async Task TheScale_IsTakenWhenItIsAWholeNumberAtLeastZero()
 	{
-		ParameterFacts facts = await Read(
+		ParameterMetadata metadata = await Read(
 			Table(
 				("dbo", 1, "IN", "@a", 4),
 				("dbo", 2, "IN", "@b", null),
@@ -500,7 +500,7 @@ public static class OutputMetadataTests
 				("dbo", 6, "IN", "@f", 0)),
 			"@a", "@b", "@c", "@d", "@e", "@f");
 
-		Assert.Equal(new[] { 4, ParameterFacts.NoScale, ParameterFacts.NoScale, ParameterFacts.NoScale, 3, 0 }, Enumerable.Range(0, 6).Select(facts.Scale));
+		Assert.Equal(new[] { 4, ParameterMetadata.NoScale, ParameterMetadata.NoScale, ParameterMetadata.NoScale, 3, 0 }, Enumerable.Range(0, 6).Select(metadata.Scale));
 	}
 
 	// Rows are matched to names by name (ignoring case and a leading @), never by position; the first row of a name wins; the row of
@@ -508,7 +508,7 @@ public static class OutputMetadataTests
 	[Fact]
 	public static async Task RowsAreMatchedByName_TheFirstRowWins_AndOrdinalZeroIsSkipped()
 	{
-		ParameterFacts facts = await Read(
+		ParameterMetadata metadata = await Read(
 			Table(
 				("dbo", 0, "IN", "@total", 9),
 				("dbo", 2, "INOUT", "TOTAL", 5),
@@ -517,20 +517,20 @@ public static class OutputMetadataTests
 				("dbo", 4, "IN", "@unknown", 3)),
 			"@other", "@total");
 
-		Assert.True(facts.IsInputOnly(0));
-		Assert.Equal(1, facts.Scale(0));
-		Assert.False(facts.IsInputOnly(1));
-		Assert.Equal(5, facts.Scale(1));
+		Assert.True(metadata.IsInputOnly(0));
+		Assert.Equal(1, metadata.Scale(0));
+		Assert.False(metadata.IsInputOnly(1));
+		Assert.Equal(5, metadata.Scale(1));
 	}
 
 	[Fact]
 	public static async Task AParameterWithNoRow_IsNotInputOnlyAndHasNoScale()
 	{
-		ParameterFacts facts = await Read(One("IN"), "@total", "@missing");
+		ParameterMetadata metadata = await Read(One("IN"), "@total", "@missing");
 
-		Assert.True(facts.IsInputOnly(0));
-		Assert.False(facts.IsInputOnly(1));
-		Assert.Equal(ParameterFacts.NoScale, facts.Scale(1));
+		Assert.True(metadata.IsInputOnly(0));
+		Assert.False(metadata.IsInputOnly(1));
+		Assert.Equal(ParameterMetadata.NoScale, metadata.Scale(1));
 	}
 
 	[Fact]
@@ -538,14 +538,14 @@ public static class OutputMetadataTests
 	{
 		DataTable noScale = One("IN");
 		noScale.Columns.Remove("NUMERIC_SCALE");
-		ParameterFacts mode = await Read(noScale, "@total");
+		ParameterMetadata mode = await Read(noScale, "@total");
 		Assert.True(mode.IsKnown);
 		Assert.True(mode.IsInputOnly(0));
-		Assert.Equal(ParameterFacts.NoScale, mode.Scale(0));
+		Assert.Equal(ParameterMetadata.NoScale, mode.Scale(0));
 
 		DataTable noMode = One("IN", 3);
 		noMode.Columns.Remove("PARAMETER_MODE");
-		ParameterFacts scale = await Read(noMode, "@total");
+		ParameterMetadata scale = await Read(noMode, "@total");
 		Assert.True(scale.IsKnown);
 		Assert.False(scale.IsInputOnly(0));
 		Assert.Equal(3, scale.Scale(0));
@@ -557,9 +557,9 @@ public static class OutputMetadataTests
 		DataTable table = One("IN", 2);
 		table.Columns.Remove("ORDINAL_POSITION");
 
-		ParameterFacts facts = await Read(table, "@total");
+		ParameterMetadata metadata = await Read(table, "@total");
 
-		Assert.True(facts.IsInputOnly(0));
+		Assert.True(metadata.IsInputOnly(0));
 	}
 
 	[Fact]
@@ -571,11 +571,11 @@ public static class OutputMetadataTests
 		DataTable noName = One("IN", 3);
 		noName.Columns.Remove("PARAMETER_NAME");
 
-		Assert.Same(ParameterFacts.Unknown, await Read(noMode, "@total"));
-		Assert.Same(ParameterFacts.Unknown, await Read(noName, "@total"));
-		Assert.Same(ParameterFacts.Unknown, await Read(Table(), "@total"));
-		Assert.Same(ParameterFacts.Unknown, await Read(One("IN", 3, "@somethingelse"), "@total"));
-		Assert.Same(ParameterFacts.Unknown, await Read(Table(("dbo", 0, "OUT", "@total", null)), "@total"));
+		Assert.Same(ParameterMetadata.Unknown, await Read(noMode, "@total"));
+		Assert.Same(ParameterMetadata.Unknown, await Read(noName, "@total"));
+		Assert.Same(ParameterMetadata.Unknown, await Read(Table(), "@total"));
+		Assert.Same(ParameterMetadata.Unknown, await Read(One("IN", 3, "@somethingelse"), "@total"));
+		Assert.Same(ParameterMetadata.Unknown, await Read(Table(("dbo", 0, "OUT", "@total", null)), "@total"));
 	}
 
 	[Fact]
@@ -584,9 +584,9 @@ public static class OutputMetadataTests
 		MetaConnection connection = With(One("IN"));
 		var set = new NameSet(["@total"]);
 
-		await ProcedureSchemaFacts.EnsureAsync(connection, "db.dbo.p", set, Token);
+		await ProcedureParameterMetadata.EnsureAsync(connection, "db.dbo.p", set, Token);
 
-		Assert.Same(ParameterFacts.Unknown, set.Facts);
+		Assert.Same(ParameterMetadata.Unknown, set.Metadata);
 		Assert.Equal(0, connection.SchemaCalls);
 	}
 
@@ -595,22 +595,22 @@ public static class OutputMetadataTests
 	{
 		var set = new NameSet(["@total"]);
 
-		await ProcedureSchemaFacts.EnsureAsync(Substitute.For<IDbConnection>(), "dbo.p", set, Token);
+		await ProcedureParameterMetadata.EnsureAsync(Substitute.For<IDbConnection>(), "dbo.p", set, Token);
 
-		Assert.Same(ParameterFacts.Unknown, set.Facts);
+		Assert.Same(ParameterMetadata.Unknown, set.Metadata);
 	}
 
 	[Fact]
 	public static async Task TheFirstAnswerKept_IsTheOneThatStays()
 	{
 		var set = new NameSet(["@total"]);
-		await ProcedureSchemaFacts.EnsureAsync(With(One("IN")), "dbo.p", set, Token);
-		ParameterFacts first = set.Facts!;
+		await ProcedureParameterMetadata.EnsureAsync(With(One("IN")), "dbo.p", set, Token);
+		ParameterMetadata first = set.Metadata!;
 
-		set.KeepFacts(ParameterFacts.Unknown);
-		await ProcedureSchemaFacts.EnsureAsync(With(One("INOUT")), "dbo.p", set, Token);
+		set.KeepMetadata(ParameterMetadata.Unknown);
+		await ProcedureParameterMetadata.EnsureAsync(With(One("INOUT")), "dbo.p", set, Token);
 
-		Assert.Same(first, set.Facts);
+		Assert.Same(first, set.Metadata);
 		Assert.True(first.IsInputOnly(0));
 	}
 
@@ -620,11 +620,11 @@ public static class OutputMetadataTests
 		var set = new NameSet(["@total"]);
 		MetaConnection connection = With(One("IN"));
 
-		await Task.WhenAll(Enumerable.Range(0, 16).Select(_ => Task.Run(async () => await ProcedureSchemaFacts.EnsureAsync(connection, "dbo.p", set, Token), Token)));
+		await Task.WhenAll(Enumerable.Range(0, 16).Select(_ => Task.Run(async () => await ProcedureParameterMetadata.EnsureAsync(connection, "dbo.p", set, Token), Token)));
 
-		ParameterFacts kept = set.Facts!;
-		await ProcedureSchemaFacts.EnsureAsync(connection, "dbo.p", set, Token);
-		Assert.Same(kept, set.Facts);
+		ParameterMetadata kept = set.Metadata!;
+		await ProcedureParameterMetadata.EnsureAsync(connection, "dbo.p", set, Token);
+		Assert.Same(kept, set.Metadata);
 		Assert.True(kept.IsInputOnly(0));
 	}
 }
