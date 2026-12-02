@@ -33,7 +33,9 @@ readonly partial struct MappedQueryCore<T>
 	/// of the return code of a command that is not a stored procedure, or a
 	/// capture that reads what another one reads.</exception>
 	/// <exception cref="NotSupportedException">The query does not read from an
-	/// expressive command.</exception>
+	/// expressive command, or the command's type re-implements
+	/// <see cref="IExecuteReader"/>, which a capture cannot read
+	/// through.</exception>
 	public MappedQueryCore<T> WithCapture(ICaptureSource source)
 	{
 		EnsureCommand();
@@ -46,6 +48,13 @@ readonly partial struct MappedQueryCore<T>
 		{
 			throw new NotSupportedException(
 				CaptureMessages.NotFromCommand(source, _command!.GetType()));
+		}
+		if (runner.ReplacesReader)
+		{
+			throw new NotSupportedException(
+				CaptureMessages.ReplacedReader(
+					source.Display,
+					_command!.GetType()));
 		}
 
 		// Appended to the command's, so the query and the command share the

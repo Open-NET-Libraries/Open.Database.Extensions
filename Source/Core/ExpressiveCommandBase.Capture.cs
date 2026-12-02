@@ -21,6 +21,13 @@ interface ICaptureRunner
 	/// return code.</summary>
 	bool IsProcedure { get; }
 
+	/// <summary>Gets whether the command's type re-implements
+	/// <see cref="IExecuteReader"/>, which a capture cannot read
+	/// through.</summary>
+	/// <exception cref="InvalidOperationException">The type could not be
+	/// examined.</exception>
+	bool ReplacesReader { get; }
+
 	/// <summary>Executes a reader on the command, filling the given
 	/// captures.</summary>
 	/// <typeparam name="TState">The type of the state.</typeparam>
@@ -181,6 +188,20 @@ public abstract partial class ExpressiveCommandBase<
 
 	bool ICaptureRunner.IsProcedure
 		=> Type == CommandType.StoredProcedure;
+
+	/// <summary>
+	/// Gets whether this is exactly one of the library's own command types,
+	/// which never re-implement the reader, so a capture needs no lookup.
+	/// </summary>
+	/// <remarks>
+	/// Overridden by each concrete library command as an exact type test
+	/// (those types are not sealed, and a subclass is looked up).
+	/// </remarks>
+	internal virtual bool IsLibraryCommand
+		=> false;
+
+	bool ICaptureRunner.ReplacesReader
+		=> !IsLibraryCommand && ReaderReplacement.Of(GetType());
 
 	ValueTask<TResult> ICaptureRunner.ExecuteReaderAsync<TState, TResult>(
 		CaptureHolder captures,

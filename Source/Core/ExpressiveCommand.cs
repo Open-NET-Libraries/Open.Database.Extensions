@@ -135,4 +135,11 @@ public class ExpressiveCommand : ExpressiveCommandBase<IDbConnection, IDbCommand
 			else if (p.NullDbType is { } nullType) np.DbType = nullType; // a NULL carries no type, so give it the argument's
 		}
 	}
+
+	/// <summary>
+	/// Gets whether this is exactly <see cref="ExpressiveCommand"/>, which a capture
+	/// needs no lookup for.
+	/// </summary>
+	internal override bool IsLibraryCommand
+		=> GetType() == typeof(ExpressiveCommand);
 }

@@ -217,6 +217,9 @@
         A command that carries a capture runs once, with an async terminal only:
         a synchronous terminal, <c>ExecuteAsync(command =&gt; …)</c> and <c>ExecuteOutputAsync</c> throw,
         and so does a second run, which needs a new command with a new capture.
+        A command whose type re-implements <c>IExecuteReader</c> cannot carry a capture: the capture reads through the library's reader,
+        so the run throws <see cref="InvalidOperationException"/> (and completes the capture with it) before anything is executed.
+        Capture on a command that does not re-implement it, or read the outputs with <c>ExecuteOutputAsync</c>.
       </para>
     </remarks>
   </members>
@@ -238,7 +241,7 @@
         one from a <c>DbQuery</c> definition throws.
       </para>
     </remarks>
-    <exception cref="NotSupportedException">The query is not built from an expressive command.</exception>
+    <exception cref="NotSupportedException">The query is not built from an expressive command, or its command re-implements <c>IExecuteReader</c> (thrown at the call).</exception>
   </members>
 
   <members name="capture-await">

@@ -248,6 +248,7 @@ The recommended form for a query is the definition: `static readonly MappedDbQue
 - **Once.** A command or query that carries a capture runs once: a second run throws, and needs a new capture. A query made by `Map` shares the command's capture: the first run, by either route, fills it.
 - **Async only.** A synchronous terminal, `ExecuteAsync(command => ...)`, `CancelOnEarlyStop()` and `ExecuteOutputAsync` beside a capture throw `InvalidOperationException`; so does `ExecuteReturnAsync` beside `CaptureReturn`.
 - **Checked at the call.** A type that cannot be read, a return code on a text command, and two captures of one output (the same name twice, or a model beside another capture) throw at the capture call, before anything runs.
+- **Not on a command that re-implements `IExecuteReader`.** A capture reads through the library's reader, which such a command replaces, so it is refused: a capture on the query throws `NotSupportedException` at the call, and one on the command throws `InvalidOperationException` when it runs, before anything executes. Capture on a command that does not re-implement `IExecuteReader`, or read the outputs with `ExecuteOutputAsync`.
 - **How it completes.** With the value; with the run's error, or the conversion's (the terminal's own result is not affected); canceled with the caller's token; or with `InvalidOperationException` when the outputs never arrived. Awaiting it before the terminal was called throws, and its `GetResult` never blocks.
 
 ## Terminals

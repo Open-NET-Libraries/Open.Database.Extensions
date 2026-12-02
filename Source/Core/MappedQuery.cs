@@ -495,15 +495,55 @@ readonly partial struct MappedQueryCore<T>(
 	/// <summary>Runs the asynchronous reader function on the call, held as it is, or on the command.</summary>
 	// With captures (the query's or its command's), the command's own reader
 	// path fills them (only a command can be given them: see WithCapture).
-	// It is taken even when a subclass re-implements IExecuteReader, so the
-	// claim and the completion never depend on that override.
+	// A command that re-implements IExecuteReader is refused here, the one
+	// place every captured run passes (a capture made on the command, not the
+	// query, is not checked at a capture call): its own reader would skip the
+	// output parameters. The refusal is the task's exception, and completes
+	// every capture.
 	ValueTask<TResult> ExecuteReaderAsync<TState, TResult>(TState state, Func<IDataReader, TState, ValueTask<TResult>> transform, CommandBehavior behavior, CancellationToken token)
-		=> Captured() is { } captures
-			? ((ICaptureRunner)_command!).ExecuteReaderAsync(
-				captures, state, transform, behavior, token)
-			: _call.IsBound
+	{
+		if (Captured() is not { } captures)
+		{
+			return _call.IsBound
 				? _call.RunAsync(state, transform, behavior, token)
 				: Command.ExecuteReaderAsync(state, transform, behavior, token);
+		}
+
+		var runner = (ICaptureRunner)_command!;
+		Exception? refusal = ReaderRefusal(runner, captures, token);
+		return refusal is null
+			? runner.ExecuteReaderAsync(
+				captures, state, transform, behavior, token)
+			: new ValueTask<TResult>(Task.FromException<TResult>(refusal));
+	}
+
+	// The exception that refuses a captured run on a command that replaces its
+	// reader, or null. A type that cannot be examined is refused too.
+	Exception? ReaderRefusal(
+		ICaptureRunner runner,
+		CaptureHolder captures,
+		CancellationToken token)
+	{
+		Exception refusal;
+		try
+		{
+			if (!runner.ReplacesReader)
+			{
+				return null;
+			}
+
+			refusal = new InvalidOperationException(
+				CaptureMessages.ReplacedReader(
+					captures.Set.Displays,
+					_command!.GetType()));
+		}
+		catch (InvalidOperationException ex)
+		{
+			refusal = ex;
+		}
+
+		return captures.Refuse(refusal, token);
+	}
 
 	/// <summary>
 	/// Runs an execution that opted in with <c>CancelOnEarlyStop()</c>.

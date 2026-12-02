@@ -983,4 +983,18 @@ static class CaptureMessages
 		+ $"this query reads from {reader.Name}, which cannot. "
 		+ "Build it from an expressive command, "
 		+ "or read the outputs with ExecuteOutputAsync.";
+
+	public static string ReplacedReader(string display, Type command)
+		=> $"{display} reads through the library's reader, "
+		+ $"which {command.Name} replaces by re-implementing IExecuteReader, "
+		+ "so the outputs would never be read. "
+		+ "Capture on a command that does not re-implement IExecuteReader, "
+		+ "or read the outputs with ExecuteOutputAsync.";
+
+	public static string ReplacementUnknown(Type command, string reason)
+		=> $"Could not tell whether {command.Name} re-implements "
+		+ $"IExecuteReader, which a capture needs to know ({reason}). "
+		+ "Read the outputs with ExecuteOutputAsync, "
+		+ "or capture on a command type that can be examined "
+		+ "(reflection on its interfaces must be allowed).";
 }
