@@ -110,6 +110,14 @@ internal static class LocalDbFixture
 		return new Scratch("procedure", name);
 	}
 
+	/// <summary>A stored procedure with the given parameter list and body (the statements after <c>as</c>).</summary>
+	public static Scratch CreateProcedureWithBody(string parameters, string body, string prefix = "ode_p")
+	{
+		string name = UniqueName(prefix);
+		Execute($"create procedure dbo.[{name}] {parameters} as {body}");
+		return new Scratch("procedure", name);
+	}
+
 	/// <summary>An object created in <c>tempdb</c> for one test. Disposing it drops the object.</summary>
 	public sealed class Scratch(string kind, string name) : IDisposable
 	{

@@ -303,10 +303,21 @@ static class ParameterNames
 	/// <returns>The real name as the provider reported it, or <see langword="null"/> when no candidate matches any parameter.</returns>
 	/// <exception cref="InvalidOperationException">One candidate matches more than one parameter at the same tier.</exception>
 	internal static string? MatchBare(ImmutableArray<string> candidates, ImmutableArray<string> parameterNames, ImmutableArray<string> bareNames, string expression, string procedure)
+		=> MatchBareAs(candidates, parameterNames, bareNames, expression, procedure, null, null);
+
+	/// <inheritdoc cref="MatchBare"/>
+	/// <param name="candidates">The candidates from <see cref="Candidates"/>.</param>
+	/// <param name="parameterNames">The real names as the provider reports them (a leading <c>@</c> is allowed).</param>
+	/// <param name="bareNames">The same names without a leading <c>@</c>.</param>
+	/// <param name="expression">The text of the argument, for the message of an ambiguity.</param>
+	/// <param name="procedure">The procedure's name, for the message of an ambiguity.</param>
+	/// <param name="subject">What matches, for the message of an ambiguity; <see langword="null"/> names the argument.</param>
+	/// <param name="fix">The fix, for the message of an ambiguity; <see langword="null"/> for <c>AddParam("name", value)</c>.</param>
+	internal static string? MatchBareAs(ImmutableArray<string> candidates, ImmutableArray<string> parameterNames, ImmutableArray<string> bareNames, string expression, string procedure, string? subject, string? fix)
 	{
 		foreach (string candidate in candidates)
 		{
-			if (Find(expression, procedure, candidate, parameterNames, bareNames) is { } found) return found;
+			if (Find(expression, procedure, candidate, parameterNames, bareNames, subject, fix) is { } found) return found;
 		}
 
 		return null;
@@ -326,7 +337,7 @@ static class ParameterNames
 		_ => "ignoring case and underscores once one parameter prefix (p_, in_, i_, prm_, par_, v_ or a lone p) is removed from the real name",
 	};
 
-	static string? Find(string expression, string procedure, string candidate, ImmutableArray<string> parameterNames, ImmutableArray<string> bareNames)
+	static string? Find(string expression, string procedure, string candidate, ImmutableArray<string> parameterNames, ImmutableArray<string> bareNames, string? subject, string? fix)
 	{
 		// Tier 1: exact. Tier 2: ignoring case. Tier 3: ignoring case and underscores. Tier 4: the same without one common parameter prefix.
 		for (int tier = 1; tier <= 4; tier++)
@@ -339,9 +350,9 @@ static class ParameterNames
 				if (found is not null)
 				{
 					throw new InvalidOperationException(
-						$"The argument '{expression}' matches both '{found}' and '{real}' of '{procedure}'. "
+						$"{subject ?? $"The argument '{expression}'"} matches both '{found}' and '{real}' of '{procedure}'. "
 						+ $"Its candidate name '{candidate}' fits each of them {TierText(tier)}. "
-						+ $"The procedure declares: {string.Join(", ", parameterNames)}. Name the parameter explicitly: AddParam(\"name\", value).");
+						+ $"The procedure declares: {string.Join(", ", parameterNames)}. {fix ?? "Name the parameter explicitly: AddParam(\"name\", value)."}");
 				}
 
 				found = real;

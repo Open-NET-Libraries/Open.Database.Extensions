@@ -486,6 +486,13 @@ public sealed class RowMap<T> : IEnumerable<KeyValuePair<string, string?>>, IRow
 	static readonly ImmutableArray<Slot> ModelSlots = Model.Slots;
 
 	/// <summary>
+	/// Gets the slots of <typeparamref name="T"/>, for the output model of a command (<c>OutputLayout</c>), whose members are exactly the ones a row would feed.
+	/// </summary>
+	/// <value>The slots; none when <typeparamref name="T"/> cannot be mapped.</value>
+	[SuppressMessage("Roslynator", "RCS1158:Static member in generic type should use a type parameter", Justification = "They are this T's slots: the type parameter names which T (RowMap<T>.MappedSlots).")]
+	internal static ImmutableArray<Slot> MappedSlots => ModelSlots;
+
+	/// <summary>
 	/// Why <typeparamref name="T"/> cannot be mapped (its shape, else a contradiction in what its members declare), or <see langword="null"/> when it can.
 	/// </summary>
 	static readonly string? TypeError = TypeShape.Error ?? Model.Error;

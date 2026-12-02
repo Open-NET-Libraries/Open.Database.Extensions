@@ -78,6 +78,7 @@ a `ref struct` property that can be set or a `ref struct` constructor parameter,
 a file-local or extern-alias type, a constructor with an `OverloadResolutionPriority`, a `DataTable` receiver, a call written `x?.Map<T>()`, and a call inside a generic method (`Map<T>()` with an open `T`).
 A `dynamic` member is read as an `object` member. A model with a `char` member is not intercepted. A model that declares a NULL policy is not intercepted either, so the policy is never silently ignored: `NullPolicy` on the type or a base type, `NullPolicy`
 or `NullValue` on a property or on a constructor or positional record parameter.
+Only `Map<T>()` call sites are intercepted, so the output model of `ExecuteOutputAsync<TOut>()` (output parameters read into a model, one record per call) always uses the runtime map.
 
 A partial model (it or a base type declared `partial`) is checked once, when first read, against the built type: if another source generator added
 constructors or settable properties that this one could not see, the runtime map reads that model. The check uses reflection on the built type,

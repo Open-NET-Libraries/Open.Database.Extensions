@@ -239,6 +239,8 @@ To switch the generator off for a project (the setting applies to the project it
 
 The [generator's README](https://github.com/Open-NET-Libraries/Open.Database.Extensions/blob/master/Source/Generator/README.md) lists what is left to the runtime map.
 
+Output parameters read into a model (`ExecuteOutputAsync<TOut>()`, see [Output parameters](expressive-commands.md#output-parameters)) follow the rules of this page: each member is matched to a parameter and the model is built as from a row, always by the runtime map, never a generated reader. Two things apply only there: a `decimal` member needs `[Column(TypeName = "decimal(p,s)")]` for the precision and scale it is sent with, and a `DateTime` member is sent as `DbType.DateTime2`.
+
 ## Types and NULL
 
 This section, and the NULL messages below, describe the runtime map; a [generated reader](#generated-readers) reads each member with its type's getter and converts nothing of its own. Values are read with the provider's typed getters (`GetInt32`, `GetString`, ...), so nothing is boxed on the common path. When the column type and the property type differ:

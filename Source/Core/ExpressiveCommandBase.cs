@@ -298,6 +298,15 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// The connection creates a command that is not a <typeparamref name="TCommand"/>.
 	/// </exception>
 	protected TCommand PrepareCommand(TConnection connection)
+		=> PrepareCommand(connection, null);
+
+	/// <summary>
+	/// Creates the command from the connection, with its parameters and, for a call that reads output parameters, those.
+	/// </summary>
+	/// <param name="connection">The connection to create the command from.</param>
+	/// <param name="output">The call's output parameters, or <see langword="null"/> for a call that reads none.</param>
+	/// <returns>The new command to use.</returns>
+	TCommand PrepareCommand(TConnection connection, OutputRun? output)
 	{
 		IDbCommand cmd = connection.CreateCommand(Type, Command, Timeout);
 
@@ -309,6 +318,9 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 			if (Transaction != null)
 				c.Transaction = Transaction;
 			if ((ActiveSendList ?? _params) is { Count: > 0 }) AddParams(c);
+
+			// After the provider's own parameters, so an override of AddParams cannot leave them out.
+			if (output is not null) AddOutputs(c, output);
 			return c;
 		}
 		catch
@@ -873,12 +885,14 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// <param name="written">
 	/// <see langword="true"/> for a command that has no derived names, where only a written name that the text spells differently is resolved.
 	/// </param>
+	/// <param name="output">The call's output parameters, or <see langword="null"/> for a call that reads none; resolved here, with the names.</param>
 	/// <returns>The new command to use.</returns>
-	TCommand PrepareDerived(TConnection connection, NameSet? names, bool written = false)
+	TCommand PrepareDerived(TConnection connection, NameSet? names, bool written = false, OutputRun? output = null)
 	{
 		// Taken out of the spare slot, so a hook that sets up another
 		// command on this thread builds its own list.
-		List<Param> send = _spareList ?? new(_params!.Count);
+		// A call that only reads output parameters added none.
+		List<Param> send = _spareList ?? new(_params?.Count ?? 0);
 		_spareList = null;
 		object? outerCommand = _preparing;
 		List<Param>? outerList = _sendList;
@@ -886,9 +900,10 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		{
 			if (written) ResolveWritten(send, names!);
 			else BuildSendList(send, names);
+			if (output is not null) ResolveOutputs(output, names);
 			_preparing = this;
 			_sendList = send;
-			return PrepareCommand(connection);
+			return PrepareCommand(connection, output);
 		}
 		finally
 		{
@@ -964,7 +979,9 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// <param name="real">The remembered names, or <see langword="null"/> when they are not known.</param>
 	void BuildSendList(List<Param> send, NameSet? real)
 	{
-		List<Param> list = _params!;
+		// A call that only reads output parameters added none.
+		if (_params is not { Count: > 0 } list) return;
+
 		int count = list.Count;
 
 		// The name each parameter ends up with (null: not sent), in a pooled array; only the used part is cleared when it goes back.
@@ -1195,17 +1212,19 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 			TCommand built;
 			try
 			{
-				if (_hasDerivedParams)
+				// No local outlives the await, so the state machine gains no field.
+				if (_hasDerivedParams || typeof(TState) == typeof(OutputRun))
 				{
 					names = await ResolveDerivedNamesAsync(
 							single,
 							cancellationToken)
 						.ConfigureAwait(false);
+					built = PrepareDerived(single, names, output: OutputOf(state));
 				}
-
-				built = _hasDerivedParams
-					? PrepareDerived(single, names)
-					: PrepareWritten(single);
+				else
+				{
+					built = PrepareWritten(single);
+				}
 			}
 			catch (Exception ex) when (ProcedureParameterNames.ForgetUnlessCanceled(names, ex))
 			{
@@ -1234,15 +1253,16 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		TCommand leaseBuilt;
 		try
 		{
-			if (_hasDerivedParams)
+			if (_hasDerivedParams || typeof(TState) == typeof(OutputRun))
 			{
 				leaseNames = await ResolveDerivedNamesAsync(lease.Connection, cancellationToken)
 					.ConfigureAwait(false);
+				leaseBuilt = PrepareDerived(lease.Connection, leaseNames, output: OutputOf(state));
 			}
-
-			leaseBuilt = _hasDerivedParams
-				? PrepareDerived(lease.Connection, leaseNames)
-				: PrepareWritten(lease.Connection);
+			else
+			{
+				leaseBuilt = PrepareWritten(lease.Connection);
+			}
 		}
 		catch (Exception ex) when (ProcedureParameterNames.ForgetUnlessCanceled(leaseNames, ex))
 		{
@@ -1809,8 +1829,15 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// </summary>
 	/// <inheritdoc cref="SyncExpressiveExtensions.ExecuteReturn{T}(IExecuteCommand)"/>
 	/// <include file="Commands.docs.xml" path="docs/members[@name='token']/*" />
-	public async ValueTask<T> ExecuteReturnAsync<T>(
+	public ValueTask<T> ExecuteReturnAsync<T>(
 		CancellationToken cancellationToken = default)
+	{
+		// A model cannot hold the return code: thrown at the call, before anything runs.
+		ReturnCode<T>.ThrowUnlessScalar();
+		return ReturnAsync<T>(cancellationToken);
+	}
+
+	async ValueTask<T> ReturnAsync<T>(CancellationToken cancellationToken)
 		=> RowMap<T>.ConvertScalar(
 			await ExecuteReturnAsync(cancellationToken).ConfigureAwait(false));
 

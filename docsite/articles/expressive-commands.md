@@ -179,7 +179,36 @@ To get the id an insert generated, select it in the same command and read it wit
 
 [!code-csharp[](../samples/SqlServer.cs#sql_server_return)]
 
-Output values cannot be read back, and a direction cannot be set on the chain: `AddParam` adds inputs only. To set a direction, use `ExecuteAsync(command => ...)` with the raw `AddParameter`, `AddParameterType` and `AddReturnParameter` extensions on the command. A result set and the return value are readable on the chain.
+A result set and the return value are readable on the chain; output parameters are read with `ExecuteOutputAsync` (below). `AddParam` adds inputs only. To set a direction yourself, use `ExecuteAsync(command => ...)` with the raw `AddParameter`, `AddParameterType` and `AddReturnParameter` extensions on the command.
+
+### Output parameters
+
+`ExecuteOutputAsync<TOut>()` runs the command and reads its output parameters, and its return code, into one model. Each member `Map<TOut>()` would read is an output parameter, and the model is built by the same rules (records, constructors, `required`, conversions, `[NullPolicy]`):
+
+```csharp
+record NewPost(int Id, DateTime CreatedUtc); // @id OUTPUT, @created_utc OUTPUT
+
+NewPost created = await db.StoredProcedure("dbo.AddPost")
+    .AddParam(title)
+    .ExecuteOutputAsync<NewPost>(cancellationToken);
+```
+
+- **Names.** A member finds its parameter as `AddParam(value)` does: through the four tiers when the names are known (a procedure's, or a text's `@name` markers, so `exec dbo.AddPost @id output` works too), else under its own name. `[Column("name")]` names the parameter exactly. A member that matches no parameter, or two members on one parameter, throw `InvalidOperationException` before the command runs.
+- **Direction.** A member whose parameter got a value (`AddParam`, `AddParams`) is sent as InputOutput; any other as Output.
+- **Return code.** A member named `ReturnValue` reads a stored procedure's return code. On a text command it throws, and so does a procedure that declares a parameter that name would also match: name that member with `[Column]`.
+- **Types.** A `DateTime` is sent as `datetime2`; a `string` or `byte[]` with size -1, so the whole value comes back. A `decimal` needs `[Column(TypeName = "decimal(10,2)")]` (positional records: `[property: Column(...)]`); without it the call throws before it runs.
+- **One value.** `ExecuteOutputAsync<T>("name")` reads one parameter, named exactly (with or without `@`, any case); `"ReturnValue"` there names a declared parameter, not the return code. A `decimal` needs its precision and scale: `ExecuteOutputAsync<decimal>("total", 19, 4)` for a `decimal(19,4)` (`decimal?` for NULL), or `ExecuteOutputDecimalAsync("total", 19, 4)`, which returns a `decimal?`. Without them `ExecuteOutputAsync<decimal>(name)` throws before it runs, and only a `decimal` takes them.
+- **Not delivered.** An Output parameter still empty after the call means the response never completed: the call throws `InvalidOperationException`, never a NULL.
+
+There is no blocking form. Known limits:
+
+- An Output parameter sends NULL in, so the procedure's default for it is not used.
+- The declared scale of a `decimal` also rounds a value sent in (`1.239` sent as `decimal(10,2)` arrives as `1.24`).
+- An InputOutput parameter whose outputs never arrive keeps the value sent: that case cannot be told from a real answer.
+- A member on a parameter the procedure does not declare `OUTPUT` is the provider's error (SQL Server: 8162), and SQLite refuses every output direction with its own `ArgumentException`.
+- SqlClient reports an error after the outputs are set, and a cancel while the command runs, with its own `SqlException`.
+- A `DateTime` output is read through `datetime2`, so a legacy `datetime` arrives as its exact stored value (`.997` as `.9966667`). A `DateOnly` or `TimeOnly` member has no database type for an output and throws before the call runs.
+- Output models use the runtime map, not a generated reader.
 
 ## Terminals
 
@@ -188,6 +217,7 @@ Output values cannot be read back, and a direction cannot be set on the chain: `
 | `ExecuteNonQueryAsync(token)` | Rows affected |
 | `ExecuteScalarAsync<T>(token)`, `ExecuteScalarAsync(value => ..., token)`, `ExecuteScalarAsync(token)` | The first column of the first row: [which form](#which-scalar-form) |
 | `ExecuteReturnAsync<T>(token)` | The value of the return-value parameter: [see above](#return-values-and-output-parameters) |
+| `ExecuteOutputAsync<TOut>(token)`, `ExecuteOutputAsync<T>(name, token)`, `ExecuteOutputAsync<T>(name, precision, scale, token)`, `ExecuteOutputDecimalAsync(name, precision, scale, token)` | Output parameters and the return code as a model, or one output parameter: [see above](#output-parameters) |
 | `ExecuteAsync(command => ...)` | Whatever your function returns, given the raw command with its text, parameters and timeout applied: use it for a call the other terminals do not wrap |
 | `ExecuteReaderAsync(reader => ..., token)` | Whatever your function returns, given the live reader |
 | `Map<T>()` then a terminal | Mapped objects, or one value per row such as `int` read from the first column: see [Mapping rows to objects](mapping.md) and [One value per row](mapping.md#one-value-per-row) |
@@ -201,7 +231,7 @@ The blocking forms (the same names without `Async`) are in the `Open.Database.Ex
 
 The `Async` terminals honor the command's cancellation token (`UseCancellationToken(token)`); `ExecuteNonQueryAsync` and `ExecuteScalarAsync` are on `ExpressiveDbCommand` and `ExpressiveSqlCommand`. `SetTimeout(seconds)` sets the command timeout. The default is 60 seconds. On SQL Server the lookup of a stored procedure's parameter names uses the same timeout. A failed lookup throws the provider's own exception (a `SqlException` stays a `SqlException`, so a retry policy still sees it), with the procedure's name in `Exception.Data["Procedure"]`.
 
-`UseCancellationToken(token)` sets a token for the command. A token passed to an async terminal such as `ToListAsync(token)` is combined with it, and either one cancels the call. The `Async` terminals of the command itself (`ExecuteNonQueryAsync`, `ExecuteScalarAsync`, `ExecuteReaderAsync`, `ExecuteReturnAsync`) take a `CancellationToken` too, and it is combined with this one. The call then stops with `OperationCanceledException`, except that a provider may report a cancellation that arrives while the command is executing as its own exception (SQL Server's `SqlException`, "Operation cancelled by user"); the library does not translate it. The token covers opening the connection, looking up stored-procedure parameter names, executing the command and reading the rows.
+`UseCancellationToken(token)` sets a token for the command. A token passed to an async terminal such as `ToListAsync(token)` is combined with it, and either one cancels the call. The `Async` terminals of the command itself (`ExecuteNonQueryAsync`, `ExecuteScalarAsync`, `ExecuteReaderAsync`, `ExecuteReturnAsync`, `ExecuteOutputAsync`, `ExecuteOutputDecimalAsync`) take a `CancellationToken` too, and it is combined with this one. The call then stops with `OperationCanceledException`, except that a provider may report a cancellation that arrives while the command is executing as its own exception (SQL Server's `SqlException`, "Operation cancelled by user"); the library does not translate it. The token covers opening the connection, looking up stored-procedure parameter names, executing the command and reading the rows.
 
 ### Sequential access, for very large values
 

@@ -130,6 +130,7 @@ See [Expressive commands](expressive-commands.md).
 - **A typed NULL** such as `AddParam("@id", (long?)null)` is sent with the database type of its overload.
 - **After a run, `Params` holds what you added,** under the names as added. Read the provider command's `Parameters` in `Execute(command => ...)` to see what was sent.
 - **No direction on the chain.** `AddParam`, `AddParamIf` and `AddReturnParam` no longer take a `ParameterDirection`, so a parameter added on the chain is an input; the overloads that took only a direction or only a type, and `AddReturnParam`, are gone. To set a direction, use `ExecuteAsync(command => ...)` with the raw `AddParameter`, `AddParameterType` and `AddReturnParameter` extensions. `Param` has no `direction` constructor parameter and no `Direction` property.
+- **Output parameters into a model.** `ExecuteOutputAsync<TOut>()` reads a command's output parameters and return code into a model by name (`ExecuteOutputAsync<T>(name)` for one value): see [Output parameters](expressive-commands.md#output-parameters).
 
 See [Parameters](expressive-commands.md#name-a-parameter-from-its-argument).
 
