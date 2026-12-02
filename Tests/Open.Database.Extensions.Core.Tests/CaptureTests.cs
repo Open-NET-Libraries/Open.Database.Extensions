@@ -229,6 +229,15 @@ public static class CaptureTests
 			"ExecuteOutputAsync(\"other\")");
 		await Assert.ThrowsAsync<InvalidOperationException>(
 			async () => await total);
+
+		var model = await Assert.ThrowsAsync<InvalidOperationException>(
+			async () => await c
+				.StoredProcedure("p")
+				.CaptureOutput(out DbCapture<int> _, "total")
+				.ExecuteOutputAsync<PageInfo>(Token));
+		Contains(model,
+			"reads its output parameters twice",
+			"ExecuteOutputAsync<PageInfo>()");
 		Assert.Equal(0, c.Executed);
 	}
 

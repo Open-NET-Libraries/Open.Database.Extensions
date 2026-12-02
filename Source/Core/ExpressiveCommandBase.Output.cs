@@ -70,7 +70,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		OutputLayout layout = OutputLayout<TOut>.Get();
 		if (layout.HasReturnValue) ThrowUnlessProcedure(layout);
 
-		RefuseBesideCaptures($"ExecuteOutputAsync<{layout.Model}>()");
+		RefuseBesideCaptures("ExecuteOutputAsync<{0}>()", layout.Model);
 
 		// Thrown synchronously, not through the returned task.
 		CancellationToken.ThrowIfCancellationRequested();
@@ -281,7 +281,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	{
 		// Before the cancel: a capture on the command is completed by the
 		// refusal.
-		RefuseBesideCaptures($"ExecuteOutputAsync(\"{layout.Model}\")");
+		RefuseBesideCaptures("ExecuteOutputAsync(\"{0}\")", layout.Model);
 
 		// Thrown synchronously, not through the returned task.
 		CancellationToken.ThrowIfCancellationRequested();

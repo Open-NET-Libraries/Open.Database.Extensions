@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 
 namespace Open.Database.Extensions;
 
@@ -314,14 +315,22 @@ public abstract partial class ExpressiveCommandBase<
 	/// Refuses <c>ExecuteOutputAsync</c> on a command that carries a capture:
 	/// two readers of one parameter set.
 	/// </summary>
-	/// <param name="call">The <c>ExecuteOutputAsync</c> form, for the
-	/// message.</param>
+	/// <param name="callFormat">The <c>ExecuteOutputAsync</c> form, for the
+	/// message, with <c>{0}</c> where the model goes.</param>
+	/// <param name="model">The model's type name, or the parameter's name in
+	/// the named form.</param>
 	/// <exception cref="InvalidOperationException">The command carries a
 	/// capture; the capture is completed with the same exception.</exception>
-	void RefuseBesideCaptures(string call)
+	// The text is formatted only on the refusal: a call without a capture
+	// allocates nothing here.
+	void RefuseBesideCaptures(string callFormat, string model)
 	{
 		if (_captures is { } captures)
 		{
+			string call = string.Format(
+				CultureInfo.InvariantCulture,
+				callFormat,
+				model);
 			throw captures.Refuse(
 				new InvalidOperationException(
 					CaptureMessages.OutputBeside(captures, call)));
