@@ -84,13 +84,70 @@ public static class OutputMetadataLocalDbTests
 			Assert.Contains("an input parameter (mode IN)", named.Message);
 
 			var captured = await Assert.ThrowsAsync<InvalidOperationException>(async () => await connection.StoredProcedure(name)
-				.CaptureOutput<int>("id", out DbCapture<int> id)
+				.CaptureOutput(out DbCapture<int> id)
 				.Map<Row>()
 				.ToListAsync(Token));
-			Assert.Contains("CaptureOutput<Int32>(\"id\") reads '@id'", captured.Message);
+			Assert.Contains("CaptureOutput(out DbCapture<Int32> id) reads '@id'", captured.Message);
 			Assert.Contains("Declare the parameter OUTPUT in the procedure", captured.Message);
 
 			Assert.Equal(0, LocalDbFixture.Count(table.Name));
+		}
+	}
+
+	// A stored definition's call checks the same metadata as a command's call, on its own: nothing else has called the procedure first.
+	[Fact]
+	public static async Task AnInputParameter_ThrowsBeforeTheRun_ForADefinitionAndACaptureOnItsCall()
+	{
+		LocalDbFixture.SkipUnlessAvailable();
+		(LocalDbFixture.Scratch table, LocalDbFixture.Scratch procedure) = Recording("@id int", "select 1 as N;");
+		using (table)
+		using (procedure)
+		{
+			await using SqlConnection connection = await OpenAsync();
+			string name = "dbo." + procedure.Name;
+
+			var output = await Assert.ThrowsAsync<InvalidOperationException>(async () => await DbNonQuery.Procedure(name)
+				.Output<PostId>()
+				.Using(connection)
+				.ExecuteOutputAsync(Token));
+			Assert.Contains("PostId.Id reads '@id' of dbo.", output.Message);
+			Assert.Contains("an input parameter (mode IN)", output.Message);
+
+			var captured = await Assert.ThrowsAsync<InvalidOperationException>(async () => await DbQuery.Procedure(name)
+				.Map<Row>()
+				.Using(connection)
+				.CaptureOutput(out DbCapture<int> id)
+				.ToListAsync(Token));
+			Assert.Contains("reads '@id'", captured.Message);
+			Assert.Contains("an input parameter (mode IN)", captured.Message);
+
+			Assert.Equal(0, LocalDbFixture.Count(table.Name));
+		}
+	}
+
+	[Fact]
+	public static async Task ADecimalScaleCheck_AlsoCoversADefinition()
+	{
+		LocalDbFixture.SkipUnlessAvailable();
+		(LocalDbFixture.Scratch table, LocalDbFixture.Scratch procedure) = Recording("@total decimal(10,3) output", "set @total = 1.234;");
+		using (table)
+		using (procedure)
+		{
+			await using SqlConnection connection = await OpenAsync();
+			string name = "dbo." + procedure.Name;
+
+			var ex = await Assert.ThrowsAsync<InvalidOperationException>(async () => await DbNonQuery.Procedure(name)
+				.Output<Total2>()
+				.Using(connection)
+				.ExecuteOutputAsync(Token));
+			Assert.Contains("has the scale 3, so the value would be rounded to 2 decimal places", ex.Message);
+			Assert.Equal(0, LocalDbFixture.Count(table.Name));
+
+			Total3 kept = await DbNonQuery.Procedure(name)
+				.Output<Total3>()
+				.Using(connection)
+				.ExecuteOutputAsync(Token);
+			Assert.Equal(1.234m, kept.Total);
 		}
 	}
 
@@ -165,7 +222,7 @@ public static class OutputMetadataLocalDbTests
 		Assert.Contains("has the scale 3", compiled.Message);
 
 		var captured = await Assert.ThrowsAsync<InvalidOperationException>(async () => await connection.StoredProcedure(name)
-			.CaptureOutputDecimal("total", 10, 2, out DbCapture<decimal?> total)
+			.CaptureOutputDecimal(out DbCapture<decimal?> total, 10, 2)
 			.Map<Row>()
 			.ToListAsync(Token));
 		Assert.Contains("Pass a scale of 3 or more", captured.Message);
@@ -173,7 +230,7 @@ public static class OutputMetadataLocalDbTests
 		Assert.Equal(1.234m, await connection.StoredProcedure(name).ExecuteOutputAsync<decimal>("total", 10, 3, Token));
 		Assert.Equal(1.234m, await connection.StoredProcedure(name).ExecuteOutputDecimalAsync("total", 12, 4, Token));
 		List<Row> rows = await connection.StoredProcedure(name)
-			.CaptureOutputDecimal("total", 10, 3, out DbCapture<decimal?> kept)
+			.CaptureOutputDecimal(out DbCapture<decimal?> kept, 10, 3, "total")
 			.Map<Row>()
 			.ToListAsync(Token);
 		Assert.Equal([1], rows.Select(static r => r.N));

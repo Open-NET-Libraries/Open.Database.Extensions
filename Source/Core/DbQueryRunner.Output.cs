@@ -36,6 +36,24 @@ static partial class DbQueryRunner
 			[]);
 	}
 
+	// A call that reads an output parameter of a procedure is checked against
+	// the procedure's parameter metadata, as a command's call is: read once for
+	// a procedure's own set of names, then kept with it.
+	static ValueTask EnsureMetadataAsync(
+		DbConnection connection,
+		DbQuery definition,
+		NameSet? names,
+		OutputRun output,
+		CancellationToken cancellationToken)
+		=> output.Layout.HasOutputParameter
+			&& names is { Home: not null, Names.Length: > 0, Metadata: null }
+			? ProcedureParameterMetadata.EnsureAsync(
+				connection,
+				definition.CommandText,
+				names,
+				cancellationToken)
+			: default;
+
 	// As Make, then the outputs: resolved with the names and added after the
 	// values, which a value of the same name turns into InputOutput.
 	static DbCommand MakeWithOutput(
@@ -266,6 +284,10 @@ static partial class DbQueryRunner
 						lease.Connection,
 						cancellationToken)
 					.ConfigureAwait(false);
+				await EnsureMetadataAsync(
+						lease.Connection, definition, names, output,
+						cancellationToken)
+					.ConfigureAwait(false);
 				built = MakeWithOutput(
 					lease.Connection, lease.Transaction,
 					definition, call, names, output);
@@ -345,6 +367,10 @@ static partial class DbQueryRunner
 							definition,
 							source,
 							lease.Connection,
+							cancellationToken)
+						.ConfigureAwait(false);
+					await EnsureMetadataAsync(
+							lease.Connection, definition, names, output,
 							cancellationToken)
 						.ConfigureAwait(false);
 					built = MakeWithOutput(

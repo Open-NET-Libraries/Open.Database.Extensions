@@ -326,6 +326,9 @@ public static class BoundCallExtensions
 	/// <include file="Mapped.docs.xml" path="docs/members[@name='token-call']/*" />
 	/// <returns>A task that represents the asynchronous operation; its result is the model, or the one value.</returns>
 	/// <exception cref="InvalidOperationException">Before the command executes: an output matches no parameter, or two match one, or <paramref name="call"/> is a <see langword="default"/> value, which is bound to nothing.</exception>
+	/// <exception cref="InvalidOperationException">
+	/// <include file="Output.docs.xml" path="docs/members[@name='out-metadata']/*" />
+	/// </exception>
 	/// <exception cref="ValueMappingException">A value does not convert, or is NULL and the type does not take it.</exception>
 	/// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> is canceled.</exception>
 	public static ValueTask<TOut> ExecuteOutputAsync<TOut>(
