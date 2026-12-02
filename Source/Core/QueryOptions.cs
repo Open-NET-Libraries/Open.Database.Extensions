@@ -1,90 +1,38 @@
 namespace Open.Database.Extensions.Core;
 
 /// <summary>
-/// The four switches a mapped query carries, as one value, so that a copy with one of them changed is one call.
+/// The four switches a mapped query carries, as one value, so that a copy with one of them changed is one <c>|</c>.
 /// </summary>
 /// <remarks>
 /// What the pool and its clear rule are is not here: they belong to the configuration of the query
 /// (<see cref="ChunkConfig{T}"/>), and a definition holds them beside these.
+/// A switch is read with <c>(options &amp; QueryOptions.X) != 0</c>, never with <see cref="Enum.HasFlag(Enum)"/>, which boxes on the older targets.
 /// </remarks>
-// Four bools: the layout of the struct is that of the four fields it replaces.
-// A plain struct, not a record with init members: the netstandard targets have no init accessors.
-internal readonly struct QueryOptions(
-	bool singleResult = false,
-	bool asyncReads = false,
-	bool cancelOnEarlyStop = false,
-	bool sequentialAccess = false)
-	: IEquatable<QueryOptions>
+// One byte: the layout is smaller than the four bool fields it replaces.
+// The values are the bits the query's hash code has always mixed in (8, 4, 2 and 1).
+[Flags]
+internal enum QueryOptions : byte
 {
-	/// <summary>
-	/// Gets whether <c>SingleResult()</c> was called: stop after the first result set and do not read through the rest.
-	/// </summary>
-	public bool SingleResult { get; } = singleResult;
+	/// <summary>No switch is set.</summary>
+	None = 0,
 
 	/// <summary>
-	/// Gets whether <c>AsyncReads()</c> was called: the rows of an async terminal are read with <c>ReadAsync</c> (the default is <c>Read</c>).
+	/// <c>AsyncReads()</c> was called: the rows of an async terminal are read with <c>ReadAsync</c> (the default is <c>Read</c>).
 	/// </summary>
-	public bool AsyncReads { get; } = asyncReads;
+	AsyncReads = 1,
 
 	/// <summary>
-	/// Gets whether <c>CancelOnEarlyStop()</c> was called: see <see cref="ReaderAbandon"/>.
+	/// <c>SingleResult()</c> was called: stop after the first result set and do not read through the rest.
 	/// </summary>
-	public bool CancelOnEarlyStop { get; } = cancelOnEarlyStop;
+	SingleResult = 2,
 
 	/// <summary>
-	/// Gets whether <c>SequentialAccess()</c> was called on the query.
+	/// <c>CancelOnEarlyStop()</c> was called: see <see cref="ReaderAbandon"/>.
 	/// </summary>
-	public bool SequentialAccess { get; } = sequentialAccess;
+	CancelOnEarlyStop = 4,
 
-	/// <summary>Returns the options with <c>SingleResult()</c> set.</summary>
-	/// <returns>A copy with the switch on.</returns>
-	public QueryOptions WithSingleResult()
-		=> new(true, AsyncReads, CancelOnEarlyStop, SequentialAccess);
-
-	/// <summary>Returns the options with <c>AsyncReads()</c> set.</summary>
-	/// <returns>A copy with the switch on.</returns>
-	public QueryOptions WithAsyncReads()
-		=> new(SingleResult, true, CancelOnEarlyStop, SequentialAccess);
-
-	/// <summary>Returns the options with <c>CancelOnEarlyStop()</c> set.</summary>
-	/// <returns>A copy with the switch on.</returns>
-	public QueryOptions WithCancelOnEarlyStop()
-		=> new(SingleResult, AsyncReads, true, SequentialAccess);
-
-	/// <summary>Returns the options with <c>SequentialAccess()</c> set.</summary>
-	/// <returns>A copy with the switch on.</returns>
-	public QueryOptions WithSequentialAccess()
-		=> new(SingleResult, AsyncReads, CancelOnEarlyStop, true);
-
-	/// <inheritdoc />
-	public bool Equals(QueryOptions other)
-		=> SingleResult == other.SingleResult
-		&& AsyncReads == other.AsyncReads
-		&& CancelOnEarlyStop == other.CancelOnEarlyStop
-		&& SequentialAccess == other.SequentialAccess;
-
-	/// <inheritdoc />
-	public override bool Equals(object? obj)
-		=> obj is QueryOptions other && Equals(other);
-
-	/// <inheritdoc />
-	public override int GetHashCode()
-		=> (SequentialAccess ? 8 : 0)
-		+ (CancelOnEarlyStop ? 4 : 0)
-		+ (SingleResult ? 2 : 0)
-		+ (AsyncReads ? 1 : 0);
-
-	/// <summary>Determines whether two sets of options are the same.</summary>
-	/// <param name="left">The first.</param>
-	/// <param name="right">The second.</param>
-	/// <returns><see langword="true"/> if they are the same; otherwise, <see langword="false"/>.</returns>
-	public static bool operator ==(QueryOptions left, QueryOptions right)
-		=> left.Equals(right);
-
-	/// <summary>Determines whether two sets of options differ.</summary>
-	/// <param name="left">The first.</param>
-	/// <param name="right">The second.</param>
-	/// <returns><see langword="true"/> if they differ; otherwise, <see langword="false"/>.</returns>
-	public static bool operator !=(QueryOptions left, QueryOptions right)
-		=> !left.Equals(right);
+	/// <summary>
+	/// <c>SequentialAccess()</c> was called on the query.
+	/// </summary>
+	SequentialAccess = 8,
 }

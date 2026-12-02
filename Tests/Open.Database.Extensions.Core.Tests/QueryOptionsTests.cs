@@ -60,6 +60,21 @@ public static class QueryOptionsTests
 			Assert.True(set(plain).Equals(set(set(plain))), name);
 	}
 
+	// The values are the bits the query's hash code has always mixed in, one bit each.
+	[Fact]
+	public static void TheOptions_AreOneBitEach_AndCombineWithOr()
+	{
+		Assert.Equal(0, (int)Core.QueryOptions.None);
+		Assert.Equal(1, (int)Core.QueryOptions.AsyncReads);
+		Assert.Equal(2, (int)Core.QueryOptions.SingleResult);
+		Assert.Equal(4, (int)Core.QueryOptions.CancelOnEarlyStop);
+		Assert.Equal(8, (int)Core.QueryOptions.SequentialAccess);
+
+		const Core.QueryOptions all = Core.QueryOptions.AsyncReads | Core.QueryOptions.SingleResult | Core.QueryOptions.CancelOnEarlyStop | Core.QueryOptions.SequentialAccess;
+		Assert.Equal(15, (int)all);
+		Assert.Equal(Core.QueryOptions.SingleResult, all & Core.QueryOptions.SingleResult);
+	}
+
 	// A definition holds the switches before there is a source, and every query made from it has them.
 	[Fact]
 	public static void ADefinitionsSwitches_ReachTheQueryMadeFromIt()

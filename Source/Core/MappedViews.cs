@@ -284,7 +284,7 @@ static class Views
 	internal static MappedQueryCore<T> QueryCore<T>(
 		DbQueryCall call,
 		IRowSource<T> source)
-		=> NewCore(null, call, source, default);
+		=> NewCore(null, call, source, QueryOptions.None);
 
 	/// <summary>
 	/// Makes the query core of a call made from a <see cref="DbQuery"/> definition, with the options the definition holds.
@@ -300,6 +300,9 @@ static class Views
 		QueryOptions options)
 		=> NewCore(null, call, source, options);
 
+	static QueryOptions Single(bool singleResult)
+		=> singleResult ? QueryOptions.SingleResult : QueryOptions.None;
+
 	// A call made from a definition is held as it is, even when it reaches here as an IExecuteReader.
 	static MappedQueryCore<T> FromCommand<T>(
 		IExecuteReader command,
@@ -307,9 +310,9 @@ static class Views
 		bool singleResult)
 		=> command switch
 		{
-			DbQueryCall call => NewCore(null, call, source, new(singleResult)),
-			DbQueryUsing bound => NewCore(null, bound.ToCall(), source, new(singleResult)),
-			_ => NewCore(command, default, source, new(singleResult, AsyncReads(command))),
+			DbQueryCall call => NewCore(null, call, source, Single(singleResult)),
+			DbQueryUsing bound => NewCore(null, bound.ToCall(), source, Single(singleResult)),
+			_ => NewCore(command, default, source, Single(singleResult) | (AsyncReads(command) ? QueryOptions.AsyncReads : QueryOptions.None)),
 		};
 
 	/// <summary>
@@ -324,19 +327,19 @@ static class Views
 	internal static MappedQueryCore<T> ReaderCore<T>(
 		IDataReader reader,
 		IRowSource<T> source)
-		=> NewCore(new ReaderExecutor(reader), default, source, new(true));
+		=> NewCore(new ReaderExecutor(reader), default, source, QueryOptions.SingleResult);
 
 	internal static MappedQueryCore<T> CommandCore<T>(
 		IDbCommand command,
 		IRowSource<T> source)
 		=> command is SingleResultDbCommand single
-			? NewCore(new CommandExecutor(single.Command), default, source, new(true))
-			: NewCore(new CommandExecutor(command), default, source, default);
+			? NewCore(new CommandExecutor(single.Command), default, source, QueryOptions.SingleResult)
+			: NewCore(new CommandExecutor(command), default, source, QueryOptions.None);
 
 	internal static MappedQueryCore<T> TableCore<T>(
 		DataTable table,
 		IRowSource<T> source)
-		=> NewCore(new TableExecutor(table), default, source, new(true));
+		=> NewCore(new TableExecutor(table), default, source, QueryOptions.SingleResult);
 
 	/// <summary>
 	/// Makes a query core: the one door every query is made through.

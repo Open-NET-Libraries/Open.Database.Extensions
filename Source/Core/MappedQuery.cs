@@ -158,6 +158,15 @@ readonly struct MappedQueryCore<T>(
 	readonly int _take = take; // -1 == unbounded.
 	readonly QueryOptions _options = options; // SingleResult(), AsyncReads(), CancelOnEarlyStop() and SequentialAccess(): see QueryOptions.
 
+	// A switch is read with a mask, never with HasFlag, which boxes on the older targets.
+	bool SingleResult => (_options & QueryOptions.SingleResult) != 0;
+
+	bool AsyncReads => (_options & QueryOptions.AsyncReads) != 0;
+
+	bool CancelOnEarlyStop => (_options & QueryOptions.CancelOnEarlyStop) != 0;
+
+	bool SequentialAccess => (_options & QueryOptions.SequentialAccess) != 0;
+
 	/// <summary>
 	/// The command, or <see langword="null"/> for a default value.
 	/// </summary>
@@ -243,10 +252,7 @@ readonly struct MappedQueryCore<T>(
 			h = h * 31 + _skip;
 			h = h * 31 + _take;
 			return h * 31
-				+ (_options.SequentialAccess ? 8 : 0)
-				+ (_options.CancelOnEarlyStop ? 4 : 0)
-				+ (_options.SingleResult ? 2 : 0)
-				+ (_options.AsyncReads ? 1 : 0)
+				+ (int)_options
 				+ RuntimeHelpers.GetHashCode(Config); // Reference equality, null for a default value.
 		}
 	}
@@ -257,16 +263,16 @@ readonly struct MappedQueryCore<T>(
 	// Without SingleResult() the reader is asked for every result set, because a terminal reads through the later ones to report their failures.
 	// SequentialAccess() called on the command is added by the command itself when it opens the reader.
 	CommandBehavior Behavior
-		=> (_options.SingleResult ? CommandBehavior.SingleResult : CommandBehavior.Default)
-		| (_options.SequentialAccess ? CommandBehavior.SequentialAccess : CommandBehavior.Default);
+		=> (SingleResult ? CommandBehavior.SingleResult : CommandBehavior.Default)
+		| (SequentialAccess ? CommandBehavior.SequentialAccess : CommandBehavior.Default);
 
-	public MappedQueryCore<T> WithSingleResult() => Checked(new(_command, _call, _source, _skip, _take, _options.WithSingleResult(), Config));
+	public MappedQueryCore<T> WithSingleResult() => Checked(new(_command, _call, _source, _skip, _take, _options | QueryOptions.SingleResult, Config));
 
-	public MappedQueryCore<T> WithAsyncReads() => Checked(new(_command, _call, _source, _skip, _take, _options.WithAsyncReads(), Config));
+	public MappedQueryCore<T> WithAsyncReads() => Checked(new(_command, _call, _source, _skip, _take, _options | QueryOptions.AsyncReads, Config));
 
-	public MappedQueryCore<T> WithCancelOnEarlyStop() => Checked(new(_command, _call, _source, _skip, _take, _options.WithCancelOnEarlyStop(), Config));
+	public MappedQueryCore<T> WithCancelOnEarlyStop() => Checked(new(_command, _call, _source, _skip, _take, _options | QueryOptions.CancelOnEarlyStop, Config));
 
-	public MappedQueryCore<T> WithSequentialAccess() => Checked(new(_command, _call, _source, _skip, _take, _options.WithSequentialAccess(), Config));
+	public MappedQueryCore<T> WithSequentialAccess() => Checked(new(_command, _call, _source, _skip, _take, _options | QueryOptions.SequentialAccess, Config));
 
 	/// <summary>
 	/// Gets the configuration the query was given.
@@ -407,8 +413,8 @@ readonly struct MappedQueryCore<T>(
 	// With an abandon, its own method reads through, so the lambda here carries nothing for it.
 	TResult Run<TState, TResult>(TState state, Func<IDataReader, TState, TResult> transform, CommandBehavior behavior, ReaderAbandon? abandon)
 		=> abandon is not null
-			? ExecuteAbandonable(state, transform, behavior, abandon, !_options.SingleResult)
-			: _options.SingleResult
+			? ExecuteAbandonable(state, transform, behavior, abandon, !SingleResult)
+			: SingleResult
 				? ExecuteReader(state, transform, behavior)
 				: ExecuteReader((state, transform), static (reader, s) =>
 				{
@@ -419,8 +425,8 @@ readonly struct MappedQueryCore<T>(
 
 	ValueTask<TResult> RunAsync<TState, TResult>(TState state, Func<IDataReader, TState, ValueTask<TResult>> transform, CommandBehavior behavior, ReaderAbandon? abandon, CancellationTokenSource? linked, CancellationToken token)
 		=> abandon is not null
-			? ExecuteAbandonableAsync(state, transform, behavior, abandon, !_options.SingleResult, linked, token)
-			: _options.SingleResult
+			? ExecuteAbandonableAsync(state, transform, behavior, abandon, !SingleResult, linked, token)
+			: SingleResult
 				? ExecuteAsync(state, transform, behavior, linked, token)
 				: ExecuteAsync((state, transform, token), static async (reader, s) =>
 				{
@@ -431,7 +437,7 @@ readonly struct MappedQueryCore<T>(
 
 	// Made on the thread that calls the terminal (see ReaderAbandon). A read that is started on another thread makes it before it goes there.
 	public ReaderAbandon? NewAbandon()
-		=> _options.CancelOnEarlyStop ? new ReaderAbandon() : null;
+		=> CancelOnEarlyStop ? new ReaderAbandon() : null;
 
 	/// <summary>Runs the reader function of a terminal that reads through by itself, if at all.</summary>
 	TResult ExecuteReader<TState, TResult>(TState state, Func<IDataReader, TState, TResult> transform, CommandBehavior behavior, ReaderAbandon? abandon)
@@ -488,7 +494,7 @@ readonly struct MappedQueryCore<T>(
 	public void Read(Action<IEnumerable<T>> handler)
 	{
 		ReaderAbandon? abandon = NewAbandon();
-		ExecuteReader((handler, _source, _skip, _take, _options.SingleResult, abandon), static (reader, s) =>
+		ExecuteReader((handler, _source, _skip, _take, SingleResult, abandon), static (reader, s) =>
 		{
 			s.handler(RowReader.Stream(s._source, reader, s._skip, s._take, !s.SingleResult, s.abandon));
 			return false;
@@ -498,7 +504,7 @@ readonly struct MappedQueryCore<T>(
 	public TResult Read<TResult>(Func<IEnumerable<T>, TResult> handler)
 	{
 		ReaderAbandon? abandon = NewAbandon();
-		return ExecuteReader((handler, _source, _skip, _take, _options.SingleResult, abandon), static (reader, s)
+		return ExecuteReader((handler, _source, _skip, _take, SingleResult, abandon), static (reader, s)
 			=> s.handler(RowReader.Stream(s._source, reader, s._skip, s._take, !s.SingleResult, s.abandon)), Behavior, abandon);
 	}
 
@@ -513,7 +519,7 @@ readonly struct MappedQueryCore<T>(
 	public ValueTask ReadAsync(Func<IAsyncEnumerable<T>, CancellationToken, ValueTask> handler, ReaderAbandon? abandon, CancellationToken cancellationToken)
 	{
 		CancellationToken token = Combine(cancellationToken, out CancellationTokenSource? linked);
-		return ValueTaskHelpers.Discard(ExecuteAsync((handler, _source, _skip, _take, _options.SingleResult, _options.AsyncReads, abandon, token), static async (reader, s) =>
+		return ValueTaskHelpers.Discard(ExecuteAsync((handler, _source, _skip, _take, SingleResult, AsyncReads, abandon, token), static async (reader, s) =>
 		{
 			await s.handler(StreamAsync(s._source, reader, s._skip, s._take, s.SingleResult, s.AsyncReads, s.abandon, s.token), s.token).ConfigureAwait(false);
 			return false;
@@ -524,7 +530,7 @@ readonly struct MappedQueryCore<T>(
 	{
 		ReaderAbandon? abandon = NewAbandon();
 		CancellationToken token = Combine(cancellationToken, out CancellationTokenSource? linked);
-		return ExecuteAsync((handler, _source, _skip, _take, _options.SingleResult, _options.AsyncReads, abandon, token), static (reader, s)
+		return ExecuteAsync((handler, _source, _skip, _take, SingleResult, AsyncReads, abandon, token), static (reader, s)
 			=> s.handler(StreamAsync(s._source, reader, s._skip, s._take, s.SingleResult, s.AsyncReads, s.abandon, s.token), s.token), Behavior, abandon, linked, token);
 	}
 
@@ -592,7 +598,7 @@ readonly struct MappedQueryCore<T>(
 	// which is the one that decides whether to cancel; it would read them all and report the end.
 	CommandBehavior FirstBehavior => UseSingleRow ? Behavior | CommandBehavior.SingleRow : Behavior;
 
-	bool UseSingleRow => _skip == 0 && _options.SingleResult && !_options.CancelOnEarlyStop;
+	bool UseSingleRow => _skip == 0 && SingleResult && !CancelOnEarlyStop;
 
 	public T? SingleOrDefault()
 	{
@@ -668,7 +674,7 @@ readonly struct MappedQueryCore<T>(
 		CancellationToken token = Combine(
 			cancellationToken, out CancellationTokenSource? linked);
 		return RunAsync(
-			(_source, _skip, _take, _options.AsyncReads, Config, token, build, abandon),
+			(_source, _skip, _take, AsyncReads, Config, token, build, abandon),
 			static (reader, s) => reader is DbDataReader db
 				? RowReader.CollectAsync<T, TBuild, TResult>(
 					s._source, db, s._skip, s._take, s.AsyncReads,
@@ -702,7 +708,7 @@ readonly struct MappedQueryCore<T>(
 	{
 		ReaderAbandon? abandon = NewAbandon();
 		CancellationToken token = Combine(cancellationToken, out CancellationTokenSource? linked);
-		return RunAsync((_source, _skip, _take, _options.AsyncReads, abandon, token), static async (reader, s) =>
+		return RunAsync((_source, _skip, _take, AsyncReads, abandon, token), static async (reader, s) =>
 		{
 			if (reader is DbDataReader db)
 			{
@@ -718,7 +724,7 @@ readonly struct MappedQueryCore<T>(
 	{
 		ReaderAbandon? abandon = NewAbandon();
 		CancellationToken token = Combine(cancellationToken, out CancellationTokenSource? linked);
-		return RunAsync((_source, _skip, _take, _options.AsyncReads, abandon, token), static async (reader, s) =>
+		return RunAsync((_source, _skip, _take, AsyncReads, abandon, token), static async (reader, s) =>
 		{
 			if (reader is DbDataReader db)
 			{
@@ -737,7 +743,7 @@ readonly struct MappedQueryCore<T>(
 			cancellationToken, out CancellationTokenSource? linked);
 
 		(bool found, T? row) = await RunAsync(
-			(_source, _skip, _take, _options.AsyncReads, abandon, token),
+			(_source, _skip, _take, AsyncReads, abandon, token),
 			static async (reader, s) =>
 			{
 				if (reader is DbDataReader db)
@@ -763,7 +769,7 @@ readonly struct MappedQueryCore<T>(
 			cancellationToken, out CancellationTokenSource? linked);
 
 		(bool found, T? row) = await RunAsync(
-			(_source, _skip, _take, _options.AsyncReads, abandon, token),
+			(_source, _skip, _take, AsyncReads, abandon, token),
 			static async (reader, s) =>
 			{
 				if (reader is DbDataReader db)
@@ -788,7 +794,7 @@ readonly struct MappedQueryCore<T>(
 		CancellationToken token = Combine(
 			cancellationToken, out CancellationTokenSource? linked);
 		return RunAsync(
-			(_skip, _take, _options.AsyncReads, abandon, token),
+			(_skip, _take, AsyncReads, abandon, token),
 			static (reader, s) => RowReader.AnyAsync(
 				reader, s._skip, s._take, s.AsyncReads, s.token, s.abandon),
 			FirstBehavior,
@@ -801,7 +807,7 @@ readonly struct MappedQueryCore<T>(
 		CancellationToken token = Combine(
 			cancellationToken, out CancellationTokenSource? linked);
 		return RunAsync(
-			(_skip, _take, _options.AsyncReads, abandon, token),
+			(_skip, _take, AsyncReads, abandon, token),
 			static (reader, s) => RowReader.CountAsync(
 				reader, s._skip, s._take, s.AsyncReads, s.token, s.abandon),
 			Behavior, abandon, linked, token);
@@ -933,7 +939,7 @@ readonly struct MappedQueryCore<T>(
 		CancellationToken token = Combine(
 			cancellationToken, out CancellationTokenSource? linked);
 		return RunAsync(
-			(_source, _skip, _take, _options.AsyncReads, token, sink, abandon),
+			(_source, _skip, _take, AsyncReads, token, sink, abandon),
 			static async (reader, s) =>
 			{
 				if (reader is DbDataReader db)
