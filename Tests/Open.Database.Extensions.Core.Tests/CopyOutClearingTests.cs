@@ -150,19 +150,19 @@ public static class CopyOutClearingTests
 	public static TheoryData<string> Terminals
 		=> [
 			"ToListAsync", "ToArrayAsync", "ToImmutableArrayAsync", "ToHashSetAsync", "ToDictionaryAsync", "ToDictionaryAsync.Value",
-			// The synchronous ToList grows a list of its own and rents nothing, so there is nothing to clear.
-			"ToArray", "ToImmutableArray", "ToDictionary",
+			"ToList", "ToArray", "ToImmutableArray", "ToDictionary",
 		];
 
 	static async Task Run(string terminal, MappedCommand<CopyOutRow> view)
 	{
 		switch (terminal)
 		{
-			// The synchronous collectors read through RowReader.Collect, and ToArray through the array sink.
+			// The synchronous collectors read through RowReader.Collect, and ToList and ToArray through the chain and the array sink they write out themselves.
+			case "ToList": Assert.Equal(100, view.ToList().Count); break;
 			case "ToArray": Assert.Equal(100, view.ToArray().Length); break;
 			case "ToImmutableArray": Assert.Equal(100, view.ToImmutableArray().Length); break;
 			case "ToDictionary": Assert.Equal(100, view.ToDictionary(static r => r.Id).Count); break;
-			case "ToListAsync":Assert.Equal(100, (await view.ToListAsync(Ct)).Count); break;
+			case "ToListAsync": Assert.Equal(100, (await view.ToListAsync(Ct)).Count); break;
 			case "ToArrayAsync": Assert.Equal(100, (await view.ToArrayAsync(Ct)).Length); break;
 			case "ToImmutableArrayAsync": Assert.Equal(100, (await view.ToImmutableArrayAsync(Ct)).Length); break;
 			case "ToHashSetAsync": Assert.Equal(100, (await view.ToHashSetAsync(cancellationToken: Ct)).Count); break;

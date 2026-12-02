@@ -583,8 +583,8 @@ readonly struct MappedQueryCore<T>(
 	public List<T> ToList()
 	{
 		ReaderAbandon? abandon = NewAbandon();
-		return Run((_source, _skip, _take, abandon), static (reader, s)
-			=> RowReader.ToList(s._source, reader, s._skip, s._take, s.abandon), Behavior, abandon);
+		return Run((_source, _skip, _take, Config, abandon), static (reader, s)
+			=> RowReader.ToList(s._source, reader, s._skip, s._take, s.Config, s.abandon), Behavior, abandon);
 	}
 
 	public T[] ToArray()
