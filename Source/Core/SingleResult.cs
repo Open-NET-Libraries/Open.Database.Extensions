@@ -8,19 +8,11 @@ public static partial class CoreExtensions
 	/// Opts an expressive command out of the read-through, so that the query reads only the first result set.
 	/// </summary>
 	/// <remarks>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='single-result-opt-out']/*" />
 	/// <para>
-	/// A <c>Map</c> terminal returns the rows of the first result set
-	/// (a <em>result</em> here is one whole result set, what <see cref="IDataReader.NextResult"/> moves between; never a row)
-	/// and then reads through the later sets without reading their rows,
-	/// so a failure in a later statement is thrown as the provider raised it.
-	/// This is the one explicit opt-out of that.
-	/// With it the reader is asked for <see cref="CommandBehavior.SingleResult"/>
+	/// With the opt-out the reader is asked for <see cref="CommandBehavior.SingleResult"/>
 	/// (and <see cref="CommandBehavior.SingleRow"/> too for <c>First</c>, <c>FirstOrDefault</c> and <c>AnyAsync</c> when nothing is skipped and <c>CancelOnEarlyStop()</c> was not called),
 	/// which lets the provider stop early.
-	/// It asserts nothing: it does not check that there is only one result set.
-	/// </para>
-	/// <para>
-	/// Call it before <c>Map</c>, as in <c>command.SingleResult().Map&lt;Post&gt;().ToListAsync(cancellationToken)</c>.
 	/// </para>
 	/// <para>
 	/// <c>command.SingleResult().Map&lt;T&gt;()</c> is exactly
@@ -28,10 +20,6 @@ public static partial class CoreExtensions
 	/// and the <c>Map</c> overloads that follow are the ones of
 	/// <see cref="Map{T}(IExecuteReader, RowMap{T}?)"/>.
 	/// The command is not changed, so it can be used again without the opt-out.
-	/// </para>
-	/// <para>
-	/// A later failure can follow a write that already committed,
-	/// so a caller that retries can repeat it, and the opt-out hides that failure.
 	/// </para>
 	/// <para>
 	/// The result is a view of the command for <c>Map</c>.
@@ -59,17 +47,7 @@ public static partial class CoreExtensions
 	/// Opts a command out of the read-through, so that the query reads only the first result set.
 	/// </summary>
 	/// <remarks>
-	/// <para>
-	/// A <c>Map</c> terminal returns the rows of the first result set
-	/// (a <em>result</em> here is one whole result set, what <see cref="IDataReader.NextResult"/> moves between; never a row)
-	/// and then reads through the later sets without reading their rows,
-	/// so a failure in a later statement is thrown as the provider raised it.
-	/// This is the one explicit opt-out of that.
-	/// It asserts nothing: it does not check that there is only one result set.
-	/// </para>
-	/// <para>
-	/// Call it before <c>Map</c>, as in <c>command.SingleResult().Map&lt;Post&gt;().ToListAsync(cancellationToken)</c>.
-	/// </para>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='single-result-opt-out']/*" />
 	/// <para>
 	/// <c>command.SingleResult().Map&lt;T&gt;()</c> is exactly
 	/// <c>command.Map&lt;T&gt;().SingleResult()</c>, which still works,
@@ -78,10 +56,6 @@ public static partial class CoreExtensions
 	/// The command is not changed and belongs to the caller; the query never disposes it.
 	/// A caller that uses the returned view directly as a command should know
 	/// that disposing the view disposes the command, so dispose one or the other.
-	/// </para>
-	/// <para>
-	/// A later failure can follow a write that already committed,
-	/// so a caller that retries can repeat it, and the opt-out hides that failure.
 	/// </para>
 	/// <para>
 	/// The result is a view of the command for <c>Map</c>:

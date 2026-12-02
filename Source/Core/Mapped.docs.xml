@@ -313,4 +313,22 @@
       A cancel or a dispose stops the read promptly only as far as the provider honors the cancellation.
     </para>
   </members>
+
+  <members name="single-result-opt-out">
+    <para>
+      A <c>Map</c> terminal returns the rows of the first result set
+      (a <em>result</em> here is one whole result set, what <see cref="IDataReader.NextResult"/> moves between; never a row)
+      and then reads through the later sets without reading their rows,
+      so a failure in a later statement is thrown as the provider raised it.
+      This is the one explicit opt-out of that.
+      It asserts nothing: it does not check that there is only one result set.
+    </para>
+    <para>
+      Call it before <c>Map</c>, as in <c>command.SingleResult().Map&lt;Post&gt;().ToListAsync(cancellationToken)</c>.
+    </para>
+    <para>
+      A later failure can follow a write that already committed,
+      so a caller that retries can repeat it, and the opt-out hides that failure.
+    </para>
+  </members>
 </docs>

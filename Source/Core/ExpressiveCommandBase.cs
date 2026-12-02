@@ -1066,7 +1066,6 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	object NameCacheOwner => _poolOrConnection switch
 	{
 		DbConnectionFactoryExtensions.ConnectionFactoryToPoolAdapter<TConnection> typed => typed.Identity,
-		DbConnectionFactoryExtensions.ConnectionFactoryToPoolAdapter untyped => untyped.Identity,
 		_ => _poolOrConnection,
 	};
 
