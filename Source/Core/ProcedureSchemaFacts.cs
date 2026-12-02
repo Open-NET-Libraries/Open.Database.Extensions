@@ -10,7 +10,9 @@ namespace Open.Database.Extensions;
 /// Immutable once built. A fact that the database did not report is "not
 /// known", and a check never fails a call over a fact that is not known.
 /// </remarks>
-sealed class ParameterFacts
+/// <param name="inputOnly">Whether each parameter is an input only, aligned with the names of a set.</param>
+/// <param name="scales">The scale of each parameter, or <see cref="NoScale"/>.</param>
+sealed class ParameterFacts(bool[] inputOnly, int[] scales)
 {
 	/// <summary>The scale of a parameter whose scale is not known.</summary>
 	public const int NoScale = -1;
@@ -22,17 +24,8 @@ sealed class ParameterFacts
 	// Compared by reference: a lookup that found nothing is never repeated.
 	public static readonly ParameterFacts Unknown = new([], []);
 
-	readonly bool[] _inputOnly;
-	readonly int[] _scales;
-
-	/// <summary>Initializes the facts, aligned with the names of a set.</summary>
-	/// <param name="inputOnly">Whether each parameter is an input only.</param>
-	/// <param name="scales">The scale of each parameter, or <see cref="NoScale"/>.</param>
-	internal ParameterFacts(bool[] inputOnly, int[] scales)
-	{
-		_inputOnly = inputOnly;
-		_scales = scales;
-	}
+	readonly bool[] _inputOnly = inputOnly;
+	readonly int[] _scales = scales;
 
 	/// <summary>Gets whether anything is known.</summary>
 	public bool IsKnown => !ReferenceEquals(this, Unknown);
@@ -82,16 +75,14 @@ static class ProcedureSchemaFacts
 	/// <param name="names">The procedure's set; its names are not empty.</param>
 	/// <include file="Mapped.docs.xml" path="docs/members[@name='token-call']/*" />
 	/// <returns>A task that represents the asynchronous operation.</returns>
-	internal static async ValueTask EnsureAsync(
-		object connection,
-		string procedure,
-		NameSet names,
-		CancellationToken cancellationToken)
+	public static async ValueTask EnsureAsync(
+		object connection, string procedure,
+		NameSet names, CancellationToken cancellationToken)
 	{
 		if (names.Facts is not null) return;
 
-		if (connection is not DbConnection db
-			|| ProcedureSchemaNames.Restrictions(procedure) is not { } restrictions)
+		if (ProcedureSchemaNames.Restrictions(procedure) is not { } restrictions
+			|| connection is not DbConnection db)
 		{
 			names.KeepFacts(ParameterFacts.Unknown);
 			return;
@@ -105,16 +96,21 @@ static class ProcedureSchemaFacts
 				.GetSchemaAsync(Collection, restrictions, cancellationToken)
 				.ConfigureAwait(false);
 #else
-			// DbConnection.GetSchemaAsync does not exist on the netstandard targets.
+			// DbConnection.GetSchemaAsync does not exist on the netstandard
+			// targets.
 			cancellationToken.ThrowIfCancellationRequested();
 			DataTable table = db.GetSchema(Collection, restrictions);
 #endif
 			facts = Read(table, restrictions[1] is not null, names);
 		}
-		catch (Exception ex) when (ex is NotSupportedException or NotImplementedException or ArgumentException
+		catch (Exception ex) when (
+			ex is NotSupportedException
+				or NotImplementedException
+				or ArgumentException
 			&& !cancellationToken.IsCancellationRequested)
 		{
-			// Not while the call is canceled: a cancellation surfaced as one of these stores nothing.
+			// Not while the call is canceled: a cancellation surfaced as one of
+			// these stores nothing.
 			facts = ParameterFacts.Unknown;
 		}
 		catch (Exception ex) when (ex is not OperationCanceledException)
@@ -126,7 +122,8 @@ static class ProcedureSchemaFacts
 			}
 
 			// Any other failure (for example a refusal inside a pending
-			// transaction): the call runs without the facts and the next call asks.
+			// transaction): the call runs without the facts and the next call
+			// asks.
 			return;
 		}
 
@@ -146,14 +143,18 @@ static class ProcedureSchemaFacts
 	/// <param name="schemaGiven"><see langword="true"/> if the procedure name included a schema; otherwise, <see langword="false"/>.</param>
 	/// <param name="names">The procedure's set.</param>
 	/// <returns>The facts; <see cref="ParameterFacts.Unknown"/> when the table tells nothing usable.</returns>
-	static ParameterFacts Read(DataTable? table, bool schemaGiven, NameSet names)
+	static ParameterFacts Read(
+		DataTable? table, bool schemaGiven, NameSet names)
 	{
 		if (table is null) return ParameterFacts.Unknown;
 
 		DataColumnCollection columns = table.Columns;
 		bool hasMode = columns.Contains("PARAMETER_MODE");
 		bool hasScale = columns.Contains("NUMERIC_SCALE");
-		if (!columns.Contains("PARAMETER_NAME") || !hasMode && !hasScale) return ParameterFacts.Unknown;
+		if (!columns.Contains("PARAMETER_NAME") || !hasMode && !hasScale)
+		{
+			return ParameterFacts.Unknown;
+		}
 
 		bool hasOrdinal = columns.Contains("ORDINAL_POSITION");
 		bool checkSchema = !schemaGiven && columns.Contains("SPECIFIC_SCHEMA");
@@ -170,10 +171,17 @@ static class ProcedureSchemaFacts
 			{
 				string current = row["SPECIFIC_SCHEMA"] as string ?? "";
 				schema ??= current;
-				if (!string.Equals(schema, current, StringComparison.OrdinalIgnoreCase)) return ParameterFacts.Unknown;
+				if (!string.Equals(
+						schema,
+						current,
+						StringComparison.OrdinalIgnoreCase))
+				{
+					return ParameterFacts.Unknown;
+				}
 			}
 
-			// The ordinal 0 row is the return value, never a declared parameter.
+			// The ordinal 0 row is the return value, never a declared
+			// parameter.
 			if (hasOrdinal && IsReturnRow(row["ORDINAL_POSITION"])) continue;
 
 			if (row["PARAMETER_NAME"] is not string { Length: > 0 } name
@@ -185,12 +193,18 @@ static class ProcedureSchemaFacts
 
 			seen[entry.Index] = true;
 			any = true;
-			// Only the exact mode IN is an input only; INOUT (an OUTPUT parameter on SQL Server), OUT, anything unexpected and a missing value are not.
-			inputOnly[entry.Index] = hasMode && row["PARAMETER_MODE"] is string mode && string.Equals(mode, "IN", StringComparison.Ordinal);
+			// Only the exact mode IN is an input only; INOUT (an OUTPUT
+			// parameter on SQL Server), OUT, anything unexpected and a missing
+			// value are not.
+			inputOnly[entry.Index] = hasMode
+				&& row["PARAMETER_MODE"] is string mode
+				&& string.Equals(mode, "IN", StringComparison.Ordinal);
 			if (hasScale) scales[entry.Index] = ScaleOf(row["NUMERIC_SCALE"]);
 		}
 
-		return any ? new ParameterFacts(inputOnly, scales) : ParameterFacts.Unknown;
+		return any
+			? new ParameterFacts(inputOnly, scales)
+			: ParameterFacts.Unknown;
 	}
 
 	static bool IsReturnRow(object ordinal)
@@ -201,7 +215,10 @@ static class ProcedureSchemaFacts
 		{
 			return Convert.ToInt32(ordinal, CultureInfo.InvariantCulture) == 0;
 		}
-		catch (Exception ex) when (ex is FormatException or InvalidCastException or OverflowException)
+		catch (Exception ex) when (
+			ex is FormatException
+				or InvalidCastException
+				or OverflowException)
 		{
 			return false;
 		}
@@ -216,7 +233,10 @@ static class ProcedureSchemaFacts
 			int scale = Convert.ToInt32(value, CultureInfo.InvariantCulture);
 			return scale < 0 ? ParameterFacts.NoScale : scale;
 		}
-		catch (Exception ex) when (ex is FormatException or InvalidCastException or OverflowException)
+		catch (Exception ex) when (
+			ex is FormatException
+				or InvalidCastException
+				or OverflowException)
 		{
 			return ParameterFacts.NoScale;
 		}

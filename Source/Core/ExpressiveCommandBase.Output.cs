@@ -443,8 +443,12 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 			}
 		}
 
-		// Only a procedure's own set holds facts (a text's markers never do), and only once they were read.
-		if (names is { Home: not null }) CheckMetadata(layout, resolved, names, where);
+		// Only a procedure's own set holds facts (a text's markers never do),
+		// and only once they were read.
+		if (names is { Home: not null })
+		{
+			CheckMetadata(layout, resolved, names, where);
+		}
 
 		run.Names = resolved;
 	}
@@ -463,10 +467,8 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// A member reads an input-only parameter, or declares a <see cref="decimal"/> scale lower than the procedure's.
 	/// </exception>
 	static void CheckMetadata(
-		OutputLayout layout,
-		string?[] resolved,
-		NameSet names,
-		string where)
+		OutputLayout layout, string?[] resolved,
+		NameSet names, string where)
 	{
 		if (names.Facts is not { IsKnown: true } facts) return;
 
@@ -483,8 +485,12 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 			if (facts.IsInputOnly(entry.Index))
 			{
 				throw new InvalidOperationException(
-					$"{member.Display} reads '{entry.Real}' of {where} as an output parameter, but the database reports that parameter as an input only, so the call would be refused. "
-					+ "Declare the parameter OUTPUT in the procedure, or remove the member. If the procedure was changed since it was first called, call again.");
+					$"{member.Display} reads '{entry.Real}' of {where} as an "
+					+ "output parameter, but the database reports that "
+					+ "parameter as an input only, so the call would be "
+					+ "refused. Declare the parameter OUTPUT in the "
+					+ "procedure, or remove the member. If the procedure was "
+					+ "changed since it was first called, call again.");
 			}
 
 			int declared = facts.Scale(entry.Index);
@@ -493,11 +499,17 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 			{
 				string fix = member.Named
 					? $"Pass a scale of {declared} or more"
-					: $"Declare the member as [Column(TypeName = \"decimal({wire.Precision},{declared})\")] or higher";
+					: "Declare the member as [Column(TypeName = "
+					+ $"\"decimal({wire.Precision},{declared})\")] or higher";
 
 				throw new InvalidOperationException(
-					$"{member.Display} has the scale {wire.Scale}, but '{entry.Real}' of {where} has the scale {declared}, so the value would be rounded to {wire.Scale} decimal places. "
-					+ fix + " (a higher scale is fine), or lower the parameter's scale in the procedure. If the procedure was changed since it was first called, call again.");
+					$"{member.Display} has the scale {wire.Scale}, but "
+					+ $"'{entry.Real}' of {where} has the scale {declared}, "
+					+ "so the value would be rounded to "
+					+ $"{wire.Scale} decimal places. {fix} (a higher scale "
+					+ "is fine), or lower the parameter's scale in the "
+					+ "procedure. If the procedure was changed since it "
+					+ "was first called, call again.");
 			}
 		}
 	}

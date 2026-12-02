@@ -98,7 +98,7 @@ static class ProcedureSchemaNames
 	/// </summary>
 	/// <param name="procedure">The procedure name as given to the command.</param>
 	/// <returns>The restrictions; <see langword="null"/> when the name is not looked up (a database part, or an empty or unclosed part).</returns>
-	internal static string?[]? Restrictions(string procedure)
+	public static string?[]? Restrictions(string procedure)
 	{
 		List<string>? parts = Split(procedure);
 		if (parts is null || parts.Count > 2 || parts.Exists(static p => p.Length == 0)) return null;

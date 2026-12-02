@@ -109,6 +109,23 @@ public static class OutputMetadataTests
 		protected override ValueTask<ImmutableArray<string>> GetProcedureParameterNamesAsync(DbConnection connection, string procedure, CancellationToken cancellationToken) => new([.. names]);
 	}
 
+	sealed class OnePool(DbConnection connection) : IDbConnectionPool<DbConnection>
+	{
+		public DbConnection Take() => connection;
+
+		IDbConnection IDbConnectionPool.Take() => connection;
+
+		public void Give(IDbConnection connection) { }
+	}
+
+	sealed class NamedPooledCommand(IDbConnectionPool<DbConnection> pool, string procedure, params string[] names)
+		: ExpressiveDbCommand(pool, CommandType.StoredProcedure, procedure)
+	{
+		protected override ImmutableArray<string> GetProcedureParameterNames(DbConnection connection, string procedure) => [.. names];
+
+		protected override ValueTask<ImmutableArray<string>> GetProcedureParameterNamesAsync(DbConnection connection, string procedure, CancellationToken cancellationToken) => new([.. names]);
+	}
+
 	// The columns of the collection that matter. A row: schema, ordinal, mode, name, scale.
 	static DataTable Table(params (string Schema, int Ordinal, string? Mode, string Name, object? Scale)[] rows)
 	{
@@ -251,6 +268,31 @@ public static class OutputMetadataTests
 	}
 
 	// ---- when it is not asked ----------------------------------------------------
+
+	// The call that takes its connection from a pool is a second call site of the run: it asks too, once, and checks before the run.
+	[Fact]
+	public static async Task ACallOnAPooledConnection_AsksOnce_AndChecksBeforeTheRun()
+	{
+		MetaConnection connection = With(One("IN"));
+		string procedure = Proc();
+		var pool = new OnePool(connection);
+
+		var ex = await Assert.ThrowsAsync<InvalidOperationException>(async () => await new NamedPooledCommand(pool, procedure, "@total").ExecuteOutputAsync<Whole>(Token));
+
+		Assert.Contains("an input only", ex.Message);
+		Assert.Equal(0, connection.Executed);
+		Assert.Equal(1, connection.SchemaCalls);
+
+		// The failed check forgot the entry; once the procedure passes, one read serves any number of calls.
+		connection.Table = One("INOUT");
+		for (int i = 0; i < 3; i++)
+		{
+			Assert.Equal(1, (await new NamedPooledCommand(pool, procedure, "@total").ExecuteOutputAsync<Whole>(Token)).Total);
+		}
+
+		Assert.Equal(2, connection.SchemaCalls);
+		Assert.Equal(3, connection.Executed);
+	}
 
 	[Fact]
 	public static async Task ACallWithoutOutputs_NeverAsks()
