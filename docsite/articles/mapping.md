@@ -421,10 +421,14 @@ A data class can return the mapped query and let each caller pick the terminal:
 `AnyAsync` and `CountAsync` answer about the first result set without mapping a row or reading a column. They are on every mapped view and, with no `Map`, on a bound `DbQuery` and an expressive command:
 
 ```csharp
-bool pending = await DbQuery.Procedure("GetPendingPosts")
-    .Using(factory)
-    .AnyAsync(cancellationToken);
+static readonly DbQuery PendingPosts = DbQuery.Procedure("GetPendingPosts");
 
+public ValueTask<bool> HasPendingAsync(CancellationToken cancellationToken)
+    => PendingPosts.Using(factory)
+        .AnyAsync(cancellationToken);
+```
+
+```csharp
 int count = await command
     .Map<Post>()
     .Skip(10)
@@ -477,11 +481,14 @@ A reader and a `DataTable` have no `.SingleResult()` before `Map`: their views n
 SQL Server sends every row of a result, the ones you did not ask for included. `CancelOnEarlyStop()` cancels the command when a terminal stops with rows left, before the reader is closed, so the rest are discarded. It is off unless you call it. It goes on a mapped query or command, or on a mapped definition:
 
 ```csharp
-Post? newest = await DbQuery.Procedure("GetPostsNewestFirst")
-    .Using(factory)
-    .Map<Post>()
-    .CancelOnEarlyStop()
-    .FirstOrDefaultAsync(cancellationToken);
+static readonly MappedDbQuery<Post> NewestFirst
+    = DbQuery.Procedure("GetPostsNewestFirst")
+        .Map<Post>()
+        .CancelOnEarlyStop();
+
+public ValueTask<Post?> NewestAsync(CancellationToken cancellationToken)
+    => NewestFirst.Using(factory)
+        .FirstOrDefaultAsync(cancellationToken);
 ```
 
 **Use it** when the query can return far more rows than the terminal needs and the SQL cannot limit them. On SQL Server LocalDB, `FirstOrDefaultAsync` over 3 million rows took 202 ms without it and 0.4 ms with it (with `SingleResult()` too, in either order). **Do not use it** for a `TOP 1` or key lookup: there is nothing to save. A one-row lookup there took about 80 µs with or without it, and allocated a few hundred bytes more with it. `SingleResult()` is not a substitute: alone it took the same 202 ms, because it does not avoid reading the unread rows. The single row it asks the provider for is a hint, not a limit on what the server sends.

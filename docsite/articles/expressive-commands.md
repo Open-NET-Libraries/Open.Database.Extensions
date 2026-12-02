@@ -7,15 +7,22 @@ An expressive command is a small object you build with chained calls: pick the S
 When the same query runs from several places, define it once, with no connection, and bind it where it runs. A `DbQuery` is immutable, so it is safe in a `static readonly` field and shared by every caller. `Using(source)` binds it to a connection, a transaction, a pool or a factory; each `AddParam` returns a new immutable call and leaves the one before it as it was, so a held call can branch.
 
 ```csharp
-static readonly DbQuery PostsByAuthor
-    = DbQuery.Procedure("dbo.PostsByAuthor");
+public class PostQueries(IDbConnectionFactory<DbConnection> db)
+{
+    static readonly DbQuery PostsByAuthor
+        = DbQuery.Procedure("dbo.PostsByAuthor");
 
-// The names come from the variables, as AddParam(author) does on a command.
-List<Post> posts = await PostsByAuthor.Using(db)
-    .AddParam(authorId)
-    .AddParam(day)
-    .Map<Post>()
-    .ToListAsync(cancellationToken);
+    // The names come from the variables, as AddParam(author) does on a command.
+    public ValueTask<List<Post>> ByAuthorAsync(
+        int authorId,
+        DateTime day,
+        CancellationToken cancellationToken)
+        => PostsByAuthor.Using(db)
+            .AddParam(authorId)
+            .AddParam(day)
+            .Map<Post>()
+            .ToListAsync(cancellationToken);
+}
 ```
 
 A procedure's parameter names are read through the ADO.NET schema collection `ProcedureParameters` (`DbConnection.GetSchema`) the first time a call needs them, and kept (see [Parameter names are read once](#parameter-names-are-read-once)).
@@ -25,13 +32,20 @@ To have the values checked at compile time, declare their type once. It is a `st
 ```csharp
 readonly record struct AuthorDayParams(int AuthorId, DateTime Day);
 
-static readonly DbQuery<AuthorDayParams> PostsByAuthorTyped
-    = DbQuery.Procedure("dbo.PostsByAuthor").Params<AuthorDayParams>();
+public class PostQueries(IDbConnectionFactory<DbConnection> db)
+{
+    static readonly DbQuery<AuthorDayParams> PostsByAuthorTyped
+        = DbQuery.Procedure("dbo.PostsByAuthor").Params<AuthorDayParams>();
 
-List<Post> posts = await PostsByAuthorTyped.Using(db)
-    .AddParams(new(AuthorId: authorId, Day: day))
-    .Map<Post>()
-    .ToListAsync(cancellationToken);
+    public ValueTask<List<Post>> ByAuthorAsync(
+        int authorId,
+        DateTime day,
+        CancellationToken cancellationToken)
+        => PostsByAuthorTyped.Using(db)
+            .AddParams(new(AuthorId: authorId, Day: day))
+            .Map<Post>()
+            .ToListAsync(cancellationToken);
+}
 ```
 
 ### Map the definition too
