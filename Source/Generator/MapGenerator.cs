@@ -21,8 +21,6 @@ public sealed class MapGenerator : IIncrementalGenerator
 	/// <summary>The namespace of the generated interceptors; the consuming project must list it in <c>InterceptorsNamespaces</c>.</summary>
 	public const string GeneratedNamespace = "Open.Database.Extensions.Generated";
 
-	static readonly SymbolDisplayFormat Fq = SymbolDisplayFormat.FullyQualifiedFormat;
-
 	/// <inheritdoc/>
 	public void Initialize(IncrementalGeneratorInitializationContext context)
 	{
@@ -92,7 +90,7 @@ public sealed class MapGenerator : IIncrementalGenerator
 		// The typed query's interceptor is generic and names neither type, so TParams may be a private or open type.
 		(string receiverType, string returnType) = kind.Value == Receiver.TypedQuery
 			? ("", "")
-			: ((definition.IsExtensionMethod ? definition.Parameters[0].Type : definition.ContainingType).ToDisplayString(Fq), method.ReturnType.ToDisplayString(Fq));
+			: ((definition.IsExtensionMethod ? definition.Parameters[0].Type : definition.ContainingType).ToDisplayString(ModelReader.Fq), method.ReturnType.ToDisplayString(ModelReader.Fq));
 
 		return new Site(location.Version, location.Data, kind.Value, receiverType, returnType, spec);
 	}
