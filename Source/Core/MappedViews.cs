@@ -371,13 +371,12 @@ static class Views
 	internal static MappedQueryCore<T> CommandCore<T>(
 		IDbCommand command,
 		IRowSource<T> source)
-		=> command is SingleResultDbCommand single
-			? NewCore(
-				new CommandExecutor(single.Command), default, source,
-				QueryOptions.SingleResult)
-			: NewCore(
-				new CommandExecutor(command), default, source,
-				QueryOptions.None);
+	{
+		var single = command as SingleResultDbCommand;
+		return NewCore(
+			new CommandExecutor(single?.Command ?? command), default, source,
+			single is null ? QueryOptions.None : QueryOptions.SingleResult);
+	}
 
 	internal static MappedQueryCore<T> TableCore<T>(
 		DataTable table,
@@ -460,6 +459,11 @@ abstract class ViewExecutor : IExecuteReaderSync
 		CommandBehavior behavior,
 		CancellationToken cancellationToken);
 
+	// A canceled token gives a canceled task, not an exception at the call.
+	protected static ValueTask<TResult> Canceled<TResult>(
+		CancellationToken cancellationToken)
+		=> new(Task.FromCanceled<TResult>(cancellationToken));
+
 	public void ExecuteReader(
 		Action<IDataReader> handler,
 		CommandBehavior behavior = CommandBehavior.Default)
@@ -539,12 +543,8 @@ sealed class ReaderExecutor(IDataReader reader) : ViewExecutor
 		CommandBehavior behavior,
 		CancellationToken cancellationToken)
 	{
-		// A cancelled token gives a cancelled task, not an exception at the call.
 		if (cancellationToken.IsCancellationRequested)
-		{
-			return new ValueTask<TResult>(
-				Task.FromCanceled<TResult>(cancellationToken));
-		}
+			return Canceled<TResult>(cancellationToken);
 
 		return transform(reader, state);
 	}
@@ -642,12 +642,8 @@ sealed class TableExecutor(DataTable table) : ViewExecutor
 		CommandBehavior behavior,
 		CancellationToken cancellationToken)
 	{
-		// A cancelled token gives a cancelled task, not an exception at the call.
 		if (cancellationToken.IsCancellationRequested)
-		{
-			return new ValueTask<TResult>(
-				Task.FromCanceled<TResult>(cancellationToken));
-		}
+			return Canceled<TResult>(cancellationToken);
 
 		return ReadAsync(state, transform);
 	}

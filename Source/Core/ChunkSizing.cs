@@ -65,9 +65,7 @@ internal sealed class ChunkSizes
 		int collectShift = DefaultCollectShift,
 		int collectMaxRows = DefaultCollectMaxRows)
 	{
-		FirstRows = ChunkSizing.IsPowerOfTwo(firstRows) && firstRows <= 1 << 20
-			? firstRows
-			: DefaultFirstRows;
+		FirstRows = Fit(firstRows, 1 << 20, DefaultFirstRows);
 
 		StreamMaxRows = ChunkSizing.IsPowerOfTwo(streamMaxRows)
 			&& streamMaxRows >= FirstRows
@@ -75,22 +73,24 @@ internal sealed class ChunkSizes
 			? streamMaxRows
 			: Math.Max(DefaultStreamMaxRows, FirstRows);
 
-		CollectFirstRows = ChunkSizing.IsPowerOfTwo(collectFirstRows)
-			&& collectFirstRows <= 1 << 20
-			? collectFirstRows
-			: DefaultCollectFirstRows;
+		CollectFirstRows = Fit(
+			collectFirstRows, 1 << 20, DefaultCollectFirstRows);
 
 		CollectShift = (uint)(collectShift - 1) <= 3u
 			? collectShift
 			: DefaultCollectShift;
 
-		CollectMaxRows = ChunkSizing.IsPowerOfTwo(collectMaxRows)
-			&& collectMaxRows <= 1 << 26
-			? collectMaxRows
-			: DefaultCollectMaxRows;
+		CollectMaxRows = Fit(collectMaxRows, 1 << 26, DefaultCollectMaxRows);
 
 		LastStreamDoubling = ChunkSizing.Log2(StreamMaxRows / FirstRows);
 	}
+
+	// The value when it is a power of two no larger than the maximum;
+	// otherwise the default.
+	static int Fit(int value, int max, int fallback)
+		=> ChunkSizing.IsPowerOfTwo(value) && value <= max
+			? value
+			: fallback;
 
 	/// <summary>Gets the number of rows in the first chunk of a buffer or a stream.</summary>
 	public int FirstRows { get; }

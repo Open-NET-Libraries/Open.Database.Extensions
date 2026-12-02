@@ -81,16 +81,8 @@ internal static class BlockPump
 		IAsyncEnumerator<TItem> rows
 			= stream.GetAsyncEnumerator(cancellationToken);
 		return target.Completion.IsCompleted
-			? CloseAsync(rows)
+			? AsyncEnumerators.CloseAsync(rows)
 			: new(rows);
-	}
-
-	static async ValueTask<IAsyncEnumerator<TItem>?> CloseAsync<TItem>(
-		IAsyncEnumerator<TItem> rows)
-	{
-		await rows.DisposeAsync()
-			.ConfigureAwait(false);
-		return null;
 	}
 }
 
@@ -179,11 +171,7 @@ internal readonly struct RowFeed<T>(IAsyncEnumerable<T> rows)
 		// so it waits on the caller's token and creates nothing.
 		var signal = rows as IStallSignal;
 		using CancellationTokenSource? link
-			= signal?.Expired.CanBeCanceled is true
-				? CancellationTokenSource.CreateLinkedTokenSource(
-					cancellationToken,
-					signal.Expired)
-				: null;
+			= StallSignal.Link(signal, cancellationToken);
 		CancellationToken wait = link?.Token ?? cancellationToken;
 
 		IAsyncEnumerator<T>? pulled
@@ -233,8 +221,7 @@ internal readonly struct RowFeed<T>(IAsyncEnumerable<T> rows)
 		// The stream expired while the target had no room, and
 		// the caller did not cancel: Core's own exception, Core's text.
 		catch (OperationCanceledException)
-			when (signal.Expired.IsCancellationRequested
-				&& !cancellationToken.IsCancellationRequested)
+			when (StallSignal.ExpiredWithoutCancel(signal, cancellationToken))
 		{
 			throw signal.ToException();
 		}
