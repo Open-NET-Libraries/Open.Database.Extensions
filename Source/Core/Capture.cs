@@ -460,8 +460,8 @@ sealed class CaptureSet : CaptureHolder
 	Combination? _combined;
 
 	/// <summary>
-	/// Gets what a run fills: the command's captures as they are now, then
-	/// these, the query's own.
+	/// Gets what a run fills: the command's captures as they are now,
+	/// combined with these (see <see cref="Combine"/>).
 	/// </summary>
 	/// <remarks>
 	/// The last answer is kept for the command's set it was made for, so the

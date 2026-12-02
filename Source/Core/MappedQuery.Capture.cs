@@ -42,6 +42,9 @@ readonly partial struct MappedQueryCore<T>
 	/// <returns>A copy of the query that carries the capture.</returns>
 	/// <exception cref="InvalidOperationException">A default value, or a
 	/// capture that reads what another one reads.</exception>
+	/// <exception cref="InvalidOperationException">The command's type could not
+	/// be examined for a re-implemented reader (see
+	/// <see cref="ReaderReplacement.Of"/>).</exception>
 	/// <exception cref="NotSupportedException">The query does not read from an
 	/// expressive command, or the command's type re-implements
 	/// <see cref="IExecuteReader"/>, which a capture cannot read

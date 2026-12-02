@@ -802,6 +802,21 @@ public static class CaptureStreamTests
 		Assert.Equal(1, plain.OwnReads);
 	}
 
+	// The way out the docs give a re-implementing command: it reads the
+	// outputs through the library, not through its own reader.
+	[Fact]
+	public static async Task AReimplementingCommand_ReadsItsOutputs_WithExecuteOutputAsync()
+	{
+		var c = new CaptureConnection(("total", 9));
+		var command = new OwnReaderCommand(c);
+
+		Assert.Equal(
+			9,
+			await command.ExecuteOutputAsync<int>("total", Token));
+		Assert.Equal(0, command.OwnReads);
+		Assert.Equal(1, c.Executed);
+	}
+
 	[Fact]
 	public static async Task APlainSubclass_FillsItsCapture_OnBothForms()
 	{

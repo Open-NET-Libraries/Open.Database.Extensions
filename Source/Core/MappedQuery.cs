@@ -495,11 +495,12 @@ readonly partial struct MappedQueryCore<T>(
 	/// <summary>Runs the asynchronous reader function on the call, held as it is, or on the command.</summary>
 	// With captures (the query's or its command's), the command's own reader
 	// path fills them (only a command can be given them: see WithCapture).
-	// A command that re-implements IExecuteReader is refused here, the one
-	// place every captured run passes (a capture made on the command, not the
-	// query, is not checked at a capture call): its own reader would skip the
-	// output parameters. The refusal is the task's exception, and completes
-	// every capture.
+	// A command that re-implements IExecuteReader is refused here, when a
+	// mapped query over it runs with captures: a capture made on the command,
+	// not the query, is not checked at a capture call, and the command's own
+	// terminals do not use the re-implemented reader. Its own reader would
+	// skip the output parameters. The refusal is the task's exception, and
+	// completes every capture.
 	ValueTask<TResult> ExecuteReaderAsync<TState, TResult>(TState state, Func<IDataReader, TState, ValueTask<TResult>> transform, CommandBehavior behavior, CancellationToken token)
 	{
 		if (Captured() is not { } captures)

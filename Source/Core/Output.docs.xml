@@ -52,8 +52,8 @@
 
   <members name="out-name-param">
     <param name="name">
-      The name of the output parameter, with or without its <c>@</c>, matched the way the name of <c>AddParam</c> is: exactly, else ignoring case, else ignoring case and underscores, else after one common prefix such as <c>p_</c> is removed from the declared name.
-      Two captures that match one parameter fail the run, not this call.
+      The name of the output parameter, with or without its <c>@</c>, matched the way the name of <c>AddParam</c> is.
+      Two captures that match one parameter only through a looser rule fail the run; the same name, ignoring case, fails at the call.
     </param>
   </members>
 
@@ -169,7 +169,7 @@
     <exception cref="InvalidOperationException">
       At the call: <typeparamref name="TValue"/> is not a single value, or is a <see cref="decimal"/>,
       which needs its precision and scale (use the form that takes them);
-      or another capture reads the same parameter (for a capture added to the command after the query was made, when the terminal or stream is called).
+      or another capture reads the same parameter.
     </exception>
   </members>
 
@@ -185,7 +185,7 @@
     </exception>
     <exception cref="InvalidOperationException">
       At the call: <typeparamref name="TValue"/> is not <see cref="decimal"/> or a <see cref="Nullable{T}"/> of it;
-      or another capture reads the same parameter (for a capture added to the command after the query was made, when the terminal or stream is called).
+      or another capture reads the same parameter.
     </exception>
   </members>
 
@@ -198,7 +198,7 @@
     <exception cref="ArgumentOutOfRangeException">
       <paramref name="precision"/> is 0 or more than 38, or <paramref name="scale"/> is more than <paramref name="precision"/>.
     </exception>
-    <exception cref="InvalidOperationException">At the call: another capture reads the same parameter (for a capture added to the command after the query was made, when the terminal or stream is called).</exception>
+    <exception cref="InvalidOperationException">At the call: another capture reads the same parameter.</exception>
   </members>
 
   <members name="capture-return">
@@ -206,7 +206,7 @@
     <param name="returnCode">The capture: await it after the terminal.</param>
     <exception cref="InvalidOperationException">
       At the call: <typeparamref name="TValue"/> is a model;
-      or another capture reads the return code (for a capture added to the command after the query was made, when the terminal or stream is called).
+      or another capture reads the return code.
     </exception>
   </members>
 
@@ -224,9 +224,10 @@
         A command that carries a capture runs once, with an async terminal only:
         a synchronous terminal, <c>ExecuteAsync(command =&gt; …)</c> and <c>ExecuteOutputAsync</c> throw,
         and so does a second run, which needs a new command with a new capture.
-        A command whose type re-implements <c>IExecuteReader</c> cannot carry a capture: the capture reads through the library's reader,
-        so the run throws <see cref="InvalidOperationException"/> (and completes the capture with it) before anything is executed.
-        Capture on a command that does not re-implement it, or read the outputs with <c>ExecuteOutputAsync</c>.
+        A command whose type re-implements <c>IExecuteReader</c> cannot carry a capture, which reads through the library's reader.
+        A capture on the command is refused when a mapped query over it runs: that run throws <see cref="InvalidOperationException"/> (and completes the capture with it) before anything is executed.
+        The command's own terminals do not use the re-implemented reader.
+        Read the outputs with <c>ExecuteOutputAsync</c> instead.
       </para>
     </remarks>
   </members>

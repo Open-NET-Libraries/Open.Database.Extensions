@@ -279,6 +279,31 @@ public static class CaptureLocalDbTests
 		await Assert.ThrowsAsync<InvalidOperationException>(async () => await second);
 	}
 
+	// The named form finds @p_total by the common-prefix rule (the fourth
+	// tier), on a capture and on ExecuteOutputAsync.
+	[Fact]
+	public static async Task ANamedCapture_FindsAPrefixedParameter()
+	{
+		LocalDbFixture.SkipUnlessAvailable();
+		using LocalDbFixture.Scratch procedure = Procedure(
+			"@p_total int output",
+			"select n as Id from (values (1), (2)) v(n); set @p_total = 2;");
+		await using SqlConnection connection = await OpenAsync();
+		string name = "dbo." + procedure.Name;
+
+		List<Row> rows = await connection.StoredProcedure(name)
+			.CaptureOutput<int>("total", out DbCapture<int> total)
+			.Map<Row>()
+			.ToListAsync(Token);
+
+		Assert.Equal(2, rows.Count);
+		Assert.Equal(2, await total);
+		Assert.Equal(
+			2,
+			await connection.StoredProcedure(name)
+				.ExecuteOutputAsync<int>("total", Token));
+	}
+
 	// A text command's @name OUTPUT marker.
 	[Fact]
 	public static async Task ATextCommand_FillsItThroughItsMarker()

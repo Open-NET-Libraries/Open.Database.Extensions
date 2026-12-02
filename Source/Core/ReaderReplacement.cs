@@ -17,8 +17,9 @@ static class ReaderReplacement
 	/// <summary>Gets how many times the type was looked up with
 	/// reflection.</summary>
 	/// <param name="type">The command type.</param>
-	/// <returns>The count: one after the first captured run of a type that
-	/// is not a library command, never more.</returns>
+	/// <returns>The count: one per successful lookup, so one after the first
+	/// captured run of a type that is not a library command; a failed
+	/// lookup is retried and counted again.</returns>
 	public static int LookupCount(Type type)
 		=> Lookups.TryGetValue(type, out StrongBox<int>? count)
 			? Volatile.Read(ref count.Value)
