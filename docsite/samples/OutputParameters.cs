@@ -86,7 +86,7 @@ public static class OutputParameters
 			.StoredProcedure("[dbo].[PagePosts]")
 			.AddParam(page)
 			.Map<PostRow>()
-			.CaptureOutput<int>("total", out DbCapture<int> total)
+			.CaptureOutput(out DbCapture<int> total, "total")
 			.ToListAsync(cancellationToken);
 
 		// Filled by the time the terminal's task completes: await it after.
@@ -126,7 +126,7 @@ public static class OutputParameters
 		IAsyncEnumerable<PostRow> rows = Blog
 			.StoredProcedure("[dbo].[ExportPosts]")
 			.Map<PostRow>()
-			.CaptureOutput<int>("exported", out DbCapture<int> exported)
+			.CaptureOutput(out DbCapture<int> exported, "exported")
 			.ToPooledStream(cancellationToken);
 
 		await foreach (PostRow row in rows)
