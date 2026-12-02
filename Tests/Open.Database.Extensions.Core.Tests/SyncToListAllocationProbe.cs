@@ -2,8 +2,10 @@ namespace Open.Database.Extensions.Tests;
 
 #nullable enable
 
-// Bytes per call of the synchronous ToList of a mapped view, over an in-memory DataTable,
-// against a List that grows (the old shape, written by hand over a DataTableReader).
+// Bytes per call of the synchronous ToList of a mapped view, over an in-memory reader of one int column,
+// against a List that grows (the old shape, written by hand over the same reader).
+// The reader's typed getter allocates nothing (see Int32ColumnReader): a DataTableReader boxes each value
+// until the JIT has optimized the read, which made this a race with the JIT's tier-up.
 // A count of bytes, not a time; the thread-local counter sees everything because nothing suspends.
 // Run it by itself, in Release, with the test executable and -explicit only.
 [ExcludeFromCodeCoverage]
@@ -11,14 +13,6 @@ namespace Open.Database.Extensions.Tests;
 public sealed class SyncToListAllocationProbe(ITestOutputHelper output)
 {
 	const int Rounds = 15;
-
-	static DataTable Table(int rows)
-	{
-		var table = new DataTable();
-		table.Columns.Add("Id", typeof(int));
-		for (int i = 0; i < rows; i++) table.Rows.Add(i);
-		return table;
-	}
 
 	// The smallest of several runs, after a warm-up.
 	static long Measure(Action call)
@@ -45,12 +39,12 @@ public sealed class SyncToListAllocationProbe(ITestOutputHelper output)
 	[InlineData(100_000)]
 	public void ToList_AllocatesLessThanAListThatGrows(int rows)
 	{
-		DataTable table = Table(rows);
+		Int32Column column = Int32Column.Of(rows);
 
-		long chain = Measure(() => GC.KeepAlive(table.Map<int>().ToList()));
+		long chain = Measure(() => GC.KeepAlive(new Int32ColumnReader(column).Map<int>().ToList()));
 		long grows = Measure(() =>
 		{
-			using DataTableReader r = table.CreateDataReader();
+			using var r = new Int32ColumnReader(column);
 			var l = new List<int>();
 			while (r.Read()) l.Add(r.GetInt32(0));
 			GC.KeepAlive(l);
@@ -66,17 +60,17 @@ public sealed class SyncToListAllocationProbe(ITestOutputHelper output)
 		output.WriteLine("rows | view.ToList() | List that grows (by hand) | view.ToArray()  (bytes per call)");
 		foreach (int rows in new[] { 0, 1, 1000, 100_000 })
 		{
-			DataTable table = Table(rows);
+			Int32Column column = Int32Column.Of(rows);
 
-			long list = Measure(() => GC.KeepAlive(table.Map<int>().ToList()));
+			long list = Measure(() => GC.KeepAlive(new Int32ColumnReader(column).Map<int>().ToList()));
 			long grows = Measure(() =>
 			{
-				using DataTableReader r = table.CreateDataReader();
+				using var r = new Int32ColumnReader(column);
 				var l = new List<int>();
 				while (r.Read()) l.Add(r.GetInt32(0));
 				GC.KeepAlive(l);
 			});
-			long array = Measure(() => GC.KeepAlive(table.Map<int>().ToArray()));
+			long array = Measure(() => GC.KeepAlive(new Int32ColumnReader(column).Map<int>().ToArray()));
 
 			output.WriteLine($"{rows,7} | {list,12} | {grows,12} | {array,12}");
 		}
