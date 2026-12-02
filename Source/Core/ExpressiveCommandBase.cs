@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Open.Database.Extensions.Synchronous;
 
 namespace Open.Database.Extensions;
@@ -699,6 +700,61 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	public TThis AddParamIf<T>(bool condition, string name, T? value, TDbType type)
 		where T : struct
 		=> condition ? AddParam(name, value, type) : (TThis)this;
+
+	// These shapes are not part of the API. They exist only so that a call that used to set a direction or send an output type fails to compile
+	// with an explanation, instead of binding to a value overload and sending the enum as the value.
+	const string DirectionMessage = "A parameter direction cannot be set on the chain. Read outputs with ExecuteOutputAsync, or set the direction on the raw command inside ExecuteAsync(command => ...).";
+	const string TypeOnlyMessage = "Pass a value with the type, for example AddParam(name, (int?)null, type).";
+
+	/// <summary>
+	/// Not usable: a parameter direction cannot be set on the chain.
+	/// </summary>
+	/// <param name="name">Not used.</param>
+	/// <param name="direction">Not used.</param>
+	/// <returns>Never returns.</returns>
+	/// <exception cref="NotSupportedException">Always.</exception>
+	[Obsolete(DirectionMessage, error: true)]
+	[EditorBrowsable(EditorBrowsableState.Never)]
+	public TThis AddParam(string name, ParameterDirection direction)
+		=> throw new NotSupportedException(DirectionMessage);
+
+	/// <summary>
+	/// Not usable: a parameter direction cannot be set on the chain.
+	/// </summary>
+	/// <param name="condition">Not used.</param>
+	/// <param name="name">Not used.</param>
+	/// <param name="direction">Not used.</param>
+	/// <returns>Never returns.</returns>
+	/// <exception cref="NotSupportedException">Always.</exception>
+	[Obsolete(DirectionMessage, error: true)]
+	[EditorBrowsable(EditorBrowsableState.Never)]
+	public TThis AddParamIf(bool condition, string name, ParameterDirection direction)
+		=> throw new NotSupportedException(DirectionMessage);
+
+	/// <summary>
+	/// Not usable: a parameter needs a value as well as a type.
+	/// </summary>
+	/// <param name="name">Not used.</param>
+	/// <param name="type">Not used.</param>
+	/// <returns>Never returns.</returns>
+	/// <exception cref="NotSupportedException">Always.</exception>
+	[Obsolete(TypeOnlyMessage, error: true)]
+	[EditorBrowsable(EditorBrowsableState.Never)]
+	public TThis AddParam(string name, TDbType type)
+		=> throw new NotSupportedException(TypeOnlyMessage);
+
+	/// <summary>
+	/// Not usable: a parameter needs a value as well as a type.
+	/// </summary>
+	/// <param name="condition">Not used.</param>
+	/// <param name="name">Not used.</param>
+	/// <param name="type">Not used.</param>
+	/// <returns>Never returns.</returns>
+	/// <exception cref="NotSupportedException">Always.</exception>
+	[Obsolete(TypeOnlyMessage, error: true)]
+	[EditorBrowsable(EditorBrowsableState.Never)]
+	public TThis AddParamIf(bool condition, string name, TDbType type)
+		=> throw new NotSupportedException(TypeOnlyMessage);
 
 	/// <summary>
 	/// Handles adding the list of parameters to a new command.

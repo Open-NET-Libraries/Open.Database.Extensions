@@ -953,4 +953,21 @@ public static class DerivedParameterNameTests
 
 		Assert.Equal(new Dictionary<string, object?> { ["@mode"] = 1, ["@company_serial_num"] = 42, ["@region"] = "west", ["@limit"] = 10 }, Sent(probe));
 	}
+
+	// A name that is derived from the argument is still an input: no direction is set on it, before or after its real name is known.
+	[Fact]
+	public static void AnArgumentNamedByItsExpression_IsSentAsAnInput()
+	{
+		var recorder = new RecordingDbCommand();
+		const int orderId = 5;
+
+		new ExpressiveDbCommand(new OpenDbConnection(recorder), CommandType.StoredProcedure, "dbo.p")
+			.AddParam(orderId)
+			.AddParams(new { Name = "ann" })
+			.ExecuteNonQuery();
+
+		Assert.Equal(["orderId", "Name"], recorder.Sent.Select(p => p.ParameterName));
+		// The chain sets no direction: each parameter reports what the provider gives a new one.
+		Assert.All(recorder.Sent, p => Assert.Equal(recorder.CreateParameter().Direction, p.Direction));
+	}
 }

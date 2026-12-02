@@ -21,7 +21,8 @@ public static class RemovedMembersTests
 			if (type.GetCustomAttribute<ObsoleteAttribute>() is not null) obsolete.Add(type.FullName!);
 			foreach (MemberInfo member in type.GetMembers(All))
 			{
-				if (member.GetCustomAttribute<ObsoleteAttribute>() is not null)
+				// The four chain overloads that would otherwise rebind silently are compile errors, kept on purpose (see ChainTrapOverloadTests).
+				if (member.GetCustomAttribute<ObsoleteAttribute>() is { IsError: false })
 					obsolete.Add($"{type.FullName}.{member.Name}");
 			}
 		}
