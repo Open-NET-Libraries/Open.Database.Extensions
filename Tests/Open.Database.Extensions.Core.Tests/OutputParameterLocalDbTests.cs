@@ -101,7 +101,7 @@ public static class OutputParameterLocalDbTests
 	{
 		LocalDbFixture.SkipUnlessAvailable();
 		using LocalDbFixture.Scratch procedure = Procedure(
-			"@total decimal(10,2) output, @echo decimal(10,3) output",
+			"@total decimal(10,2) output, @echo decimal(10,2) output",
 			"set @total = 1234.56;");
 		await using SqlConnection connection = await OpenAsync();
 
@@ -191,18 +191,21 @@ public static class OutputParameterLocalDbTests
 		Assert.Equal(245, ex.Number);
 	}
 
-	// An output member on an input-only parameter is the provider's error (8162, P14e), and the kept names are forgotten:
-	// the next call reads them again and finds the renamed parameter.
+	// An output member on an input parameter (mode IN) throws before the run (the procedure's mode is known), and the kept names are
+	// forgotten: after the procedure is changed the next call reads them again and finds the renamed parameter. The provider's own
+	// error (8162) for unknown metadata is in OutputMetadataLocalDbTests.
 	[Fact]
-	public static async Task AnOutputOnAnInputOnlyParameter_IsTheProvidersError_AndTheNamesAreForgotten()
+	public static async Task AnOutputOnAnInputParameter_ThrowsBeforeTheRun_AndTheNamesAreForgotten()
 	{
 		LocalDbFixture.SkipUnlessAvailable();
 		using LocalDbFixture.Scratch procedure = Procedure("@post_id int", "select 1;");
 		await using SqlConnection connection = await OpenAsync();
 		string name = "dbo." + procedure.Name;
 
-		var ex = await Assert.ThrowsAsync<SqlException>(async () => await connection.StoredProcedure(name).ExecuteOutputAsync<NewPostId>(Token));
-		Assert.Equal(8162, ex.Number);
+		var ex = await Assert.ThrowsAsync<InvalidOperationException>(async () => await connection.StoredProcedure(name).ExecuteOutputAsync<NewPostId>(Token));
+		Assert.Contains("NewPostId.PostId reads '@post_id' of dbo.", ex.Message);
+		Assert.Contains("an input parameter (mode IN)", ex.Message);
+		Assert.Contains("Declare the parameter OUTPUT in the procedure, or remove the member", ex.Message);
 
 		LocalDbFixture.Execute($"alter procedure dbo.[{procedure.Name}] @p_post_id int output as set @p_post_id = 5");
 		Assert.Equal(5, (await connection.StoredProcedure(name).ExecuteOutputAsync<NewPostId>(Token)).PostId);

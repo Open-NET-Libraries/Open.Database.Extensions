@@ -57,6 +57,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// Before the command executes: a member matches no parameter, two match one, or the procedure declares a parameter a <c>ReturnValue</c> member would also match.
 	/// </para>
 	/// <include file="Output.docs.xml" path="docs/members[@name='out-not-delivered']/*" />
+	/// <include file="Output.docs.xml" path="docs/members[@name='out-metadata']/*" />
 	/// </exception>
 	/// <exception cref="ValueMappingException">
 	/// <para>A value does not convert to its member, or is NULL and the member does not take it.</para>
@@ -116,6 +117,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// Before the command executes: the names are known and none is <paramref name="name"/>.
 	/// </para>
 	/// <include file="Output.docs.xml" path="docs/members[@name='out-not-delivered']/*" />
+	/// <include file="Output.docs.xml" path="docs/members[@name='out-metadata']/*" />
 	/// </exception>
 	/// <exception cref="ValueMappingException">
 	/// <para>The value does not convert to <typeparamref name="T"/>, or is NULL and <typeparamref name="T"/> is a non-nullable value type.</para>
@@ -157,6 +159,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// Before the command executes: the names are known and none is <paramref name="name"/>.
 	/// </para>
 	/// <include file="Output.docs.xml" path="docs/members[@name='out-not-delivered']/*" />
+	/// <include file="Output.docs.xml" path="docs/members[@name='out-metadata']/*" />
 	/// </exception>
 	/// <exception cref="ValueMappingException">
 	/// <para>The value does not convert to <typeparamref name="T"/>, or is NULL and <typeparamref name="T"/> is <see cref="decimal"/>.</para>
@@ -243,6 +246,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// Before the command executes: the names are known and none is <paramref name="name"/>.
 	/// </para>
 	/// <include file="Output.docs.xml" path="docs/members[@name='out-not-delivered']/*" />
+	/// <include file="Output.docs.xml" path="docs/members[@name='out-metadata']/*" />
 	/// </exception>
 	/// <exception cref="ValueMappingException">
 	/// <para>The value does not convert to a <see cref="decimal"/>.</para>
@@ -329,6 +333,16 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		=> typeof(TState) == typeof(OutputRun)
 			? (OutputRun)(object)state!
 			: null;
+
+	/// <summary>
+	/// Gets whether a call also needs what the database says about the parameters of a procedure: it reads at least one output parameter, not only the return code.
+	/// </summary>
+	/// <typeparam name="TState">The type of the state of the run.</typeparam>
+	/// <param name="state">The state of the run.</param>
+	/// <returns><see langword="true"/> for a call that reads an output parameter.</returns>
+	static bool ReadsOutputs<TState>(TState state)
+		=> typeof(TState) == typeof(OutputRun)
+		&& ((OutputRun)(object)state!).Layout.HasOutputParameter;
 
 	/// <summary>
 	/// Throws when a model reads the return code of a command that is not a stored procedure.

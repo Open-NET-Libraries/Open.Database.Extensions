@@ -129,6 +129,16 @@
     </para>
   </members>
 
+  <members name="out-metadata">
+    <para>
+      When the call runs, before the command executes, and the procedure's parameter metadata is available:
+      a member reads a parameter whose mode the database reports as <c>IN</c> (an input parameter), or a <see cref="decimal"/> member declares a scale lower than the procedure's parameter has (the value would be rounded).
+      A higher scale passes, and no precision is checked.
+      Without the metadata (the provider has no <c>ProcedureParameters</c> schema collection, or it was refused) the call runs and the provider's own error applies.
+      If the procedure was changed since it was first called, call again.
+    </para>
+  </members>
+
   <members name="out-after-run">
     <para>
       It is thrown after the command has run, so its effects have happened.
@@ -177,6 +187,9 @@
       or another capture reads the same outputs (a model reads them all: use one model capture, or named captures only)
       or the return code (remove one) (for a capture added to the command after the query was made, when the terminal or stream is called).
     </exception>
+    <exception cref="InvalidOperationException">
+      <include file="Output.docs.xml" path="docs/members[@name='out-metadata']/*" />
+    </exception>
   </members>
 
   <members name="capture-shaped">
@@ -197,6 +210,9 @@
       <paramref name="precision"/> is 0 or more than 38, or <paramref name="scale"/> is more than <paramref name="precision"/>.
     </exception>
     <exception cref="InvalidOperationException">At the call: another capture reads the same parameter.</exception>
+    <exception cref="InvalidOperationException">
+      <include file="Output.docs.xml" path="docs/members[@name='out-metadata']/*" />
+    </exception>
   </members>
 
   <members name="capture-decimal">
@@ -214,6 +230,9 @@
       <paramref name="precision"/> is 0 or more than 38, or <paramref name="scale"/> is more than <paramref name="precision"/>.
     </exception>
     <exception cref="InvalidOperationException">At the call: another capture reads the same parameter.</exception>
+    <exception cref="InvalidOperationException">
+      <include file="Output.docs.xml" path="docs/members[@name='out-metadata']/*" />
+    </exception>
   </members>
 
   <members name="capture-return">

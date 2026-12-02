@@ -59,7 +59,9 @@ static class OutputBinding
 	/// <param name="commandText">The procedure's name or the text.</param>
 	/// <exception cref="InvalidOperationException">
 	/// A member matches no parameter, two match one, or a declared parameter
-	/// matches a <c>ReturnValue</c> member.
+	/// matches a <c>ReturnValue</c> member; or, when the database said, a member
+	/// reads a parameter of mode <c>IN</c> or declares a lower
+	/// <see cref="decimal"/> scale than the procedure's.
 	/// </exception>
 	public static void Resolve(
 		OutputRun run,
@@ -145,7 +147,74 @@ static class OutputBinding
 			}
 		}
 
+		// Only a procedure's own set has metadata, and only once it was read.
+		if (names is { Home: not null })
+		{
+			CheckMetadata(layout, resolved, names, where);
+		}
+
 		run.Names = resolved;
+	}
+
+	/// <summary>
+	/// Checks the output members against what the database says about the parameters they resolved to, when it said.
+	/// </summary>
+	/// <remarks>
+	/// Only the exact mode <c>IN</c> counts; a mode that is anything else, or missing, does not (the metadata has no third state, because "not known" and "not mode <c>IN</c>" never differ in what the call does). A scale is compared only when it is known.
+	/// </remarks>
+	/// <param name="layout">The call's members.</param>
+	/// <param name="resolved">The parameter each member resolved to; <see langword="null"/> for the return code.</param>
+	/// <param name="names">The procedure's set.</param>
+	/// <param name="where">The procedure, for the messages.</param>
+	/// <exception cref="InvalidOperationException">
+	/// A member reads a parameter whose mode is <c>IN</c>, or declares a <see cref="decimal"/> scale lower than the procedure's.
+	/// </exception>
+	static void CheckMetadata(
+		OutputLayout layout, string?[] resolved,
+		NameSet names, string where)
+	{
+		if (names.Metadata is not { IsKnown: true } metadata) return;
+
+		for (int i = 0; i < resolved.Length; i++)
+		{
+			OutputMember member = layout.Members[i];
+			if (member.IsReturnValue
+				|| resolved[i] is not { } name
+				|| names.Find(name) is not { } entry)
+			{
+				continue;
+			}
+
+			if (metadata.IsModeIn(entry.Index))
+			{
+				throw new InvalidOperationException(
+					$"{member.Display} reads '{entry.Real}' of {where} as an "
+					+ "output parameter, but the database reports that "
+					+ "parameter as an input parameter (mode IN), so the "
+					+ "call would be refused. Declare the parameter OUTPUT in the "
+					+ "procedure, or remove the member. If the procedure was "
+					+ "changed since it was first called, call again.");
+			}
+
+			int declared = metadata.Scale(entry.Index);
+			if (member.Wire is { Type: DbType.Decimal, HasPrecision: true } wire
+				&& declared > wire.Scale)
+			{
+				string fix = member.Named
+					? $"Pass a scale of {declared} or more"
+					: "Declare the member as [Column(TypeName = "
+					+ $"\"decimal({wire.Precision},{declared})\")] or higher";
+
+				throw new InvalidOperationException(
+					$"{member.Display} has the scale {wire.Scale}, but "
+					+ $"'{entry.Real}' of {where} has the scale {declared}, "
+					+ "so the value would be rounded to "
+					+ $"{wire.Scale} decimal places. {fix}, or declare the "
+					+ $"parameter in the procedure with the scale {wire.Scale}. "
+					+ "If the procedure was changed since it was first "
+					+ "called, call again.");
+			}
+		}
 	}
 
 	// An exact member ([Column]) names its parameter; the others go through
