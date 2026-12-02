@@ -4,6 +4,9 @@ namespace Open.Database.Extensions.Tests;
 
 #nullable enable
 
+// The parameters of the typed definitions below.
+internal readonly record struct AuthorParams(int Author);
+
 // Options(x) sets the four switches as one value: it is the same query as the
 // calls that set them one by one, it replaces what was set before (also what a
 // command chose before Map), it keeps skip and take, and it refuses a value
@@ -52,8 +55,19 @@ public static class OptionsSetterTests
 		return d;
 	}
 
+	static MappedDbQuery<AuthorParams, int> ByCalls(
+		MappedDbQuery<AuthorParams, int> d,
+		QueryOptions o)
+	{
+		if (Has(o, SingleResult)) d = d.SingleResult();
+		if (Has(o, AsyncReads)) d = d.AsyncReads();
+		if (Has(o, CancelOnEarlyStop)) d = d.CancelOnEarlyStop();
+		if (Has(o, SequentialAccess)) d = d.SequentialAccess();
+		return d;
+	}
+
 	[Theory, MemberData(nameof(Masks))]
-	public static void ACommandView_Options_IsTheChainedCalls(int mask)
+	public static void ACommandView_WithOptions_IsTheChainedCalls(int mask)
 	{
 		var options = (QueryOptions)mask;
 		MappedCommand<int> plain = View();
@@ -66,7 +80,7 @@ public static class OptionsSetterTests
 	}
 
 	[Theory, MemberData(nameof(Masks))]
-	public static void AMappedQuery_Options_IsTheChainedCalls(int mask)
+	public static void AMappedQuery_WithOptions_IsTheChainedCalls(int mask)
 	{
 		var options = (QueryOptions)mask;
 		DbQuery definition = DbQuery.Text("select 1");
@@ -81,7 +95,8 @@ public static class OptionsSetterTests
 	}
 
 	[Theory, MemberData(nameof(Masks))]
-	public static void ASkippedOrTakenQuery_Options_IsTheChainedCalls(int mask)
+	public static void ASkippedOrTakenQuery_WithOptions_IsTheChainedCalls(
+		int mask)
 	{
 		var options = (QueryOptions)mask;
 		DbQuery definition = DbQuery.Text("select 1");
@@ -124,7 +139,7 @@ public static class OptionsSetterTests
 	}
 
 	[Theory, MemberData(nameof(Masks))]
-	public static void ADefinition_Options_IsTheChainedCalls_AndReachesTheQuery(
+	public static void ADefinition_WithOptions_IsChained_AndReachesTheQuery(
 		int mask)
 	{
 		var options = (QueryOptions)mask;
@@ -141,10 +156,37 @@ public static class OptionsSetterTests
 		Assert.Equal(byHand, set);
 	}
 
+	[Theory, MemberData(nameof(Masks))]
+	public static void ATypedDefinition_WithOptions_IsTheChainedCalls(
+		int mask)
+	{
+		var options = (QueryOptions)mask;
+		using FakeDbConnection connection = new();
+		AuthorParams values = new(7);
+
+		MappedDbQuery<AuthorParams, int> plain = DbQuery.Text("select 1")
+			.Params<AuthorParams>()
+			.Map<int>();
+		MappedQuery<int> set = plain
+			.WithOptions(options)
+			.Using(connection)
+			.AddParams(values);
+		MappedQuery<int> chained = ByCalls(plain, options)
+			.Using(connection)
+			.AddParams(values);
+		MappedQuery<int> byHand = ByCalls(
+			plain.Using(connection).AddParams(values),
+			options);
+
+		Assert.Equal(chained, set);
+		Assert.Equal(chained.GetHashCode(), set.GetHashCode());
+		Assert.Equal(byHand, set);
+	}
+
 	// ---- it sets: it does not add -----------------------------------------
 
 	[Fact]
-	public static void Options_ReplacesTheSwitchesSetBefore()
+	public static void WithOptions_ReplacesTheSwitchesSetBefore()
 	{
 		MappedCommand<int> plain = View();
 		MappedCommand<int> view = plain.SingleResult().AsyncReads();
@@ -158,7 +200,7 @@ public static class OptionsSetterTests
 
 	// What a command chose before Map is replaced too.
 	[Fact]
-	public static void Options_ReplacesWhatTheCommandChoseBeforeMap()
+	public static void WithOptions_ReplacesWhatTheCommandChoseBeforeMap()
 	{
 		ExpressiveDbCommand command = new(
 			new FakeDbConnection(),
@@ -174,7 +216,7 @@ public static class OptionsSetterTests
 	}
 
 	[Fact]
-	public static void Options_KeepsSkipAndTake()
+	public static void WithOptions_KeepsSkipAndTake()
 	{
 		DbQuery definition = DbQuery.Text("select 1");
 		using FakeDbConnection connection = new();
@@ -217,6 +259,10 @@ public static class OptionsSetterTests
 			() => query.Skip(1).WithOptions(options),
 			() => query.Take(1).WithOptions(options),
 			() => definition.Map<int>().WithOptions(options),
+			() => definition
+				.Params<AuthorParams>()
+				.Map<int>()
+				.WithOptions(options),
 		];
 
 		foreach (Action call in calls)

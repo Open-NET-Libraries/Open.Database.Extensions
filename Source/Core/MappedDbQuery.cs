@@ -267,6 +267,11 @@ public sealed class MappedDbQuery<TParams, T>
 	public MappedDbQuery<TParams, T> SequentialAccess()
 		=> new(_definition.SequentialAccess());
 
+	/// <inheritdoc cref="MappedDbQuery{T}.WithOptions(QueryOptions)"/>
+	public MappedDbQuery<TParams, T> WithOptions(QueryOptions options)
+		// The definition throws ArgumentOutOfRangeException for a bad value.
+		=> new(_definition.WithOptions(options));
+
 	/// <inheritdoc cref="MappedDbQuery{T}.UsePool(ArrayPool{T}, bool)"/>
 	public MappedDbQuery<TParams, T> UsePool(ArrayPool<T> pool, bool clearOnReturn)
 		// The definition throws ArgumentNullException for a null pool.

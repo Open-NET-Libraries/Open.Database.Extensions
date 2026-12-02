@@ -26,3 +26,4 @@ Open.Database.Extensions.MappedQueryWithSkip<T>.WithOptions(Open.Database.Extens
 Open.Database.Extensions.MappedQueryWithTake<T>.WithOptions(Open.Database.Extensions.QueryOptions options) -> Open.Database.Extensions.MappedQueryWithTake<T>
 Open.Database.Extensions.MappedCommand<T>.WithOptions(Open.Database.Extensions.QueryOptions options) -> Open.Database.Extensions.MappedCommand<T>
 Open.Database.Extensions.MappedDbQuery<T>.WithOptions(Open.Database.Extensions.QueryOptions options) -> Open.Database.Extensions.MappedDbQuery<T>!
+Open.Database.Extensions.MappedDbQuery<TParams, T>.WithOptions(Open.Database.Extensions.QueryOptions options) -> Open.Database.Extensions.MappedDbQuery<TParams, T>!
