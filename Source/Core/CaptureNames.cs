@@ -133,7 +133,7 @@ static class CaptureNames
 				+ "passed. "
 				: string.IsNullOrWhiteSpace(text)
 				? "The output parameter's name is empty: the name passed last "
-				+ "has no characters. "
+				+ "is empty or only white space. "
 				: $"Cannot take the output parameter's name from '{text}': a "
 				+ "discard (_) and an element access (arr[0]) have no name. ")
 			+ "Declare a variable named after the parameter, or pass the name "
