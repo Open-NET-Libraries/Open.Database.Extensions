@@ -6,8 +6,8 @@ namespace Open.Database.Extensions.Tests;
 
 // Bytes per call of the reader's ToArrayAsync and ToImmutableArrayAsync (pooled chunks, one copy)
 // against the same rows read into an ImmutableArray.Builder whose capacity is not known.
-// A count of bytes, not a time. The reader is an in-memory DataTableReader, whose
-// ReadAsync finishes at once and allocates nothing, so a thread-local counter sees everything.
+// A count of bytes, not a time. The reader is an in-memory reader of one int column (Int32ColumnReader), whose
+// ReadAsync finishes at once and whose typed getter allocates nothing, so a thread-local counter sees everything.
 // The read alone is measured too, so that what the rows themselves cost can be taken off.
 // Run it by itself, in Release: dotnet test --filter-method "*Probe_BytesPerCall" with the Explicit run option.
 [ExcludeFromCodeCoverage]
@@ -16,25 +16,17 @@ public sealed class ReaderCollectAllocationProbe(ITestOutputHelper output)
 {
 	const int Rounds = 15;
 
-	static DataTable Table(int rows)
-	{
-		var table = new DataTable();
-		table.Columns.Add("Id", typeof(int));
-		for (int i = 0; i < rows; i++) table.Rows.Add(i);
-		return table;
-	}
-
 	static ValueTask<int> Id(IDataRecord r) => new(r.GetInt32(0));
 
 	// The smallest of several runs, each with a new reader made before the count starts.
-	static async Task<long> Measure(DataTable table, Func<DbDataReader, Task> call)
+	static async Task<long> Measure(Int32Column column, Func<DbDataReader, Task> call)
 	{
-		for (int i = 0; i < 20; i++) await call(table.CreateDataReader());
+		for (int i = 0; i < 20; i++) await call(new Int32ColumnReader(column));
 
 		long best = long.MaxValue;
 		for (int i = 0; i < Rounds; i++)
 		{
-			DbDataReader reader = table.CreateDataReader();
+			DbDataReader reader = new Int32ColumnReader(column);
 			GC.Collect();
 			GC.WaitForPendingFinalizers();
 			long before = GC.GetAllocatedBytesForCurrentThread();
@@ -52,11 +44,11 @@ public sealed class ReaderCollectAllocationProbe(ITestOutputHelper output)
 	[InlineData(100_000)]
 	public async Task ToImmutableArrayAsync_AllocatesLessThanABuilderOfUnknownCapacity(int rows)
 	{
-		DataTable table = Table(rows);
+		Int32Column column = Int32Column.Of(rows);
 
-		long chain = await Measure(table, async r
+		long chain = await Measure(column, async r
 			=> GC.KeepAlive(await r.ToImmutableArrayAsync(Id, TestContext.Current.CancellationToken)));
-		long builder = await Measure(table, async r =>
+		long builder = await Measure(column, async r =>
 		{
 			ImmutableArray<int>.Builder b = ImmutableArray.CreateBuilder<int>();
 			while (await r.ReadAsync(TestContext.Current.CancellationToken)) b.Add(r.GetInt32(0));
@@ -73,25 +65,25 @@ public sealed class ReaderCollectAllocationProbe(ITestOutputHelper output)
 		output.WriteLine("rows | read alone | ToImmutableArrayAsync | builder + ToImmutable | ToArrayAsync | List + ToArray | (bytes; net of the read alone in the next line)");
 		foreach (int rows in new[] { 0, 1, 1000, 100_000 })
 		{
-			DataTable table = Table(rows);
+			Int32Column column = Int32Column.Of(rows);
 
-			long read = await Measure(table, async r =>
+			long read = await Measure(column, async r =>
 			{
 				int sum = 0;
 				while (await r.ReadAsync(TestContext.Current.CancellationToken)) sum += r.GetInt32(0);
 				GC.KeepAlive(sum);
 			});
-			long chain = await Measure(table, async r
+			long chain = await Measure(column, async r
 				=> GC.KeepAlive(await r.ToImmutableArrayAsync(Id, TestContext.Current.CancellationToken)));
-			long builder = await Measure(table, async r =>
+			long builder = await Measure(column, async r =>
 			{
 				ImmutableArray<int>.Builder b = ImmutableArray.CreateBuilder<int>();
 				while (await r.ReadAsync(TestContext.Current.CancellationToken)) b.Add(r.GetInt32(0));
 				GC.KeepAlive(b.ToImmutable());
 			});
-			long array = await Measure(table, async r
+			long array = await Measure(column, async r
 				=> GC.KeepAlive(await r.ToArrayAsync(Id, TestContext.Current.CancellationToken)));
-			long list = await Measure(table, async r =>
+			long list = await Measure(column, async r =>
 			{
 				var l = new List<int>();
 				while (await r.ReadAsync(TestContext.Current.CancellationToken)) l.Add(r.GetInt32(0));
