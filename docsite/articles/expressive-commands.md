@@ -181,17 +181,13 @@ To get the id an insert generated, select it in the same command and read it wit
 
 A result set and the return value are readable on the chain; output parameters are read with `ExecuteOutputAsync` (below). To set a direction yourself, use `ExecuteAsync(command => ...)` with the raw `AddParameter`, `AddParameterType` and `AddReturnParameter` extensions on the command.
 
+[!code-csharp[](../samples/OutputParameters.cs#sql_server_output_raw)]
+
 ### Output parameters
 
 `ExecuteOutputAsync<TOut>()` runs the command and reads its output parameters, and its return code, into one model. Each member `Map<TOut>()` would read is an output parameter, and the model is built by the same rules (records, constructors, `required`, conversions, `[NullPolicy]`):
 
-```csharp
-record NewPost(int Id, DateTime CreatedUtc); // @id OUTPUT, @created_utc OUTPUT
-
-NewPost created = await db.StoredProcedure("dbo.AddPost")
-    .AddParam(title)
-    .ExecuteOutputAsync<NewPost>(cancellationToken);
-```
+[!code-csharp[](../samples/OutputParameters.cs#sql_server_output_model)]
 
 - **Names.** A member finds its parameter as `AddParam(value)` does: through the four tiers when the names are known (a procedure's, or a text's `@name` markers, so `exec dbo.AddPost @id output` works too), else under its own name. `[Column("name")]` names the parameter exactly. A member that matches no parameter, or two members on one parameter, throw `InvalidOperationException` before the command runs.
 - **Direction.** A member whose parameter got a value (`AddParam`, `AddParams`) is sent as InputOutput; any other as Output.
@@ -199,6 +195,12 @@ NewPost created = await db.StoredProcedure("dbo.AddPost")
 - **Types.** A `DateTime` is sent as `datetime2`, a `DateOnly` as `date` and a `TimeOnly` as `time` (nullable forms too; a `TimeOnly` keeps all seven fraction digits); a `string` or `byte[]` with size -1, so the whole value comes back; a `char` with size 1, so it reads one character (a `char(3)` holding `XYZ` reads `X`: use a `string` for more). A `decimal` needs `[Column(TypeName = "decimal(10,2)")]` (positional records: `[property: Column(...)]`); without it the call throws before it runs.
 - **One value.** `ExecuteOutputAsync<T>("name")` reads one parameter, named exactly (with or without `@`, any case); `"ReturnValue"` there names a declared parameter, not the return code. A `decimal` needs its precision and scale: `ExecuteOutputAsync<decimal>("total", 19, 4)` for a `decimal(19,4)` (`decimal?` for NULL), or `ExecuteOutputDecimalAsync("total", 19, 4)`, which returns a `decimal?`. Without them `ExecuteOutputAsync<decimal>(name)` throws before it runs, and only a `decimal` takes them.
 - **Not delivered.** An Output parameter still empty after the call means the response never completed: the call throws `InvalidOperationException`, never a NULL.
+
+One value, and a decimal with its precision and scale:
+
+[!code-csharp[](../samples/OutputParameters.cs#sql_server_output_named)]
+
+[!code-csharp[](../samples/OutputParameters.cs#sql_server_output_decimal)]
 
 There is no blocking form. Known limits:
 
