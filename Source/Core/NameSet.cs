@@ -121,7 +121,7 @@ sealed class NameSet
 	/// <param name="fix">What to do about an ambiguity.</param>
 	/// <returns>The real name, or <see langword="null"/> when the name matches none.</returns>
 	/// <exception cref="InvalidOperationException">The name fits more than one parameter equally well.</exception>
-	internal string? MatchName(string name, string procedure, string subject, string fix)
+	public string? MatchName(string name, string procedure, string subject, string fix)
 	{
 		if (_nameMatches.TryGetValue(name, out string? remembered)) return remembered;
 

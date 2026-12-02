@@ -396,6 +396,10 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// A <paramref name="type"/> you pass always wins.
 	/// The <see cref="object"/> overloads have no type to use:
 	/// pass a database type.
+	/// A <see cref="DbType"/> passed as the value, as in
+	/// <c>AddParam("@id", DbType.Int32)</c> on a command whose database type
+	/// is not <see cref="DbType"/> (the SQL Server commands), is a value, and
+	/// is sent as one: pass the database type as the third argument.
 	/// </remarks>
 	/// <exception cref="ArgumentNullException"><paramref name="name"/> is <see langword="null"/>.</exception>
 	/// <exception cref="ArgumentException"><paramref name="name"/> is empty or white space.</exception>

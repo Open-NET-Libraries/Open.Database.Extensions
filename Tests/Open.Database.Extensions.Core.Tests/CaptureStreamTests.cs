@@ -642,15 +642,9 @@ public static class CaptureStreamTests
 
 	public static TheoryData<string> RefusedTerminals
 		=> new(
-			"ToListAsync",
-			"Stream",
-			"ToPooledBuffer",
-			"ToChannelReader",
-			"AsSourceBlock",
-			"ToTargetBlock",
-			"AnyAsync",
-			"AsObjectArrays",
-			"SingleResult");
+			"ToListAsync", "AnyAsync", "SingleResult", "AsObjectArrays",
+			"Stream", "ToPooledBuffer",
+			"ToChannelReader", "AsSourceBlock", "ToTargetBlock");
 
 	// The command's capture reaches the one choke of the mapped query, at the
 	// first read of each terminal, and refuses there.

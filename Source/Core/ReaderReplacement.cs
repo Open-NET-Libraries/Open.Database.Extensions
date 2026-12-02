@@ -19,7 +19,7 @@ static class ReaderReplacement
 	/// <param name="type">The command type.</param>
 	/// <returns>The count: one after the first captured run of a type that
 	/// is not a library command, never more.</returns>
-	internal static int LookupCount(Type type)
+	public static int LookupCount(Type type)
 		=> Lookups.TryGetValue(type, out StrongBox<int>? count)
 			? Volatile.Read(ref count.Value)
 			: 0;
@@ -32,7 +32,7 @@ static class ReaderReplacement
 	/// than the library's command bases.</returns>
 	/// <exception cref="InvalidOperationException">The lookup failed; the
 	/// failure is not cached, so the next call looks again.</exception>
-	internal static bool Of(Type type)
+	public static bool Of(Type type)
 		=> ReferenceEquals(Answers.GetValue(type, Detect), Replaced);
 
 	static object Detect(Type type)
