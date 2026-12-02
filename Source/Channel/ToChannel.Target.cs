@@ -33,7 +33,7 @@ public static partial class ChannelDbExtensions
 	/// <typeparam name="T">The type of each row.</typeparam>
 	/// <param name="source">The mapped query to read.</param>
 	/// <param name="channel">The channel to write to.</param>
-	/// <param name="cancellationToken">Cancels the pass.</param>
+	/// <include file="../Core/Mapped.docs.xml" path="docs/members[@name='token-pass']/*" />
 	/// <returns>The number of rows written to the channel.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="source"/> or <paramref name="channel"/> is <see langword="null"/>.</exception>
 	/// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> is already canceled.</exception>
@@ -58,7 +58,7 @@ public static partial class ChannelDbExtensions
 	/// </param>
 	/// <param name="source">The mapped query to read.</param>
 	/// <param name="channel">The channel to write to.</param>
-	/// <param name="cancellationToken">Cancels the pass.</param>
+	/// <include file="../Core/Mapped.docs.xml" path="docs/members[@name='token-pass']/*" />
 	public static ValueTask<long> ToChannel<T>(
 		this IMappedQuery<T> source,
 		Channel<T> channel,
@@ -82,7 +82,7 @@ public static partial class ChannelDbExtensions
 	/// <inheritdoc cref="ToChannel{T}(IMappedQuery{T}, Channel{T}, CancellationToken)" path="/exception"/>
 	/// <param name="writer">The writer to write to.</param>
 	/// <param name="source">The mapped query to read.</param>
-	/// <param name="cancellationToken">Cancels the pass.</param>
+	/// <include file="../Core/Mapped.docs.xml" path="docs/members[@name='token-pass']/*" />
 	public static ValueTask<long> ToChannel<T>(
 		this IMappedQuery<T> source,
 		ChannelWriter<T> writer,
@@ -104,7 +104,7 @@ public static partial class ChannelDbExtensions
 	/// <see langword="true"/> to complete the writer when the pass ends,
 	/// with the exception that ended it if there was one.
 	/// </param>
-	/// <param name="cancellationToken">Cancels the pass.</param>
+	/// <include file="../Core/Mapped.docs.xml" path="docs/members[@name='token-pass']/*" />
 	public static ValueTask<long> ToChannel<T>(
 		this IMappedQuery<T> source,
 		ChannelWriter<T> writer,

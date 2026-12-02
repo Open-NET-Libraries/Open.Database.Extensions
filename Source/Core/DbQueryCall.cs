@@ -49,7 +49,7 @@ public readonly struct DbQueryCall
 	/// The connection, transaction, pool or factory the query is bound to.
 	/// </summary>
 	/// <value>The connection, transaction, pool or factory the query was bound to with <c>Using</c>.</value>
-	/// <exception cref="InvalidOperationException">This is a <see langword="default"/> value, which is bound to nothing.</exception>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='default-bound']/*" />
 	public object Source => SourceCore;
 
 	/// <inheritdoc cref="DbQueryUsing.AddParams{T}(T)"/>

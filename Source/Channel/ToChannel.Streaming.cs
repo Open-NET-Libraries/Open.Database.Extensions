@@ -24,7 +24,7 @@ public static partial class ChannelDbExtensions
 	/// The longest the channel may make no room while the reader is held. Required; passed to <c>Stream</c>.
 	/// The wait for room before the command runs is not timed.
 	/// </param>
-	/// <param name="cancellationToken">Cancels the pass.</param>
+	/// <include file="../Core/Mapped.docs.xml" path="docs/members[@name='token-pass']/*" />
 	/// <returns>The number of rows written to the channel.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="source"/> or <paramref name="channel"/> is <see langword="null"/>.</exception>
 	/// <exception cref="ArgumentOutOfRangeException"><paramref name="stallTimeout"/> is zero or negative and not <see cref="Timeout.InfiniteTimeSpan"/>.</exception>
@@ -55,7 +55,7 @@ public static partial class ChannelDbExtensions
 	/// <param name="channel">The channel to write to.</param>
 	/// <param name="stallTimeout">The longest the channel may make no room while the reader is held. Required; passed to <c>Stream</c>.
 	/// The wait for room before the command runs is not timed.</param>
-	/// <param name="cancellationToken">Cancels the pass.</param>
+	/// <include file="../Core/Mapped.docs.xml" path="docs/members[@name='token-pass']/*" />
 	public static ValueTask<long> ToChannelHoldingConnection<T>(
 		this IMappedQuery<T> source,
 		Channel<T> channel,
@@ -87,7 +87,7 @@ public static partial class ChannelDbExtensions
 	/// <param name="source">The mapped query to read.</param>
 	/// <param name="stallTimeout">The longest the writer may make no room while the reader is held. Required; passed to <c>Stream</c>.
 	/// The wait for room before the command runs is not timed.</param>
-	/// <param name="cancellationToken">Cancels the pass.</param>
+	/// <include file="../Core/Mapped.docs.xml" path="docs/members[@name='token-pass']/*" />
 	public static ValueTask<long> ToChannelHoldingConnection<T>(
 		this IMappedQuery<T> source,
 		ChannelWriter<T> writer,
@@ -113,7 +113,7 @@ public static partial class ChannelDbExtensions
 	/// <see langword="true"/> to complete the writer when the pass ends,
 	/// with the exception that ended it if there was one.
 	/// </param>
-	/// <param name="cancellationToken">Cancels the pass.</param>
+	/// <include file="../Core/Mapped.docs.xml" path="docs/members[@name='token-pass']/*" />
 	public static ValueTask<long> ToChannelHoldingConnection<T>(
 		this IMappedQuery<T> source,
 		ChannelWriter<T> writer,

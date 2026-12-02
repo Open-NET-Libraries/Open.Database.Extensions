@@ -217,6 +217,12 @@
     <param name="transaction">The transaction to create the command from.</param>
   </members>
 
+  <members name="transaction-no-connection">
+    <exception cref="System.InvalidOperationException">
+      The transaction has no connection.
+    </exception>
+  </members>
+
   <members name="create-timeout">
     <param name="secondsTimeout">
       The number of seconds to wait before the command times out. The default is 60 seconds.

@@ -741,7 +741,7 @@ public readonly record struct MappedReader<T>
 	/// For rows held in memory use <see cref="ToListAsync"/>.
 	/// </remarks>
 	/// <param name="handler">Receives the rows, which are read as it enumerates them.</param>
-	/// <param name="cancellationToken">The token that cancels the read.</param>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='token-read']/*" />
 	public ValueTask ReadAsync(
 		Func<IAsyncEnumerable<T>, CancellationToken, ValueTask> handler,
 		CancellationToken cancellationToken)
@@ -754,7 +754,7 @@ public readonly record struct MappedReader<T>
 	/// </remarks>
 	/// <typeparam name="TResult">The type the handler returns.</typeparam>
 	/// <param name="handler">Receives the rows, which are read as it enumerates them.</param>
-	/// <param name="cancellationToken">The token that cancels the read.</param>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='token-read']/*" />
 	/// <returns>The value the handler returns.</returns>
 	public ValueTask<TResult> ReadAsync<TResult>(
 		Func<
@@ -1191,7 +1191,7 @@ public readonly record struct MappedTable<T>
 
 	/// <summary>Passes the rows of the table to the asynchronous handler.</summary>
 	/// <param name="handler">Receives the rows, which are read as it enumerates them.</param>
-	/// <param name="cancellationToken">The token that cancels the read.</param>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='token-read']/*" />
 	public ValueTask ReadAsync(
 		Func<IAsyncEnumerable<T>, CancellationToken, ValueTask> handler,
 		CancellationToken cancellationToken)
@@ -1200,7 +1200,7 @@ public readonly record struct MappedTable<T>
 	/// <summary>Passes the rows of the table to the asynchronous handler and returns its result.</summary>
 	/// <typeparam name="TResult">The type the handler returns.</typeparam>
 	/// <param name="handler">Receives the rows, which are read as it enumerates them.</param>
-	/// <param name="cancellationToken">The token that cancels the read.</param>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='token-read']/*" />
 	/// <returns>The value the handler returns.</returns>
 	public ValueTask<TResult> ReadAsync<TResult>(
 		Func<

@@ -840,7 +840,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// the <c>@name</c> markers of the text.
 	/// </summary>
 	/// <param name="connection">An open connection to run the lookup on.</param>
-	/// <param name="cancellationToken">The token that governs the call.</param>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='token-call']/*" />
 	/// <returns>
 	/// The set of names, or <see langword="null"/> when they are not known.
 	/// </returns>
@@ -1209,7 +1209,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// <typeparam name="TResult">The type of the result.</typeparam>
 	/// <param name="state">The state to pass to the function.</param>
 	/// <param name="func">The function to run.</param>
-	/// <param name="cancellationToken">The token that governs the call.</param>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='token-call']/*" />
 	/// <returns>A task that represents the asynchronous operation; its result is the result of <paramref name="func"/>.</returns>
 	/// <exception cref="OperationCanceledException">
 	/// <paramref name="cancellationToken"/> is already canceled.
@@ -1304,7 +1304,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// </summary>
 	/// <param name="connection">The connection.</param>
 	/// <param name="pool">The pool it was taken from, or <see langword="null"/>.</param>
-	/// <param name="cancellationToken">The token that governs the call.</param>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='token-call']/*" />
 	/// <returns>A task that represents the asynchronous operation; its result is the scope.</returns>
 	static ValueTask<ConnectionScope<TConnection>> EnsureOpenScopeUnlessOpenAsync(
 		TConnection connection,

@@ -13,7 +13,7 @@ public interface IMappedQuery<T>
 	/// <summary>
 	/// Reads the rows into pooled chunks, one chunk at a time, and frees the connection before the consumer sees a row.
 	/// </summary>
-	/// <param name="cancellationToken">Cancels the read.</param>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='token-read']/*" />
 	/// <returns>The chunks, in order. A chunk is valid until the enumeration moves on, so copy what you keep. The enumeration can be taken once.</returns>
 	IAsyncEnumerable<ReadOnlyMemory<T>> ToPooledBufferStream(
 		CancellationToken cancellationToken = default);
@@ -38,7 +38,7 @@ public interface IMappedQuery<T>
 	/// The longest you may go without pulling the next row. Required; there is no default.
 	/// <see cref="Timeout.InfiniteTimeSpan"/> (or a span over <see cref="int.MaxValue"/> milliseconds, about 24.8 days) accepts an unbounded hold.
 	/// </param>
-	/// <param name="cancellationToken">Cancels the read; the enumeration then throws <see cref="OperationCanceledException"/>.</param>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='token-read-throws']/*" />
 	/// <returns>The rows. The enumeration can be taken once.</returns>
 	IAsyncEnumerable<T> Stream(
 		TimeSpan stallTimeout,
@@ -64,7 +64,7 @@ public interface IMappedQuery<T>
 	/// The longest you may go without pulling the next row once the buffer is full. Required; there is no default.
 	/// <see cref="Timeout.InfiniteTimeSpan"/> (or a span over <see cref="int.MaxValue"/> milliseconds, about 24.8 days) accepts an unbounded hold.
 	/// </param>
-	/// <param name="cancellationToken">Cancels the read; the enumeration then throws <see cref="OperationCanceledException"/>.</param>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='token-read-throws']/*" />
 	/// <returns>The rows. The enumeration can be taken once.</returns>
 	IAsyncEnumerable<T> StreamBuffered(
 		TimeSpan stallTimeout,
@@ -75,7 +75,7 @@ public interface IMappedQuery<T>
 	/// </summary>
 	/// <param name="stallTimeout">The longest you may go without pulling the next row once the buffer is full. Required; there is no default.</param>
 	/// <param name="bufferSize">The most rows the read runs ahead of your loop, besides the one it holds while it waits for room; 0 reads as <c>Stream</c> does (no channel, nothing ahead), and a negative size throws.</param>
-	/// <param name="cancellationToken">Cancels the read; the enumeration then throws <see cref="OperationCanceledException"/>.</param>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='token-read-throws']/*" />
 	/// <returns>The rows. The enumeration can be taken once.</returns>
 	/// <exception cref="ArgumentOutOfRangeException"><paramref name="bufferSize"/> is negative.</exception>
 	IAsyncEnumerable<T> StreamBuffered(
