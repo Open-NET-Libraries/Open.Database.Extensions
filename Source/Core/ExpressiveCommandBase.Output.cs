@@ -57,6 +57,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// Before the command executes: a member matches no parameter, two match one, or the procedure declares a parameter a <c>ReturnValue</c> member would also match.
 	/// </para>
 	/// <include file="Output.docs.xml" path="docs/members[@name='out-not-delivered']/*" />
+	/// <include file="Output.docs.xml" path="docs/members[@name='out-metadata']/*" />
 	/// </exception>
 	/// <exception cref="ValueMappingException">
 	/// <para>A value does not convert to its member, or is NULL and the member does not take it.</para>
@@ -116,6 +117,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// Before the command executes: the names are known and none is <paramref name="name"/>.
 	/// </para>
 	/// <include file="Output.docs.xml" path="docs/members[@name='out-not-delivered']/*" />
+	/// <include file="Output.docs.xml" path="docs/members[@name='out-metadata']/*" />
 	/// </exception>
 	/// <exception cref="ValueMappingException">
 	/// <para>The value does not convert to <typeparamref name="T"/>, or is NULL and <typeparamref name="T"/> is a non-nullable value type.</para>
@@ -157,6 +159,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// Before the command executes: the names are known and none is <paramref name="name"/>.
 	/// </para>
 	/// <include file="Output.docs.xml" path="docs/members[@name='out-not-delivered']/*" />
+	/// <include file="Output.docs.xml" path="docs/members[@name='out-metadata']/*" />
 	/// </exception>
 	/// <exception cref="ValueMappingException">
 	/// <para>The value does not convert to <typeparamref name="T"/>, or is NULL and <typeparamref name="T"/> is <see cref="decimal"/>.</para>
@@ -243,6 +246,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// Before the command executes: the names are known and none is <paramref name="name"/>.
 	/// </para>
 	/// <include file="Output.docs.xml" path="docs/members[@name='out-not-delivered']/*" />
+	/// <include file="Output.docs.xml" path="docs/members[@name='out-metadata']/*" />
 	/// </exception>
 	/// <exception cref="ValueMappingException">
 	/// <para>The value does not convert to a <see cref="decimal"/>.</para>
@@ -329,6 +333,16 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		=> typeof(TState) == typeof(OutputRun)
 			? (OutputRun)(object)state!
 			: null;
+
+	/// <summary>
+	/// Gets whether a call also needs what the database says about the parameters of a procedure: it reads at least one output parameter, not only the return code.
+	/// </summary>
+	/// <typeparam name="TState">The type of the state of the run.</typeparam>
+	/// <param name="state">The state of the run.</param>
+	/// <returns><see langword="true"/> for a call that reads an output parameter.</returns>
+	static bool NeedsFacts<TState>(TState state)
+		=> typeof(TState) == typeof(OutputRun)
+		&& ((OutputRun)(object)state!).Layout.HasOutputParameter;
 
 	/// <summary>
 	/// Throws when a model reads the return code of a command that is not a stored procedure.
@@ -429,7 +443,63 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 			}
 		}
 
+		// Only a procedure's own set holds facts (a text's markers never do), and only once they were read.
+		if (names is { Home: not null }) CheckMetadata(layout, resolved, names, where);
+
 		run.Names = resolved;
+	}
+
+	/// <summary>
+	/// Checks the output members against what the database says about the parameters they resolved to, when it said.
+	/// </summary>
+	/// <remarks>
+	/// Only the exact mode <c>IN</c> is an input only; a mode that is anything else, or missing, is not (the facts keep no third state, because "not known" and "not an input only" never differ in what the call does). A scale is compared only when it is known.
+	/// </remarks>
+	/// <param name="layout">The call's members.</param>
+	/// <param name="resolved">The parameter each member resolved to; <see langword="null"/> for the return code.</param>
+	/// <param name="names">The procedure's set.</param>
+	/// <param name="where">The procedure, for the messages.</param>
+	/// <exception cref="InvalidOperationException">
+	/// A member reads an input-only parameter, or declares a <see cref="decimal"/> scale lower than the procedure's.
+	/// </exception>
+	static void CheckMetadata(
+		OutputLayout layout,
+		string?[] resolved,
+		NameSet names,
+		string where)
+	{
+		if (names.Facts is not { IsKnown: true } facts) return;
+
+		for (int i = 0; i < resolved.Length; i++)
+		{
+			OutputMember member = layout.Members[i];
+			if (member.IsReturnValue
+				|| resolved[i] is not { } name
+				|| names.Find(name) is not { } entry)
+			{
+				continue;
+			}
+
+			if (facts.IsInputOnly(entry.Index))
+			{
+				throw new InvalidOperationException(
+					$"{member.Display} reads '{entry.Real}' of {where} as an output parameter, but the database reports that parameter as an input only, so the call would be refused. "
+					+ "Declare the parameter OUTPUT in the procedure, or remove the member. If the procedure was changed since it was first called, call again.");
+			}
+
+			int declared = facts.Scale(entry.Index);
+			if (member.Wire is { Type: DbType.Decimal, HasPrecision: true } wire
+				&& declared > wire.Scale)
+			{
+				string fix = member.Named
+					? $"Pass a scale of {declared} or more"
+					: $"Declare the member as [Column(TypeName = \"decimal({wire.Precision},{declared})\")] or higher";
+
+				throw new InvalidOperationException(
+					$"{member.Display} has the scale {wire.Scale}, but '{entry.Real}' of {where} has the scale {declared}, so the value would be rounded to {wire.Scale} decimal places. "
+					+ fix + " (a higher scale is fine), or lower the parameter's scale in the procedure. If the procedure was changed since it was first called, call again.");
+			}
+		}
 	}
 
 	static InvalidOperationException NoOutputMatch(

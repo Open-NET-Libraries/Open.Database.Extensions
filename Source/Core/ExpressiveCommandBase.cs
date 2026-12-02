@@ -872,20 +872,26 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// the <c>@name</c> markers of the text.
 	/// </summary>
 	/// <param name="connection">An open connection to run the lookup on.</param>
+	/// <param name="needsFacts">
+	/// <see langword="true"/> for a call with output parameters, which also reads (once) what the database says about each parameter of a procedure.
+	/// </param>
 	/// <include file="Mapped.docs.xml" path="docs/members[@name='token-call']/*" />
 	/// <returns>
 	/// The set of names, or <see langword="null"/> when they are not known.
 	/// </returns>
 	ValueTask<NameSet?> ResolveDerivedNamesAsync(
 		TConnection connection,
+		bool needsFacts,
 		CancellationToken cancellationToken)
 	{
 		if (Type == CommandType.StoredProcedure)
 		{
 			ProcedureKey key = ProcedureKey(connection);
 			return ProcedureParameterNames.Find(NameCacheOwner, key) is { } kept
-				? new(kept)
-				: ReadNamesAsync(connection, key, cancellationToken);
+				? needsFacts && WantsFacts(kept)
+					? ReadFactsAsync(connection, kept, cancellationToken)
+					: new(kept)
+				: ReadNamesAsync(connection, key, needsFacts, cancellationToken);
 		}
 
 		// The @name markers found in the text.
@@ -898,8 +904,10 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	async ValueTask<NameSet?> ReadNamesAsync(
 		TConnection connection,
 		ProcedureKey key,
+		bool needsFacts,
 		CancellationToken cancellationToken)
-		=> ProcedureParameterNames.Remember(
+	{
+		NameSet names = ProcedureParameterNames.Remember(
 			NameCacheOwner,
 			key,
 			await GetProcedureParameterNamesAsync(
@@ -907,6 +915,38 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 					Command,
 					cancellationToken)
 				.ConfigureAwait(false));
+
+		if (needsFacts && WantsFacts(names))
+		{
+			await ProcedureSchemaFacts.EnsureAsync(
+					connection,
+					Command,
+					names,
+					cancellationToken)
+				.ConfigureAwait(false);
+		}
+
+		return names;
+	}
+
+	// Only a procedure's own set (a text's markers are never asked), with names, that has not been asked yet.
+	static bool WantsFacts(NameSet names)
+		=> names is { Home: not null, Names.Length: > 0, Facts: null };
+
+	async ValueTask<NameSet?> ReadFactsAsync(
+		TConnection connection,
+		NameSet names,
+		CancellationToken cancellationToken)
+	{
+		await ProcedureSchemaFacts.EnsureAsync(
+				connection,
+				Command,
+				names,
+				cancellationToken)
+			.ConfigureAwait(false);
+
+		return names;
+	}
 
 	NameSet? WrittenNames()
 	{
@@ -1309,6 +1349,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 				{
 					names = await ResolveDerivedNamesAsync(
 							single,
+							NeedsFacts(state),
 							cancellationToken)
 						.ConfigureAwait(false);
 					built = PrepareDerived(single, names, output: OutputOf(state));
@@ -1347,7 +1388,10 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		{
 			if (_hasDerivedParams || typeof(TState) == typeof(OutputRun))
 			{
-				leaseNames = await ResolveDerivedNamesAsync(lease.Connection, cancellationToken)
+				leaseNames = await ResolveDerivedNamesAsync(
+						lease.Connection,
+						NeedsFacts(state),
+						cancellationToken)
 					.ConfigureAwait(false);
 				leaseBuilt = PrepareDerived(lease.Connection, leaseNames, output: OutputOf(state));
 			}
