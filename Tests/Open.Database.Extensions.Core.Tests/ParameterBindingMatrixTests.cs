@@ -128,27 +128,27 @@ public static class ParameterBindingMatrixTests
 	[MemberData(nameof(Versions))]
 	public static void AnIntOrLongValue_BindsToTheIntAndLongForms_AtEveryLanguageVersion(LanguageVersion version)
 	{
-		Expect(version, "AddParam(string, int, DbType?, ParameterDirection)", "c.AddParam(\"x\", i);");
-		Expect(version, "AddParam(string, int, DbType?, ParameterDirection)", "c.AddParam(\"x\", i, null);");
-		Expect(version, "AddParam(string, int, DbType?, ParameterDirection)", "c.AddParam(\"x\", i, t);");
-		Expect(version, "AddParam(string, int, DbType?, ParameterDirection)", "c.AddParam(\"x\", 0);");
-		Expect(version, "AddParam(string, long, DbType?, ParameterDirection)", "c.AddParam(\"x\", 0L);");
-		Expect(version, "AddParam(string, long, DbType?, ParameterDirection)", "c.AddParam(\"x\", l);");
-		Expect(version, "AddParam(string, int, DbType, ParameterDirection)", "c.AddParam(\"x\", i, DbType.Int32);");
-		Expect(version, "AddParamIf(bool, string, int, DbType?, ParameterDirection)", "c.AddParamIf(true, \"x\", i, null);");
-		Expect(version, "AddParamIf(bool, string, int, DbType?, ParameterDirection)", "c.AddParamIf(true, \"x\", 0);");
-		Expect(version, "AddParamIf(bool, string, long, DbType?, ParameterDirection)", "c.AddParamIf(true, \"x\", 0L);");
+		Expect(version, "AddParam(string, int, DbType?)", "c.AddParam(\"x\", i);");
+		Expect(version, "AddParam(string, int, DbType?)", "c.AddParam(\"x\", i, null);");
+		Expect(version, "AddParam(string, int, DbType?)", "c.AddParam(\"x\", i, t);");
+		Expect(version, "AddParam(string, int, DbType?)", "c.AddParam(\"x\", 0);");
+		Expect(version, "AddParam(string, long, DbType?)", "c.AddParam(\"x\", 0L);");
+		Expect(version, "AddParam(string, long, DbType?)", "c.AddParam(\"x\", l);");
+		Expect(version, "AddParam(string, int, DbType)", "c.AddParam(\"x\", i, DbType.Int32);");
+		Expect(version, "AddParamIf(bool, string, int, DbType?)", "c.AddParamIf(true, \"x\", i, null);");
+		Expect(version, "AddParamIf(bool, string, int, DbType?)", "c.AddParamIf(true, \"x\", 0);");
+		Expect(version, "AddParamIf(bool, string, long, DbType?)", "c.AddParamIf(true, \"x\", 0L);");
 	}
 
 	[Theory]
 	[MemberData(nameof(Versions))]
 	public static void AnIntOrLongValue_OnTheSqlServerCommand_BindsToTheIntAndLongForms(LanguageVersion version)
 	{
-		Expect(version, "AddParam(string, int, SqlDbType?, ParameterDirection)", "q.AddParam(\"x\", i);", sql: true);
-		Expect(version, "AddParam(string, int, SqlDbType?, ParameterDirection)", "q.AddParam(\"x\", i, null);", sql: true);
-		Expect(version, "AddParam(string, int, SqlDbType?, ParameterDirection)", "q.AddParam(\"x\", i, st);", sql: true);
-		Expect(version, "AddParam(string, int, SqlDbType?, ParameterDirection)", "q.AddParam(\"x\", 0);", sql: true);
-		Expect(version, "AddParam(string, long, SqlDbType?, ParameterDirection)", "q.AddParam(\"x\", 0L);", sql: true);
+		Expect(version, "AddParam(string, int, SqlDbType?)", "q.AddParam(\"x\", i);", sql: true);
+		Expect(version, "AddParam(string, int, SqlDbType?)", "q.AddParam(\"x\", i, null);", sql: true);
+		Expect(version, "AddParam(string, int, SqlDbType?)", "q.AddParam(\"x\", i, st);", sql: true);
+		Expect(version, "AddParam(string, int, SqlDbType?)", "q.AddParam(\"x\", 0);", sql: true);
+		Expect(version, "AddParam(string, long, SqlDbType?)", "q.AddParam(\"x\", 0L);", sql: true);
 	}
 
 	// ---- a user enum is a value ----
@@ -159,8 +159,8 @@ public static class ParameterBindingMatrixTests
 	{
 		string[] valueForms =
 		[
-			"AddParam<Mode>(string, Mode?, DbType?, ParameterDirection)",
-			"AddParam(string, object, ParameterDirection)",
+			"AddParam<Mode>(string, Mode?, DbType?)",
+			"AddParam(string, object)",
 		];
 		Assert.Contains(Bound(version, "c.AddParam(\"x\", Mode.A);"), valueForms);
 	}
@@ -175,7 +175,7 @@ public static class ParameterBindingMatrixTests
 		var (compilation, _) = Compile(version, statement);
 		var problems = compilation.GetDiagnostics(TestContext.Current.CancellationToken).Where(static d => d.Severity >= DiagnosticSeverity.Warning).Select(static d => d.ToString()).ToArray();
 		Assert.True(problems.Length == 0, $"{version}: {string.Join(" | ", problems)}");
-		Expect(version, "AddParam(string, object, DbType, ParameterDirection)", statement);
+		Expect(version, "AddParam(string, object, DbType)", statement);
 	}
 
 	[Fact]

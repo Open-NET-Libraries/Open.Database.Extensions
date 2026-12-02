@@ -125,11 +125,11 @@ See [Expressive commands](expressive-commands.md).
 
 ## Parameters
 
-- **`AddParam(parameterName)` with a string variable** added a parameter with that name and no value in 10.x. In 11 it adds a parameter named `parameterName` whose value is the string. A literal, `AddParam("name")`, throws `ArgumentException`. For a parameter with no value pass its direction, `AddParam("name", ParameterDirection.Output)`.
+- **`AddParam(parameterName)` with a string variable** added a parameter with that name and no value in 10.x. In 11 it adds a parameter named `parameterName` whose value is the string. A literal, `AddParam("name")`, throws `ArgumentException`.
 - **Names from arguments.** `.AddParam(author)` takes the name from the variable and matches it to the stored procedure's real name. `AddParam("name", value)` always wins.
 - **A typed NULL** such as `AddParam("@id", (long?)null)` is sent with the database type of its overload.
 - **After a run, `Params` holds what you added,** under the names as added. Read the provider command's `Parameters` in `Execute(command => ...)` to see what was sent.
-- **The `direction = Input` default** of `AddParam(string, ParameterDirection)` and `AddParamIf` is gone: pass the direction.
+- **No direction on the chain.** `AddParam`, `AddParamIf` and `AddReturnParam` no longer take a `ParameterDirection`, so a parameter added on the chain is an input; the overloads that took only a direction or only a type, and `AddReturnParam`, are gone. To set a direction, use `ExecuteAsync(command => ...)` with the raw `AddParameter`, `AddParameterType` and `AddReturnParameter` extensions.
 
 See [Parameters](expressive-commands.md#name-a-parameter-from-its-argument).
 

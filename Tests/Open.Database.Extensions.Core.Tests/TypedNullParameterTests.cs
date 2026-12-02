@@ -161,48 +161,6 @@ public static class TypedNullParameterTests
 	}
 
 	[Fact]
-	public static void AnOutputParameter_KeepsItsNullAndStaysUntyped()
-	{
-		var probe = new ConnectionProbe(ConnectionState.Open);
-
-		Command(probe)
-			.AddParam("@a", (int?)null, direction: ParameterDirection.Output)
-			.ExecuteNonQuery();
-
-		AssertUntyped(probe.Parameters[0]);
-		Assert.Null(probe.Parameters[0].Value);
-	}
-
-	[Fact]
-	public static void AnInputOutputParameter_WithANull_IsTyped()
-	{
-		var probe = new ConnectionProbe(ConnectionState.Open);
-
-		Command(probe)
-			.AddParam("@a", (int?)null, direction: ParameterDirection.InputOutput)
-			.ExecuteNonQuery();
-
-		Assert.Equal(DbType.Int32, probe.Parameters[0].DbType);
-		AssertAllNull(probe);
-	}
-
-	// Known limit: a positional ParameterDirection is not a database type, so
-	// the call binds the object overload, which has no type to use. Name the
-	// direction (direction: ...) or pass a database type.
-	[Fact]
-	public static void APositionalDirection_BindsTheObjectOverload_AndStaysUntyped()
-	{
-		var probe = new ConnectionProbe(ConnectionState.Open);
-
-		Command(probe)
-			.AddParam("@a", null, ParameterDirection.Input)
-			.ExecuteNonQuery();
-
-		AssertUntyped(probe.Parameters[0]);
-		AssertAllNull(probe);
-	}
-
-	[Fact]
 	public static void AddParamIf_WithANull_IsTypedTheSameWay()
 	{
 		var probe = new ConnectionProbe(ConnectionState.Open);

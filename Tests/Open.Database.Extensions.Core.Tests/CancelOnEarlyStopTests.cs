@@ -158,13 +158,10 @@ public static class CancelOnEarlyStopTests
 			foreach (string path in new[] { "Expressive", "DbQuery", "Command" })
 				data.Add(path, "Transaction");
 
-			// A DbQuery has no way to declare a parameter that is not an input.
-			foreach (string path in new[] { "Expressive", "Command" })
-			{
-				data.Add(path, nameof(ParameterDirection.Output));
-				data.Add(path, nameof(ParameterDirection.InputOutput));
-				data.Add(path, nameof(ParameterDirection.ReturnValue));
-			}
+			// Only a raw command can declare a parameter that is not an input.
+			data.Add("Command", nameof(ParameterDirection.Output));
+			data.Add("Command", nameof(ParameterDirection.InputOutput));
+			data.Add("Command", nameof(ParameterDirection.ReturnValue));
 
 			foreach (string path in new[] { "Expressive", "DbQuery", "Command" })
 				data.Add(path, "Ambient");
@@ -219,7 +216,6 @@ public static class CancelOnEarlyStopTests
 			else
 			{
 				var command = transaction is null ? connection.Command("select") : ((TrackedTransaction)transaction).Command("select");
-				if (direction is { } dir) command = command.AddParam("o", null, dir);
 				query = command.Map<CancelRow>();
 			}
 
@@ -336,9 +332,17 @@ public static class CancelOnEarlyStopTests
 		await using var transaction = (TrackedTransaction)tally.NewOpenConnection().BeginTransaction();
 
 		Assert.Equal(1, (await transaction.Command("select")
-			.AddParam("o", null, ParameterDirection.Output)
 			.Map<CancelRow>()
 			.FirstAsync(Ct)).Id);
+
+		await using DbCommand raw = transaction.Connection!.CreateCommand();
+		raw.CommandText = "select";
+		raw.Transaction = transaction;
+		DbParameter output = raw.CreateParameter();
+		output.ParameterName = "o";
+		output.Direction = ParameterDirection.Output;
+		raw.Parameters.Add(output);
+		Assert.Equal(1, (await raw.Map<CancelRow>().FirstAsync(Ct)).Id);
 
 		FakeExecuteReader source = new(["id", "name"], [1, "a"]);
 		Assert.Equal(1, (await source.Map<CancelRow>().FirstAsync(Ct)).Id);

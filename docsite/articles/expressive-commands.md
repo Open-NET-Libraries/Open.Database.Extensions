@@ -163,7 +163,7 @@ A derived name stays as written when no real names were read: a text command, an
 
 ### Name a parameter yourself
 
-`AddParam(name, value)` adds an input parameter under the name you give. Overloads accept a database type and a `ParameterDirection`. `AddParamIf(condition, value)` (or `AddParamIf(condition, name, value)`) adds the parameter only when the condition is true, which keeps the SQL text constant. A false condition adds nothing and does not look at the argument, so a name that could not be derived is an error only when the condition holds:
+`AddParam(name, value)` adds an input parameter under the name you give. Overloads accept a database type. `AddParamIf(condition, value)` (or `AddParamIf(condition, name, value)`) adds the parameter only when the condition is true, which keeps the SQL text constant. A false condition adds nothing and does not look at the argument, so a name that could not be derived is an error only when the condition holds:
 
 [!code-csharp[](../samples/ExpressiveCommands.cs#param_if)]
 
@@ -175,11 +175,11 @@ To get the id an insert generated, select it in the same command and read it wit
 
 ### Return values and output parameters
 
-`ExecuteReturnAsync<T>()` runs the command and returns the value of its return-value parameter, which it adds itself (you do not call `AddReturnParam` for it). As with `ExecuteScalarAsync<T>()`, the value is converted to `T` the way `Map<T>()` converts a column: a NULL is `null` for a nullable `T` and throws `ValueMappingException` for a non-nullable value type. A token that is already cancelled fails the call with `OperationCanceledException` before anything runs. A SQL Server stored procedure returns an `int`, its `RETURN` code:
+`ExecuteReturnAsync<T>()` runs the command and returns the value of its return-value parameter, which it adds itself. As with `ExecuteScalarAsync<T>()`, the value is converted to `T` the way `Map<T>()` converts a column: a NULL is `null` for a nullable `T` and throws `ValueMappingException` for a non-nullable value type. A token that is already cancelled fails the call with `OperationCanceledException` before anything runs. A SQL Server stored procedure returns an `int`, its `RETURN` code:
 
 [!code-csharp[](../samples/SqlServer.cs#sql_server_return)]
 
-Output values cannot be read back. You can send an output parameter (`AddParam(name, ParameterDirection.Output)`, with a type and size on SQL Server) but not read what the procedure put in it. A procedure that hands its results back through output parameters needs plain ADO.NET; a result set and the return value are readable.
+Output values cannot be read back, and a direction cannot be set on the chain: `AddParam` adds inputs only. To set a direction, use `ExecuteAsync(command => ...)` with the raw `AddParameter`, `AddParameterType` and `AddReturnParameter` extensions on the command. A result set and the return value are readable on the chain.
 
 ## Terminals
 

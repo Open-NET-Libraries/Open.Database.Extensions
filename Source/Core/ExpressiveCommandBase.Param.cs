@@ -98,7 +98,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		/// <param name="type">The database type, or <see langword="null"/> to let the provider infer it.</param>
 		/// <param name="direction">The direction of the parameter.</param>
 		/// <returns>The parameter.</returns>
-		internal static Param Typed(string name, object? value, Type clrType, TDbType? type, ParameterDirection direction)
+		internal static Param Typed(string name, object? value, Type clrType, TDbType? type, ParameterDirection direction = ParameterDirection.Input)
 			=> new(name, value, expression: null, fromObject: false, clrType, type, direction);
 
 		/// <summary>

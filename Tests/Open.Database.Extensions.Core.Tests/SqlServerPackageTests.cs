@@ -66,28 +66,6 @@ public static class SqlServerPackageTests
 	}
 
 	[Fact]
-	public static void AddParams_NoValue_StillReachesTheCommandWithItsTypeAndDirection()
-	{
-		SqlParameter[] sent = Sent(c => c
-			.AddParam("@o", SqlDbType.Int, ParameterDirection.Output)
-			.AddParam("@r", SqlDbType.BigInt, ParameterDirection.ReturnValue));
-
-		Assert.Equal(["@o", "@r"], sent.Select(p => p.ParameterName));
-		Assert.All(sent, p => Assert.Null(p.Value));
-		Assert.Equal([SqlDbType.Int, SqlDbType.BigInt], sent.Select(p => p.SqlDbType));
-		Assert.Equal([ParameterDirection.Output, ParameterDirection.ReturnValue], sent.Select(p => p.Direction));
-	}
-
-	[Fact]
-	public static void AddParams_InputOutput_KeepsItsValueAndDirection()
-	{
-		SqlParameter p = Assert.Single(Sent(c => c.AddParam("@io", 7, ParameterDirection.InputOutput)));
-
-		Assert.Equal(7, p.Value);
-		Assert.Equal(ParameterDirection.InputOutput, p.Direction);
-	}
-
-	[Fact]
 	public static void AddParams_ANullFromANullableArgument_IsADatabaseNullOfThatType()
 	{
 		int? count = null;
@@ -129,7 +107,7 @@ public static class SqlServerPackageTests
 			.AddParam("@c", 1)
 			.AddParam("@a", 2)
 			.AddParam("@b", "three")
-			.AddParam("@o", SqlDbType.Int, ParameterDirection.Output)).Select(p => p.ParameterName));
+			.AddParam("@o", 4)).Select(p => p.ParameterName));
 
 	[Fact]
 	public static void AddParams_ANullCommand_ThrowsArgumentNull()

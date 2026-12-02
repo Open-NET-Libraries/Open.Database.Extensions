@@ -54,7 +54,6 @@ namespace Open.Database.Extensions.LegacyCompiler.Tests
 			Assert.Equal("x=a NVarChar Input", Sent(New().AddParam("x", "a", SqlDbType.NVarChar)));
 			Assert.Equal("x=DBNull NVarChar Input", Sent(New().AddParam("x", null, SqlDbType.NVarChar)));
 			Assert.Equal("x=DBNull NVarChar Input", Sent(New().AddParam("x", null, SqlDbType.NVarChar)));
-			Assert.Equal("x=a NVarChar Output", Sent(New().AddParam("x", s, SqlDbType.NVarChar, ParameterDirection.Output)));
 			Assert.Equal("x=a NVarChar Input", Sent(New().AddParam(name: "x", value: s, type: SqlDbType.NVarChar)));
 		}
 
@@ -73,7 +72,6 @@ namespace Open.Database.Extensions.LegacyCompiler.Tests
 			Assert.Equal("x=5 Int Input", Sent(New().AddParam("x", 5, SqlDbType.Int)));
 			Assert.Equal("x=0 Int Input", Sent(New().AddParam("x", 0, SqlDbType.Int)));
 			Assert.Equal("x=6 BigInt Input", Sent(New().AddParam("x", 6L, SqlDbType.BigInt)));
-			Assert.Equal("x=5 Int Output", Sent(New().AddParam("x", i, SqlDbType.Int, ParameterDirection.Output)));
 			Assert.Equal("x=5 Int Input", Sent(New().AddParam(name: "x", value: i, type: SqlDbType.Int)));
 			Assert.Equal("x=5 Int Input", Sent(New().AddParam<int>("x", 5, SqlDbType.Int)));
 		}
@@ -100,7 +98,6 @@ namespace Open.Database.Extensions.LegacyCompiler.Tests
 
 			Assert.Equal("x=c NChar Input", Sent(New().AddParam("x", c, SqlDbType.NChar)));
 			Assert.Equal("x=c NChar Input", Sent(New().AddParam("x", 'c', SqlDbType.NChar)));
-			Assert.Equal("x=c NChar Output", Sent(New().AddParam("x", c, SqlDbType.NChar, ParameterDirection.Output)));
 			Assert.Equal("x=c NChar Input", Sent(New().AddParamIf(true, "x", c, SqlDbType.NChar)));
 		}
 
@@ -157,7 +154,6 @@ namespace Open.Database.Extensions.LegacyCompiler.Tests
 			Assert.Equal("x=11111111-2222-3333-4444-555555555555 UniqueIdentifier Input", Sent(New().AddParam("x", g, SqlDbType.UniqueIdentifier)));
 			Assert.Equal("x=True Bit Input", Sent(New().AddParam("x", b, SqlDbType.Bit)));
 			Assert.Equal("x=2.5 Float Input", Sent(New().AddParam("x", db, SqlDbType.Float)));
-			Assert.Equal("x=9 Int Output", Sent(New().AddParam("x", ni, SqlDbType.Int, ParameterDirection.Output)));
 		}
 
 		// ---- a value and a database type: the forms that already compiled keep their meaning ----
@@ -197,8 +193,6 @@ namespace Open.Database.Extensions.LegacyCompiler.Tests
 			Assert.Equal("x=5 Int Input", Sent(New().AddParam("x", i, type)));
 			Assert.Equal("x=a Int Input", Sent(New().AddParam("x", s, type)));
 			Assert.Equal("x=9 Int Input", Sent(New().AddParam("x", ni, type)));
-			Assert.Equal("x=DBNull Int Input", Sent(New().AddParam("x", SqlDbType.Int)));
-			Assert.Equal("x=5 - Output", Sent(New().AddParam("x", i, ParameterDirection.Output)));
 		}
 
 		// ---- the conditional forms ----
@@ -230,7 +224,6 @@ namespace Open.Database.Extensions.LegacyCompiler.Tests
 			Assert.Equal("x=1.5 Decimal Input", Sent(New().AddParamIf(true, "x", d, SqlDbType.Decimal)));
 			Assert.Equal("x=2.5 Decimal Input", Sent(New().AddParamIf(true, "x", dn, SqlDbType.Decimal)));
 			Assert.Equal("x=01/02/2020 03:04:05 DateTime2 Input", Sent(New().AddParamIf(true, "x", dt, SqlDbType.DateTime2)));
-			Assert.Equal("x=5 Int Output", Sent(New().AddParamIf(true, "x", i, SqlDbType.Int, ParameterDirection.Output)));
 			Assert.Equal("x=3 Int Input", Sent(New().AddParamIf<int>(true, "x", 3, SqlDbType.Int)));
 		}
 
@@ -294,7 +287,6 @@ namespace Open.Database.Extensions.LegacyCompiler.Tests
 			Assert.Equal("x=1.5 Decimal Input", SentDb(NewDb().AddParam("x", d, DbType.Decimal)));
 			Assert.Equal("x=5 Int32 Input", SentDb(NewDb().AddParam("x", 5, DbType.Int32)));
 			Assert.Equal("x=0 Int32 Input", SentDb(NewDb().AddParam("x", 0, DbType.Int32)));
-			Assert.Equal("x=5 Int32 Output", SentDb(NewDb().AddParam("x", i, DbType.Int32, ParameterDirection.Output)));
 			Assert.Equal("x=5 Int32 Input", SentDb(NewDb().AddParamIf(true, "x", i, DbType.Int32)));
 			Assert.Equal("x=a String Input", SentDb(NewDb().AddParamIf(true, "x", s, DbType.String)));
 			Assert.Equal("x=6 Int64 Input", SentDb(NewDb().AddParamIf(true, "x", l, DbType.Int64)));

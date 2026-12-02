@@ -97,43 +97,13 @@ public class ExpressiveSqlCommand : ExpressiveDbCommandBase<SqlConnection, SqlCo
 	{
 	}
 
-	// The database type of this command is SqlDbType, so without this overload a DbType argument would be taken as the value of the parameter.
-	// The direction has no default on purpose: this overload hides the inherited AddParam overloads wherever it applies, and a literal 0 converts to any enum, which would turn AddParam("@count", 0) into a parameter with no value.
-	/// <summary>
-	/// Adds a parameter of a <see cref="DbType"/> with no value, for example an output parameter: <c>AddParam("@id", DbType.Int32, ParameterDirection.Output)</c>.
-	/// </summary>
-	/// <remarks>
-	/// A constant <c>0</c> with a direction (<c>AddParam("@n", 0, ParameterDirection.InputOutput)</c>) binds to this overload as a <see cref="DbType"/>: write <c>(object)0</c> or use a variable.
-	/// </remarks>
-	/// <param name="name">The name of the parameter.</param>
-	/// <param name="type">The database type of the parameter.</param>
-	/// <param name="direction">The direction of the parameter. An input or input-output parameter with no value is sent as a NULL of that type.</param>
-	/// <returns>This instance for use in method chaining.</returns>
-	/// <exception cref="ArgumentNullException"><paramref name="name"/> is <see langword="null"/>.</exception>
-	/// <exception cref="ArgumentException"><paramref name="name"/> is empty or white space, or SQL Server has no type for <paramref name="type"/>.</exception>
-	public ExpressiveSqlCommand AddParam(string name, DbType type, ParameterDirection direction)
-		=> AddParam(name, new SqlParameter { DbType = type }.SqlDbType, direction);
-
-	/// <summary>
-	/// Conditionally adds a parameter of a <see cref="DbType"/> with no value.
-	/// </summary>
-	/// <include file="Extensions/MSSqlClient.docs.xml" path="docs/members[@name='condition']/*" />
-	/// <exception cref="ArgumentNullException">The parameter is added and <paramref name="name"/> is <see langword="null"/>.</exception>
-	/// <exception cref="ArgumentException">The parameter is added and <paramref name="name"/> is empty or white space, or SQL Server has no type for <paramref name="type"/>.</exception>
-	/// <param name="name">The name of the parameter.</param>
-	/// <param name="type">The database type of the parameter.</param>
-	/// <param name="direction">The direction of the parameter. An input or input-output parameter with no value is sent as a NULL of that type.</param>
-	/// <inheritdoc cref="AddParam(string, DbType, ParameterDirection)" path="/*[not(self::summary) and not(self::exception) and not(self::param)]"/>
-	public ExpressiveSqlCommand AddParamIf(bool condition, string name, DbType type, ParameterDirection direction)
-		=> condition ? AddParam(name, type, direction) : this;
-
 	/// <summary>
 	/// Adds the command's parameters to a new <see cref="SqlCommand"/>.
 	/// </summary>
 	/// <remarks>
 	/// A parameter that has a value is added with it, so the provider infers the type from the value.
 	/// A parameter that has no value (an output or return-value parameter) is still added, so that it reaches the command.
-	/// The direction is applied, and the database type when one was given; otherwise a database null that came from an argument of a static type is sent with the <see cref="DbType"/> of that argument, as a null carries no type of its own.
+	/// The database type is applied when one was given; otherwise a database null that came from an argument of a static type is sent with the <see cref="DbType"/> of that argument, as a null carries no type of its own.
 	/// </remarks>
 	/// <param name="command">The command to add the parameters to.</param>
 	/// <exception cref="ArgumentNullException"><paramref name="command"/> is <see langword="null"/>.</exception>
@@ -156,7 +126,6 @@ public class ExpressiveSqlCommand : ExpressiveDbCommandBase<SqlConnection, SqlCo
 				np = command.Parameters.AddWithValue(p.Name, p.Value);
 			}
 
-			np.Direction = p.Direction;
 			if (p.Type.HasValue)
 				np.SqlDbType = p.Type.Value;
 			else if (p.NullDbType is { } nullType)

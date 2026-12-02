@@ -373,7 +373,6 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// <param name="name">The name of the parameter.</param>
 	/// <param name="value">The value of the parameter.</param>
 	/// <param name="type">The database type of the parameter.</param>
-	/// <param name="direction">The direction of the parameter.</param>
 	/// <returns>This instance for use in method chaining.</returns>
 	/// <remarks>
 	/// A <see langword="null"/> <paramref name="value"/> passed to an overload
@@ -382,91 +381,88 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// is sent with the database type of that type,
 	/// the same choice <c>AddParams</c> makes for a NULL member.
 	/// A <paramref name="type"/> you pass always wins.
-	/// The <see cref="object"/> overloads have no type to use,
-	/// and neither does a call that gives the direction by position
-	/// (<c>AddParam(name, value, ParameterDirection.Input)</c>):
-	/// pass a database type, or name the direction
-	/// (<c>direction: ...</c>).
+	/// The <see cref="object"/> overloads have no type to use:
+	/// pass a database type.
 	/// </remarks>
 	/// <exception cref="ArgumentNullException"><paramref name="name"/> is <see langword="null"/>.</exception>
 	/// <exception cref="ArgumentException"><paramref name="name"/> is empty or white space.</exception>
-	public TThis AddParam(string name, object? value, TDbType type, ParameterDirection direction = ParameterDirection.Input)
-		=> AddParam(new(name, value, type, direction));
+	public TThis AddParam(string name, object? value, TDbType type)
+		=> AddParam(new(name, value, type));
 
-	/// <inheritdoc cref="AddParam(string, object, TDbType, ParameterDirection)"/>
-	public TThis AddParam(string name, object? value, ParameterDirection direction = ParameterDirection.Input)
-		=> AddParam(new(name, value, null, direction));
+	/// <inheritdoc cref="AddParam(string, object, TDbType)"/>
+	public TThis AddParam(string name, object? value)
+		=> AddParam(new(name, value, null));
 
 	/// <typeparam name="T">The type of the value.</typeparam>
-	/// <inheritdoc cref="AddParam(string, object, TDbType, ParameterDirection)"/>
-	public TThis AddParam<T>(string name, T? value, TDbType? type = null, ParameterDirection direction = ParameterDirection.Input)
+	/// <inheritdoc cref="AddParam(string, object, TDbType)"/>
+	public TThis AddParam<T>(string name, T? value, TDbType? type = null)
 		where T : struct
-		=> AddParam(Param.Typed(name, value, typeof(T), type, direction));
+		=> AddParam(Param.Typed(name, value, typeof(T), type));
 
-	// Without this overload, a literal 0 converts to an enum and binds to a type-only or direction-only overload, adding a parameter with no value.
+	// A literal 0 converts to any enum; this overload is the better match, so the 0 stays a value.
 	/// <summary>
 	/// Adds a parameter with an <see cref="int"/> value.
 	/// </summary>
-	/// <inheritdoc cref="AddParam(string, object, TDbType, ParameterDirection)" path="/*[not(self::summary)]"/>
-	public TThis AddParam(string name, int value, TDbType? type = null, ParameterDirection direction = ParameterDirection.Input)
-		=> AddParam(new(name, value, type, direction));
+	/// <inheritdoc cref="AddParam(string, object, TDbType)" path="/*[not(self::summary)]"/>
+	public TThis AddParam(string name, int value, TDbType? type = null)
+		=> AddParam(new(name, value, type));
 
-	// Without this overload, a literal 0L converts to an enum and binds to a type-only or direction-only overload, adding a parameter with no value.
+	// A literal 0L converts to any enum; this overload is the better match, so the 0L stays a value.
 	/// <summary>
 	/// Adds a parameter with a <see cref="long"/> value.
 	/// </summary>
-	/// <inheritdoc cref="AddParam(string, object, TDbType, ParameterDirection)" path="/*[not(self::summary)]"/>
-	public TThis AddParam(string name, long value, TDbType? type = null, ParameterDirection direction = ParameterDirection.Input)
-		=> AddParam(new(name, value, type, direction));
+	/// <inheritdoc cref="AddParam(string, object, TDbType)" path="/*[not(self::summary)]"/>
+	public TThis AddParam(string name, long value, TDbType? type = null)
+		=> AddParam(new(name, value, type));
 
 	// A char converts implicitly to int; without this overload 'c' would be sent as its code.
 	/// <summary>
 	/// Adds a parameter with a <see cref="char"/> value, sent as a character.
 	/// </summary>
-	/// <inheritdoc cref="AddParam(string, object, TDbType, ParameterDirection)" path="/*[not(self::summary)]"/>
-	public TThis AddParam(string name, char value, TDbType? type = null, ParameterDirection direction = ParameterDirection.Input)
-		=> AddParam(new(name, value, type, direction));
+	/// <inheritdoc cref="AddParam(string, object, TDbType)" path="/*[not(self::summary)]"/>
+	public TThis AddParam(string name, char value, TDbType? type = null)
+		=> AddParam(new(name, value, type));
 
-	/// <inheritdoc cref="AddParam(string, object, TDbType, ParameterDirection)"/>
-	public TThis AddParam(string name, string? value, TDbType? type = null, ParameterDirection direction = ParameterDirection.Input)
-		=> AddParam(Param.Typed(name, value, typeof(string), type, direction));
+	/// <inheritdoc cref="AddParam(string, object, TDbType)"/>
+	public TThis AddParam(string name, string? value, TDbType? type = null)
+		=> AddParam(Param.Typed(name, value, typeof(string), type));
 
 	// A required TDbType makes this the best match; with the optional-type overloads alone, AddParam("id", id, SqlDbType.Int) is ambiguous (CS0121).
 	/// <summary>
 	/// Adds a parameter with an <see cref="int"/> value and a required
 	/// database type.
 	/// </summary>
-	/// <inheritdoc cref="AddParam(string, object, TDbType, ParameterDirection)" path="/*[not(self::summary)]"/>
-	public TThis AddParam(string name, int value, TDbType type, ParameterDirection direction = ParameterDirection.Input)
-		=> AddParam(new(name, value, type, direction));
+	/// <inheritdoc cref="AddParam(string, object, TDbType)" path="/*[not(self::summary)]"/>
+	public TThis AddParam(string name, int value, TDbType type)
+		=> AddParam(new(name, value, type));
 
 	// Required type: see the int overload with a required TDbType.
 	/// <summary>
 	/// Adds a parameter with a <see cref="long"/> value and a required
 	/// database type.
 	/// </summary>
-	/// <inheritdoc cref="AddParam(string, object, TDbType, ParameterDirection)" path="/*[not(self::summary)]"/>
-	public TThis AddParam(string name, long value, TDbType type, ParameterDirection direction = ParameterDirection.Input)
-		=> AddParam(new(name, value, type, direction));
+	/// <inheritdoc cref="AddParam(string, object, TDbType)" path="/*[not(self::summary)]"/>
+	public TThis AddParam(string name, long value, TDbType type)
+		=> AddParam(new(name, value, type));
 
 	// A char has its own overload so it is not widened to int and sent as its code; the type is required for the reason given on the int overload.
 	/// <summary>
 	/// Adds a parameter with a <see cref="char"/> value, sent as a character, and a required
 	/// database type.
 	/// </summary>
-	/// <inheritdoc cref="AddParam(string, object, TDbType, ParameterDirection)" path="/*[not(self::summary)]"/>
-	public TThis AddParam(string name, char value, TDbType type, ParameterDirection direction = ParameterDirection.Input)
-		=> AddParam(new(name, value, type, direction));
+	/// <inheritdoc cref="AddParam(string, object, TDbType)" path="/*[not(self::summary)]"/>
+	public TThis AddParam(string name, char value, TDbType type)
+		=> AddParam(new(name, value, type));
 
-	/// <inheritdoc cref="AddParam(string, object, TDbType, ParameterDirection)"/>
-	public TThis AddParam(string name, string? value, TDbType type, ParameterDirection direction = ParameterDirection.Input)
-		=> AddParam(Param.Typed(name, value, typeof(string), type, direction));
+	/// <inheritdoc cref="AddParam(string, object, TDbType)"/>
+	public TThis AddParam(string name, string? value, TDbType type)
+		=> AddParam(Param.Typed(name, value, typeof(string), type));
 
 	/// <typeparam name="T">The type of the value.</typeparam>
-	/// <inheritdoc cref="AddParam(string, object, TDbType, ParameterDirection)"/>
-	public TThis AddParam<T>(string name, T? value, TDbType type, ParameterDirection direction = ParameterDirection.Input)
+	/// <inheritdoc cref="AddParam(string, object, TDbType)"/>
+	public TThis AddParam<T>(string name, T? value, TDbType type)
 		where T : struct
-		=> AddParam(Param.Typed(name, value, typeof(T), type, direction));
+		=> AddParam(Param.Typed(name, value, typeof(T), type));
 
 	// Needed for compilers before C# 13, which ignore OverloadResolutionPriority: without it AddParam("name", someString) binds to AddParam<T>(T, string?), reading the name as the value.
 	/// <summary>
@@ -474,28 +470,16 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// </summary>
 	/// <param name="name">The name of the parameter.</param>
 	/// <param name="value">The value of the parameter.</param>
-	/// <inheritdoc cref="AddParam(string, object, TDbType, ParameterDirection)" path="/*[not(self::param) and not(self::summary)]"/>
+	/// <inheritdoc cref="AddParam(string, object, TDbType)" path="/*[not(self::param) and not(self::summary)]"/>
 	public TThis AddParam(string name, string? value)
-		=> AddParam(name, value, null, ParameterDirection.Input);
-
-	/// <inheritdoc cref="AddParam(string, object, TDbType, ParameterDirection)"/>
-	public TThis AddParam(string name, TDbType type, ParameterDirection direction = ParameterDirection.Input)
-		=> AddParam(new(name, null, type, direction));
-
-	// Requiring the direction keeps AddParam(filter.Name) on the derived-name overload AddParam<T>(T, string?).
-	/// <summary>
-	/// Adds a parameter with no value and the direction given.
-	/// </summary>
-	/// <inheritdoc cref="AddParam(string, object, TDbType, ParameterDirection)" path="/*[not(self::summary)]"/>
-	public TThis AddParam(string name, ParameterDirection direction)
-		=> AddParam(new(name, null, null, direction));
+		=> AddParam(name, value, null);
 
 	/// <summary>
 	/// Adds an input parameter whose name is taken from the argument expression: <c>AddParam(filter.AuthorId)</c> adds a parameter named for <c>AuthorId</c>.
 	/// </summary>
 	/// <remarks>
 	/// <para>The argument must be a variable or a chain of member accesses (properties and fields alike): <c>startDate</c>, <c>filter.AuthorId</c>, <c>post.Author.Id</c>.
-	/// Anything else (a call, an index, an operator, a literal) throws <see cref="ArgumentException"/>: use <see cref="AddParam(string, object?, ParameterDirection)"/> and name the parameter.</para>
+	/// Anything else (a call, an index, an operator, a literal) throws <see cref="ArgumentException"/>: use <see cref="AddParam(string, object?)"/> and name the parameter.</para>
 	/// <para>The name is settled when the command executes. The real parameter names are:</para>
 	/// <list type="bullet">
 	/// <item>for a stored procedure, the names the provider reports for the procedure;</item>
@@ -633,37 +617,25 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 			: new($"Cannot derive a parameter name from the argument '{expression}'. Pass a variable or a chain of members such as filter.CompanySerialNum, or name the parameter: AddParam(\"name\", value).", "value");
 
 	/// <summary>
-	/// Adds a return parameter to the params list.
-	/// </summary>
-	/// <inheritdoc cref="AddParam(string, object, TDbType, ParameterDirection)"/>
-	public TThis AddReturnParam(string name, TDbType type)
-		=> AddParam(new(name, null, type, ParameterDirection.ReturnValue));
-
-	/// <inheritdoc cref="AddReturnParam(string, TDbType)"/>
-	public TThis AddReturnParam(string name)
-		=> AddParam(new(name, null, null, ParameterDirection.ReturnValue));
-
-	/// <summary>
 	/// Conditionally adds a parameter to the params list.
 	/// </summary>
 	/// <include file="Commands.docs.xml" path="docs/members[@name='condition']/*" />
 	/// <param name="name">The name of the parameter.</param>
 	/// <param name="value">The value of the parameter.</param>
 	/// <param name="type">The database type of the parameter.</param>
-	/// <param name="direction">The direction of the parameter.</param>
-	/// <inheritdoc cref="AddParam(string, object, TDbType, ParameterDirection)" path="/*[not(self::param)]"/>
-	public TThis AddParamIf(bool condition, string name, object? value, TDbType type, ParameterDirection direction = ParameterDirection.Input)
-		=> condition ? AddParam(name, value, type, direction) : (TThis)this;
+	/// <inheritdoc cref="AddParam(string, object, TDbType)" path="/*[not(self::param)]"/>
+	public TThis AddParamIf(bool condition, string name, object? value, TDbType type)
+		=> condition ? AddParam(name, value, type) : (TThis)this;
 
 	/// <typeparam name="T">The type of the value.</typeparam>
-	/// <inheritdoc cref="AddParamIf(bool, string, object, TDbType, ParameterDirection)"/>
-	public TThis AddParamIf<T>(bool condition, string name, T? value, ParameterDirection direction = ParameterDirection.Input)
+	/// <inheritdoc cref="AddParamIf(bool, string, object, TDbType)"/>
+	public TThis AddParamIf<T>(bool condition, string name, T? value)
 		where T : struct
-		=> condition ? AddParam(name, value, null, direction) : (TThis)this;
+		=> condition ? AddParam(name, value, null) : (TThis)this;
 
-	/// <inheritdoc cref="AddParamIf(bool, string, object, TDbType, ParameterDirection)"/>
-	public TThis AddParamIf(bool condition, string name, object? value, ParameterDirection direction = ParameterDirection.Input)
-		=> condition ? AddParam(name, value, direction) : (TThis)this;
+	/// <inheritdoc cref="AddParamIf(bool, string, object, TDbType)"/>
+	public TThis AddParamIf(bool condition, string name, object? value)
+		=> condition ? AddParam(name, value) : (TThis)this;
 
 	// Needed for compilers before C# 13, which ignore OverloadResolutionPriority: without it AddParamIf(condition, "name", someString) binds to AddParamIf<T>(bool, T, string?), reading the name as the value.
 	/// <summary>
@@ -672,57 +644,49 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// <include file="Commands.docs.xml" path="docs/members[@name='condition']/*" />
 	/// <param name="name">The name of the parameter.</param>
 	/// <param name="value">The value of the parameter.</param>
-	/// <inheritdoc cref="AddParam(string, object, TDbType, ParameterDirection)" path="/*[not(self::param) and not(self::summary)]"/>
+	/// <inheritdoc cref="AddParam(string, object, TDbType)" path="/*[not(self::param) and not(self::summary)]"/>
 	public TThis AddParamIf(bool condition, string name, string? value)
-		=> condition ? AddParam(name, value, null, ParameterDirection.Input) : (TThis)this;
+		=> condition ? AddParam(name, value, null) : (TThis)this;
 
 	/// <typeparam name="T">The type of the value.</typeparam>
-	/// <inheritdoc cref="AddParamIf(bool, string, object, TDbType, ParameterDirection)"/>
-	public TThis AddParamIf<T>(bool condition, string name, T? value, TDbType? type, ParameterDirection direction = ParameterDirection.Input)
+	/// <inheritdoc cref="AddParamIf(bool, string, object, TDbType)"/>
+	public TThis AddParamIf<T>(bool condition, string name, T? value, TDbType? type)
 		where T : struct
-		=> condition ? AddParam(name, value, type, direction) : (TThis)this;
+		=> condition ? AddParam(name, value, type) : (TThis)this;
 
-	/// <inheritdoc cref="AddParamIf(bool, string, object, TDbType, ParameterDirection)"/>
-	public TThis AddParamIf(bool condition, string name, int value, TDbType? type = null, ParameterDirection direction = ParameterDirection.Input)
-		=> condition ? AddParam(name, value, type, direction) : (TThis)this;
+	/// <inheritdoc cref="AddParamIf(bool, string, object, TDbType)"/>
+	public TThis AddParamIf(bool condition, string name, int value, TDbType? type = null)
+		=> condition ? AddParam(name, value, type) : (TThis)this;
 
-	/// <inheritdoc cref="AddParamIf(bool, string, object, TDbType, ParameterDirection)"/>
-	public TThis AddParamIf(bool condition, string name, long value, TDbType? type = null, ParameterDirection direction = ParameterDirection.Input)
-		=> condition ? AddParam(name, value, type, direction) : (TThis)this;
+	/// <inheritdoc cref="AddParamIf(bool, string, object, TDbType)"/>
+	public TThis AddParamIf(bool condition, string name, long value, TDbType? type = null)
+		=> condition ? AddParam(name, value, type) : (TThis)this;
 
-	/// <inheritdoc cref="AddParamIf(bool, string, object, TDbType, ParameterDirection)"/>
-	public TThis AddParamIf(bool condition, string name, char value, TDbType? type = null, ParameterDirection direction = ParameterDirection.Input)
-		=> condition ? AddParam(name, value, type, direction) : (TThis)this;
+	/// <inheritdoc cref="AddParamIf(bool, string, object, TDbType)"/>
+	public TThis AddParamIf(bool condition, string name, char value, TDbType? type = null)
+		=> condition ? AddParam(name, value, type) : (TThis)this;
 
-	/// <inheritdoc cref="AddParamIf(bool, string, object, TDbType, ParameterDirection)"/>
-	public TThis AddParamIf(bool condition, string name, int value, TDbType type, ParameterDirection direction = ParameterDirection.Input)
-		=> condition ? AddParam(name, value, type, direction) : (TThis)this;
+	/// <inheritdoc cref="AddParamIf(bool, string, object, TDbType)"/>
+	public TThis AddParamIf(bool condition, string name, int value, TDbType type)
+		=> condition ? AddParam(name, value, type) : (TThis)this;
 
-	/// <inheritdoc cref="AddParamIf(bool, string, object, TDbType, ParameterDirection)"/>
-	public TThis AddParamIf(bool condition, string name, long value, TDbType type, ParameterDirection direction = ParameterDirection.Input)
-		=> condition ? AddParam(name, value, type, direction) : (TThis)this;
+	/// <inheritdoc cref="AddParamIf(bool, string, object, TDbType)"/>
+	public TThis AddParamIf(bool condition, string name, long value, TDbType type)
+		=> condition ? AddParam(name, value, type) : (TThis)this;
 
-	/// <inheritdoc cref="AddParamIf(bool, string, object, TDbType, ParameterDirection)"/>
-	public TThis AddParamIf(bool condition, string name, char value, TDbType type, ParameterDirection direction = ParameterDirection.Input)
-		=> condition ? AddParam(name, value, type, direction) : (TThis)this;
+	/// <inheritdoc cref="AddParamIf(bool, string, object, TDbType)"/>
+	public TThis AddParamIf(bool condition, string name, char value, TDbType type)
+		=> condition ? AddParam(name, value, type) : (TThis)this;
 
-	/// <inheritdoc cref="AddParamIf(bool, string, object, TDbType, ParameterDirection)"/>
-	public TThis AddParamIf(bool condition, string name, string? value, TDbType type, ParameterDirection direction = ParameterDirection.Input)
-		=> condition ? AddParam(name, value, type, direction) : (TThis)this;
+	/// <inheritdoc cref="AddParamIf(bool, string, object, TDbType)"/>
+	public TThis AddParamIf(bool condition, string name, string? value, TDbType type)
+		=> condition ? AddParam(name, value, type) : (TThis)this;
 
 	/// <typeparam name="T">The type of the value.</typeparam>
-	/// <inheritdoc cref="AddParamIf(bool, string, object, TDbType, ParameterDirection)"/>
-	public TThis AddParamIf<T>(bool condition, string name, T? value, TDbType type, ParameterDirection direction = ParameterDirection.Input)
+	/// <inheritdoc cref="AddParamIf(bool, string, object, TDbType)"/>
+	public TThis AddParamIf<T>(bool condition, string name, T? value, TDbType type)
 		where T : struct
-		=> condition ? AddParam(name, value, type, direction) : (TThis)this;
-
-	/// <inheritdoc cref="AddParamIf(bool, string, object, TDbType, ParameterDirection)"/>
-	public TThis AddParamIf(bool condition, string name, TDbType type, ParameterDirection direction = ParameterDirection.Input)
-		=> condition ? AddParam(name, type, direction) : (TThis)this;
-
-	/// <inheritdoc cref="AddParamIf(bool, string, object, TDbType, ParameterDirection)"/>
-	public TThis AddParamIf(bool condition, string name, ParameterDirection direction)
-		=> condition ? AddParam(name, direction) : (TThis)this;
+		=> condition ? AddParam(name, value, type) : (TThis)this;
 
 	/// <summary>
 	/// Handles adding the list of parameters to a new command.
@@ -976,7 +940,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 				continue;
 			}
 
-			// Two spellings of one name that the text declares, of any direction, are both sent as written, as they always were.
+			// Two spellings of one name that the text declares are both sent as written, as they always were.
 			bool collides = false;
 			for (int j = 0; j < i; j++)
 			{
@@ -987,7 +951,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 				}
 			}
 
-			send.Add(collides || p.Direction != ParameterDirection.Input || string.Equals(entry.Real, p.Name, StringComparison.Ordinal) ? p : p.Resolved(entry.Real));
+			send.Add(collides || string.Equals(entry.Real, p.Name, StringComparison.Ordinal) ? p : p.Resolved(entry.Real));
 		}
 	}
 
@@ -1034,7 +998,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 			if (p.Expression is not { } expression)
 			{
 				// A name written without its @ goes under the spelling a text command declares.
-				names[i] = p.Direction == ParameterDirection.Input && Type == CommandType.Text && real is { Names.Length: > 0 } && real.Find(p.Name) is { } declared
+				names[i] = Type == CommandType.Text && real is { Names.Length: > 0 } && real.Find(p.Name) is { } declared
 					? declared.Real
 					: p.Name;
 				continue;

@@ -1,1 +1,3 @@
 #nullable enable
+*REMOVED*Open.Database.Extensions.ExpressiveSqlCommand.AddParam(string! name, System.Data.DbType type, System.Data.ParameterDirection direction) -> Open.Database.Extensions.ExpressiveSqlCommand!
+*REMOVED*Open.Database.Extensions.ExpressiveSqlCommand.AddParamIf(bool condition, string! name, System.Data.DbType type, System.Data.ParameterDirection direction) -> Open.Database.Extensions.ExpressiveSqlCommand!
