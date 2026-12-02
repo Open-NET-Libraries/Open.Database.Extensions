@@ -139,7 +139,7 @@ static partial class DbQueryRunner
 				cancellationToken)
 			: CapturedAsync(
 				definition, source, call,
-				captures, readReturn: true,
+				captures, WithReturn,
 				static (command, token) => command.ExecuteNonQueryAsync(token),
 				static (_, run) => RowMap<T>.ConvertScalar(
 					run.Value(run.Layout.Members.Length - 1)),
@@ -160,7 +160,7 @@ static partial class DbQueryRunner
 		CancellationToken cancellationToken)
 		=> CapturedAsync(
 			definition, source, call,
-			captures, readReturn: false,
+			captures, static layout => layout,
 			static (command, token) => command.ExecuteNonQueryAsync(token),
 			static (count, _) => count,
 			cancellationToken);
@@ -181,7 +181,7 @@ static partial class DbQueryRunner
 		CancellationToken cancellationToken)
 		=> CapturedAsync(
 			definition, source, call,
-			captures, readReturn: false,
+			captures, static layout => layout,
 			static (command, token) => command.ExecuteScalarAsync(token),
 			static (value, _) => RowMap<T>.ConvertScalar(
 				value,
@@ -190,13 +190,14 @@ static partial class DbQueryRunner
 
 	// Claims the captures, runs, and completes every capture on every exit:
 	// the claim is the first statement, reached synchronously from the
-	// terminal.
+	// terminal. The layout function gives what the run reads: the captures'
+	// layout as is, or with the return code after it.
 	static async ValueTask<TResult> CapturedAsync<TValue, TResult>(
 		DbQuery definition,
 		object source,
 		ParamList call,
 		CaptureHolder captures,
-		bool readReturn,
+		Func<OutputLayout, OutputLayout> layout,
 		Func<DbCommand, CancellationToken, Task<TValue>> execute,
 		Func<TValue, OutputRun, TResult> convert,
 		CancellationToken cancellationToken)
@@ -204,12 +205,9 @@ static partial class DbQueryRunner
 		CaptureRun run = captures.Start(cancellationToken);
 		try
 		{
-			OutputLayout layout = readReturn
-				? WithReturn(run.Set.Layout)
-				: run.Set.Layout;
 			return await ExecuteWithOutputAsync(
 					definition, source, call,
-					new OutputRun(layout),
+					new OutputRun(layout(run.Set.Layout)),
 					execute,
 					(value, output) =>
 					{
