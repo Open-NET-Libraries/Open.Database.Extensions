@@ -55,7 +55,7 @@ static class ProcedureSchemaNames
 	/// </summary>
 	/// <param name="connection">An open connection to run the lookup on.</param>
 	/// <param name="procedure">The procedure name as given to the command.</param>
-	/// <param name="cancellationToken">The token that governs the call.</param>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='token-call']/*" />
 	/// <returns>A task that represents the asynchronous operation; its result is the names in ordinal order, or an empty or default array when they are not known.</returns>
 	internal static ValueTask<ImmutableArray<string>> GetAsync(DbConnection connection, string procedure, CancellationToken cancellationToken)
 	{
@@ -69,7 +69,7 @@ static class ProcedureSchemaNames
 	/// </summary>
 	/// <param name="connection">An open connection to run the lookup on.</param>
 	/// <param name="procedure">The procedure name as given to the command.</param>
-	/// <param name="cancellationToken">The token that governs the call.</param>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='token-call']/*" />
 	/// <returns>A task that represents the asynchronous operation; its result is the names in ordinal order, or an empty or default array when they are not known.</returns>
 	internal static async ValueTask<ImmutableArray<string>> GetAsync(DbConnection connection, string procedure, CancellationToken cancellationToken)
 	{

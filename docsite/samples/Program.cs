@@ -63,6 +63,18 @@ Check(await ThrowsAsync<ValueMappingException>(async () => await factory.Command
 Check(await factory.Command("select id from posts where id > 1000").ExecuteScalarAsync<long?>() is null, "ExecuteScalarAsync<long?> over no rows is null");
 Check(factory.Command(Sql.CountSql).AddParam("author", 42).ExecuteScalar<long>() == 3 && factory.Command(Sql.CountSql).AddParam("@author", 42).ExecuteScalar<long>() == 3, "a parameter name is sent as written: SQLite accepts it with or without the @");
 
+// The definition path (DbQuery...Scalar<T>(), DbNonQuery) reads what the same call on a command reads: the same conversion, the same null and the same errors.
+Check(await factory.Command("select count(*) from posts").ExecuteScalarAsync<int>() == 5 && await DbQuery.Text("select count(*) from posts").Scalar<int>().Using(factory).ExecuteScalarAsync() == 5, "Scalar<int>() converts a SQLite bigint as ExecuteScalarAsync<int> does");
+Check(await factory.Command(Sql.CountSql).AddParam("author", 42).ExecuteScalarAsync<long>() == 3 && await DbQuery.Text(Sql.CountSql).Scalar<long>().Using(factory).AddParam("author", 42).ExecuteScalarAsync() == 3, "Scalar<long>() equals ExecuteScalarAsync<long>");
+Check(await ThrowsAsync<ValueMappingException>(async () => await DbQuery.Text("select 5000000000").Scalar<int>().Using(factory).ExecuteScalarAsync()), "Scalar<int>() over a value that does not fit throws ValueMappingException, as ExecuteScalarAsync<int> does");
+Check(await ThrowsAsync<ValueMappingException>(async () => await DbQuery.Text("select id from posts where id > 1000").Scalar<long>().Using(factory).ExecuteScalarAsync()), "Scalar<long>() over no rows throws ValueMappingException, as ExecuteScalarAsync<long> does");
+Check(await ThrowsAsync<ValueMappingException>(async () => await DbQuery.Text("select max(id) from posts where id > 1000").Scalar<long>().Using(factory).ExecuteScalarAsync()), "Scalar<long>() over NULL throws ValueMappingException, as ExecuteScalarAsync<long> does");
+Check(await DbQuery.Text("select id from posts where id > 1000").Scalar<long?>().Using(factory).ExecuteScalarAsync() is null && await factory.Command("select id from posts where id > 1000").ExecuteScalarAsync<long?>() is null, "Scalar<long?>() over no rows is null, as ExecuteScalarAsync<long?> is");
+Check(await DbQuery.Text("select max(id) from posts where id > 1000").Scalar<long?>().Using(factory).ExecuteScalarAsync() is null && await factory.Command("select max(id) from posts where id > 1000").ExecuteScalarAsync<long?>() is null, "Scalar<long?>() over NULL is null, as ExecuteScalarAsync<long?> is");
+Check(await DbQuery.Text("select title from posts where id = 1").Scalar<string>().Using(factory).ExecuteScalarAsync() == "Post 1" && await factory.Command("select title from posts where id = 1").ExecuteScalarAsync<string>() == "Post 1", "Scalar<string>() equals ExecuteScalarAsync<string>");
+Check(await DbQuery.Text("select body from posts where id = 2").Scalar<string?>().Using(factory).ExecuteScalarAsync() is null && await factory.Command("select body from posts where id = 2").ExecuteScalarAsync<string?>() is null, "Scalar<string?>() over a NULL is null, as ExecuteScalarAsync<string?> is");
+Check(await DbNonQuery.Text(Sql.TouchSql).Using(factory).AddParam("author", 42).ExecuteNonQueryAsync() == 3 && await factory.Command(Sql.TouchSql).AddParam("author", 42).ExecuteNonQueryAsync() == 3, "DbNonQuery returns the rows affected, as ExecuteNonQueryAsync does");
+
 // Mapping.
 Db.Seed();
 Post[] all = await Mapping.MapDefaultAsync(connection, CancellationToken.None);
@@ -661,6 +673,38 @@ Db.Seed();
 await NoServiceLayerChecks.RunAsync(Check);
 await NoServiceLayerLifetimeChecks.RunAsync(Check);
 await ReturnedBufferChecks.RunAsync(Check);
+
+// Definition-first: the same queries declared once (Defined.cs).
+Db.Seed();
+Check((await new DefinedPostQueries(factory).ByAuthorAsync(42, CancellationToken.None)).Select(p => p.Id).SequenceEqual([1, 2, 3]), "a declared query returns the rows of the ad hoc one");
+Check((await DefinedOwnConnection.ByAuthorAsync(Db.ConnectionString, 7, CancellationToken.None)).Select(p => p.Id).SequenceEqual([4, 5]), "a declared query runs on a connection you own");
+await DefinedTransactions.InsertInTransactionAsync(factory, CancellationToken.None);
+Check(await factory.Command("select count(*) from posts where id = 100").ExecuteScalarAsync<int>() == 1, "a declared write runs on a transaction and commits with it");
+await factory.Command("delete from posts where id = 100").ExecuteNonQueryAsync();
+(Post? definedFirst, Post? definedSingle) = await DefinedTerminals.FirstAndSingleAsync(factory, CancellationToken.None);
+Check(definedFirst?.Id == 1 && definedSingle?.Id == 2, "a declared query: FirstOrDefaultAsync and SingleOrDefaultAsync");
+long definedNewId = await DefinedTerminals.AddDraftAsync(factory, CancellationToken.None);
+Check(definedNewId > 5 && await factory.Command("select count(*) from posts where id = @id").AddParam("id", definedNewId).ExecuteScalarAsync<int>() == 1, "a declared insert and select of the new id: SingleAsync");
+await factory.Command("delete from posts where id = @id").AddParam("id", definedNewId).ExecuteNonQueryAsync();
+Check((await DefinedTerminals.PageAsync(factory, 1, 2, CancellationToken.None)).Select(p => p.Id).SequenceEqual([2, 3]), "a declared query is paged where it runs");
+Dictionary<int, string> definedBodies = await DefinedTerminals.BodiesAsync(factory, CancellationToken.None);
+Check(definedBodies.Count == 5 && definedBodies[1] == "Body 1" && definedBodies[2] == "", "a declared query builds a dictionary with a key and a value selector");
+Check(await DefinedTerminals.StopAtAsync(factory, "Post 3", CancellationToken.None) == 3, "a declared query streams and stops early");
+using (PooledBuffer<Post> definedBuffer = DefinedBuffers.LatestPosts(factory, CancellationToken.None))
+{
+	Check((await definedBuffer.Items).Count == 5, "a declared query into a pooled buffer");
+}
+
+Check((await DefinedBuffers.PageIdsAsync(factory, CancellationToken.None)).SequenceEqual([2, 3]), "a declared query into a pooled buffer, skipped and taken");
+List<int> definedStreamIds = [];
+await foreach (Post post in DefinedBuffers.LatestStream(factory, CancellationToken.None))
+	definedStreamIds.Add(post.Id);
+
+Check(definedStreamIds.SequenceEqual([1, 2, 3, 4, 5]), "a declared query into a pooled stream");
+Check((await DefinedAsyncReads.LatestAsync(factory, CancellationToken.None)).Count == 5, "a declared query that opts in to AsyncReads");
+Check((await DefinedShaping.AuthorsAsync(factory, CancellationToken.None)) is [{ Handle: "ada", City: "", Editor: "Kim" }, { Handle: "grace", City: "", Editor: "Lee" }], "a declared query with a declared RowMap leaves the member unmapped");
+(int definedPosts, long definedByAuthor, int definedTouched) = await DefinedScalars.CountsAsync(factory, 42, CancellationToken.None);
+Check(definedPosts == 5 && definedByAuthor == 3 && definedTouched == 3, "declared scalars and a declared write");
 
 Console.WriteLine($"All {checks} sample checks passed.");
 return 0;

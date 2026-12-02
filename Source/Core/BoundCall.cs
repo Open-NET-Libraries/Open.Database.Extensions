@@ -254,7 +254,7 @@ public static class BoundCallExtensions
 	/// </remarks>
 	/// <typeparam name="T">The type of the value.</typeparam>
 	/// <param name="call">The bound call.</param>
-	/// <param name="cancellationToken">The token that governs the call.</param>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='token-call']/*" />
 	/// <returns>A task that represents the asynchronous operation; its result is the value.</returns>
 	/// <exception cref="ValueMappingException">There was no row or the value is NULL and <typeparamref name="T"/> is a non-nullable value type (ask for the nullable type and use <c>??</c> for a default), the value does not convert to <typeparamref name="T"/>, or it is out of its range (the conversion's own error is the inner exception).</exception>
 	/// <exception cref="InvalidOperationException"><paramref name="call"/> is a <see langword="default"/> value, which is bound to nothing.</exception>
@@ -275,7 +275,7 @@ public static class BoundCallExtensions
 	/// It is not a procedure's return value.
 	/// </remarks>
 	/// <param name="call">The bound call.</param>
-	/// <param name="cancellationToken">The token that governs the call.</param>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='token-call']/*" />
 	/// <returns>A task that represents the asynchronous operation; its result is the number of rows affected.</returns>
 	/// <exception cref="InvalidOperationException"><paramref name="call"/> is a <see langword="default"/> value, which is bound to nothing.</exception>
 	/// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> is canceled.</exception>

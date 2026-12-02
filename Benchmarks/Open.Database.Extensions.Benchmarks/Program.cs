@@ -18,8 +18,9 @@ using Open.Database.Extensions.Benchmarks;
 //   -- --verify-rp --scratch <folder> [--sqlite-dir <folder>]   equal final objects from every real-provider variant (LocalDB and a SQLite file), see RealProviderBenchmarks.cs
 //   -- --verify-gate            every gate case's rows and read modes (ODX_GATE_SOURCES, ODX_RP_SCRATCH), see GateBenchmarks.cs
 //   -- --verify-copyout         every variant of the copy-out collector benchmarks gives the same rows (see CopyOutCollectorBenchmarks.cs)
+//   -- --verify-onerow         every variant of the one-row lookup benchmarks gives the row of the hand-written read (see OneRowLookupBenchmarks.cs)
 // The checks say which runtime and target framework they ran on (the build is multi-targeted).
-if (args.Any(static a => a is "--verify" or "--verify-copyout" or "--selftest-open-time" or "--selftest-alloc" or "--selftest-pace" or "--selftest-refill" or "--selftest-in6" or "--verify-rp" or "--verify-gate" or "--calibrate-spin" or "--in6") || S4Probe.Handles(args))
+if (args.Any(static a => a is "--verify" or "--verify-copyout" or "--verify-onerow" or "--selftest-open-time" or "--selftest-alloc" or "--selftest-pace" or "--selftest-refill" or "--selftest-in6" or "--verify-rp" or "--verify-gate" or "--calibrate-spin" or "--in6") || S4Probe.Handles(args))
 {
 	Console.WriteLine("runtime: " + System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription
 		+ ", built for: " + System.Reflection.Assembly.GetExecutingAssembly().GetCustomAttributes(typeof(System.Runtime.Versioning.TargetFrameworkAttribute), false)
@@ -47,6 +48,12 @@ if (args.Contains("--verify-gate"))
 if (args.Contains("--verify-copyout"))
 {
 	Environment.ExitCode = CopyOutChecks.Verify();
+	return;
+}
+
+if (args.Contains("--verify-onerow"))
+{
+	Environment.ExitCode = OneRowChecks.Verify();
 	return;
 }
 

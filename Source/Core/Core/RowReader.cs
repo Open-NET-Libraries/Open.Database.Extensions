@@ -538,7 +538,7 @@ internal static class RowReader
 	/// <param name="take">The number of rows to read; 0 reads none.</param>
 	/// <param name="useReadAsync">See <see cref="ReadRowAsync"/>.</param>
 	/// <param name="sink">The sink that receives the rows.</param>
-	/// <param name="cancellationToken">The token that cancels the read.</param>
+	/// <include file="../Mapped.docs.xml" path="docs/members[@name='token-read']/*" />
 	/// <param name="abandon">Cancels the command at an early stop, or <see langword="null"/>.</param>
 	/// <returns>A task whose result is the sink, holding the rows.</returns>
 	// ref parameters cannot cross an await, so the sink is passed and returned
@@ -594,7 +594,7 @@ internal static class RowReader
 	/// <param name="useReadAsync">See <see cref="ReadRowAsync"/>.</param>
 	/// <param name="build">Makes the result from the chain.</param>
 	/// <param name="config">The pool and the clearing rule of the chain.</param>
-	/// <param name="cancellationToken">The token that cancels the read.</param>
+	/// <include file="../Mapped.docs.xml" path="docs/members[@name='token-read']/*" />
 	/// <param name="abandon">Cancels the command at an early stop, or <see langword="null"/>.</param>
 	/// <returns>A task whose result is what <paramref name="build"/> made from the rows.</returns>
 	// One async method for every collecting terminal (ToList, ToArray,
@@ -688,7 +688,7 @@ internal static class RowReader
 	/// <param name="skip">The number of rows to skip.</param>
 	/// <param name="take">The number of rows the query is limited to; 0 reads none.</param>
 	/// <param name="useReadAsync">See <see cref="ReadRowAsync"/>.</param>
-	/// <param name="cancellationToken">The token that cancels the read.</param>
+	/// <include file="../Mapped.docs.xml" path="docs/members[@name='token-read']/*" />
 	/// <param name="abandon">Cancels the command at an early stop, or <see langword="null"/>.</param>
 	/// <returns>A task whose result is <see langword="true"/> if there is a row; otherwise, <see langword="false"/>.</returns>
 	public static async ValueTask<bool> AnyAsync(
@@ -712,7 +712,7 @@ internal static class RowReader
 	/// <param name="skip">The number of rows to skip.</param>
 	/// <param name="take">The most rows to count; 0 reads none, and -1 is no limit.</param>
 	/// <param name="useReadAsync">See <see cref="ReadRowAsync"/>.</param>
-	/// <param name="cancellationToken">The token that cancels the read.</param>
+	/// <include file="../Mapped.docs.xml" path="docs/members[@name='token-read']/*" />
 	/// <param name="abandon">Cancels the command at the take limit, or <see langword="null"/>.</param>
 	/// <returns>A task whose result is the number of rows.</returns>
 	/// <exception cref="OverflowException">There are more than <see cref="int.MaxValue"/> rows.</exception>
@@ -761,7 +761,7 @@ internal static class RowReader
 	/// <param name="useReadAsync">See <see cref="ReadRowAsync"/>.</param>
 	/// <param name="readThrough"><see langword="true"/> to read through the later result sets once the rows end; otherwise, <see langword="false"/>.</param>
 	/// <param name="abandon">Cancels the command at an early stop, or <see langword="null"/>.</param>
-	/// <param name="cancellationToken">The token that cancels the read.</param>
+	/// <include file="../Mapped.docs.xml" path="docs/members[@name='token-read']/*" />
 	/// <returns>A lazy asynchronous sequence of the mapped rows.</returns>
 	public static async IAsyncEnumerable<T> StreamAsync<T>(
 		IRowSource<T> source, DbDataReader reader, int skip, int take, bool useReadAsync, bool readThrough, ReaderAbandon? abandon = null,
@@ -842,7 +842,7 @@ internal static class RowReader
 /// </remarks>
 /// <param name="reader">The reader.</param>
 /// <param name="useReadAsync"><see langword="true"/> to read with <c>ReadAsync</c>; otherwise, <see langword="false"/> to read with <c>Read</c>.</param>
-/// <param name="cancellationToken">The token that cancels the read.</param>
+/// <include file="../Mapped.docs.xml" path="docs/members[@name='token-read']/*" />
 /// <returns>A task whose result is <see langword="true"/> if there is a row; otherwise, <see langword="false"/>.</returns>
 	static ValueTask<bool> ReadRowAsync(DbDataReader reader, bool useReadAsync, CancellationToken cancellationToken)
 	{

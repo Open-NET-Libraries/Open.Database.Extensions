@@ -25,7 +25,7 @@ public static partial class ChannelDbExtensions
 	/// </remarks>
 	/// <typeparam name="T">The type of each row.</typeparam>
 	/// <param name="source">The mapped query to read.</param>
-	/// <param name="cancellationToken">Cancels the read.</param>
+	/// <include file="../Core/Mapped.docs.xml" path="docs/members[@name='token-read']/*" />
 	/// <returns>The reader of the new channel.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="source"/> is <see langword="null"/>.</exception>
 	/// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> is already canceled.</exception>
@@ -43,7 +43,7 @@ public static partial class ChannelDbExtensions
 	/// <see langword="true"/> if at most one consumer reads the channel at a time.
 	/// </param>
 	/// <param name="source">The mapped query to read.</param>
-	/// <param name="cancellationToken">Cancels the read.</param>
+	/// <include file="../Core/Mapped.docs.xml" path="docs/members[@name='token-read']/*" />
 	public static ChannelReader<T> ToChannelReader<T>(
 		this IMappedQuery<T> source,
 		bool singleReader,
@@ -61,7 +61,7 @@ public static partial class ChannelDbExtensions
 	/// <inheritdoc cref="ToChannelReader{T}(IMappedQuery{T}, CancellationToken)" path="/remarks"/>
 	/// <typeparam name="T">The type of each row.</typeparam>
 	/// <param name="source">The mapped query to read.</param>
-	/// <param name="cancellationToken">Cancels the read.</param>
+	/// <include file="../Core/Mapped.docs.xml" path="docs/members[@name='token-read']/*" />
 	/// <returns>The new channel.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="source"/> is <see langword="null"/>.</exception>
 	/// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> is already canceled.</exception>
@@ -79,7 +79,7 @@ public static partial class ChannelDbExtensions
 	/// <see langword="true"/> if at most one consumer reads the channel at a time.
 	/// </param>
 	/// <param name="source">The mapped query to read.</param>
-	/// <param name="cancellationToken">Cancels the read.</param>
+	/// <include file="../Core/Mapped.docs.xml" path="docs/members[@name='token-read']/*" />
 	public static Channel<T> ToChannel<T>(
 		this IMappedQuery<T> source,
 		bool singleReader,
@@ -97,7 +97,7 @@ public static partial class ChannelDbExtensions
 	/// It faults with the exception that ended the read.
 	/// </param>
 	/// <param name="source">The mapped query to read.</param>
-	/// <param name="cancellationToken">Cancels the read.</param>
+	/// <include file="../Core/Mapped.docs.xml" path="docs/members[@name='token-read']/*" />
 	public static Channel<T> ToChannel<T>(
 		this IMappedQuery<T> source,
 		out Task<long> readCount,
@@ -118,7 +118,7 @@ public static partial class ChannelDbExtensions
 	/// channel when the read ends.
 	/// It faults with the exception that ended the read.
 	/// </param>
-	/// <param name="cancellationToken">Cancels the read.</param>
+	/// <include file="../Core/Mapped.docs.xml" path="docs/members[@name='token-read']/*" />
 	public static Channel<T> ToChannel<T>(
 		this IMappedQuery<T> source,
 		out Task<long> readCount,
@@ -146,7 +146,7 @@ public static partial class ChannelDbExtensions
 	/// <inheritdoc cref="ToChannelReader{T}(IMappedQuery{T}, CancellationToken)" path="/typeparam"/>
 	/// <param name="source">The mapped query to read.</param>
 	/// <param name="capacity">The most rows the channel holds.</param>
-	/// <param name="cancellationToken">Cancels the read.</param>
+	/// <include file="../Core/Mapped.docs.xml" path="docs/members[@name='token-read']/*" />
 	/// <returns>The reader of the new channel.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="source"/> is <see langword="null"/>.</exception>
 	/// <exception cref="ArgumentOutOfRangeException"><paramref name="capacity"/> is less than one.</exception>
@@ -164,7 +164,7 @@ public static partial class ChannelDbExtensions
 	/// <inheritdoc cref="ToChannelReader{T}(IMappedQuery{T}, CancellationToken)" path="/typeparam"/>
 	/// <param name="source">The mapped query to read.</param>
 	/// <param name="capacity">The most rows the channel holds.</param>
-	/// <param name="cancellationToken">Cancels the read.</param>
+	/// <include file="../Core/Mapped.docs.xml" path="docs/members[@name='token-read']/*" />
 	/// <returns>The new channel.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="source"/> is <see langword="null"/>.</exception>
 	/// <exception cref="ArgumentOutOfRangeException"><paramref name="capacity"/> is less than one.</exception>

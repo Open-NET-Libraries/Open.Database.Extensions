@@ -1,58 +1,28 @@
 # Expressive commands
 
-An expressive command is a small object you build with chained calls: pick the SQL (or stored procedure), add parameters, then call a terminal that runs it.
-
-## Two starting points
-
-The factory form (`connectionFactory.Command(sql)` or `connectionFactory.StoredProcedure(name)`) and the connection form (`connection.Command(sql)` or `connection.StoredProcedure(name)`) look the same after the first call. In the samples `author` is a variable (`int author = 42;`). Side by side, row against row:
-
-<div class="side-by-side">
-<div>
-
-**Factory form**
-
-[!code-csharp[](../samples/ConnectionPattern.cs#ode_list_call)]
-
-</div>
-<div>
-
-**Connection form**
-
-[!code-csharp[](../samples/ConnectionPattern.cs#ode_list_own)]
-
-</div>
-</div>
-
-In the factory form the command creates, opens and disposes a connection for every terminal. In the connection form the connection is yours: the command opens it only when it is closed, closes only what it opened, and never disposes it. See [who owns the connection](foundation.md#who-owns-the-connection).
-
-A connection pool (`IDbConnectionPool`) is also a valid source, but it is there for a pooling scheme of your own: a pool a particular database needs, or one kept in memory and reused locally. Providers already pool their connections (Microsoft SQL Server included), so with those a factory is the right source and a pool of your own adds nothing.
-
-A command is not safe to share across threads: one built from a single connection throws `InvalidOperationException` if two terminals run at once.
-
-## Which command type you get
-
-| You call it on | You get | Reader type |
-|---|---|---|
-| `IDbConnection`, `IDbTransaction`, `IDbConnectionFactory` | `ExpressiveCommand` | `IDataReader` |
-| `DbConnection`, `DbTransaction`, `IDbConnectionFactory<TConnection>` | `ExpressiveDbCommand` | `DbDataReader` (async reads) |
-| `SqlConnection` or a `SqlConnectionFactory` (MSSqlClient package) | `ExpressiveSqlCommand` | `SqlDataReader` |
-
-Choose by what you need: only the last two rows have `Async` terminals, so a service that awaits starts from a `DbConnection` or an `IDbConnectionFactory<TConnection>` (for example `IDbConnectionFactory<DbConnection>`). Pass a `CommandType` as the second argument of `Command` if you need `TableDirect`.
+An expressive command is a small object you build with chained calls: pick the SQL (or stored procedure), add parameters, then call a terminal that runs it. The call an application runs again and again is best [declared once](#defining-a-query-once) and bound where it runs; a call you need once is built where you need it, as in [Building a command where you need it](#building-a-command-where-you-need-it).
 
 ## Defining a query once
 
 When the same query runs from several places, define it once, with no connection, and bind it where it runs. A `DbQuery` is immutable, so it is safe in a `static readonly` field and shared by every caller. `Using(source)` binds it to a connection, a transaction, a pool or a factory; each `AddParam` returns a new immutable call and leaves the one before it as it was, so a held call can branch.
 
 ```csharp
-static readonly DbQuery PostsByAuthor
-    = DbQuery.Procedure("dbo.PostsByAuthor");
+public class PostQueries(IDbConnectionFactory<DbConnection> db)
+{
+    static readonly DbQuery PostsByAuthor
+        = DbQuery.Procedure("dbo.PostsByAuthor");
 
-// The names come from the variables, as AddParam(author) does on a command.
-List<Post> posts = await PostsByAuthor.Using(db)
-    .AddParam(authorId)
-    .AddParam(day)
-    .Map<Post>()
-    .ToListAsync(cancellationToken);
+    // The names come from the variables, as AddParam(author) does on a command.
+    public ValueTask<List<Post>> ByAuthorAsync(
+        int authorId,
+        DateTime day,
+        CancellationToken cancellationToken)
+        => PostsByAuthor.Using(db)
+            .AddParam(authorId)
+            .AddParam(day)
+            .Map<Post>()
+            .ToListAsync(cancellationToken);
+}
 ```
 
 A procedure's parameter names are read through the ADO.NET schema collection `ProcedureParameters` (`DbConnection.GetSchema`) the first time a call needs them, and kept (see [Parameter names are read once](#parameter-names-are-read-once)).
@@ -62,13 +32,20 @@ To have the values checked at compile time, declare their type once. It is a `st
 ```csharp
 readonly record struct AuthorDayParams(int AuthorId, DateTime Day);
 
-static readonly DbQuery<AuthorDayParams> PostsByAuthorTyped
-    = DbQuery.Procedure("dbo.PostsByAuthor").Params<AuthorDayParams>();
+public class PostQueries(IDbConnectionFactory<DbConnection> db)
+{
+    static readonly DbQuery<AuthorDayParams> PostsByAuthorTyped
+        = DbQuery.Procedure("dbo.PostsByAuthor").Params<AuthorDayParams>();
 
-List<Post> posts = await PostsByAuthorTyped.Using(db)
-    .AddParams(new(AuthorId: authorId, Day: day))
-    .Map<Post>()
-    .ToListAsync(cancellationToken);
+    public ValueTask<List<Post>> ByAuthorAsync(
+        int authorId,
+        DateTime day,
+        CancellationToken cancellationToken)
+        => PostsByAuthorTyped.Using(db)
+            .AddParams(new(AuthorId: authorId, Day: day))
+            .Map<Post>()
+            .ToListAsync(cancellationToken);
+}
 ```
 
 ### Map the definition too
@@ -102,6 +79,43 @@ A write is a `DbNonQuery`, made with `Text` or `Procedure` and run with `Execute
 [!code-csharp[](../samples/WritesAndScalars.cs#writes_and_scalars)]
 
 Both take the same sources as a query, and their values before or after `Using`; `Params<TParams>()` declares typed values. Set a timeout with `SetTimeout` on a `DbNonQuery`, or on the `DbQuery` before `Scalar<T>()`. Output and return parameters are not supported here: use a command for them (see [Return values and output parameters](#return-values-and-output-parameters)).
+
+## Building a command where you need it
+
+Not every call is worth declaring. For a one-off, or a command built from what the caller supplies, build it where you need it: simply expressive, with nothing to declare. The factory form (`connectionFactory.Command(sql)` or `connectionFactory.StoredProcedure(name)`) and the connection form (`connection.Command(sql)` or `connection.StoredProcedure(name)`) look the same after the first call. In the samples `author` is a variable (`int author = 42;`). Side by side, row against row:
+
+<div class="side-by-side">
+<div>
+
+**Factory form**
+
+[!code-csharp[](../samples/ConnectionPattern.cs#ode_list_call)]
+
+</div>
+<div>
+
+**Connection form**
+
+[!code-csharp[](../samples/ConnectionPattern.cs#ode_list_own)]
+
+</div>
+</div>
+
+In the factory form the command creates, opens and disposes a connection for every terminal. In the connection form the connection is yours: the command opens it only when it is closed, closes only what it opened, and never disposes it. See [who owns the connection](foundation.md#who-owns-the-connection).
+
+A connection pool (`IDbConnectionPool`) is also a valid source, but it is there for a pooling scheme of your own: a pool a particular database needs, or one kept in memory and reused locally. Providers already pool their connections (Microsoft SQL Server included), so with those a factory is the right source and a pool of your own adds nothing.
+
+A command is not safe to share across threads: one built from a single connection throws `InvalidOperationException` if two terminals run at once.
+
+## Which command type you get
+
+| You call it on | You get | Reader type |
+|---|---|---|
+| `IDbConnection`, `IDbTransaction`, `IDbConnectionFactory` | `ExpressiveCommand` | `IDataReader` |
+| `DbConnection`, `DbTransaction`, `IDbConnectionFactory<TConnection>` | `ExpressiveDbCommand` | `DbDataReader` (async reads) |
+| `SqlConnection` or a `SqlConnectionFactory` (MSSqlClient package) | `ExpressiveSqlCommand` | `SqlDataReader` |
+
+Choose by what you need: only the last two rows have `Async` terminals, so a service that awaits starts from a `DbConnection` or an `IDbConnectionFactory<TConnection>` (for example `IDbConnectionFactory<DbConnection>`). Pass a `CommandType` as the second argument of `Command` if you need `TableDirect`.
 
 ## Parameters
 
@@ -166,6 +180,8 @@ A derived name stays as written when no real names were read: a text command, an
 `AddParam(name, value)` adds an input parameter under the name you give. Overloads accept a database type. `AddParamIf(condition, value)` (or `AddParamIf(condition, name, value)`) adds the parameter only when the condition is true, which keeps the SQL text constant. A false condition adds nothing and does not look at the argument, so a name that could not be derived is an error only when the condition holds:
 
 [!code-csharp[](../samples/ExpressiveCommands.cs#param_if)]
+
+A declared query has fixed text and a fixed set of parameters, so `AddParamIf`, which goes with SQL text that varies with the same condition, belongs to the command form.
 
 ### A generated id
 
@@ -276,6 +292,12 @@ The library reads with the default access mode, in which SqlClient reads a whole
 - **`Map<T>()` then `ToListAsync(token)`** (or `ToArrayAsync(token)`, ...) for many rows of one column: it converts like a property, as `ExecuteScalarAsync<T>()` does. See [One value per row](mapping.md#one-value-per-row).
 
 `ExecuteScalarAsync<T>()` converts the value the provider returns the way `Map<T>()` converts a column. A value that is already a `T` is returned as it is. An integer converts to another integer type with a range check (a `bigint` read as `int`, an `int` read as `long`), and any other value is converted by the same code `Map<T>()` uses (a `numeric`, which is a `decimal`, read as `long`). A value that cannot be converted, or does not fit, throws `ValueMappingException` with the conversion's own error inside. A `NULL` or no row into a non-nullable value type throws `ValueMappingException`; ask for the nullable type, `int?` or `long?`, when a NULL or no row is expected.
+
+Declared, a scalar is a `ScalarDbQuery<T>` and a write is a `DbNonQuery`. `Scalar<T>()` converts as `ExecuteScalarAsync<T>()` does: a `bigint` read as `int`, a value that does not fit throws `ValueMappingException`, and no rows and `NULL` are `null` for a type that takes null and throw for one that does not. The form that converts in your own way (`ExecuteScalarAsync(value => ...)`) is a command-level call, with no declared counterpart.
+
+[!code-csharp[](../samples/Defined.cs#defined_scalars)]
+
+Or, simply expressive, on a command:
 
 [!code-csharp[](../samples/ExpressiveCommands.cs#scalar_read_as_int)]
 

@@ -18,7 +18,7 @@ internal static class ChannelPump
 	/// <see langword="true"/> to complete the writer when the pass ends,
 	/// with the exception that ended it if there was one.
 	/// </param>
-	/// <param name="cancellationToken">Stops the pass.</param>
+	/// <include file="../Core/Mapped.docs.xml" path="docs/members[@name='token-pass']/*" />
 	/// <returns>The number of rows handed to the writer.</returns>
 	internal static async ValueTask<long> Run<T, TFeed>(
 		TFeed feed,

@@ -37,6 +37,12 @@ Several helpers exist to keep the time a connection is open short:
 
 ## Transactions
 
+Inside a transaction, a query or a write you declared runs on it with `Using(transaction)`, the same call as with a factory or a connection:
+
+[!code-csharp[](../samples/Defined.cs#defined_transaction)]
+
+Or, simply expressive, a command starts from the transaction: `transaction.Command(...)`, as in the two examples below.
+
 `ExecuteTransactionConditionalAsync` begins a transaction, runs your action, and commits only if the action returns `true`, nothing throws and the cancellation token was not cancelled. Otherwise it rolls back. A connection that was closed is opened for the transaction and closed again afterwards; one that was open stays open.
 
 [!code-csharp[](../samples/Transactions.cs#transaction)]

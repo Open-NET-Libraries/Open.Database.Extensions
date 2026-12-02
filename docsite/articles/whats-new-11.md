@@ -6,6 +6,23 @@ Each member that is gone has a replacement that is shorter, and the old way is n
 
 Packages: use `Open.Database.Extensions.MSSqlClient` (on `Microsoft.Data.SqlClient`) for SQL Server. The `Open.Database.Extensions.SqlClient` package (on `System.Data.SqlClient`) is not published for 11; every type in it has its twin in `MSSqlClient`. Version 11 targets `net11.0` next to `net10.0`, `netstandard2.0` and `netstandard2.1` (`MSSqlClient`: `net472`, `net10.0` and `net11.0`).
 
+## `DbQuery`
+
+A query is defined once, mapped, with no connection; the source and the values are given where it runs. There is nothing to migrate: it is new in 11.
+
+```cs
+static readonly MappedDbQuery<Post> ByAuthor = DbQuery
+	.Text("select * from posts where author = @author")
+	.Map<Post>();
+
+public ValueTask<List<Post>> ByAuthorAsync(int author, CancellationToken cancellationToken)
+	=> ByAuthor.Using(connectionFactory).AddParam(author).ToListAsync(cancellationToken);
+```
+
+See [Expressive commands](expressive-commands.md).
+
+`DbNonQuery` and `DbQuery.Scalar<T>()` run a write or a single value through the same chain as `DbQuery`. See [Writes and scalars](expressive-commands.md#writes-and-scalars).
+
 ## Mapping: `Map<T>()`
 
 Every way of turning rows into objects is `Map<T>()` followed by a terminal. The terminals read straight from the reader through a mapping compiled once and cached, so nothing is boxed on the common path.
@@ -105,23 +122,6 @@ New in 11: `AnyAsync()` and `CountAsync()` (async only, also without `Map<T>()`;
 The blocking calls (`Execute`, `ExecuteNonQuery`, `ExecuteScalar`, `ExecuteReader`, `ToList`, `ToArray`, `First`, `Single`, `LoadTable` and the like on a command, a query definition or a mapped query) are extension methods in `Open.Database.Extensions.Synchronous`. Add `using Open.Database.Extensions.Synchronous;` where the compiler says a blocking call is missing (CS1061, CS1929). The async calls, the builders (`Command`, `StoredProcedure`, `Map`, `Using`, `AsPool`, `Open`) and the reader-level helpers stay where they are.
 
 `Execute<T>(f)` and `ExecuteReader<T>(f)` infer `T`: a call that named `T` alone needs both type arguments or none. A command type of your own that implements `IExecuteReader` or `IExecuteCommand` throws `NotSupportedException` when a blocking call reaches it: use the async call.
-
-## `DbQuery`
-
-A query is defined once, mapped, with no connection; the source and the values are given where it runs. There is nothing to migrate: it is new in 11.
-
-```cs
-static readonly MappedDbQuery<Post> ByAuthor = DbQuery
-	.Text("select * from posts where author = @author")
-	.Map<Post>();
-
-public ValueTask<List<Post>> ByAuthorAsync(int author, CancellationToken cancellationToken)
-	=> ByAuthor.Using(connectionFactory).AddParam(author).ToListAsync(cancellationToken);
-```
-
-See [Expressive commands](expressive-commands.md).
-
-`DbNonQuery` and `DbQuery.Scalar<T>()` run a write or a single value through the same chain as `DbQuery`. See [Writes and scalars](expressive-commands.md#writes-and-scalars).
 
 ## Parameters
 

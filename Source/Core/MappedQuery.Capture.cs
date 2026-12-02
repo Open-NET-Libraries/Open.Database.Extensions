@@ -61,10 +61,7 @@ readonly partial struct MappedQueryCore<T>
 			_source,
 			_skip,
 			_take,
-			_singleResult,
-			_asyncReads,
-			_cancelOnEarlyStop,
-			_sequentialAccess,
+			Options,
 			Config,
 			captures);
 	}
@@ -82,10 +79,7 @@ readonly partial struct MappedQueryCore<T>
 			_source,
 			_skip,
 			_take,
-			_singleResult,
-			_asyncReads,
-			_cancelOnEarlyStop,
-			_sequentialAccess,
+			Options,
 			Config,
 			run);
 

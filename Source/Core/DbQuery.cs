@@ -195,9 +195,7 @@ public sealed class DbQuery : IEquatable<DbQuery>
 	// Any other type is read through RowMap<T>.Default, shared, so its compiled
 	// reader is built once.
 	public MappedDbQuery<T> Map<T>()
-		=> FirstColumn<T>.Instance is { } firstColumn
-		? new(this, firstColumn)
-		: new(this, RowMap<T>.Default);
+		=> new(this, Views.DefaultSource<T>());
 
 	/// <summary>Maps each row to a <typeparamref name="T"/> with a map the caller declared, and returns the mapped definition.</summary>
 	/// <typeparam name="T">The type each row is mapped to.</typeparam>

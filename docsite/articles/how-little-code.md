@@ -4,6 +4,8 @@ The same four tasks, written with Open.Database.Extensions (ODX), Dapper, EF Cor
 
 Everything here is async. ODX, Dapper and plain ADO.NET share the same SQL string in each of tasks 1 to 3 (tasks 2 and 3 add `where author = @author`); EF Core writes the same query as LINQ. The tasks read the `posts` table of the [sample database](getting-started.md#your-first-query) into the `Post` class.
 
+The ODX snippets build each command where it is used, which is how a call is counted fairly against the others, one call against one call. An application that runs the same query from several places declares it once as a `static readonly` field instead (see [Your first query](getting-started.md#your-first-query)): that adds one declaration to the file, and the call then names only the source and the values.
+
 ## How the lines are counted
 
 Each cell counts the lines of one method as it would appear in a data-access class: the signature through the closing brace, without blank lines and without comments. `using` directives are not counted. The numbers below are the output of `docsite/tools/count-region-lines.ps1`. The code is written vertically, one argument and one call per line, the same way for all four libraries.

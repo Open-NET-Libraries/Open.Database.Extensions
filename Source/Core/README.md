@@ -18,9 +18,35 @@ public record Post(int Id, string Title);
 // connectionString is yours, for example "Data Source=blog.db"; the query assumes a posts table (id, author, title, ...).
 // Create the factory once per application. Use your provider's connection type.
 var connectionFactory = new DbConnectionFactory<SqliteConnection>(() => new SqliteConnection(connectionString));
+```
+
+A query an application runs again and again is declared once, in your data-access class, and bound where it runs:
+
+```cs
+using System.Data.Common;
+
+public class PostQueries(IDbConnectionFactory<DbConnection> connectionFactory)
+{
+    // Declared once: immutable, with no connection.
+    static readonly MappedDbQuery<Post> ByAuthor
+        = DbQuery.Text("select * from posts where author = @author order by id")
+            .Map<Post>();
+
+    // The call opens a connection when the terminal runs and disposes it afterwards.
+    public ValueTask<Post[]> ByAuthorAsync(
+        int author,
+        CancellationToken cancellationToken)
+        => ByAuthor.Using(connectionFactory)
+            .AddParam(author) // name and type inferred from the variable
+            .ToArrayAsync(cancellationToken);
+}
+```
+
+Or, simply expressive, with nothing to declare:
+
+```cs
 int author = 42;
 
-// The command opens a connection when the terminal runs and disposes it afterwards.
 Post[] posts = await connectionFactory
     .Command("select * from posts where author = @author order by id")
     .AddParam(author) // name and type inferred from the variable

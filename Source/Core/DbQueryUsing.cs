@@ -41,74 +41,49 @@ public readonly struct DbQueryUsing
 	/// The connection, transaction, pool or factory the query is bound to.
 	/// </summary>
 	/// <value>The connection, transaction, pool or factory the query was bound to with <c>Using</c>.</value>
-	/// <exception cref="InvalidOperationException">This is a <see langword="default"/> value, which is bound to nothing.</exception>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='default-bound']/*" />
 	public object Source => SourceOrThrow;
 
-	/// <summary>
-	/// Maps each row to a <typeparamref name="T"/> by column name (a single value such as
-	/// <see cref="int"/> is read from the first column), and returns the mapped query.
-	/// </summary>
-	/// <remarks>
-	/// The same as <see cref="CoreExtensions.Map{T}(IExecuteReader)"/>.
-	/// </remarks>
-	/// <typeparam name="T">The type each row is mapped to.</typeparam>
-	/// <returns>The mapped query, to be read with a terminal.</returns>
-	/// <exception cref="InvalidOperationException">This is a <see langword="default"/> value, which is bound to nothing.</exception>
+	/// <inheritdoc cref="DbQueryCall.Map{T}()"/>
 	// The query holds this value as it is; the value is not boxed.
 	public MappedQuery<T> Map<T>()
-		=> FirstColumn<T>.Instance is { } firstColumn
-		? new(Views.QueryCore(ToCall(), firstColumn))
-		: new(Views.QueryCore(ToCall(), RowMap<T>.Default));
+		=> ToCall().Map<T>();
 
-	/// <summary>Maps each row to a <typeparamref name="T"/> with a map the caller declared, and returns the mapped query.</summary>
-	/// <typeparam name="T">The type each row is mapped to.</typeparam>
-	/// <param name="map">The map. A <see langword="null"/> map reads as <see cref="Map{T}()"/> does.</param>
-	/// <returns>The mapped query, to be read with a terminal.</returns>
-	/// <exception cref="InvalidOperationException">This is a <see langword="default"/> value, which is bound to nothing.</exception>
+	/// <inheritdoc cref="DbQueryCall.Map{T}(RowMap{T})"/>
 	// A bare null does not compile here (it also fits the selector overload):
 	// write (RowMap<T>?)null.
 	public MappedQuery<T> Map<T>(RowMap<T>? map)
-		=> map is null
-		? Map<T>()
-		: new(Views.QueryCore(ToCall(), map));
+		=> ToCall().Map(map);
 
-	/// <summary>Maps each row with a selector, and returns the mapped query.</summary>
-	/// <typeparam name="T">The type each row is mapped to.</typeparam>
-	/// <param name="selector">Called for each row, from any thread and by overlapping calls, so it must be safe for concurrent use.</param>
-	/// <returns>The mapped query, to be read with a terminal.</returns>
-	/// <exception cref="ArgumentNullException"><paramref name="selector"/> is <see langword="null"/>.</exception>
-	/// <exception cref="InvalidOperationException">This is a <see langword="default"/> value, which is bound to nothing.</exception>
+	/// <inheritdoc cref="DbQueryCall.Map{T}(Func{IDataRecord, T})"/>
 	public MappedQuery<T> Map<T>(Func<IDataRecord, T> selector)
 	{
 		if (selector is null) throw new ArgumentNullException(nameof(selector));
 		Contract.EndContractBlock();
 
-		return new(Views.QueryCore(ToCall(), new SelectorSource<T>(selector)));
+		// The selector is checked above, before ToCall() reads the value, so a
+		// default value with no selector reports the selector first, as it
+		// always did.
+		return ToCall().Map(selector);
 	}
 
-	/// <summary>Reads each row without a model, as an array of its values.</summary>
-	/// <remarks>The same as <see cref="CoreExtensions.AsObjectArrays(IExecuteReader)"/>.</remarks>
-	/// <returns>The mapped query, to be read with a terminal.</returns>
-	/// <exception cref="InvalidOperationException">This is a <see langword="default"/> value, which is bound to nothing.</exception>
+	/// <inheritdoc cref="DbQueryCall.AsObjectArrays()"/>
 	public MappedQuery<object?[]> AsObjectArrays()
-		=> new(Views.QueryCore(ToCall(), ObjectArraySource.Instance));
+		=> ToCall().AsObjectArrays();
 
-	/// <summary>Reads each row without a model, as a <see cref="DictionaryRow"/>.</summary>
-	/// <remarks>The same as <see cref="CoreExtensions.AsDictionaryRows(IExecuteReader)"/>.</remarks>
-	/// <returns>The mapped query, to be read with a terminal.</returns>
-	/// <exception cref="InvalidOperationException">This is a <see langword="default"/> value, which is bound to nothing.</exception>
+	/// <inheritdoc cref="DbQueryCall.AsDictionaryRows()"/>
 	public MappedQuery<DictionaryRow> AsDictionaryRows()
-		=> new(Views.QueryCore(ToCall(), DictionaryRowSource.Instance));
+		=> ToCall().AsDictionaryRows();
 
 	/// <inheritdoc cref="CoreExtensions.AnyAsync(IExecuteReader, CancellationToken)" path="/*[not(self::param[@name='command']) and not(self::exception)]"/>
-	/// <exception cref="InvalidOperationException">This is a <see langword="default"/> value, which is bound to nothing.</exception>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='default-bound']/*" />
 	// A member, so the value is not boxed as it would be for the extension.
 	public ValueTask<bool> AnyAsync(
 		CancellationToken cancellationToken = default)
 		=> ToCall().AnyAsync(cancellationToken);
 
 	/// <inheritdoc cref="CoreExtensions.CountAsync(IExecuteReader, CancellationToken)" path="/*[not(self::param[@name='command']) and not(self::exception)]"/>
-	/// <exception cref="InvalidOperationException">This is a <see langword="default"/> value, which is bound to nothing.</exception>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='default-bound']/*" />
 	public ValueTask<int> CountAsync(
 		CancellationToken cancellationToken = default)
 		=> ToCall().CountAsync(cancellationToken);

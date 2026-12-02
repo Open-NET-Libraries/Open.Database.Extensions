@@ -20,7 +20,7 @@ internal static class BlockPump
 	/// <see langword="true"/> to complete the target when the pass ends,
 	/// or to fault it with the exception that ended the pass.
 	/// </param>
-	/// <param name="cancellationToken">Stops the pass.</param>
+	/// <include file="../Core/Mapped.docs.xml" path="docs/members[@name='token-pass']/*" />
 	/// <returns>The number of rows the target accepted.</returns>
 	internal static async ValueTask<long> Run<T, TFeed>(
 		TFeed feed,
