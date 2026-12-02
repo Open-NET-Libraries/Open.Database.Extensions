@@ -84,12 +84,23 @@ public readonly struct DbQueryCall
 			SourceCore,
 			Params.AddDerived(Definition, CheckedExpression(expression), value));
 
-	/// <inheritdoc cref="DbQueryUsing.Map{T}()"/>
+	/// <summary>
+	/// Maps each row to a <typeparamref name="T"/> by column name (a single value such as
+	/// <see cref="int"/> is read from the first column), and returns the mapped query.
+	/// </summary>
+	/// <remarks>
+	/// The same as <see cref="CoreExtensions.Map{T}(IExecuteReader)"/>.
+	/// </remarks>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='row-type']/*" />
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='returns-mapped-query']/*" />
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='default-bound']/*" />
 	// The query holds this call as it is; the value is not boxed.
 	public MappedQuery<T> Map<T>()
 		=> new(Views.QueryCore(Bound(), Views.DefaultSource<T>()));
 
-	/// <inheritdoc cref="DbQueryUsing.Map{T}(RowMap{T})"/>
+	/// <summary>Maps each row to a <typeparamref name="T"/> with a map the caller declared, and returns the mapped query.</summary>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='map-overload']/*" />
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='default-bound']/*" />
 	// A bare null does not compile here (it also fits the selector overload):
 	// write (RowMap<T>?)null.
 	public MappedQuery<T> Map<T>(RowMap<T>? map)
@@ -98,11 +109,11 @@ public readonly struct DbQueryCall
 		: new(Views.QueryCore(Bound(), map));
 
 	/// <summary>Maps each row with a selector, and returns the mapped query.</summary>
-	/// <typeparam name="T">The type each row is mapped to.</typeparam>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='row-type']/*" />
 	/// <param name="selector">Called for each row, from any thread and by overlapping calls, so it must be safe for concurrent use.</param>
-	/// <returns>The mapped query, to be read with a terminal.</returns>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='returns-mapped-query']/*" />
 	/// <exception cref="ArgumentNullException"><paramref name="selector"/> is <see langword="null"/>.</exception>
-	/// <exception cref="InvalidOperationException">This is a <see langword="default"/> value, which is bound to nothing.</exception>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='default-bound']/*" />
 	public MappedQuery<T> Map<T>(Func<IDataRecord, T> selector)
 	{
 		if (selector is null) throw new ArgumentNullException(nameof(selector));
@@ -111,11 +122,17 @@ public readonly struct DbQueryCall
 		return new(Views.QueryCore(Bound(), new SelectorSource<T>(selector)));
 	}
 
-	/// <inheritdoc cref="DbQueryUsing.AsObjectArrays()"/>
+	/// <summary>Reads each row without a model, as an array of its values.</summary>
+	/// <remarks>The same as <see cref="CoreExtensions.AsObjectArrays(IExecuteReader)"/>.</remarks>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='returns-mapped-query']/*" />
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='default-bound']/*" />
 	public MappedQuery<object?[]> AsObjectArrays()
 		=> new(Views.QueryCore(Bound(), ObjectArraySource.Instance));
 
-	/// <inheritdoc cref="DbQueryUsing.AsDictionaryRows()"/>
+	/// <summary>Reads each row without a model, as a <see cref="DictionaryRow"/>.</summary>
+	/// <remarks>The same as <see cref="CoreExtensions.AsDictionaryRows(IExecuteReader)"/>.</remarks>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='returns-mapped-query']/*" />
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='default-bound']/*" />
 	public MappedQuery<DictionaryRow> AsDictionaryRows()
 		=> new(Views.QueryCore(Bound(), DictionaryRowSource.Instance));
 

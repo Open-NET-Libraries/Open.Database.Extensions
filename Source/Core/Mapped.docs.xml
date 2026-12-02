@@ -21,6 +21,16 @@
     <param name="query">The query to execute.</param>
   </members>
 
+  <members name="default-bound">
+    <exception cref="System.InvalidOperationException">
+      This is a <see langword="default"/> value, which is bound to nothing.
+    </exception>
+  </members>
+
+  <members name="returns-mapped-query">
+    <returns>The mapped query, to be read with a terminal.</returns>
+  </members>
+
   <members name="query-null">
     <exception cref="System.ArgumentNullException">
       <paramref name="query"/> is <see langword="null"/>.
