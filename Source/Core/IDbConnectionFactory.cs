@@ -62,6 +62,43 @@ interface IConnectionIdentity
 public static class DbConnectionFactoryExtensions
 {
 	/// <summary>
+	/// Presents a connection factory function as an <see cref="IDbConnectionPool"/>: taking a connection invokes the function and giving it back disposes it.
+	/// </summary>
+	/// <remarks>
+	/// Nothing is pooled. This adapter lets code written against <see cref="IDbConnectionPool"/> accept a plain factory.
+	/// </remarks>
+	/// <param name="factory">The function that creates a new connection each time one is taken.</param>
+	/// <exception cref="ArgumentNullException"><paramref name="factory"/> is <see langword="null"/>.</exception>
+	/// <seealso cref="AsPool(IDbConnectionFactory)"/>
+	internal readonly struct ConnectionFactoryToPoolAdapter(Func<IDbConnection> factory) : IDbConnectionPool, IConnectionIdentity
+	{
+		readonly Func<IDbConnection> _factory = factory ?? throw new ArgumentNullException(nameof(factory));
+
+		/// <summary>
+		/// Constructs a <see cref="ConnectionFactoryToPoolAdapter"/> from a connection factory.
+		/// </summary>
+		/// <param name="factory">The factory whose <see cref="IDbConnectionFactory.Create"/> method creates each connection.</param>
+		/// <exception cref="ArgumentNullException"><paramref name="factory"/> is <see langword="null"/>.</exception>
+		public ConnectionFactoryToPoolAdapter(IDbConnectionFactory factory)
+			: this((factory ?? throw new ArgumentNullException(nameof(factory))).Create) { }
+
+		/// <inheritdoc />
+		/// <remarks>Creates a new connection by invoking the factory function.</remarks>
+		public IDbConnection Take()
+			=> _factory();
+
+		/// <inheritdoc cref="ConnectionFactoryToPoolAdapter{TConnection}.Identity"/>
+		public object Identity => _factory.Target ?? _factory;
+
+		object IConnectionIdentity.Identity => Identity;
+
+		/// <inheritdoc />
+		/// <remarks>Disposes <paramref name="connection"/>; nothing is retained for reuse.</remarks>
+		public void Give(IDbConnection connection)
+			=> connection.Dispose();
+	}
+
+	/// <summary>
 	/// Presents a typed connection factory function as an <see cref="IDbConnectionPool{TConnection}"/>: taking a connection invokes the function and giving it back disposes it.
 	/// </summary>
 	/// <typeparam name="TConnection">The connection type.</typeparam>
@@ -117,8 +154,8 @@ public static class DbConnectionFactoryExtensions
 	/// <include file="Extensions/Connections.docs.xml" path="docs/members[@name='as-pool-remarks']/*" />
 	/// <exception cref="ArgumentNullException"><paramref name="connectionFactory"/> is <see langword="null"/>.</exception>
 	public static IDbConnectionPool AsPool(this IDbConnectionFactory connectionFactory)
-		// The adapter constructor throws ArgumentNullException for a null source: a null factory passes it a null function.
-		=> new ConnectionFactoryToPoolAdapter<IDbConnection>(connectionFactory is null ? null! : connectionFactory.Create);
+		// The adapter constructor throws ArgumentNullException for a null source.
+		=> new ConnectionFactoryToPoolAdapter(connectionFactory);
 
 	/// <summary>
 	/// Presents a connection factory function as a connection pool that invokes the function when a connection is taken and disposes the connection when it is given back.
@@ -129,7 +166,7 @@ public static class DbConnectionFactoryExtensions
 	/// <exception cref="ArgumentNullException"><paramref name="connectionFactory"/> is <see langword="null"/>.</exception>
 	public static IDbConnectionPool AsPool(this Func<IDbConnection> connectionFactory)
 		// The adapter constructor throws ArgumentNullException for a null source.
-		=> new ConnectionFactoryToPoolAdapter<IDbConnection>(connectionFactory);
+		=> new ConnectionFactoryToPoolAdapter(connectionFactory);
 
 	/// <summary>
 	/// Presents a typed connection factory as a connection pool that creates a new connection when one is taken and disposes it when it is given back.

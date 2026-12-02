@@ -79,8 +79,8 @@ static class ProcedureSchemaNames
 
 		try
 		{
-			using DataTable table = await connection
-				.GetSchemaAsync(Collection, restrictions, cancellationToken)
+			using DataTable table = await connection.GetSchemaAsync(
+					Collection, restrictions, cancellationToken)
 				.ConfigureAwait(false);
 			return Names(table, schemaGiven: restrictions[1] is not null);
 		}
@@ -210,8 +210,7 @@ static class ProcedureSchemaNames
 			string current = row["SPECIFIC_SCHEMA"] as string ?? "";
 			schema ??= current;
 			if (!string.Equals(
-					schema,
-					current,
+					schema, current,
 					StringComparison.OrdinalIgnoreCase))
 			{
 				return true;

@@ -134,7 +134,7 @@ public sealed class DbNonQuery : IEquatable<DbNonQuery>
 	/// <inheritdoc cref="DbQuery.Using(DbConnection)"/>
 	/// <returns>The write, bound.</returns>
 	public BoundCall<NonQueryKind> Using(DbConnection connection)
-		// Each Using overload: DbQuery.Using throws ArgumentNullException for a null source.
+		// Every Using overload of this type: DbQuery.Using throws ArgumentNullException for a null source.
 		=> new(_definition.Using(connection).ToCall());
 
 	/// <inheritdoc cref="DbQuery.Using(DbTransaction)"/>
@@ -216,7 +216,7 @@ public sealed class DbNonQuery<TParams>
 	/// <inheritdoc cref="DbQuery.Using(DbConnection)"/>
 	/// <returns>The write, bound.</returns>
 	public BoundParams<NonQueryKind, TParams> Using(DbConnection connection)
-		// Each Using overload: DbQuery.Using throws ArgumentNullException for a null source.
+		// Every Using overload of this type: DbQuery.Using throws ArgumentNullException for a null source.
 		=> new(_definition.Using(connection));
 
 	/// <inheritdoc cref="DbQuery.Using(DbTransaction)"/>

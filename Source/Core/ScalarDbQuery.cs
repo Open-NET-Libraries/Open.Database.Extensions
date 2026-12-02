@@ -41,7 +41,7 @@ public sealed class ScalarDbQuery<T>
 
 	/// <inheritdoc cref="DbQuery.Using(DbConnection)"/>
 	public BoundCall<ScalarKind<T>> Using(DbConnection connection)
-		// Each Using overload: DbQuery.Using throws ArgumentNullException for a null source.
+		// Every Using overload of this type: DbQuery.Using throws ArgumentNullException for a null source.
 		=> new(_definition.Using(connection).ToCall());
 
 	/// <inheritdoc cref="DbQuery.Using(DbTransaction)"/>
@@ -106,7 +106,7 @@ public sealed class ScalarDbQuery<TParams, T>
 
 	/// <inheritdoc cref="DbQuery.Using(DbConnection)"/>
 	public BoundParams<ScalarKind<T>, TParams> Using(DbConnection connection)
-		// Each Using overload: DbQuery.Using throws ArgumentNullException for a null source.
+		// Every Using overload of this type: DbQuery.Using throws ArgumentNullException for a null source.
 		=> new(_definition.Using(connection));
 
 	/// <inheritdoc cref="DbQuery.Using(DbTransaction)"/>
