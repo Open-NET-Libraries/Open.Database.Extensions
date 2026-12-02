@@ -64,6 +64,7 @@ public sealed class MappedDbQuery<T>
 	/// (see <see cref="MappedQuery{T}.SingleResult"/>).
 	/// </summary>
 	/// <returns>A definition that reads only the first result set.</returns>
+	/// <seealso cref="WithOptions(QueryOptions)"/>
 
 	public MappedDbQuery<T> SingleResult()
 		=> new(
@@ -78,6 +79,7 @@ public sealed class MappedDbQuery<T>
 	/// (see <see cref="MappedQuery{T}.CancelOnEarlyStop"/> for when to use it and what it costs).
 	/// </summary>
 	/// <returns>A definition whose queries cancel their command on an early stop.</returns>
+	/// <seealso cref="WithOptions(QueryOptions)"/>
 	public MappedDbQuery<T> CancelOnEarlyStop()
 		=> new(
 			Query,
@@ -91,6 +93,7 @@ public sealed class MappedDbQuery<T>
 	/// (see <see cref="MappedQuery{T}.AsyncReads"/>).
 	/// </summary>
 	/// <returns>A definition that reads asynchronously.</returns>
+	/// <seealso cref="WithOptions(QueryOptions)"/>
 	public MappedDbQuery<T> AsyncReads()
 		=> new(
 			Query,
@@ -104,11 +107,26 @@ public sealed class MappedDbQuery<T>
 	/// (see <see cref="MappedQuery{T}.SequentialAccess"/> for when to use it).
 	/// </summary>
 	/// <returns>A definition whose queries read with sequential access.</returns>
+	/// <seealso cref="WithOptions(QueryOptions)"/>
 	public MappedDbQuery<T> SequentialAccess()
 		=> new(
 			Query,
 			_source,
 			_options | QueryOptions.SequentialAccess,
+			_pool,
+			_clearOnReturn);
+
+	/// <summary>
+	/// Returns a definition whose switches, in every query made from it, are
+	/// exactly <paramref name="options"/>.
+	/// </summary>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='options']/*" />
+	/// <returns>A definition with exactly these switches.</returns>
+	public MappedDbQuery<T> WithOptions(QueryOptions options)
+		=> new(
+			Query,
+			_source,
+			Views.CheckedOptions(options),
 			_pool,
 			_clearOnReturn);
 

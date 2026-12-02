@@ -77,21 +77,21 @@ public static class QueryOptionsTests
 	[Fact]
 	public static void TheOptions_AreOneBitEach_AndCombineWithOr()
 	{
-		Assert.Equal(0, (int)Core.QueryOptions.None);
-		Assert.Equal(1, (int)Core.QueryOptions.AsyncReads);
-		Assert.Equal(2, (int)Core.QueryOptions.SingleResult);
-		Assert.Equal(4, (int)Core.QueryOptions.CancelOnEarlyStop);
-		Assert.Equal(8, (int)Core.QueryOptions.SequentialAccess);
+		Assert.Equal(0, (int)QueryOptions.None);
+		Assert.Equal(1, (int)QueryOptions.AsyncReads);
+		Assert.Equal(2, (int)QueryOptions.SingleResult);
+		Assert.Equal(4, (int)QueryOptions.CancelOnEarlyStop);
+		Assert.Equal(8, (int)QueryOptions.SequentialAccess);
 
-		const Core.QueryOptions all
-			= Core.QueryOptions.AsyncReads
-			| Core.QueryOptions.SingleResult
-			| Core.QueryOptions.CancelOnEarlyStop
-			| Core.QueryOptions.SequentialAccess;
+		const QueryOptions all
+			= QueryOptions.AsyncReads
+			| QueryOptions.SingleResult
+			| QueryOptions.CancelOnEarlyStop
+			| QueryOptions.SequentialAccess;
 		Assert.Equal(15, (int)all);
 		Assert.Equal(
-			Core.QueryOptions.SingleResult,
-			all & Core.QueryOptions.SingleResult);
+			QueryOptions.SingleResult,
+			all & QueryOptions.SingleResult);
 	}
 
 	// A definition holds the switches before there is a source, and every query

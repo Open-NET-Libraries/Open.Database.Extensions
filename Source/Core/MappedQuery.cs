@@ -160,19 +160,20 @@ readonly struct MappedQueryCore<T>(
 	readonly IRowSource<T> _source = source;
 	readonly int _skip = skip;
 	readonly int _take = take; // -1 == unbounded.
+	/// <summary>Gets the switches of the query.</summary>
 	// SingleResult(), AsyncReads(), CancelOnEarlyStop() and SequentialAccess():
 	// see QueryOptions.
-	readonly QueryOptions _options = options;
+	public QueryOptions Options { get; } = options;
 
 	// A switch is read with a mask, never with HasFlag, which boxes on the
 	// older targets.
-	bool SingleResult => (_options & QueryOptions.SingleResult) != 0;
+	bool SingleResult => (Options & QueryOptions.SingleResult) != 0;
 
-	bool AsyncReads => (_options & QueryOptions.AsyncReads) != 0;
+	bool AsyncReads => (Options & QueryOptions.AsyncReads) != 0;
 
-	bool CancelOnEarlyStop => (_options & QueryOptions.CancelOnEarlyStop) != 0;
+	bool CancelOnEarlyStop => (Options & QueryOptions.CancelOnEarlyStop) != 0;
 
-	bool SequentialAccess => (_options & QueryOptions.SequentialAccess) != 0;
+	bool SequentialAccess => (Options & QueryOptions.SequentialAccess) != 0;
 
 	/// <summary>
 	/// The command, or <see langword="null"/> for a default value.
@@ -244,7 +245,7 @@ readonly struct MappedQueryCore<T>(
 		&& Equals(_source, other._source)
 		&& _skip == other._skip
 		&& _take == other._take
-		&& _options == other._options
+		&& Options == other.Options
 		&& ReferenceEquals(Config, other.Config);
 
 	public override bool Equals(object? obj)
@@ -259,7 +260,7 @@ readonly struct MappedQueryCore<T>(
 			h = h * 31 + _skip;
 			h = h * 31 + _take;
 			return h * 31
-				+ (int)_options
+				+ (int)Options
 				+ RuntimeHelpers.GetHashCode(Config); // Reference equality, null for a default value.
 		}
 	}
@@ -277,45 +278,28 @@ readonly struct MappedQueryCore<T>(
 			? CommandBehavior.SequentialAccess
 			: CommandBehavior.Default);
 
-	public MappedQueryCore<T> WithSingleResult()
+	/// <summary>
+	/// Returns the query with these switches and no others, whatever it had.
+	/// </summary>
+	/// <param name="options">The switches the query is to have.</param>
+	/// <returns>A copy of the query with <paramref name="options"/>.</returns>
+	public MappedQueryCore<T> WithOptions(QueryOptions options)
 		=> Checked(new(
 			_command,
 			_call,
 			_source,
 			_skip,
 			_take,
-			_options | QueryOptions.SingleResult,
+			options,
 			Config));
 
-	public MappedQueryCore<T> WithAsyncReads()
-		=> Checked(new(
-			_command,
-			_call,
-			_source,
-			_skip,
-			_take,
-			_options | QueryOptions.AsyncReads,
-			Config));
-
-	public MappedQueryCore<T> WithCancelOnEarlyStop()
-		=> Checked(new(
-			_command,
-			_call,
-			_source,
-			_skip,
-			_take,
-			_options | QueryOptions.CancelOnEarlyStop,
-			Config));
-
-	public MappedQueryCore<T> WithSequentialAccess()
-		=> Checked(new(
-			_command,
-			_call,
-			_source,
-			_skip,
-			_take,
-			_options | QueryOptions.SequentialAccess,
-			Config));
+	/// <summary>
+	/// Returns the query with one more switch set, and the others as they were.
+	/// </summary>
+	/// <param name="option">The switch to set.</param>
+	/// <returns>A copy of the query with the switch on.</returns>
+	public MappedQueryCore<T> WithOption(QueryOptions option)
+		=> WithOptions(Options | option);
 
 	/// <summary>
 	/// Gets the configuration the query was given.
@@ -358,12 +342,12 @@ readonly struct MappedQueryCore<T>(
 			_source,
 			_skip,
 			_take,
-			_options,
+			Options,
 			config));
 
 	/// <summary>Returns the same query over another call.</summary>
 	public MappedQueryCore<T> WithCall(DbQueryCall call)
-		=> new(null, call, _source, _skip, _take, _options, Config);
+		=> new(null, call, _source, _skip, _take, Options, Config);
 
 	public MappedQueryCore<T> WithSkip(int count)
 		=> count >= 0
@@ -373,7 +357,7 @@ readonly struct MappedQueryCore<T>(
 				_source,
 				_skip + count,
 				_take,
-				_options,
+				Options,
 				Config))
 			: throw new ArgumentOutOfRangeException(nameof(count), count, "Cannot be negative.");
 
@@ -393,7 +377,7 @@ readonly struct MappedQueryCore<T>(
 				_source,
 				_skip,
 				count,
-				_options,
+				Options,
 				Config))
 			: throw new ArgumentOutOfRangeException(nameof(count), count, "Cannot be negative.");
 
@@ -1278,7 +1262,9 @@ public readonly record struct MappedQuery<T>
 	/// <c>command.SingleResult().Map&lt;T&gt;()</c> (see <see cref="CoreExtensions.SingleResult(IExecuteReader)"/>) is the same as <c>command.Map&lt;T&gt;().SingleResult()</c>.
 	/// </remarks>
 	/// <returns>The same query, without the read-through.</returns>
-	public MappedQuery<T> SingleResult() => new(_core.WithSingleResult());
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='see-with-options']/*" />
+	public MappedQuery<T> SingleResult()
+		=> new(_core.WithOption(QueryOptions.SingleResult));
 
 	/// <summary>
 	/// Cancels the command when a terminal stops before the last row, so the rows nobody asked for are discarded instead of being read off the wire. Off by default.
@@ -1330,7 +1316,9 @@ public readonly record struct MappedQuery<T>
 	/// </para>
 	/// </remarks>
 	/// <returns>The same query, canceling its command on an early stop.</returns>
-	public MappedQuery<T> CancelOnEarlyStop() => new(_core.WithCancelOnEarlyStop());
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='see-with-options']/*" />
+	public MappedQuery<T> CancelOnEarlyStop()
+		=> new(_core.WithOption(QueryOptions.CancelOnEarlyStop));
 
 	/// <summary>Reads the rows of an async terminal with <c>ReadAsync</c> instead of <c>Read</c>.</summary>
 	/// <remarks>
@@ -1340,8 +1328,10 @@ public readonly record struct MappedQuery<T>
 	/// It changes nothing on a synchronous terminal. It can be called in any order with <c>Skip</c>, <c>Take</c> and <c>SingleResult</c>.
 	/// </remarks>
 	/// <returns>The same query, reading its rows asynchronously.</returns>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='see-with-options']/*" />
 	// A selector map (Map(Func)) on one very large value reads slower and uses more memory with ReadAsync.
-	public MappedQuery<T> AsyncReads() => new(_core.WithAsyncReads());
+	public MappedQuery<T> AsyncReads()
+		=> new(_core.WithOption(QueryOptions.AsyncReads));
 
 	/// <summary>Asks the reader for <see cref="CommandBehavior.SequentialAccess"/>, for very large text or binary values.</summary>
 	/// <remarks>
@@ -1351,7 +1341,17 @@ public readonly record struct MappedQuery<T>
 	/// To read one large value as a stream, call <c>SequentialAccess()</c> on the command and use <c>reader.GetStream</c> in a reader callback.
 	/// </remarks>
 	/// <returns>The same query, reading with sequential access.</returns>
-	public MappedQuery<T> SequentialAccess() => new(_core.WithSequentialAccess());
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='see-with-options']/*" />
+	public MappedQuery<T> SequentialAccess()
+		=> new(_core.WithOption(QueryOptions.SequentialAccess));
+
+	/// <summary>
+	/// Returns a query whose switches are exactly <paramref name="options"/>.
+	/// </summary>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='options']/*" />
+	/// <returns>The same query, with exactly these switches.</returns>
+	public MappedQuery<T> WithOptions(QueryOptions options)
+		=> new(_core.WithOptions(Views.CheckedOptions(options)));
 
 	/// <summary>
 	/// Chooses the pool this query's pooled arrays are rented from, and
@@ -1892,16 +1892,24 @@ public readonly record struct MappedQueryWithSkip<T>
 	public MappedQueryWithTake<T> Take(int count) => new(_core.WithTake(count));
 
 	/// <inheritdoc cref="MappedQuery{T}.SingleResult"/>
-	public MappedQueryWithSkip<T> SingleResult() => new(_core.WithSingleResult());
+	public MappedQueryWithSkip<T> SingleResult()
+		=> new(_core.WithOption(QueryOptions.SingleResult));
 
 	/// <inheritdoc cref="MappedQuery{T}.CancelOnEarlyStop"/>
-	public MappedQueryWithSkip<T> CancelOnEarlyStop() => new(_core.WithCancelOnEarlyStop());
+	public MappedQueryWithSkip<T> CancelOnEarlyStop()
+		=> new(_core.WithOption(QueryOptions.CancelOnEarlyStop));
 
 	/// <inheritdoc cref="MappedQuery{T}.AsyncReads"/>
-	public MappedQueryWithSkip<T> AsyncReads() => new(_core.WithAsyncReads());
+	public MappedQueryWithSkip<T> AsyncReads()
+		=> new(_core.WithOption(QueryOptions.AsyncReads));
 
 	/// <inheritdoc cref="MappedQuery{T}.SequentialAccess"/>
-	public MappedQueryWithSkip<T> SequentialAccess() => new(_core.WithSequentialAccess());
+	public MappedQueryWithSkip<T> SequentialAccess()
+		=> new(_core.WithOption(QueryOptions.SequentialAccess));
+
+	/// <inheritdoc cref="MappedQuery{T}.WithOptions(QueryOptions)"/>
+	public MappedQueryWithSkip<T> WithOptions(QueryOptions options)
+		=> new(_core.WithOptions(Views.CheckedOptions(options)));
 
 	/// <inheritdoc cref="MappedQuery{T}.UsePool(ArrayPool{T}, bool)"/>
 	public MappedQueryWithSkip<T> UsePool(ArrayPool<T> pool, bool clearOnReturn)
@@ -2031,16 +2039,24 @@ public readonly record struct MappedQueryWithTake<T>
 	public IExecuteReader Command => _core.Command;
 
 	/// <inheritdoc cref="MappedQuery{T}.SingleResult"/>
-	public MappedQueryWithTake<T> SingleResult() => new(_core.WithSingleResult());
+	public MappedQueryWithTake<T> SingleResult()
+		=> new(_core.WithOption(QueryOptions.SingleResult));
 
 	/// <inheritdoc cref="MappedQuery{T}.CancelOnEarlyStop"/>
-	public MappedQueryWithTake<T> CancelOnEarlyStop() => new(_core.WithCancelOnEarlyStop());
+	public MappedQueryWithTake<T> CancelOnEarlyStop()
+		=> new(_core.WithOption(QueryOptions.CancelOnEarlyStop));
 
 	/// <inheritdoc cref="MappedQuery{T}.AsyncReads"/>
-	public MappedQueryWithTake<T> AsyncReads() => new(_core.WithAsyncReads());
+	public MappedQueryWithTake<T> AsyncReads()
+		=> new(_core.WithOption(QueryOptions.AsyncReads));
 
 	/// <inheritdoc cref="MappedQuery{T}.SequentialAccess"/>
-	public MappedQueryWithTake<T> SequentialAccess() => new(_core.WithSequentialAccess());
+	public MappedQueryWithTake<T> SequentialAccess()
+		=> new(_core.WithOption(QueryOptions.SequentialAccess));
+
+	/// <inheritdoc cref="MappedQuery{T}.WithOptions(QueryOptions)"/>
+	public MappedQueryWithTake<T> WithOptions(QueryOptions options)
+		=> new(_core.WithOptions(Views.CheckedOptions(options)));
 
 	/// <inheritdoc cref="MappedQuery{T}.UsePool(ArrayPool{T}, bool)"/>
 	public MappedQueryWithTake<T> UsePool(ArrayPool<T> pool, bool clearOnReturn)

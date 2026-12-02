@@ -21,6 +21,35 @@
     <param name="query">The query to execute.</param>
   </members>
 
+  <members name="options">
+    <remarks>
+      <para>
+        It replaces the switches, it does not combine them: any switch that is
+        not in <paramref name="options"/> is turned off, including one set
+        earlier in the chain or on the command before <c>Map</c>
+        (<c>SingleResult()</c>, <c>AsyncReads()</c>).
+        <c>WithOptions(QueryOptions.None)</c> clears all four, and is the only
+        way to turn a switch off.
+        To add one switch and keep the others, call its own method:
+        <c>SingleResult()</c>, <c>AsyncReads()</c>, <c>CancelOnEarlyStop()</c>
+        or <c>SequentialAccess()</c>.
+        The pool is not a switch: see <c>UsePool</c>.
+      </para>
+    </remarks>
+    <param name="options">
+      The switches the query is to have: any combination of the
+      <see cref="QueryOptions"/> values.
+    </param>
+    <exception cref="System.ArgumentOutOfRangeException">
+      <paramref name="options"/> has a bit that is not one of the four
+      switches.
+    </exception>
+  </members>
+
+  <members name="see-with-options">
+    <seealso cref="MappedQuery{T}.WithOptions(QueryOptions)"/>
+  </members>
+
   <members name="default-bound">
     <exception cref="System.InvalidOperationException">
       This is a <see langword="default"/> value, which is bound to nothing.

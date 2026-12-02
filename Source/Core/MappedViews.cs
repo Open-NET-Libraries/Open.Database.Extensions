@@ -260,6 +260,31 @@ public static partial class CoreExtensions
 static class Views
 {
 	/// <summary>
+	/// Refuses a value that has a bit which is none of the four switches.
+	/// </summary>
+	/// <param name="options">The value a caller gave to <c>Options</c>.</param>
+	/// <returns><paramref name="options"/>.</returns>
+	/// <exception cref="ArgumentOutOfRangeException">
+	/// <paramref name="options"/> has a bit that is not one of the switches.
+	/// </exception>
+	internal static QueryOptions CheckedOptions(QueryOptions options)
+		=> (options & ~AllOptions) == QueryOptions.None
+			? options
+			: throw new ArgumentOutOfRangeException(
+				nameof(options),
+				(int)options,
+				"QueryOptions has a bit that is none of its switches. "
+				+ "Use AsyncReads (1), SingleResult (2), CancelOnEarlyStop (4) "
+				+ "and SequentialAccess (8), alone or added together with |, "
+				+ "or None (0).");
+
+	const QueryOptions AllOptions
+		= QueryOptions.AsyncReads
+		| QueryOptions.SingleResult
+		| QueryOptions.CancelOnEarlyStop
+		| QueryOptions.SequentialAccess;
+
+	/// <summary>
 	/// Gets the source of a plain <c>Map&lt;T&gt;()</c>: a single value such as
 	/// <see cref="int"/> is read from the first column, any other type maps by
 	/// column name through the shared default map.
@@ -920,19 +945,23 @@ public readonly record struct MappedCommand<T>
 
 	/// <inheritdoc cref="MappedQuery{T}.SingleResult"/>
 	public MappedCommand<T> SingleResult()
-		=> new(_core.WithSingleResult());
+		=> new(_core.WithOption(QueryOptions.SingleResult));
 
 	/// <inheritdoc cref="MappedQuery{T}.CancelOnEarlyStop"/>
 	public MappedCommand<T> CancelOnEarlyStop()
-		=> new(_core.WithCancelOnEarlyStop());
+		=> new(_core.WithOption(QueryOptions.CancelOnEarlyStop));
 
 	/// <inheritdoc cref="MappedQuery{T}.AsyncReads"/>
 	public MappedCommand<T> AsyncReads()
-		=> new(_core.WithAsyncReads());
+		=> new(_core.WithOption(QueryOptions.AsyncReads));
 
 	/// <inheritdoc cref="MappedQuery{T}.SequentialAccess"/>
 	public MappedCommand<T> SequentialAccess()
-		=> new(_core.WithSequentialAccess());
+		=> new(_core.WithOption(QueryOptions.SequentialAccess));
+
+	/// <inheritdoc cref="MappedQuery{T}.WithOptions(QueryOptions)"/>
+	public MappedCommand<T> WithOptions(QueryOptions options)
+		=> new(_core.WithOptions(Views.CheckedOptions(options)));
 
 	/// <inheritdoc cref="MappedQuery{T}.UsePool(ArrayPool{T}, bool)"/>
 	public MappedCommand<T> UsePool(ArrayPool<T> pool, bool clearOnReturn)
