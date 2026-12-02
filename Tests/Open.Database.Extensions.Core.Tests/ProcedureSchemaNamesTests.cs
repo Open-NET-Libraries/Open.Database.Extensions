@@ -17,6 +17,7 @@ public static class ProcedureSchemaNamesTests
 	{
 		public DerivedParameterNameTests.RecordingDbCommand Command { get; } = new();
 		public int SchemaCalls { get; private set; }
+		public int AsyncSchemaCalls { get; private set; }
 		public string? Collection { get; private set; }
 		public string?[]? Restrictions { get; private set; }
 
@@ -39,6 +40,19 @@ public static class ProcedureSchemaNamesTests
 			Restrictions = restrictionValues;
 			if (failure is not null) throw failure;
 			return table ?? throw new NotSupportedException();
+		}
+
+		// The base implementation calls GetSchema, so SchemaCalls counts both.
+		public override Task<DataTable> GetSchemaAsync(
+			string collectionName,
+			string?[] restrictionValues,
+			CancellationToken cancellationToken)
+		{
+			AsyncSchemaCalls++;
+			return base.GetSchemaAsync(
+				collectionName,
+				restrictionValues,
+				cancellationToken);
 		}
 	}
 
@@ -316,6 +330,39 @@ public static class ProcedureSchemaNamesTests
 
 		Assert.Equal(["@order_id"], Sent(connection));
 		Assert.Equal(1, connection.SchemaCalls);
+	}
+
+	[Fact]
+	public static async Task ExpressiveCommand_OverADbConnection_LooksTheNamesUpAsynchronously_OnTheAsyncPath()
+	{
+		const int orderId = 5;
+		var connection = new SchemaConnection(Table(Row(1, "@order_id")), null);
+		IDbConnection asInterface = connection;
+
+		connection.Command.Rows = new DataTable();
+
+		await new ExpressiveCommand(asInterface, CommandType.StoredProcedure, Proc())
+			.AddParam(orderId)
+			.ExecuteReaderAsync(
+				static _ => { },
+				TestContext.Current.CancellationToken);
+
+		Assert.Equal(["@order_id"], Sent(connection));
+		Assert.Equal(1, connection.AsyncSchemaCalls);
+	}
+
+	[Fact]
+	public static void ExpressiveCommand_OverADbConnection_LooksTheNamesUpSynchronously_OnTheSyncPath()
+	{
+		const int orderId = 5;
+		var connection = new SchemaConnection(Table(Row(1, "@order_id")), null);
+		IDbConnection asInterface = connection;
+
+		new ExpressiveCommand(asInterface, CommandType.StoredProcedure, Proc()).AddParam(orderId).ExecuteNonQuery();
+
+		Assert.Equal(["@order_id"], Sent(connection));
+		Assert.Equal(1, connection.SchemaCalls);
+		Assert.Equal(0, connection.AsyncSchemaCalls);
 	}
 
 	[Fact]
