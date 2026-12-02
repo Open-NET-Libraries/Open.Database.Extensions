@@ -201,7 +201,11 @@ Across the list, one row, scalar and no-result-set calls above, Dapper takes 13 
 
 [!code-csharp[](../samples/ConnectionPattern.cs#di_registration)]
 
-Consumers take the factory as a constructor parameter and never see a connection string:
+Consumers take the factory as a constructor parameter and never see a connection string. Where Dapper code keeps its SQL in a `const string` and repeats the call, the extensions let you declare the SQL, and the map, once as a `static readonly` query (immutable, with no connection), and bind the factory and the values where it runs:
+
+[!code-csharp[](../samples/Defined.cs#defined_list)]
+
+Or, simply expressive, a consumer builds the command at the call, with nothing to declare:
 
 [!code-csharp[](../samples/ConnectionPattern.cs#di_consumer)]
 

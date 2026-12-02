@@ -24,7 +24,11 @@ Both are lazy and single-use, and a `break` or a dispose cancels the query: it w
 
 ### One producer, one consumer
 
-The query reads ahead into buffers, and the consumer does its slow work row by row:
+The query is declared once, like any other, and is the producer wherever it runs:
+
+[!code-csharp[](../samples/Defined.cs#defined_stream)]
+
+Or, simply expressive, ad hoc. The query reads ahead into buffers, and the consumer does its slow work row by row:
 
 [!code-csharp[](../samples/ChannelsAndDataflow.cs#stream_producer_consumer)]
 

@@ -24,6 +24,12 @@ The same query, both ways:
 
 **Opt in**
 
+On a declared query the opt-in is part of the declaration, so every call of that query reads with `ReadAsync`:
+
+[!code-csharp[](../samples/Defined.cs#defined_async_reads)]
+
+Or, simply expressive, ad hoc:
+
 [!code-csharp[](../samples/AsyncReads.cs#asyncreads_optin)]
 
 </div>

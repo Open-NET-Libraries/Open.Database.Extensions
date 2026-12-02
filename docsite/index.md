@@ -14,6 +14,10 @@ Extensions on the standard ADO.NET types that make everyday database work short 
 
 Here `author` is an `int` variable: the parameter name `author` comes from the argument.
 
+In an application the same query is declared once, with no connection, and bound where it runs:
+
+[!code-csharp[](samples/Defined.cs#defined_list)]
+
 ## The idea
 
 1. **A foundation of best-practice extensions.** Most of the library is a provider-agnostic collection of extensions on `IDbConnection`, `IDbCommand`, `IDataReader` and friends. They apply the usual best practices (open late, close early, dispose what you create, honor cancellation). See [The foundation](articles/foundation.md).
