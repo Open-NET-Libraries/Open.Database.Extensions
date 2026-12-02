@@ -371,12 +371,13 @@ static class Views
 	internal static MappedQueryCore<T> CommandCore<T>(
 		IDbCommand command,
 		IRowSource<T> source)
-	{
-		var single = command as SingleResultDbCommand;
-		return NewCore(
-			new CommandExecutor(single?.Command ?? command), default, source,
-			single is null ? QueryOptions.None : QueryOptions.SingleResult);
-	}
+		=> command is SingleResultDbCommand single
+			? NewCore(
+				new CommandExecutor(single.Command), default, source,
+				QueryOptions.SingleResult)
+			: NewCore(
+				new CommandExecutor(command), default, source,
+				QueryOptions.None);
 
 	internal static MappedQueryCore<T> TableCore<T>(
 		DataTable table,

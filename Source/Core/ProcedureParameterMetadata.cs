@@ -91,7 +91,8 @@ static class ProcedureParameterMetadata
 		{
 #if NET10_0_OR_GREATER
 			using DataTable table = await db.GetSchemaAsync(
-					ProcedureSchemaNames.Collection, restrictions, cancellationToken)
+					ProcedureSchemaNames.Collection, restrictions,
+					cancellationToken)
 				.ConfigureAwait(false);
 #else
 			// DbConnection.GetSchemaAsync does not exist on the netstandard
@@ -100,8 +101,6 @@ static class ProcedureParameterMetadata
 			using DataTable table = db.GetSchema(
 				ProcedureSchemaNames.Collection, restrictions);
 #endif
-			// A table that tells nothing usable, or that spans schemas for a
-			// name given without one (ambiguous), leaves nothing known.
 			bool schemaGiven = restrictions[1] is not null;
 			metadata = table is null
 				|| (!schemaGiven && ProcedureSchemaNames.SpansSchemas(table))
@@ -203,7 +202,6 @@ static class ProcedureParameterMetadata
 			? scale
 			: ParameterMetadata.NoScale;
 
-	// A value the database reports that is not a number is "not known".
 	static bool TryInt(object value, out int result)
 	{
 		try
