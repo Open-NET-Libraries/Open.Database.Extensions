@@ -153,24 +153,15 @@ static class OutputBinding
 		// One candidate, the name as given: remembered by that name.
 		if (member.Candidates.IsDefault)
 		{
-			return real.MatchName(
-				member.Name,
-				commandText,
-				member.Display,
-				fix);
+			return real.MatchName(member.Name, commandText, member.Display, fix);
 		}
 
 		// Not NameSet.Match: its memo is keyed by the text of an argument
 		// expression, which AddParam shares, and its candidates include chain
 		// names. Not MatchName either: its memo answers for one candidate.
 		return ParameterNames.MatchBareAs(
-			member.Candidates,
-			real.Names,
-			real.BareNames,
-			member.Name,
-			commandText,
-			member.Display,
-			fix);
+			member.Candidates, real.Names, real.BareNames,
+			member.Name, commandText, member.Display, fix);
 	}
 
 	/// <summary>

@@ -344,13 +344,10 @@ readonly partial struct MappedQueryCore<T>(
 			_skip, _take, Options, config, _captures));
 
 	/// <summary>Returns the same query over another call.</summary>
-	/// <exception cref="InvalidOperationException">The query carries a capture,
-	/// which only a command can fill.</exception>
+	// The captures go with it, so a capture before or after AddParam is the
+	// same call.
 	public MappedQueryCore<T> WithCall(DbQueryCall call)
-		=> _captures is null
-			? new(null, call, _source, _skip, _take, Options, Config)
-			: throw new InvalidOperationException(
-				CaptureMessages.NotFromDefinition(_captures.Set.Sources[0]));
+		=> new(null, call, _source, _skip, _take, Options, Config, _captures);
 
 	public MappedQueryCore<T> WithSkip(int count)
 		=> count >= 0
@@ -494,13 +491,13 @@ readonly partial struct MappedQueryCore<T>(
 
 	/// <summary>Runs the asynchronous reader function on the call, held as it is, or on the command.</summary>
 	// With captures (the query's or its command's), the command's own reader
-	// path fills them (only a command can be given them: see WithCapture).
+	// path fills them, or the definition's runner when the query has no command.
 	// A command that re-implements IExecuteReader is refused here, when a
 	// mapped query over it runs with captures: a capture made on the command,
 	// not the query, is not checked at a capture call, and the command's own
 	// terminals do not use the re-implemented reader. Its own reader would
 	// skip the output parameters. The refusal is the task's exception, and
-	// completes every capture.
+	// completes every capture. A definition's call has no command to refuse.
 	ValueTask<TResult> ExecuteReaderAsync<TState, TResult>(TState state, Func<IDataReader, TState, ValueTask<TResult>> transform, CommandBehavior behavior, CancellationToken token)
 	{
 		if (Captured() is not { } captures)
@@ -508,6 +505,12 @@ readonly partial struct MappedQueryCore<T>(
 			return _call.IsBound
 				? _call.RunAsync(state, transform, behavior, token)
 				: Command.ExecuteReaderAsync(state, transform, behavior, token);
+		}
+
+		if (_call.IsBound)
+		{
+			return _call.RunCapturedAsync(
+				captures, state, transform, behavior, token);
 		}
 
 		var runner = (ICaptureRunner)_command!;

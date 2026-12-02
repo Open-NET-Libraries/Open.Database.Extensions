@@ -426,6 +426,37 @@ sealed class CaptureSet : CaptureHolder
 	}
 
 	/// <summary>
+	/// Returns the captures of a definition's call with one more, as
+	/// <see cref="With"/> does.
+	/// </summary>
+	/// <remarks>
+	/// A definition's kind never changes, so a capture of the return code is
+	/// checked here, at the call; a command's type can, so a command checks
+	/// it when the run starts.
+	/// </remarks>
+	/// <param name="set">The captures so far, or
+	/// <see langword="null"/>.</param>
+	/// <param name="source">The new capture.</param>
+	/// <param name="kind">The definition's kind.</param>
+	/// <returns>The new set.</returns>
+	/// <exception cref="InvalidOperationException">The capture reads the
+	/// return code of a definition that is not a stored procedure, or reads
+	/// what another capture reads.</exception>
+	public static CaptureSet WithOnDefinition(
+		CaptureSet? set,
+		ICaptureSource source,
+		CommandType kind)
+	{
+		if (source.ReadsReturn && kind != CommandType.StoredProcedure)
+		{
+			throw new InvalidOperationException(
+				CaptureMessages.NotProcedure(source));
+		}
+
+		return With(set, source, onQuery: true);
+	}
+
+	/// <summary>
 	/// Returns what a run of a query fills when the query has captures of its
 	/// own and its command has some too: the command's, then the query's.
 	/// </summary>
@@ -804,6 +835,18 @@ static class Captures
 	public static CaptureSource<TOut> Model<TOut>()
 		=> new ModelCapture<TOut>(OutputLayout<TOut>.Get(OutputForm.Capture));
 
+	/// <summary>Makes the capture of an output model, or, when
+	/// <typeparamref name="TOut"/> is a single value, of the parameter the name
+	/// gives.</summary>
+	/// <typeparam name="TOut">The model type, or the type of the value.</typeparam>
+	/// <param name="name">The name of the parameter of a single value; a model
+	/// ignores it.</param>
+	/// <returns>The capture.</returns>
+	public static CaptureSource<TOut> Output<TOut>(string? name)
+		=> Shape.IsScalar(typeof(TOut))
+			? Named<TOut>(name!)
+			: Model<TOut>();
+
 	/// <summary>Makes the capture of one output parameter by name.</summary>
 	/// <typeparam name="TValue">The type of the value.</typeparam>
 	/// <param name="name">The parameter's name.</param>
@@ -874,11 +917,8 @@ static class Captures
 			OutputForm.Capture);
 		return new NamedCapture<TValue>(
 			OutputValue<decimal?>.Shaped(
-				name,
-				precision,
-				scale,
-				display,
-				OutputForm.Capture),
+				name, precision, scale,
+				display, OutputForm.Capture),
 			name,
 			display);
 	}
@@ -1021,13 +1061,6 @@ static class CaptureMessages
 		+ $"so CaptureReturn<{type}> cannot hold it. "
 		+ "Use CaptureReturn<int> (or int?, long, an enum), "
 		+ "or a ReturnValue member on the output model.";
-
-	public static string NotFromDefinition(ICaptureSource source)
-		=> $"{source.Display} needs a query built from an expressive command "
-		+ "(connection.Command(…).Map<T>()); "
-		+ "a query from a DbQuery definition cannot take a capture. "
-		+ "Build it from a command, "
-		+ "or read the outputs with ExecuteOutputAsync.";
 
 	public static string NotFromCommand(ICaptureSource source, Type reader)
 		=> $"{source.Display} needs a query built from an expressive command "

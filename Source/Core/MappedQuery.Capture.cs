@@ -35,6 +35,10 @@ readonly partial struct MappedQueryCore<T>
 	public CaptureRun? CapturedRun
 		=> _captures as CaptureRun;
 
+	// A query from a definition has no command, so no token of its own.
+	CancellationToken CommandToken
+		=> _call.IsBound ? default : _command!.CancellationToken;
+
 	/// <summary>
 	/// Returns the query with one more capture.
 	/// </summary>
@@ -54,8 +58,15 @@ readonly partial struct MappedQueryCore<T>
 		EnsureCommand();
 		if (_call.IsBound)
 		{
-			throw new NotSupportedException(
-				CaptureMessages.NotFromDefinition(source));
+			// A definition's kind is immutable, so the return code is checked
+			// here; a command's type can change, so its check is at the run.
+			// A query from a definition has no command: its captures are its
+			// own, with nothing to combine and no reader to refuse.
+			return new(
+				null, _call, _source,
+				_skip, _take, Options, Config,
+				CaptureSet.WithOnDefinition(
+					_captures as CaptureSet, source, _call.Definition.Kind));
 		}
 		if (_command is not ICaptureRunner runner)
 		{
@@ -111,7 +122,7 @@ readonly partial struct MappedQueryCore<T>
 		CancellationToken cancellationToken)
 	{
 		var run = new CaptureRun(captures);
-		run.Owners(cancellationToken, default, _command!.CancellationToken);
+		run.Owners(cancellationToken, default, CommandToken);
 		return run;
 	}
 
@@ -127,7 +138,7 @@ readonly partial struct MappedQueryCore<T>
 		CancellationToken cancellationToken)
 	{
 		CaptureRun run = captures.Claim(cancellationToken);
-		run.Owners(cancellationToken, default, _command!.CancellationToken);
+		run.Owners(cancellationToken, default, CommandToken);
 		try
 		{
 			return new(WithRun(run), Config, cancellationToken);

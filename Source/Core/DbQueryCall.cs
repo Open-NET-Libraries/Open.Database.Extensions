@@ -346,6 +346,23 @@ public readonly struct DbQueryCall
 			transform,
 			behavior);
 
+	/// <summary>Runs the query with the given state and fills captures.</summary>
+	internal ValueTask<TResult> RunCapturedAsync<TState, TResult>(
+		CaptureHolder captures,
+		TState state,
+		Func<IDataReader, TState, ValueTask<TResult>> transform,
+		CommandBehavior behavior,
+		CancellationToken cancellationToken)
+		=> DbQueryRunner.RunCapturedAsync(
+			Definition,
+			SourceCore,
+			Params,
+			captures,
+			state,
+			transform,
+			behavior,
+			cancellationToken);
+
 	/// <inheritdoc cref="Run{TState, TResult}(TState, Func{IDataReader, TState, TResult}, CommandBehavior)"/>
 	internal ValueTask<TResult> RunAsync<TState, TResult>(
 		TState state,

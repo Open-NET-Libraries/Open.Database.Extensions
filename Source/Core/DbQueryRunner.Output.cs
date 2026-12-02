@@ -93,9 +93,7 @@ static partial class DbQueryRunner
 			?? throw new InvalidOperationException(
 				"This call's definition declares no outputs: make it with Output<T>().");
 		return ExecuteWithOutputAsync(
-			definition,
-			source,
-			call,
+			definition, source, call,
 			new OutputRun(layout),
 			static (command, token) => command.ExecuteNonQueryAsync(token),
 			static (_, run) => run.Layout.Members[0].Named
@@ -134,19 +132,14 @@ static partial class DbQueryRunner
 		CancellationToken cancellationToken)
 		=> captures is null
 			? ExecuteWithOutputAsync(
-				definition,
-				source,
-				call,
+				definition, source, call,
 				new OutputRun(ReturnOutput<T>.Layout),
 				static (command, token) => command.ExecuteNonQueryAsync(token),
 				static (_, run) => run.Single<T>(),
 				cancellationToken)
 			: CapturedAsync(
-				definition,
-				source,
-				call,
-				captures,
-				readReturn: true,
+				definition, source, call,
+				captures, readReturn: true,
 				static (command, token) => command.ExecuteNonQueryAsync(token),
 				static (_, run) => RowMap<T>.ConvertScalar(
 					run.Value(run.Layout.Members.Length - 1)),
@@ -166,11 +159,8 @@ static partial class DbQueryRunner
 		CaptureSet captures,
 		CancellationToken cancellationToken)
 		=> CapturedAsync(
-			definition,
-			source,
-			call,
-			captures,
-			readReturn: false,
+			definition, source, call,
+			captures, readReturn: false,
 			static (command, token) => command.ExecuteNonQueryAsync(token),
 			static (count, _) => count,
 			cancellationToken);
@@ -190,11 +180,8 @@ static partial class DbQueryRunner
 		CaptureSet captures,
 		CancellationToken cancellationToken)
 		=> CapturedAsync(
-			definition,
-			source,
-			call,
-			captures,
-			readReturn: false,
+			definition, source, call,
+			captures, readReturn: false,
 			static (command, token) => command.ExecuteScalarAsync(token),
 			static (value, _) => RowMap<T>.ConvertScalar(
 				value,
@@ -221,9 +208,7 @@ static partial class DbQueryRunner
 				? WithReturn(run.Set.Layout)
 				: run.Set.Layout;
 			return await ExecuteWithOutputAsync(
-					definition,
-					source,
-					call,
+					definition, source, call,
 					new OutputRun(layout),
 					execute,
 					(value, output) =>
@@ -241,6 +226,8 @@ static partial class DbQueryRunner
 			run.Fail(ex);
 			throw;
 		}
+		// A finally, not a dispose: whatever the run left pending is completed on
+		// every exit, which a dispose cannot express.
 		finally
 		{
 			run.Backstop();
@@ -432,6 +419,8 @@ static partial class DbQueryRunner
 			run.Fail(ex);
 			throw;
 		}
+		// A finally, not a dispose: whatever the run left pending is completed on
+		// every exit, which a dispose cannot express.
 		finally
 		{
 			run.Backstop();

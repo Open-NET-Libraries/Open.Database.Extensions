@@ -156,6 +156,7 @@
     <exception cref="InvalidOperationException">
       At the call: <typeparamref name="TOut"/> cannot be read from output parameters
       (a single value, or a type with no member to set);
+      or a <c>ReturnValue</c> member reads the return code of a definition that is not a stored procedure;
       or another capture reads the same outputs (a model reads them all: use one model capture, or named captures only)
       or the return code (remove one) (for a capture added to the command after the query was made, when the terminal or stream is called).
     </exception>
@@ -205,7 +206,7 @@
     <typeparam name="TValue">The type the return code converts to: <see cref="int"/>, a nullable or wider integer, or an enum.</typeparam>
     <param name="returnCode">The capture: await it after the terminal.</param>
     <exception cref="InvalidOperationException">
-      At the call: <typeparamref name="TValue"/> is a model;
+      At the call: <typeparamref name="TValue"/> is a model; or the definition is text, which has no return code;
       or another capture reads the return code.
     </exception>
   </members>
@@ -236,8 +237,9 @@
     <returns>A copy of the query that carries the capture; its async terminal fills it.</returns>
     <remarks>
       <para>
-        A capture of the return code is refused when the run starts if the command is not a stored procedure.
+        A capture of the return code is refused when the run starts if the command is not a stored procedure, and at the call on a text definition.
         The capture belongs to the copy, which also fills every capture its command has when the run starts, including one added to the command after this call; the first run fills them.
+        A query made from a definition has no command: it fills its own captures.
         A stream or a buffer takes the command's captures when it is made: a capture added to the command after that is not part of its run.
         The capture is complete when the terminal's task is.
         A stream's capture completes when its enumerator is disposed: await it after the loop.
@@ -250,11 +252,28 @@
       <para>
         A query that carries a capture runs once, with an async terminal only:
         a synchronous terminal and <c>CancelOnEarlyStop()</c> throw, and so does a second run.
-        It is available on a query built from an expressive command (<c>Map</c>, and the views that skip or take rows);
-        one from a <c>DbQuery</c> definition throws.
+        It is available on a query built from an expressive command (<c>Map</c>, and the views that skip or take rows)
+        and on a query made from a stored <c>DbQuery</c> definition (<c>X.Using(factory).AddParam(…)</c>): add it per call,
+        after <c>Using</c> and the parameters, never on the stored definition, because a capture is used once.
+        A capture before or after <c>AddParam</c> gives the same call.
       </para>
     </remarks>
-    <exception cref="NotSupportedException">The query is not built from an expressive command, or its command re-implements <c>IExecuteReader</c> (thrown at the call).</exception>
+    <exception cref="NotSupportedException">The query is not built from an expressive command or a definition, or its command re-implements <c>IExecuteReader</c> (thrown at the call).</exception>
+  </members>
+
+  <members name="capture-call">
+    <returns>A copy of the call that carries the capture; its async terminal fills it.</returns>
+    <remarks>
+      <para>
+        Add it per call, after <c>Using</c> and the parameters, never on the stored definition: a capture is used once.
+        Kept or branched copies of the call share it, so the second run of any of them throws, and a new capture on a new call runs again.
+        It is complete when the terminal's task is, and fills beside <c>ExecuteScalarAsync</c> or <c>ExecuteNonQueryAsync</c>;
+        a call made from <c>Output</c> reads every output already, so it takes no capture.
+      </para>
+      <para>
+        The type comes from the declared type of the <see langword="out"/> variable, as in <c>CaptureOutput(out DbCapture&lt;int&gt; total)</c>.
+      </para>
+    </remarks>
   </members>
 
   <members name="capture-await">
