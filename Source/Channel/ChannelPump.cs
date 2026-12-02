@@ -88,7 +88,7 @@ internal static class ChannelPump
 
 		return wait.Result
 			? new(rows)
-			: CloseAsync(rows);
+			: AsyncEnumerators.CloseAsync(rows);
 	}
 
 	static async ValueTask<IAsyncEnumerator<TItem>?> OpenAsync<TItem>(
@@ -118,16 +118,8 @@ internal static class ChannelPump
 
 		return room
 			? rows
-			: await CloseAsync(rows)
+			: await AsyncEnumerators.CloseAsync(rows)
 				.ConfigureAwait(false);
-	}
-
-	static async ValueTask<IAsyncEnumerator<TItem>?> CloseAsync<TItem>(
-		IAsyncEnumerator<TItem> rows)
-	{
-		await rows.DisposeAsync()
-			.ConfigureAwait(false);
-		return null;
 	}
 
 	/// <summary>

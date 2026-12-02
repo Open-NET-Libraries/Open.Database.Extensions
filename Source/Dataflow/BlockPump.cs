@@ -81,16 +81,8 @@ internal static class BlockPump
 		IAsyncEnumerator<TItem> rows
 			= stream.GetAsyncEnumerator(cancellationToken);
 		return target.Completion.IsCompleted
-			? CloseAsync(rows)
+			? AsyncEnumerators.CloseAsync(rows)
 			: new(rows);
-	}
-
-	static async ValueTask<IAsyncEnumerator<TItem>?> CloseAsync<TItem>(
-		IAsyncEnumerator<TItem> rows)
-	{
-		await rows.DisposeAsync()
-			.ConfigureAwait(false);
-		return null;
 	}
 }
 
