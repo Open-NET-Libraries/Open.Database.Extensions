@@ -9,21 +9,31 @@ dotnet add package Open.Database.Extensions.Dataflow --prerelease
 ```
 
 ```cs
+using System.Data.Common;
 using System.Threading.Tasks.Dataflow;
 using Open.Database.Extensions;
 
 public record Post(int Id, string Title);
 
 // connectionFactory is a DbConnectionFactory<TConnection>, created once per application (see the Core package page, which also names the provider to install).
+public class PostPipeline(IDbConnectionFactory<DbConnection> connectionFactory)
+{
+    // Declared once: immutable, with no connection.
+    static readonly MappedDbQuery<Post> Latest
+        = DbQuery.Text("select * from posts order by id").Map<Post>();
+
+    // complete: true completes the block after the last row, or faults it with the exception that ended the pass, a cancel included.
+    public ValueTask<long> SendLatestAsync(ITargetBlock<Post> block)
+        => Latest.Using(connectionFactory)
+            .ToTargetBlock(block, complete: true);
+}
+```
+
+Then, where you need the rows:
+
+```cs
 var block = new BufferBlock<Post>();
-
-// A field of your data-access class: declared once, immutable, with no connection.
-static readonly MappedDbQuery<Post> Latest
-    = DbQuery.Text("select * from posts order by id").Map<Post>();
-
-// complete: true completes the block after the last row, or faults it with the exception that ended the pass, a cancel included.
-long count = await Latest.Using(connectionFactory)
-    .ToTargetBlock(block, complete: true);
+long count = await new PostPipeline(connectionFactory).SendLatestAsync(block);
 
 // The block completes once every row has been received.
 var received = new List<Post>();
