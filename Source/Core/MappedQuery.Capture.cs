@@ -146,6 +146,8 @@ public readonly partial record struct MappedQuery<T>
 	/// <include file="Output.docs.xml"
 	///          path="docs/members[@name='capture-named']/*" />
 	/// <include file="Output.docs.xml"
+	///          path="docs/members[@name='out-name-param']/*" />
+	/// <include file="Output.docs.xml"
 	///          path="docs/members[@name='capture-query']/*" />
 	public MappedQuery<T> CaptureOutput<TValue>(
 		string name,
@@ -164,6 +166,8 @@ public readonly partial record struct MappedQuery<T>
 	/// </summary>
 	/// <include file="Output.docs.xml"
 	///          path="docs/members[@name='capture-shaped']/*" />
+	/// <include file="Output.docs.xml"
+	///          path="docs/members[@name='out-name-param']/*" />
 	/// <include file="Output.docs.xml"
 	///          path="docs/members[@name='capture-query']/*" />
 	public MappedQuery<T> CaptureOutput<TValue>(
@@ -187,6 +191,8 @@ public readonly partial record struct MappedQuery<T>
 	/// </summary>
 	/// <include file="Output.docs.xml"
 	///          path="docs/members[@name='capture-decimal']/*" />
+	/// <include file="Output.docs.xml"
+	///          path="docs/members[@name='out-name-param']/*" />
 	/// <include file="Output.docs.xml"
 	///          path="docs/members[@name='capture-query']/*" />
 	public MappedQuery<T> CaptureOutputDecimal(

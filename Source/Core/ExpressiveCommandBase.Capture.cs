@@ -104,6 +104,8 @@ public abstract partial class ExpressiveCommandBase<
 	/// <include file="Output.docs.xml"
 	///          path="docs/members[@name='capture-named']/*" />
 	/// <include file="Output.docs.xml"
+	///          path="docs/members[@name='out-name-param']/*" />
+	/// <include file="Output.docs.xml"
 	///          path="docs/members[@name='capture-returns-command']/*" />
 	public TThis CaptureOutput<TValue>(string name, out DbCapture<TValue> value)
 	{
@@ -120,6 +122,8 @@ public abstract partial class ExpressiveCommandBase<
 	/// </summary>
 	/// <include file="Output.docs.xml"
 	///          path="docs/members[@name='capture-shaped']/*" />
+	/// <include file="Output.docs.xml"
+	///          path="docs/members[@name='out-name-param']/*" />
 	/// <include file="Output.docs.xml"
 	///          path="docs/members[@name='capture-returns-command']/*" />
 	public TThis CaptureOutput<TValue>(
@@ -143,6 +147,8 @@ public abstract partial class ExpressiveCommandBase<
 	/// </summary>
 	/// <include file="Output.docs.xml"
 	///          path="docs/members[@name='capture-decimal']/*" />
+	/// <include file="Output.docs.xml"
+	///          path="docs/members[@name='out-name-param']/*" />
 	/// <include file="Output.docs.xml"
 	///          path="docs/members[@name='capture-returns-command']/*" />
 	public TThis CaptureOutputDecimal(

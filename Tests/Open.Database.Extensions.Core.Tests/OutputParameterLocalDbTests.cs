@@ -263,9 +263,9 @@ public static class OutputParameterLocalDbTests
 		Assert.Contains("Name its parameter exactly with [Column(\"name\")] on Counted.PostCount", ambiguous.Message);
 	}
 
-	// The named form: the name exactly (with or without @, any case), never through the tiers; "ReturnValue" names a declared parameter.
+	// The named form finds its parameter the way AddParam does (the four tiers, exact first); "ReturnValue" names a declared parameter.
 	[Fact]
-	public static async Task TheNamedForm_MatchesTheNameExactly()
+	public static async Task TheNamedForm_MatchesThroughTheTiers()
 	{
 		LocalDbFixture.SkipUnlessAvailable();
 		using LocalDbFixture.Scratch procedure = Procedure(
@@ -277,9 +277,48 @@ public static class OutputParameterLocalDbTests
 		Assert.Equal(7, await connection.StoredProcedure(name).ExecuteOutputAsync<int>("@post_id", Token));
 		Assert.Equal(7, await connection.StoredProcedure(name).ExecuteOutputAsync<int>("POST_ID", Token));
 		Assert.Equal(9, await connection.StoredProcedure(name).ExecuteOutputAsync<int>("ReturnValue", Token));
-		var ex = await Assert.ThrowsAsync<InvalidOperationException>(async () => await connection.StoredProcedure(name).ExecuteOutputAsync<int>("PostId", Token));
-		Assert.Contains("The output parameter 'PostId' is not a parameter of dbo.", ex.Message);
+		Assert.Equal(7, await connection.StoredProcedure(name).ExecuteOutputAsync<int>("PostId", Token));
+		var ex = await Assert.ThrowsAsync<InvalidOperationException>(async () => await connection.StoredProcedure(name).ExecuteOutputAsync<int>("Posts", Token));
+		Assert.Contains("The output parameter 'Posts' is not a parameter of dbo.", ex.Message);
 		Assert.Contains("Pass one of those names to ExecuteOutputAsync<T>(name)", ex.Message);
+	}
+
+	[Fact]
+	public static async Task TheNamedForm_FindsACamelCaseName_ByTheUnderscoreTier()
+	{
+		LocalDbFixture.SkipUnlessAvailable();
+		using LocalDbFixture.Scratch procedure = Procedure("@total_count int output", "set @total_count = 12;");
+		await using SqlConnection connection = await OpenAsync();
+
+		Assert.Equal(12, await connection.StoredProcedure("dbo." + procedure.Name).ExecuteOutputAsync<int>("totalCount", Token));
+	}
+
+	[Fact]
+	public static async Task TheNamedForm_PrefersTheExactName_OverALowerTier()
+	{
+		LocalDbFixture.SkipUnlessAvailable();
+		using LocalDbFixture.Scratch procedure = Procedure("@post_id int = null output, @postid int = null output", "set @post_id = 7; set @postid = 8;");
+		await using SqlConnection connection = await OpenAsync();
+		string name = "dbo." + procedure.Name;
+
+		Assert.Equal(8, await connection.StoredProcedure(name).ExecuteOutputAsync<int>("postid", Token));
+		Assert.Equal(8, await connection.StoredProcedure(name).ExecuteOutputAsync<int>("POSTID", Token));
+		Assert.Equal(7, await connection.StoredProcedure(name).ExecuteOutputAsync<int>("post_id", Token));
+	}
+
+	[Fact]
+	public static async Task TheNamedForm_ThrowsWhenTwoParametersFitEqually_AndSaysTheFix()
+	{
+		LocalDbFixture.SkipUnlessAvailable();
+		using LocalDbFixture.Scratch procedure = Procedure("@post_id int output, @postid_ int output", "set @post_id = 7; set @postid_ = 8;");
+		await using SqlConnection connection = await OpenAsync();
+
+		var ex = await Assert.ThrowsAsync<InvalidOperationException>(async () => await connection.StoredProcedure("dbo." + procedure.Name).ExecuteOutputAsync<int>("PostId", Token));
+		Assert.Contains("matches both", ex.Message);
+		Assert.Contains("post_id", ex.Message);
+		Assert.Contains("postid_", ex.Message);
+		Assert.Contains("Pass the exact parameter name", ex.Message);
+		Assert.DoesNotContain("[Column", ex.Message);
 	}
 
 	// ---- the owner's matrix: each type as a model member and as a named value; return only; failures ----------------

@@ -25,6 +25,9 @@ sealed class NameSet
 	// One write lock: a match is written once, then only read, and a lock per processor would be most of what a set takes.
 	readonly ConcurrentDictionary<string, string?> _matches = new(concurrencyLevel: 1, capacity: 4, StringComparer.Ordinal);
 
+	/// <summary>The real name each given name matched, by the name as the caller gave it (see <see cref="MatchName"/>).</summary>
+	readonly ConcurrentDictionary<string, string?> _nameMatches = new(concurrencyLevel: 1, capacity: 4, StringComparer.Ordinal);
+
 	/// <summary>Initializes a new instance from the names as the provider reported them (a leading <c>@</c> is fine); never the default array, but may be empty.</summary>
 	/// <param name="names">The names.</param>
 	/// <param name="home">Where a procedure's set is kept (see <see cref="Home"/>).</param>
@@ -102,6 +105,33 @@ sealed class NameSet
 		// Allocates nothing once the set has been asked.
 		Dictionary<string, Entry> entries = Volatile.Read(ref _entries) ?? BuildEntries();
 		return entries.TryGetValue(name, out Entry? found) ? found : null;
+	}
+
+	/// <summary>
+	/// The real name that a name given as it is stands for, or <see langword="null"/> when it matches none: the way an argument of <c>AddParam</c> matches, from one candidate that is the name itself.
+	/// </summary>
+	/// <remarks>
+	/// The four tiers, exact first, a lower tier only when no higher one matches.
+	/// The answer is remembered apart from <see cref="Match"/>, which is keyed by argument text.
+	/// An ambiguity throws and is not remembered.
+	/// </remarks>
+	/// <param name="name">The name as the caller gave it, with or without its <c>@</c>.</param>
+	/// <param name="procedure">The procedure's name or the command text, for the message of an ambiguity.</param>
+	/// <param name="subject">What matches, for the message of an ambiguity.</param>
+	/// <param name="fix">What to do about an ambiguity.</param>
+	/// <returns>The real name, or <see langword="null"/> when the name matches none.</returns>
+	/// <exception cref="InvalidOperationException">The name fits more than one parameter equally well.</exception>
+	internal string? MatchName(string name, string procedure, string subject, string fix)
+	{
+		if (_nameMatches.TryGetValue(name, out string? remembered)) return remembered;
+
+		string bare = name.Length > 0 && name[0] == '@' ? name[1..] : name;
+
+		// Two threads may both match and store: the answer is the same.
+		string? found = ParameterNames.MatchBareAs([bare], Names, BareNames, name, procedure, subject, fix);
+		if (_nameMatches.Count < MaxMatches) _nameMatches[name] = found;
+
+		return found;
 	}
 
 	Dictionary<string, Entry> BuildEntries()
