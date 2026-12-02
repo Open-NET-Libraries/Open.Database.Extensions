@@ -16,17 +16,31 @@ public static class RemovedMembersTests
 	public static void TheCorePackage_ShipsNothingObsolete()
 	{
 		var obsolete = new List<string>();
+		int chainTraps = 0;
 		foreach (Type type in typeof(CoreExtensions).Assembly.GetExportedTypes())
 		{
 			if (type.GetCustomAttribute<ObsoleteAttribute>() is not null) obsolete.Add(type.FullName!);
 			foreach (MemberInfo member in type.GetMembers(All))
 			{
+				if (member.GetCustomAttribute<ObsoleteAttribute>() is not { } attribute) continue;
+
 				// The four chain overloads that would otherwise rebind silently are compile errors, kept on purpose (see ChainTrapOverloadTests).
-				if (member.GetCustomAttribute<ObsoleteAttribute>() is { IsError: false })
-					obsolete.Add($"{type.FullName}.{member.Name}");
+				if (attribute.IsError && IsChainTrap(type, member))
+				{
+					chainTraps++;
+					continue;
+				}
+
+				obsolete.Add($"{type.FullName}.{member.Name}");
 			}
 		}
 
 		Assert.Empty(obsolete);
+		Assert.Equal(4, chainTraps);
 	}
+
+	static bool IsChainTrap(Type type, MemberInfo member)
+		=> type.IsGenericTypeDefinition
+		&& type.Name.StartsWith("ExpressiveCommandBase`", StringComparison.Ordinal)
+		&& member.Name is "AddParam" or "AddParamIf";
 }

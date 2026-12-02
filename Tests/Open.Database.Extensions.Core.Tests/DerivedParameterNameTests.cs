@@ -954,9 +954,9 @@ public static class DerivedParameterNameTests
 		Assert.Equal(new Dictionary<string, object?> { ["@mode"] = 1, ["@company_serial_num"] = 42, ["@region"] = "west", ["@limit"] = 10 }, Sent(probe));
 	}
 
-	// A name that is derived from the argument is still an input: no direction is set on it, before or after its real name is known.
+	// A name that is derived from the argument gets no direction from the chain, before or after its real name is known: it keeps the provider's default.
 	[Fact]
-	public static void AnArgumentNamedByItsExpression_IsSentAsAnInput()
+	public static void AnArgumentNamedByItsExpression_KeepsTheProvidersDefaultDirection()
 	{
 		var recorder = new RecordingDbCommand();
 		const int orderId = 5;
