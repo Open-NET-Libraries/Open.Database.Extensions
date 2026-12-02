@@ -55,7 +55,7 @@ public static class SyncSqlTransactionExtensions
 		}
 		finally
 		{
-			RestoreConnection(connection, priorState);
+			TransactionExtensions.RestoreConnection(connection, priorState);
 		}
 	}
 

@@ -10,11 +10,13 @@ public static partial class SqlTransactionExtensions
 	/// <include file="MSSqlClient.docs.xml" path="docs/members[@name='create-timeout']/*" />
 	/// <include file="MSSqlClient.docs.xml" path="docs/members[@name='create-returns-tx']/*" />
 	/// <exception cref="ArgumentNullException"><paramref name="transaction"/> or <paramref name="commandText"/> is <see langword="null"/>.</exception>
+	/// <exception cref="InvalidOperationException">The transaction has no connection.</exception>
 	public static SqlCommand CreateCommand(this SqlTransaction transaction,
 		CommandType type, string commandText, int secondsTimeout = CommandTimeout.DEFAULT_SECONDS)
 	{
 		if (transaction is null) throw new ArgumentNullException(nameof(transaction));
 		ConnectionExtensions.CheckCommandText(commandText);
+		if (transaction.Connection is null) throw new InvalidOperationException("Transaction has no connection.");
 		Contract.EndContractBlock();
 
 		SqlCommand command = transaction
@@ -42,6 +44,7 @@ public static partial class SqlTransactionExtensions
 	/// <include file="MSSqlClient.docs.xml" path="docs/members[@name='create-timeout']/*" />
 	/// <include file="MSSqlClient.docs.xml" path="docs/members[@name='create-returns-tx']/*" />
 	/// <exception cref="ArgumentNullException"><paramref name="transaction"/> or <paramref name="commandText"/> is <see langword="null"/>.</exception>
+	/// <exception cref="InvalidOperationException">The transaction has no connection.</exception>
 	public static SqlCommand CreateTextCommand(this SqlTransaction transaction,
 		string commandText, int secondsTimeout = CommandTimeout.DEFAULT_SECONDS)
 		=> transaction.CreateCommand(CommandType.Text, commandText, secondsTimeout);
@@ -54,6 +57,7 @@ public static partial class SqlTransactionExtensions
 	/// <include file="MSSqlClient.docs.xml" path="docs/members[@name='create-timeout']/*" />
 	/// <include file="MSSqlClient.docs.xml" path="docs/members[@name='create-returns-tx']/*" />
 	/// <exception cref="ArgumentNullException"><paramref name="transaction"/> or <paramref name="procedureName"/> is <see langword="null"/>.</exception>
+	/// <exception cref="InvalidOperationException">The transaction has no connection.</exception>
 	public static SqlCommand CreateStoredProcedureCommand(this SqlTransaction transaction,
 		string procedureName, int secondsTimeout = CommandTimeout.DEFAULT_SECONDS)
 		=> transaction.CreateCommand(CommandType.StoredProcedure, procedureName, secondsTimeout);
