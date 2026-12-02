@@ -296,14 +296,8 @@ readonly partial struct MappedQueryCore<T>(
 	/// <returns>A copy of the query with <paramref name="options"/>.</returns>
 	public MappedQueryCore<T> WithOptions(QueryOptions options)
 		=> Checked(new(
-			_command,
-			_call,
-			_source,
-			_skip,
-			_take,
-			options,
-			Config,
-			_captures));
+			_command, _call, _source,
+			_skip, _take, options, Config, _captures));
 
 	/// <summary>
 	/// Returns the query with one more switch set, and the others as they were.
@@ -334,11 +328,8 @@ readonly partial struct MappedQueryCore<T>(
 
 		// The pool is the caller's; the sizes and the bin stay what the query had.
 		return WithConfig(new ChunkConfig<T>(
-			pool,
-			clearOnReturn,
-			Config.Sizes,
-			Config.Bin,
-			Config.DeferFromClearedBytes));
+			pool, clearOnReturn,
+			Config.Sizes, Config.Bin, Config.DeferFromClearedBytes));
 	}
 
 	/// <summary>
@@ -349,14 +340,8 @@ readonly partial struct MappedQueryCore<T>(
 	/// <returns>A copy of the query that uses <paramref name="config"/>.</returns>
 	public MappedQueryCore<T> WithConfig(ChunkConfig<T> config)
 		=> Checked(new(
-			_command,
-			_call,
-			_source,
-			_skip,
-			_take,
-			Options,
-			config,
-			_captures));
+			_command, _call, _source,
+			_skip, _take, Options, config, _captures));
 
 	/// <summary>Returns the same query over another call.</summary>
 	/// <exception cref="InvalidOperationException">The query carries a capture,
@@ -370,14 +355,8 @@ readonly partial struct MappedQueryCore<T>(
 	public MappedQueryCore<T> WithSkip(int count)
 		=> count >= 0
 			? Checked(new(
-				_command,
-				_call,
-				_source,
-				_skip + count,
-				_take,
-				Options,
-				Config,
-				_captures))
+				_command, _call, _source,
+				_skip + count, _take, Options, Config, _captures))
 			: throw new ArgumentOutOfRangeException(nameof(count), count, "Cannot be negative.");
 
 	/// <summary>
@@ -391,14 +370,8 @@ readonly partial struct MappedQueryCore<T>(
 	public MappedQueryCore<T> WithTake(int count)
 		=> count >= 0
 			? Checked(new(
-				_command,
-				_call,
-				_source,
-				_skip,
-				count,
-				Options,
-				Config,
-				_captures))
+				_command, _call, _source,
+				_skip, count, Options, Config, _captures))
 			: throw new ArgumentOutOfRangeException(nameof(count), count, "Cannot be negative.");
 
 	/// <summary>
@@ -527,11 +500,7 @@ readonly partial struct MappedQueryCore<T>(
 	ValueTask<TResult> ExecuteReaderAsync<TState, TResult>(TState state, Func<IDataReader, TState, ValueTask<TResult>> transform, CommandBehavior behavior, CancellationToken token)
 		=> Captured() is { } captures
 			? ((ICaptureRunner)_command!).ExecuteReaderAsync(
-				captures,
-				state,
-				transform,
-				behavior,
-				token)
+				captures, state, transform, behavior, token)
 			: _call.IsBound
 				? _call.RunAsync(state, transform, behavior, token)
 				: Command.ExecuteReaderAsync(state, transform, behavior, token);
@@ -582,12 +551,8 @@ readonly partial struct MappedQueryCore<T>(
 			static (reader, s) =>
 			{
 				s.handler(RowReader.Stream(
-					s._source,
-					reader,
-					s._skip,
-					s._take,
-					!s.SingleResult,
-					s.abandon));
+					s._source, reader, s._skip, s._take,
+					!s.SingleResult, s.abandon));
 				return false;
 			},
 			Behavior,
@@ -628,14 +593,8 @@ readonly partial struct MappedQueryCore<T>(
 			{
 				await s.handler(
 					StreamAsync(
-						s._source,
-						reader,
-						s._skip,
-						s._take,
-						s.SingleResult,
-						s.AsyncReads,
-						s.abandon,
-						s.token),
+						s._source, reader, s._skip, s._take,
+						s.SingleResult, s.AsyncReads, s.abandon, s.token),
 					s.token).ConfigureAwait(false);
 				return false;
 			},
@@ -850,24 +809,14 @@ readonly partial struct MappedQueryCore<T>(
 				if (reader is DbDataReader db)
 				{
 					(bool found, T? item) = await RowReader.TryFirstAsync(
-						s._source,
-						db,
-						s._skip,
-						s._take,
-						s.AsyncReads,
-						s.token,
-						s.abandon).ConfigureAwait(false);
+						s._source, db, s._skip, s._take,
+						s.AsyncReads, s.token, s.abandon).ConfigureAwait(false);
 					return found ? item : default;
 				}
 
 				return RowReader.TryFirst(
-					s._source,
-					reader,
-					s._skip,
-					s._take,
-					out T? i,
-					s.abandon,
-					s.token)
+					s._source, reader, s._skip, s._take,
+					out T? i, s.abandon, s.token)
 					? i
 					: default;
 			},
@@ -888,24 +837,14 @@ readonly partial struct MappedQueryCore<T>(
 				if (reader is DbDataReader db)
 				{
 					(bool found, T? item) = await RowReader.TrySingleAsync(
-						s._source,
-						db,
-						s._skip,
-						s._take,
-						s.AsyncReads,
-						s.token,
-						s.abandon).ConfigureAwait(false);
+						s._source, db, s._skip, s._take,
+						s.AsyncReads, s.token, s.abandon).ConfigureAwait(false);
 					return found ? item : default;
 				}
 
 				return RowReader.TrySingle(
-					s._source,
-					reader,
-					s._skip,
-					s._take,
-					out T? i,
-					s.abandon,
-					s.token)
+					s._source, reader, s._skip, s._take,
+					out T? i, s.abandon, s.token)
 					? i
 					: default;
 			},
@@ -1192,8 +1131,7 @@ readonly partial struct MappedQueryCore<T>(
 		IAsyncEnumerable<T> rows = Flatten(
 			new ChunkStream<T>(
 				run is null ? this : WithRun(run),
-				Config,
-				cancellationToken),
+				Config, cancellationToken),
 			CancellationToken.None);
 
 		// Captured: the claim is at the flattened stream's GetAsyncEnumerator.
@@ -1259,10 +1197,7 @@ readonly partial struct MappedQueryCore<T>(
 			return bufferSize == 0
 				? new DirectStream<T>(this, stallTimeout, cancellationToken)
 				: new StallStream<T>(
-					this,
-					stallTimeout,
-					bufferSize,
-					cancellationToken);
+					this, stallTimeout, bufferSize, cancellationToken);
 		}
 
 		CaptureRun run = StreamRun(captures, cancellationToken);
@@ -1271,10 +1206,7 @@ readonly partial struct MappedQueryCore<T>(
 			bufferSize == 0
 				? new DirectStream<T>(claimed, stallTimeout, cancellationToken)
 				: new StallStream<T>(
-					claimed,
-					stallTimeout,
-					bufferSize,
-					cancellationToken),
+					claimed, stallTimeout, bufferSize, cancellationToken),
 			run);
 	}
 

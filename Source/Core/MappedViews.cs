@@ -345,9 +345,7 @@ static class Views
 			DbQueryUsing bound
 				=> NewCore(null, bound.ToCall(), source, Single(singleResult)),
 			_ => NewCore(
-				command,
-				default,
-				source,
+				command, default, source,
 				Single(singleResult)
 					| (AsyncReads(command)
 						? QueryOptions.AsyncReads
@@ -367,9 +365,7 @@ static class Views
 		IDataReader reader,
 		IRowSource<T> source)
 		=> NewCore(
-			new ReaderExecutor(reader),
-			default,
-			source,
+			new ReaderExecutor(reader), default, source,
 			QueryOptions.SingleResult);
 
 	internal static MappedQueryCore<T> CommandCore<T>(
@@ -377,23 +373,17 @@ static class Views
 		IRowSource<T> source)
 		=> command is SingleResultDbCommand single
 			? NewCore(
-				new CommandExecutor(single.Command),
-				default,
-				source,
+				new CommandExecutor(single.Command), default, source,
 				QueryOptions.SingleResult)
 			: NewCore(
-				new CommandExecutor(command),
-				default,
-				source,
+				new CommandExecutor(command), default, source,
 				QueryOptions.None);
 
 	internal static MappedQueryCore<T> TableCore<T>(
 		DataTable table,
 		IRowSource<T> source)
 		=> NewCore(
-			new TableExecutor(table),
-			default,
-			source,
+			new TableExecutor(table), default, source,
 			QueryOptions.SingleResult);
 
 	/// <summary>

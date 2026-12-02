@@ -52,18 +52,10 @@ readonly partial struct MappedQueryCore<T>
 		// first capture, and one run claims them.
 		CaptureSet captures = CaptureSet.With(
 			_captures as CaptureSet ?? runner.Captures,
-			source,
-			onQuery: true,
-			runner.IsProcedure);
+			source, onQuery: true, runner.IsProcedure);
 		return new(
-			_command,
-			_call,
-			_source,
-			_skip,
-			_take,
-			Options,
-			Config,
-			captures);
+			_command, _call, _source,
+			_skip, _take, Options, Config, captures);
 	}
 
 	/// <summary>
@@ -74,14 +66,8 @@ readonly partial struct MappedQueryCore<T>
 	/// <returns>The query for the stream or the buffer to read.</returns>
 	MappedQueryCore<T> WithRun(CaptureRun run)
 		=> new(
-			_command,
-			_call,
-			_source,
-			_skip,
-			_take,
-			Options,
-			Config,
-			run);
+			_command, _call, _source,
+			_skip, _take, Options, Config, run);
 
 	/// <summary>
 	/// Makes the run of a stream, claimed later by its
