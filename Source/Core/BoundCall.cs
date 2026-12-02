@@ -12,6 +12,13 @@ public readonly struct ScalarKind<T>;
 public readonly struct NonQueryKind;
 
 /// <summary>
+/// Marks a chain that writes and reads output parameters: it ends in
+/// <c>ExecuteOutputAsync</c>.
+/// </summary>
+/// <typeparam name="TOut">What the outputs are read as.</typeparam>
+public readonly struct OutputKind<TOut>;
+
+/// <summary>
 /// A scalar query or a write bound to where its connections come from, with
 /// the values added so far.
 /// </summary>
@@ -287,4 +294,62 @@ public static class BoundCallExtensions
 			call.Call.SourceCore,
 			call.Call.Params,
 			cancellationToken);
+
+	/// <summary>
+	/// Runs the write and reads its output parameters (and return code) as the
+	/// definition declared with <c>Output</c>.
+	/// </summary>
+	/// <remarks>
+	/// <include file="Output.docs.xml" path="docs/members[@name='def-run']/*" />
+	/// </remarks>
+	/// <typeparam name="TOut">What the outputs are read as.</typeparam>
+	/// <param name="call">The bound call.</param>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='token-call']/*" />
+	/// <returns>A task that represents the asynchronous operation; its result is the model, or the one value.</returns>
+	/// <exception cref="InvalidOperationException">Before the command executes: an output matches no parameter, or two match one, or <paramref name="call"/> is a <see langword="default"/> value, which is bound to nothing.</exception>
+	/// <exception cref="ValueMappingException">A value does not convert, or is NULL and the type does not take it.</exception>
+	/// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> is canceled.</exception>
+	public static ValueTask<TOut> ExecuteOutputAsync<TOut>(
+		this BoundCall<OutputKind<TOut>> call,
+		CancellationToken cancellationToken = default)
+		=> DbQueryRunner.OutputAsync<TOut>(
+			call.Call.Definition,
+			call.Call.SourceCore,
+			call.Call.Params,
+			cancellationToken);
+
+	/// <summary>
+	/// Runs the write and returns the stored procedure's return code, converted
+	/// to <typeparamref name="T"/>.
+	/// </summary>
+	/// <remarks>
+	/// <include file="Output.docs.xml" path="docs/members[@name='def-return']/*" />
+	/// </remarks>
+	/// <typeparam name="T">The type of the return code: a single value such as <see cref="int"/>.</typeparam>
+	/// <param name="call">The bound call.</param>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='token-call']/*" />
+	/// <returns>A task that represents the asynchronous operation; its result is the return code.</returns>
+	/// <exception cref="InvalidOperationException">Before any connection is used: <typeparamref name="T"/> is a model, the call's definition is text (it has no return code), <paramref name="call"/> is a <see langword="default"/> value, or a capture on the call reads the return code too.</exception>
+	/// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> is canceled.</exception>
+	public static ValueTask<T> ExecuteReturnAsync<T>(
+		this BoundCall<NonQueryKind> call,
+		CancellationToken cancellationToken = default)
+	{
+		// All checked at the call, before a task exists or a connection is used.
+		ReturnCode<T>.ThrowUnlessScalar();
+		DbQuery definition = call.Call.Definition;
+		if (definition.Kind != CommandType.StoredProcedure)
+		{
+			throw new InvalidOperationException(
+				$"ExecuteReturnAsync<{Shape.TypeName(typeof(T))}>() reads a stored procedure's return code, but this call's definition is {OutputDefinitions.Describe(definition)}, and a text definition has no return code: the provider reports 0. "
+				+ "Declare the definition with DbNonQuery.Procedure(name) to read the return code.");
+		}
+
+		return DbQueryRunner.ReturnAsync<T>(
+			definition,
+			call.Call.SourceCore,
+			call.Call.Params,
+			null,
+			cancellationToken);
+	}
 }

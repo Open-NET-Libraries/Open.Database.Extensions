@@ -12,7 +12,7 @@ namespace Open.Database.Extensions;
 /// A connection of the caller's is closed again if the run opened it, and stays open if it was open;
 /// one from a factory is disposed and one from a pool is given back (see <see cref="Lease"/>).
 /// </remarks>
-static class DbQueryRunner
+static partial class DbQueryRunner
 {
 	/// <summary>
 	/// Makes the exception thrown when a default (unbound) value is used.

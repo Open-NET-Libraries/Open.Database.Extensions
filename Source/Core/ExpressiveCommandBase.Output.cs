@@ -350,222 +350,48 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 			+ "Set CommandType.StoredProcedure to call a procedure, or read an output parameter (declared @name OUTPUT in the text) into a member of another name.");
 	}
 
-	/// <summary>
-	/// Names the command for the messages: a procedure's name, or <c>the command text</c>.
-	/// </summary>
-	/// <returns>The name.</returns>
-	string Where()
-		=> Type == CommandType.StoredProcedure
-			? Command
-			: "the command text";
-
+	// The matching and the adding of the output parameters are one path for
+	// commands and for the calls of definitions: OutputBinding.
 	/// <summary>
 	/// Resolves the parameter each output member stands for, while the call is built.
 	/// </summary>
-	/// <remarks>
-	/// It runs inside the build step, so a failure here forgets a procedure's kept names as any failure to build does.
-	/// An output member merges with an input of the same name (see <see cref="AddOutputs"/>); only two outputs can collide.
-	/// </remarks>
 	/// <param name="run">The call's output parameters.</param>
 	/// <param name="names">The names of the procedure or of the text's markers, or <see langword="null"/> when they are not known.</param>
-	/// <exception cref="InvalidOperationException">
-	/// A member matches no parameter, two match one, or a declared parameter matches a <c>ReturnValue</c> member.
-	/// </exception>
 	void ResolveOutputs(OutputRun run, NameSet? names)
-	{
-		OutputLayout layout = run.Layout;
+		=> OutputBinding.Resolve(run, names, Type, Command);
 
-		// A text that is not interned has no remembered set: its markers are read for this call.
-		NameSet? real = names ?? (Type == CommandType.Text ? new NameSet(SqlTextParameters.Parse(Command)) : null);
-		bool known = real is { Names.Length: > 0 };
-		string where = Where();
-		run.Where = where;
-
-		var resolved = new string?[layout.Members.Length];
-		for (int i = 0; i < resolved.Length; i++)
-		{
-			OutputMember member = layout.Members[i];
-			if (member.IsReturnValue)
-			{
-				// Only a stored procedure gets here (checked at the call): no declared parameter may also answer to the name.
-				// CaptureReturn asks for the return code itself, not by a
-				// member's name, so nothing can be mistaken for it.
-				if (!member.Named
-					&& known
-					&& real!.Match(
-						OutputLayout.ReturnValue,
-						Command,
-						member.Display) is { } declared)
-				{
-					throw new InvalidOperationException(
-						$"{member.Display} reads the return code, but {where} also declares the parameter '{declared}', which the name {OutputLayout.ReturnValue} matches, so it is unclear which one to read. "
-						+ $"To read that parameter, give the member [Column(\"{declared}\")]; to read the return code, rename the procedure's parameter.");
-				}
-
-				continue;
-			}
-
-			if (!known)
-			{
-				resolved[i] = member.Name;
-				continue;
-			}
-
-			resolved[i] = (member.Exact
-				? real!.Find(member.Name)?.Real
-				: member.Named
-					? real!.MatchName(
-						member.Name,
-						Command,
-						member.Display,
-						"Pass the exact parameter name, naming one of those two.")
-					: real!.Match(member.Name, Command, member.Display))
-				?? throw NoOutputMatch(member, real.Names, where);
-		}
-
-		// Two members that resolve to one parameter would read the same value under two meanings.
-		for (int i = 0; i < resolved.Length; i++)
-		{
-			if (resolved[i] is not { } first) continue;
-			for (int j = i + 1; j < resolved.Length; j++)
-			{
-				if (resolved[j] is not { } second || !DbQueryBinding.SameName(first, second)) continue;
-
-				throw new InvalidOperationException(
-					$"{layout.Members[i].Display} and {layout.Members[j].Display} both resolve to the output parameter '{first}' of {where}, so one value would be read under two meanings. "
-					+ (layout.Members[i].Named || layout.Members[j].Named
-						? "Name one of them exactly as the parameter is declared (a name that matches exactly wins over one that matches only ignoring case or underscores), or drop one."
-						: "Name each member's parameter with [Column(\"name\")], or remove one of them."));
-			}
-		}
-
-		run.Names = resolved;
-	}
-
-	static InvalidOperationException NoOutputMatch(
-		OutputMember member,
-		ImmutableArray<string> real,
-		string where)
-	{
-		string declared = string.Join(", ", real);
-		if (member.Named)
-		{
-			// A decimal reaches here through the form that takes a precision and scale; any other type through the plain named form.
-			bool capture = member.Form == OutputForm.Capture;
-			string call = member.Wire!.Type == DbType.Decimal
-				? capture
-					? "Pass one of those names to CaptureOutput<decimal>(name, "
-					+ "precision, scale, out …) or CaptureOutputDecimal(name, "
-					+ "precision, scale, out …)"
-					: "Pass one of those names to "
-					+ "ExecuteOutputAsync<decimal>(name, precision, scale) "
-					+ "or ExecuteOutputDecimalAsync(name, precision, scale)"
-				: capture
-					? "Pass one of those names to CaptureOutput<T>(name, out …)"
-					: "Pass one of those names to ExecuteOutputAsync<T>(name)";
-
-			return new(
-				$"{member.Display} is not a parameter of {where}, which declares: {declared}. "
-				+ call + ", or add the parameter to the procedure (or its @name marker to the text).");
-		}
-
-		if (member.Exact)
-		{
-			return new(
-				$"{member.Display} names its parameter '{member.Name}' with [Column], but {where} declares no parameter of that name (it declares: {declared}). "
-				+ "Change the [Column] name to one it declares, or add the parameter.");
-		}
-
-		return new(
-			$"{member.Display} has no matching parameter on {where} (tried {string.Join(", ", ParameterNames.Candidates(member.Name))}; it declares: {declared}). "
-			+ $"Add a parameter named {member.Name} to {where}, or name the member's parameter with [Column(\"name\")].");
-	}
-
-	// The provider's parameters are already on the command. An output member whose parameter was given a value turns that
-	// parameter into InputOutput (keeping a type the caller gave), so one name never yields two parameters.
 	/// <summary>
 	/// Adds the call's output parameters to the command, or turns the matching input into one.
 	/// </summary>
 	/// <param name="command">The command, with the provider's parameters.</param>
 	/// <param name="run">The call's output parameters, resolved.</param>
-	/// <exception cref="InvalidOperationException">The provider did not add a parameter that was sent.</exception>
 	void AddOutputs(TCommand command, OutputRun run)
-	{
-		Debug.Assert(run.Names is not null, "The build step resolves the names first.");
-		OutputLayout layout = run.Layout;
-		List<Param>? send = ActiveSendList;
-		var parameters = new IDbDataParameter?[layout.Members.Length];
-		bool[] pure = new bool[parameters.Length];
-		for (int i = 0; i < parameters.Length; i++)
-		{
-			OutputMember member = layout.Members[i];
-			if (member.IsReturnValue)
-			{
-				parameters[i] = command.AddReturnParameter();
-				pure[i] = true;
-				continue;
-			}
-
-			string name = run.Names![i]!;
-			OutputWire wire = member.Wire!;
-			if (Sent(send, name) is { } input)
-			{
-				IDbDataParameter parameter = Find(command, input.Name)
-					?? throw new InvalidOperationException(
-						$"{member.Display} reads back the parameter '{input.Name}', which was given a value, but the command's provider did not add it to the command under that name, so there is nothing to read. "
-						+ "Give the value under the name the provider keeps (AddParam(\"name\", value)), or do not give it a value so it is sent as an output only.");
-				parameter.Direction = ParameterDirection.InputOutput;
-				if (!input.Type.HasValue) parameter.DbType = wire.Type;
-				wire.Apply(parameter);
-				parameters[i] = parameter;
-				continue;
-			}
-
-			IDbDataParameter output = command.CreateParameter();
-			output.ParameterName = name;
-			output.Direction = ParameterDirection.Output;
-			output.DbType = wire.Type;
-			wire.Apply(output);
-			command.Parameters.Add(output);
-			parameters[i] = output;
-			pure[i] = true;
-		}
-
-		run.Parameters = parameters;
-		run.Pure = pure;
-	}
+		=> OutputBinding.Add(command, run, new SentInputs(ActiveSendList));
 
 	/// <summary>
-	/// Finds what is sent under a name, compared without the <c>@</c> and ignoring case.
+	/// Finds an input among the values the command sends.
 	/// </summary>
 	/// <param name="send">What the call sends, or <see langword="null"/>.</param>
-	/// <param name="name">The name.</param>
-	/// <returns>The parameter sent under it, or <see langword="null"/>.</returns>
-	static Param? Sent(List<Param>? send, string name)
+	readonly struct SentInputs(List<Param>? send) : IInputLookup
 	{
-		if (send is null) return null;
-
-		foreach (Param p in send)
+		/// <inheritdoc />
+		public bool TryFind(string name, out string inputName, out bool typed)
 		{
-			if (DbQueryBinding.SameName(p.Name, name)) return p;
+			if (send is not null)
+			{
+				foreach (Param p in send)
+				{
+					if (!DbQueryBinding.SameName(p.Name, name)) continue;
+
+					inputName = p.Name;
+					typed = p.Type.HasValue;
+					return true;
+				}
+			}
+
+			inputName = name;
+			typed = false;
+			return false;
 		}
-
-		return null;
-	}
-
-	/// <summary>
-	/// Finds the provider's parameter of a name, compared without the <c>@</c> and ignoring case.
-	/// </summary>
-	/// <param name="command">The command.</param>
-	/// <param name="name">The name it was sent under.</param>
-	/// <returns>The parameter, or <see langword="null"/>.</returns>
-	static IDbDataParameter? Find(TCommand command, string name)
-	{
-		foreach (object? p in command.Parameters)
-		{
-			if (p is IDbDataParameter parameter && DbQueryBinding.SameName(parameter.ParameterName, name)) return parameter;
-		}
-
-		return null;
 	}
 }

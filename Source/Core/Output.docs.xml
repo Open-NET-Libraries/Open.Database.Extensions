@@ -304,4 +304,59 @@
       it belongs to no call, so every member throws.
     </para>
   </members>
+
+  <!-- Definitions: Output, OutputDecimal and the terminals of their calls. -->
+  <members name="def-name-param">
+    <param name="name">
+      The name of the output parameter, with or without its <c>@</c>, matched to the declared parameters the way the name of <c>AddParam</c> is: exactly, else ignoring case, else ignoring case and underscores, else after one common prefix such as <c>p_</c> is removed from the declared name.
+      It is matched when the call runs; here it is only checked to be a name.
+    </param>
+    <exception cref="ArgumentNullException"><paramref name="name"/> is <see langword="null"/>.</exception>
+    <exception cref="ArgumentException"><paramref name="name"/> is empty, white space or a bare <c>@</c>.</exception>
+  </members>
+
+  <members name="def-model">
+    <para>
+      The outputs are read as <c>ExecuteOutputAsync&lt;TOut&gt;()</c> reads them from a command: each member <c>Map&lt;TOut&gt;()</c> would read is an output parameter, a member named <c>ReturnValue</c> reads the return code of a stored procedure, and a <see cref="decimal"/> member needs <c>[Column(TypeName = "decimal(p,s)")]</c>.
+      The model is checked when the definition is declared, not when it first runs: a definition in a <see langword="static"/> field that cannot be read fails with a <see cref="TypeInitializationException"/> whose <see cref="Exception.InnerException"/> has the message, which names the definition and the model.
+      Matching the members to the declared parameters is checked when a call runs.
+    </para>
+    <para>
+      Values added to the call under a member's name make that parameter <see cref="ParameterDirection.InputOutput"/>.
+      Run the call with <c>ExecuteOutputAsync</c>; a capture does not compile on it, because the call already reads every output.
+    </para>
+    <para>
+      Outputs without rows are declared on <see cref="DbNonQuery"/>; <c>Scalar&lt;T&gt;()</c> is on <see cref="DbQuery"/>.
+    </para>
+  </members>
+
+  <members name="def-named">
+    <include file="Output.docs.xml" path="docs/members[@name='out-name-rule']/*" />
+    <para>
+      The type is checked when the definition is declared: a model, a <see cref="decimal"/> (use the form with a precision and scale, which takes the shape) or a type with no database type throws there.
+      A <see cref="decimal"/> read as <c>decimal?</c> gives <see langword="null"/> for NULL.
+    </para>
+  </members>
+
+  <members name="def-decimal">
+    <include file="Output.docs.xml" path="docs/members[@name='out-name-rule']/*" />
+    <para>
+      The non-nullable form (<c>Output&lt;decimal&gt;(name, p, s)</c>) refuses a NULL when the call runs, with a message that says to read it as <c>decimal?</c>; the nullable forms (<c>Output&lt;decimal?&gt;(name, p, s)</c> and <c>OutputDecimal</c>) give <see langword="null"/>.
+      Use the nullable form when the parameter can be NULL.
+    </para>
+  </members>
+
+  <members name="def-run">
+    <para>
+      The call is the one a command's <c>ExecuteOutputAsync</c> runs, with the same matching and wire rules.
+      NULL, conversion and delivery failures are thrown as the command's are, after the connection is released.
+    </para>
+  </members>
+
+  <members name="def-return">
+    <para>
+      <typeparamref name="T"/> is checked when this is called, and so is the definition: a text definition has no return code, and a capture of the return code on the call would read it twice.
+      A capture of output parameters beside it runs.
+    </para>
+  </members>
 </docs>

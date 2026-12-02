@@ -26,7 +26,10 @@ namespace Open.Database.Extensions;
 /// For rows use <see cref="DbQuery.Map{T}()"/>, and for one value
 /// <see cref="DbQuery.Scalar{T}"/>.
 /// The connection is opened late and released as <see cref="DbQuery"/> releases
-/// it. Output and return parameters are not supported.
+/// it.
+/// Outputs are read by <see cref="Output{TOut}()"/> (a model) or
+/// <see cref="Output{T}(string)"/> (one value), and the return code by
+/// <c>ExecuteReturnAsync</c> on the bound call.
 /// </para>
 /// </remarks>
 public sealed class DbNonQuery : IEquatable<DbNonQuery>
@@ -57,6 +60,76 @@ public sealed class DbNonQuery : IEquatable<DbNonQuery>
 	public DbNonQuery<TParams> Params<TParams>()
 		where TParams : struct, IEquatable<TParams>
 		=> new(_definition.Params<TParams>());
+
+	/// <summary>
+	/// Declares that the definition reads its output parameters and return code
+	/// into a <typeparamref name="TOut"/>.
+	/// </summary>
+	/// <remarks>
+	/// <include file="Output.docs.xml" path="docs/members[@name='def-model']/*" />
+	/// </remarks>
+	/// <typeparam name="TOut">The model the outputs are read into.</typeparam>
+	/// <returns>The definition, to be run with <c>ExecuteOutputAsync</c>.</returns>
+	/// <exception cref="InvalidOperationException">
+	/// <typeparamref name="TOut"/> has no member to read, is a single value, has a <see cref="decimal"/> member without its type name, or reads the return code of a text definition.
+	/// The message names the definition and the model.
+	/// </exception>
+	public OutputDbNonQuery<TOut> Output<TOut>()
+		=> new(OutputDefinitions.Model<TOut>(_definition));
+
+	/// <summary>
+	/// Declares that the definition reads one output parameter, converted to
+	/// <typeparamref name="T"/>.
+	/// </summary>
+	/// <remarks>
+	/// <include file="Output.docs.xml" path="docs/members[@name='def-named']/*" />
+	/// </remarks>
+	/// <typeparam name="T">The type of the value.</typeparam>
+	/// <include file="Output.docs.xml" path="docs/members[@name='def-name-param']/*" />
+	/// <returns>The definition, to be run with <c>ExecuteOutputAsync</c>.</returns>
+	/// <exception cref="InvalidOperationException"><typeparamref name="T"/> is not a single value, is a <see cref="decimal"/>, or has no database type.</exception>
+	public OutputDbNonQuery<T> Output<T>(string name)
+		=> new(OutputDefinitions.Named<T>(_definition, name));
+
+	/// <summary>
+	/// Declares that the definition reads one <see cref="decimal"/> output
+	/// parameter of the given precision and scale, converted to
+	/// <typeparamref name="T"/>.
+	/// </summary>
+	/// <remarks>
+	/// <include file="Output.docs.xml" path="docs/members[@name='def-decimal']/*" />
+	/// </remarks>
+	/// <typeparam name="T"><see cref="decimal"/>, or a <see cref="Nullable{T}"/> of it.</typeparam>
+	/// <include file="Output.docs.xml" path="docs/members[@name='def-name-param']/*" />
+	/// <param name="precision">The precision, from 1 to 38.</param>
+	/// <param name="scale">The scale, up to the precision.</param>
+	/// <returns>The definition, to be run with <c>ExecuteOutputAsync</c>.</returns>
+	/// <exception cref="InvalidOperationException"><typeparamref name="T"/> is not a <see cref="decimal"/>.</exception>
+	/// <exception cref="ArgumentOutOfRangeException">The precision or the scale is not a decimal's.</exception>
+	public OutputDbNonQuery<T> Output<T>(
+		string name,
+		byte precision,
+		byte scale)
+		=> new(OutputDefinitions.Shaped<T>(_definition, name, precision, scale));
+
+	/// <summary>
+	/// Declares that the definition reads one <see cref="decimal"/> output
+	/// parameter of the given precision and scale, as a
+	/// <see cref="Nullable{T}"/> of <see cref="decimal"/>.
+	/// </summary>
+	/// <remarks>
+	/// <include file="Output.docs.xml" path="docs/members[@name='def-decimal']/*" />
+	/// </remarks>
+	/// <include file="Output.docs.xml" path="docs/members[@name='def-name-param']/*" />
+	/// <param name="precision">The precision, from 1 to 38.</param>
+	/// <param name="scale">The scale, up to the precision.</param>
+	/// <returns>The definition, to be run with <c>ExecuteOutputAsync</c>; NULL reads as <see langword="null"/>.</returns>
+	/// <exception cref="ArgumentOutOfRangeException">The precision or the scale is not a decimal's.</exception>
+	public OutputDbNonQuery<decimal?> OutputDecimal(
+		string name,
+		byte precision,
+		byte scale)
+		=> new(OutputDefinitions.Decimal(_definition, name, precision, scale));
 
 	/// <inheritdoc cref="DbQuery.Using(DbConnection)"/>
 	/// <returns>The write, bound.</returns>
@@ -170,4 +243,74 @@ public sealed class DbNonQuery<TParams>
 		where TConnection : DbConnection
 		// DbQuery.Using throws ArgumentNullException for a null source.
 		=> new(_definition.Using(factory));
+
+	/// <summary>
+	/// Declares that the definition reads its output parameters and return code
+	/// into a <typeparamref name="TOut"/>.
+	/// </summary>
+	/// <remarks>
+	/// <include file="Output.docs.xml" path="docs/members[@name='def-model']/*" />
+	/// </remarks>
+	/// <typeparam name="TOut">The model the outputs are read into.</typeparam>
+	/// <returns>The definition, to be run with <c>ExecuteOutputAsync</c>.</returns>
+	/// <exception cref="InvalidOperationException">
+	/// <typeparamref name="TOut"/> has no member to read, is a single value, has a <see cref="decimal"/> member without its type name, or reads the return code of a text definition.
+	/// The message names the definition and the model.
+	/// </exception>
+	public OutputDbNonQuery<TParams, TOut> Output<TOut>()
+		=> new(new DbQuery<TParams>(OutputDefinitions.Model<TOut>(_definition.Definition)));
+
+	/// <summary>
+	/// Declares that the definition reads one output parameter, converted to
+	/// <typeparamref name="T"/>.
+	/// </summary>
+	/// <remarks>
+	/// <include file="Output.docs.xml" path="docs/members[@name='def-named']/*" />
+	/// </remarks>
+	/// <typeparam name="T">The type of the value.</typeparam>
+	/// <include file="Output.docs.xml" path="docs/members[@name='def-name-param']/*" />
+	/// <returns>The definition, to be run with <c>ExecuteOutputAsync</c>.</returns>
+	/// <exception cref="InvalidOperationException"><typeparamref name="T"/> is not a single value, is a <see cref="decimal"/>, or has no database type.</exception>
+	public OutputDbNonQuery<TParams, T> Output<T>(string name)
+		=> new(new DbQuery<TParams>(OutputDefinitions.Named<T>(_definition.Definition, name)));
+
+	/// <summary>
+	/// Declares that the definition reads one <see cref="decimal"/> output
+	/// parameter of the given precision and scale, converted to
+	/// <typeparamref name="T"/>.
+	/// </summary>
+	/// <remarks>
+	/// <include file="Output.docs.xml" path="docs/members[@name='def-decimal']/*" />
+	/// </remarks>
+	/// <typeparam name="T"><see cref="decimal"/>, or a <see cref="Nullable{T}"/> of it.</typeparam>
+	/// <include file="Output.docs.xml" path="docs/members[@name='def-name-param']/*" />
+	/// <param name="precision">The precision, from 1 to 38.</param>
+	/// <param name="scale">The scale, up to the precision.</param>
+	/// <returns>The definition, to be run with <c>ExecuteOutputAsync</c>.</returns>
+	/// <exception cref="InvalidOperationException"><typeparamref name="T"/> is not a <see cref="decimal"/>.</exception>
+	/// <exception cref="ArgumentOutOfRangeException">The precision or the scale is not a decimal's.</exception>
+	public OutputDbNonQuery<TParams, T> Output<T>(
+		string name,
+		byte precision,
+		byte scale)
+		=> new(new DbQuery<TParams>(OutputDefinitions.Shaped<T>(_definition.Definition, name, precision, scale)));
+
+	/// <summary>
+	/// Declares that the definition reads one <see cref="decimal"/> output
+	/// parameter of the given precision and scale, as a
+	/// <see cref="Nullable{T}"/> of <see cref="decimal"/>.
+	/// </summary>
+	/// <remarks>
+	/// <include file="Output.docs.xml" path="docs/members[@name='def-decimal']/*" />
+	/// </remarks>
+	/// <include file="Output.docs.xml" path="docs/members[@name='def-name-param']/*" />
+	/// <param name="precision">The precision, from 1 to 38.</param>
+	/// <param name="scale">The scale, up to the precision.</param>
+	/// <returns>The definition, to be run with <c>ExecuteOutputAsync</c>; NULL reads as <see langword="null"/>.</returns>
+	/// <exception cref="ArgumentOutOfRangeException">The precision or the scale is not a decimal's.</exception>
+	public OutputDbNonQuery<TParams, decimal?> OutputDecimal(
+		string name,
+		byte precision,
+		byte scale)
+		=> new(new DbQuery<TParams>(OutputDefinitions.Decimal(_definition.Definition, name, precision, scale)));
 }

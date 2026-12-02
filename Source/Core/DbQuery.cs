@@ -37,13 +37,34 @@ namespace Open.Database.Extensions;
 /// </remarks>
 public sealed class DbQuery : IEquatable<DbQuery>
 {
-	DbQuery(string text, CommandType kind, int timeout, NameSet? textNames)
+	DbQuery(
+		string text,
+		CommandType kind,
+		int timeout,
+		NameSet? textNames,
+		OutputLayout? output = null)
 	{
 		CommandText = text;
 		Kind = kind;
 		Timeout = timeout;
 		TextNames = textNames;
+		Output = output;
 	}
+
+	/// <summary>
+	/// Gets the output parameters a definition made by <c>Output</c> reads, or
+	/// <see langword="null"/>.
+	/// </summary>
+	// Immutable and kept by the definition, so every call of it shares one.
+	// A model, a name and a precision and scale are judged when the definition
+	// is declared.
+	internal OutputLayout? Output { get; }
+
+	/// <summary>Returns the definition with the outputs it reads.</summary>
+	/// <param name="layout">The outputs.</param>
+	/// <returns>The new definition; this one is not changed.</returns>
+	internal DbQuery WithOutput(OutputLayout layout)
+		=> new(CommandText, Kind, Timeout, TextNames, layout);
 
 	/// <summary>
 	/// Gets the <c>@name</c> markers of a text definition, found once when it
@@ -180,7 +201,7 @@ public sealed class DbQuery : IEquatable<DbQuery>
 	/// </param>
 	/// <returns>The new definition.</returns>
 	public DbQuery SetTimeout(ushort seconds)
-		=> new(CommandText, Kind, seconds, TextNames);
+		=> new(CommandText, Kind, seconds, TextNames, Output);
 
 	/// <summary>
 	/// Maps each row to a <typeparamref name="T"/> by column name (a single value such as
@@ -382,15 +403,16 @@ public sealed class DbQuery : IEquatable<DbQuery>
 public sealed class DbQuery<TParams>
 	where TParams : struct, IEquatable<TParams>
 {
-	readonly DbQuery _definition;
+	// The definition without the type of its values.
+	internal DbQuery Definition { get; }
 
-	internal DbQuery(DbQuery definition) => _definition = definition;
+	internal DbQuery(DbQuery definition) => Definition = definition;
 
 	/// <summary>Maps each row to a <typeparamref name="T"/> by column name, and returns the mapped definition.</summary>
 	/// <typeparam name="T">The type each row is mapped to.</typeparam>
 	/// <returns>The mapped definition, whose parameters are the struct.</returns>
 	public MappedDbQuery<TParams, T> Map<T>()
-		=> new(_definition.Map<T>());
+		=> new(Definition.Map<T>());
 
 	/// <summary>Maps each row to a <typeparamref name="T"/> with a map the caller declared, and returns the mapped definition.</summary>
 	/// <typeparam name="T">The type each row is mapped to.</typeparam>
@@ -399,7 +421,7 @@ public sealed class DbQuery<TParams>
 	// A bare null does not compile here (it also fits the selector overload):
 	// write (RowMap<T>?)null.
 	public MappedDbQuery<TParams, T> Map<T>(RowMap<T>? map)
-		=> new(_definition.Map(map));
+		=> new(Definition.Map(map));
 
 	/// <summary>Maps each row with a selector, and returns the mapped definition.</summary>
 	/// <typeparam name="T">The type each row is mapped to.</typeparam>
@@ -408,17 +430,17 @@ public sealed class DbQuery<TParams>
 	/// <exception cref="ArgumentNullException"><paramref name="selector"/> is <see langword="null"/>.</exception>
 	public MappedDbQuery<TParams, T> Map<T>(Func<IDataRecord, T> selector)
 		// DbQuery.Map throws ArgumentNullException for a null selector.
-		=> new(_definition.Map(selector));
+		=> new(Definition.Map(selector));
 
 	/// <inheritdoc cref="DbQuery.AsObjectArrays"/>
 	/// <returns>The mapped definition, whose parameters are the struct.</returns>
 	public MappedDbQuery<TParams, object?[]> AsObjectArrays()
-		=> new(_definition.AsObjectArrays());
+		=> new(Definition.AsObjectArrays());
 
 	/// <inheritdoc cref="DbQuery.AsDictionaryRows"/>
 	/// <returns>The mapped definition, whose parameters are the struct.</returns>
 	public MappedDbQuery<TParams, DictionaryRow> AsDictionaryRows()
-		=> new(_definition.AsDictionaryRows());
+		=> new(Definition.AsDictionaryRows());
 
 	/// <inheritdoc cref="DbQuery.Scalar{T}"/>
 	/// <returns>The scalar definition, whose parameters are the struct.</returns>
@@ -428,14 +450,14 @@ public sealed class DbQuery<TParams>
 	/// <inheritdoc cref="DbQuery.Using(DbConnection)"/>
 	public DbQueryUsing<TParams> Using(DbConnection connection)
 		=> new(
-			_definition,
+			Definition,
 			connection ?? throw new ArgumentNullException(
 				nameof(connection)));
 
 	/// <inheritdoc cref="DbQuery.Using(DbTransaction)"/>
 	public DbQueryUsing<TParams> Using(DbTransaction transaction)
 		=> new(
-			_definition,
+			Definition,
 			transaction ?? throw new ArgumentNullException(
 				nameof(transaction)));
 
@@ -444,7 +466,7 @@ public sealed class DbQuery<TParams>
 		IDbConnectionPool<TConnection> pool)
 		where TConnection : DbConnection
 		=> new(
-			_definition,
+			Definition,
 			pool ?? throw new ArgumentNullException(
 				nameof(pool)));
 
@@ -453,7 +475,7 @@ public sealed class DbQuery<TParams>
 		IDbConnectionFactory<TConnection> factory)
 		where TConnection : DbConnection
 		=> new(
-			_definition,
+			Definition,
 			factory ?? throw new ArgumentNullException(
 				nameof(factory)));
 }

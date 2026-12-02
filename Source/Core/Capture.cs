@@ -873,7 +873,12 @@ static class Captures
 			scale,
 			OutputForm.Capture);
 		return new NamedCapture<TValue>(
-			OutputValue<decimal?>.Shaped(name, precision, scale, display),
+			OutputValue<decimal?>.Shaped(
+				name,
+				precision,
+				scale,
+				display,
+				OutputForm.Capture),
 			name,
 			display);
 	}
