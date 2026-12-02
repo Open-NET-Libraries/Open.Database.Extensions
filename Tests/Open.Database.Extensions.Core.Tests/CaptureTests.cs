@@ -792,9 +792,13 @@ public static class CaptureTests
 			await FaultOnlyTheCapture(control);
 			for (int i = 0; i < 10 && Volatile.Read(ref controls) == 0; i++)
 			{
-				GC.Collect();
-				GC.WaitForPendingFinalizers();
+				Collect();
 			}
+
+			// The control was finalized; two more rounds so the earlier
+			// task, if it were reported, would be too.
+			Collect();
+			Collect();
 		}
 		finally
 		{
@@ -803,6 +807,12 @@ public static class CaptureTests
 
 		Assert.NotEqual(0, controls);
 		Assert.Equal(0, unobserved);
+
+		static void Collect()
+		{
+			GC.Collect();
+			GC.WaitForPendingFinalizers();
+		}
 
 		static async Task FaultWithoutAwaiting()
 		{
