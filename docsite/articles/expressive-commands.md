@@ -213,6 +213,27 @@ There is no blocking form. Known limits:
 - **A legacy `datetime` output can differ from a row in the last digits.** Outputs are sent as `datetime2`, so a `datetime` that stores `.997` (ticks of 1/300 second) reads back into a `DateTime` as `.9966667`, where a row read of the same value gives `.997`. `smalldatetime` and `datetime2` arrive exactly. To get what a row read gives, pass the value through `new SqlDateTime(value).Value` (from `System.Data.SqlTypes`), or have the procedure declare the output as `datetime2(3)`. Feeding such a value back in as an input lands on the same stored tick.
 - Output models use the runtime map, not a generated reader.
 
+### Output parameters beside rows
+
+`ExecuteOutputAsync` runs the command for its outputs alone. To read rows and outputs from one call, capture the outputs: `CaptureOutput` (a model, one value, or a `decimal` with its precision and scale, as `ExecuteOutputAsync` takes them), `CaptureOutputDecimal` and `CaptureReturn` give a `DbCapture<T>` as an `out` argument, and the query's async terminal fills it. Await the capture after the terminal:
+
+[!code-csharp[](../samples/OutputParameters.cs#sql_server_output_capture_list)]
+
+A capture can go on the command, before `Map`; the query runs the command and fills it. The return code needs a stored procedure:
+
+[!code-csharp[](../samples/OutputParameters.cs#sql_server_output_capture_return)]
+
+A stream fills its captures when the loop ends, and a `break` still fills them: the read is closed, not canceled. Await the capture after the loop; awaiting it inside the loop throws, since the loop would wait on itself (`AsTask()` there hands it to code that runs later):
+
+[!code-csharp[](../samples/OutputParameters.cs#sql_server_output_capture_stream)]
+
+The recommended form for a query is the definition: `static readonly MappedDbQuery<T> X = DbQuery.Procedure("…").Map<T>();`, then `X.Using(factory).AddParam(…)` and the terminal per call (see [Map the definition too](#map-the-definition-too)). Captures on the definition form come in a later commit of this pull request, so these samples use the ad hoc form. There, too, a capture is per call: it goes after `Using` and the parameters, never on the stored definition.
+
+- **Once.** A command or query that carries a capture runs once: a second run throws, and needs a new capture. A query made by `Map` shares the command's capture: the first run, by either route, fills it.
+- **Async only.** A synchronous terminal, `ExecuteAsync(command => ...)`, `CancelOnEarlyStop()` and `ExecuteOutputAsync` beside a capture throw `InvalidOperationException`; so does `ExecuteReturnAsync` beside `CaptureReturn`.
+- **Checked at the call.** A type that cannot be read, a return code on a text command, and two captures of one output (the same name twice, or a model beside another capture) throw at the capture call, before anything runs.
+- **How it completes.** With the value; with the run's error, or the conversion's (the terminal's own result is not affected); canceled with the caller's token; or with `InvalidOperationException` when the outputs never arrived. Awaiting it before the terminal was called throws, and its `GetResult` never blocks.
+
 ## Terminals
 
 | Terminal | Returns |
