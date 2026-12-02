@@ -15,3 +15,15 @@ static Open.Database.Extensions.Synchronous.SyncCommandExtensions.ToDataTable(th
 static Open.Database.Extensions.Synchronous.SyncCommandExtensions.ToDataTables(this System.Data.IDbCommand! command, System.Data.CommandBehavior behavior = System.Data.CommandBehavior.Default) -> System.Collections.Generic.List<System.Data.DataTable!>!
 static Open.Database.Extensions.DataReaderExtensions.ToArrayAsync<T>(this System.Data.Common.DbDataReader! reader, System.Func<System.Data.IDataRecord!, System.Threading.Tasks.ValueTask<T>>! transform, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<T[]!>
 static Open.Database.Extensions.DataReaderExtensions.ToImmutableArrayAsync<T>(this System.Data.Common.DbDataReader! reader, System.Func<System.Data.IDataRecord!, System.Threading.Tasks.ValueTask<T>>! transform, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<System.Collections.Immutable.ImmutableArray<T>>
+Open.Database.Extensions.QueryOptions
+Open.Database.Extensions.QueryOptions.AsyncReads = 1 -> Open.Database.Extensions.QueryOptions
+Open.Database.Extensions.QueryOptions.CancelOnEarlyStop = 4 -> Open.Database.Extensions.QueryOptions
+Open.Database.Extensions.QueryOptions.None = 0 -> Open.Database.Extensions.QueryOptions
+Open.Database.Extensions.QueryOptions.SequentialAccess = 8 -> Open.Database.Extensions.QueryOptions
+Open.Database.Extensions.QueryOptions.SingleResult = 2 -> Open.Database.Extensions.QueryOptions
+Open.Database.Extensions.MappedQuery<T>.WithOptions(Open.Database.Extensions.QueryOptions options) -> Open.Database.Extensions.MappedQuery<T>
+Open.Database.Extensions.MappedQueryWithSkip<T>.WithOptions(Open.Database.Extensions.QueryOptions options) -> Open.Database.Extensions.MappedQueryWithSkip<T>
+Open.Database.Extensions.MappedQueryWithTake<T>.WithOptions(Open.Database.Extensions.QueryOptions options) -> Open.Database.Extensions.MappedQueryWithTake<T>
+Open.Database.Extensions.MappedCommand<T>.WithOptions(Open.Database.Extensions.QueryOptions options) -> Open.Database.Extensions.MappedCommand<T>
+Open.Database.Extensions.MappedDbQuery<T>.WithOptions(Open.Database.Extensions.QueryOptions options) -> Open.Database.Extensions.MappedDbQuery<T>!
+Open.Database.Extensions.MappedDbQuery<TParams, T>.WithOptions(Open.Database.Extensions.QueryOptions options) -> Open.Database.Extensions.MappedDbQuery<TParams, T>!
