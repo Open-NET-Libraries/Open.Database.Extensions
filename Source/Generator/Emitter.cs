@@ -486,7 +486,10 @@ static class Emitter
 				// the row reader of this layout, or null for the runtime map.
 				static {{reader}} Bind({{DbReader}} r)
 				{
-		{{Unseen(m, options)}}			Layout[] layouts = s_layouts;
+		""");
+		sb.Append(Unseen(m, options));
+		sb.AppendLine($$"""
+					Layout[] layouts = s_layouts;
 					for (int i = 0; i < layouts.Length; i++)
 					{
 						Layout known = global::System.Threading.Volatile.Read(ref layouts[i]);
@@ -640,7 +643,10 @@ static class Emitter
 			sb.AppendLine($$"""
 					static {{reader}} Bind({{DbReader}} r)
 					{
-			{{Unseen(m, options)}}			global::System.Threading.Interlocked.Increment(ref OdxGeneratedCounters.Served);
+			""");
+			sb.Append(Unseen(m, options));
+			sb.AppendLine($$"""
+						global::System.Threading.Interlocked.Increment(ref OdxGeneratedCounters.Served);
 						global::System.Threading.Interlocked.Increment(ref OdxGeneratedCounters.Modes[3]);
 						return ReadLiteral;
 					}
@@ -658,9 +664,8 @@ static class Emitter
 		EmitLiteralReader(sb, m, styleB, literal, reader);
 	}
 
-	// The first line of a partial model's Bind, with its indent and line end (a template puts it at the start of a line, before the indent of the
-	// line after it), or nothing for a model that is not partial. A model the built type does not match is served nothing, so the runtime map
-	// reads the result set.
+	// The first line of a partial model's Bind, with its indent and line end (appended as it is, before the rest of the body), or nothing for a
+	// model that is not partial. A model the built type does not match is served nothing, so the runtime map reads the result set.
 	static string Unseen(ModelSpec m, Options options)
 	{
 		if (m.Partial is null) return "";
@@ -811,8 +816,7 @@ static class Emitter
 	static void EmitSlot(StringBuilder sb, SlotSpec s, int k, ReadMode mode, string indent, int literal, string target)
 	{
 		string o = mode == ReadMode.Literal ? literal.ToString(System.Globalization.CultureInfo.InvariantCulture) : "O" + k;
-		MemberRead r = s.Read;
-		string statement = Statement(s, target, r.General ? r.Expression : r.Expression.Replace("{0}", o), r.General).Replace("{O}", o);
+		string statement = Statement(s, target, o);
 		if (mode != ReadMode.Guarded)
 		{
 			sb.AppendLine(indent + statement);
@@ -858,26 +862,28 @@ static class Emitter
 	// A member its type declares non-nullable is read as a hand-written reader reads it: its typed getter alone, or a plain cast of GetValue (a NULL makes
 	// the getter or the cast throw, and Core's loop reports it). Only where a cast of DBNull would succeed (object, an interface DBNull implements) does a
 	// general read check for it and throw SqlNullValueException, as the runtime does, instead of letting DBNull pass as a value.
-	// A nullable member is tested for NULL first, and null is stored, so the setter sees it.
-	static string Statement(SlotSpec s, string target, string read, bool general)
+	// A nullable member is tested for NULL first, and null is stored, so the setter sees it. o is the ordinal.
+	static string Statement(SlotSpec s, string target, string o)
 	{
+		string read = s.Read.Expression;
 		if (s.NonNullable)
 		{
-			if (!general) return target + " = " + read + ";";
-			if (s.CastRejectsNull) return target + " = " + read.Replace("{0}", "r.GetValue({O})") + ";";
+			if (!s.Read.General) return target + " = " + read.Replace("{0}", o) + ";";
+			if (s.CastRejectsNull) return target + " = " + read.Replace("{0}", $"r.GetValue({o})") + ";";
 
 			string required = read.Replace("{0}", "c");
-			return $"{{ object c = r.GetValue({{O}}); {target} = c is null || c is global::System.DBNull ? throw new global::System.Data.SqlTypes.SqlNullValueException() : {required}; }}";
+			return $"{{ object c = r.GetValue({o}); {target} = c is null || c is global::System.DBNull ? throw new global::System.Data.SqlTypes.SqlNullValueException() : {required}; }}";
 		}
 
-		if (general)
+		if (s.Read.General)
 		{
 			string value = read.Replace("{0}", "c");
-			return $"{{ object c = r.GetValue({{O}}); {target} = c is null || c is global::System.DBNull ? default({s.Type}) : {value}; }}";
+			return $"{{ object c = r.GetValue({o}); {target} = c is null || c is global::System.DBNull ? default({s.Type}) : {value}; }}";
 		}
 
-		string present = s.NullableValue ? $"({s.Type})({read})" : read;
-		return $"{target} = r.IsDBNull({{O}}) ? default({s.Type}) : {present};";
+		string cell = read.Replace("{0}", o);
+		string present = s.NullableValue ? $"({s.Type})({cell})" : cell;
+		return $"{target} = r.IsDBNull({o}) ? default({s.Type}) : {present};";
 	}
 
 	// The one place a tab is spelled: the indent of a generated line, which the templates carry as text.

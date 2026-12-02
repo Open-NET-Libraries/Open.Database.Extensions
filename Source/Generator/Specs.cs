@@ -1,6 +1,4 @@
 using System;
-using System.Collections;
-using System.Collections.Generic;
 using System.Collections.Immutable;
 
 namespace Open.Database.Extensions.Generator;
@@ -9,14 +7,10 @@ namespace Open.Database.Extensions.Generator;
 // so an edit that does not change a model or a call site leaves every step cached.
 
 /// <summary>An immutable array compared by its elements, so a record holding one stays equatable.</summary>
-readonly struct EquatableArray<T>(ImmutableArray<T> items) : IEquatable<EquatableArray<T>>, IEnumerable<T>
+readonly struct EquatableArray<T>(ImmutableArray<T> items) : IEquatable<EquatableArray<T>>
 	where T : IEquatable<T>
 {
 	public ImmutableArray<T> Items => items.IsDefault ? ImmutableArray<T>.Empty : items;
-
-	public int Length => Items.Length;
-
-	public T this[int index] => Items[index];
 
 	public bool Equals(EquatableArray<T> other)
 	{
@@ -36,10 +30,6 @@ readonly struct EquatableArray<T>(ImmutableArray<T> items) : IEquatable<Equatabl
 		foreach (T item in Items) h = unchecked(h * 31 + item.GetHashCode());
 		return h;
 	}
-
-	public IEnumerator<T> GetEnumerator() => ((IEnumerable<T>)Items).GetEnumerator();
-
-	IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 }
 
 /// <summary>

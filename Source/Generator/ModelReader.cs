@@ -19,7 +19,7 @@ static class ModelReader
 	const string NullValueAttribute = "Open.Database.Extensions.NullValueAttribute";
 	const string PriorityAttribute = "System.Runtime.CompilerServices.OverloadResolutionPriorityAttribute";
 
-	static readonly SymbolDisplayFormat Fq = SymbolDisplayFormat.FullyQualifiedFormat;
+	public static readonly SymbolDisplayFormat Fq = SymbolDisplayFormat.FullyQualifiedFormat;
 
 	public static ModelSpec? Read(INamedTypeSymbol t, Compilation compilation)
 	{
@@ -66,7 +66,7 @@ static class ModelReader
 		// at the call), and a required property that is not public with a public setter.
 		if (!setsRequired)
 		{
-			for (INamedTypeSymbol? c = t; c is not null; c = c.BaseType)
+			foreach (INamedTypeSymbol c in TypeAndBaseTypes(t))
 			{
 				foreach (ISymbol m in c.GetMembers())
 				{
@@ -172,21 +172,21 @@ static class ModelReader
 
 	// Whether the model or a base type is declared partial in this compilation. A type from a referenced assembly is already whole.
 	static bool IsPartial(INamedTypeSymbol t)
+		=> TypeAndBaseTypes(t).Any(static c => c.DeclaringSyntaxReferences
+			.Any(static r => r.GetSyntax() is TypeDeclarationSyntax type && type.Modifiers.Any(SyntaxKind.PartialKeyword)));
+
+	// The type, then each base type up to object: the order reflection reads members in.
+	static IEnumerable<INamedTypeSymbol> TypeAndBaseTypes(INamedTypeSymbol t)
 	{
 		for (INamedTypeSymbol? c = t; c is not null; c = c.BaseType)
-		{
-			if (c.DeclaringSyntaxReferences.Any(static r => r.GetSyntax() is TypeDeclarationSyntax type && type.Modifiers.Any(SyntaxKind.PartialKeyword)))
-				return true;
-		}
-
-		return false;
+			yield return c;
 	}
 
 	// Shape.Judge, minus what the runtime would throw for (the call then runs today's code and throws there), plus what generated code cannot name.
 	static bool IsMappableShape(INamedTypeSymbol t, Compilation compilation)
 	{
 		if (IsScalar(t) || t.IsTupleType || t.IsAnonymousType || t.IsRefLikeType || t.IsStatic) return false;
-		if (t.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T) return false;
+		if (IsNullableValue(t)) return false;
 		if (t.TypeKind is not (TypeKind.Class or TypeKind.Struct)) return false; // interface, delegate, enum, ...
 		if (t.IsAbstract || ContainsTypeParameter(t)) return false;
 		if (!compilation.IsSymbolAccessibleWithin(t, compilation.Assembly) || !CanName(t, compilation)) return false;
@@ -229,7 +229,7 @@ static class ModelReader
 	{
 		var list = new List<IPropertySymbol>();
 		var names = new HashSet<string>(StringComparer.Ordinal);
-		for (INamedTypeSymbol? c = t; c is not null; c = c.BaseType)
+		foreach (INamedTypeSymbol c in TypeAndBaseTypes(t))
 		{
 			foreach (ISymbol m in c.GetMembers())
 			{
@@ -245,8 +245,8 @@ static class ModelReader
 
 	static SlotSpec? Slot(string name, int position, ITypeSymbol type, bool nonNullableReference, bool initBound, bool required, Decoration declared, string? fallback, INamedTypeSymbol? dbNull)
 	{
-		bool nullableValue = type.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T;
-		ITypeSymbol underlying = nullableValue ? ((INamedTypeSymbol)type).TypeArguments[0] : type;
+		bool nullableValue = IsNullableValue(type);
+		ITypeSymbol underlying = Underlying(type);
 
 		// A ref struct cannot be cast from a value or read by GetFieldValue<T>.
 		if (type.IsRefLikeType && !declared.NotMapped) return null;
@@ -307,7 +307,7 @@ static class ModelReader
 	// speed, never correctness. A positional record's parameter carries its own attributes, and a [property:] target lands on the property: both are seen.
 	static bool DeclaresNullPolicy(INamedTypeSymbol t)
 	{
-		for (INamedTypeSymbol? c = t; c is not null; c = c.BaseType)
+		foreach (INamedTypeSymbol c in TypeAndBaseTypes(t))
 		{
 			if (HasAttribute(c.GetAttributes(), NullPolicyAttribute)) return true;
 
@@ -319,7 +319,7 @@ static class ModelReader
 					IFieldSymbol f => f.GetAttributes(),
 					_ => [],
 				};
-				if (HasAttribute(attributes, NullPolicyAttribute) || HasAttribute(attributes, NullValueAttribute)) return true;
+				if (HasNullAttribute(attributes)) return true;
 			}
 		}
 
@@ -327,13 +327,15 @@ static class ModelReader
 		{
 			foreach (IParameterSymbol p in constructor.Parameters)
 			{
-				ImmutableArray<AttributeData> attributes = p.GetAttributes();
-				if (HasAttribute(attributes, NullPolicyAttribute) || HasAttribute(attributes, NullValueAttribute)) return true;
+				if (HasNullAttribute(p.GetAttributes())) return true;
 			}
 		}
 
 		return false;
 	}
+
+	static bool HasNullAttribute(ImmutableArray<AttributeData> attributes)
+		=> HasAttribute(attributes, NullPolicyAttribute) || HasAttribute(attributes, NullValueAttribute);
 
 	// The types a reader has a getter for (char is declined above).
 	static readonly (SpecialType Type, string Getter)[] Getters =
@@ -369,6 +371,11 @@ static class ModelReader
 		return declared.NullableAnnotation == NullableAnnotation.NotAnnotated;
 	}
 
+	static bool IsNullableValue(ITypeSymbol t) => t.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T;
+
+	// T of a Nullable<T>, else the type itself.
+	static ITypeSymbol Underlying(ITypeSymbol t) => IsNullableValue(t) ? ((INamedTypeSymbol)t).TypeArguments[0] : t;
+
 	static bool IsReference(ITypeSymbol t) => !t.IsValueType && t.TypeKind is not (TypeKind.TypeParameter or TypeKind.Pointer or TypeKind.FunctionPointer);
 
 	// RowMap.DuplicateDeclaration: two members declaring one ordinal, or one column name ignoring case.
@@ -393,8 +400,8 @@ static class ModelReader
 		if (!p.HasExplicitDefaultValue || p.ExplicitDefaultValue is null) return "default(" + type + ")";
 
 		object value = p.ExplicitDefaultValue;
-		bool nullable = p.Type.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T;
-		ITypeSymbol underlying = nullable ? ((INamedTypeSymbol)p.Type).TypeArguments[0] : p.Type;
+		bool nullable = IsNullableValue(p.Type);
+		ITypeSymbol underlying = Underlying(p.Type);
 		string? literal = Literal(value);
 		if (literal is null) return null;
 
