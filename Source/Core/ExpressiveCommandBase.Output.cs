@@ -69,6 +69,10 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		OutputLayout layout = OutputLayout<TOut>.Get();
 		if (layout.HasReturnValue) ThrowUnlessProcedure(layout);
 
+		// Before the cancel: a capture on the command is completed by the
+		// refusal.
+		RefuseBesideCaptures($"ExecuteOutputAsync<{layout.Model}>()");
+
 		// Thrown synchronously, not through the returned task.
 		CancellationToken.ThrowIfCancellationRequested();
 		cancellationToken.ThrowIfCancellationRequested();
@@ -209,12 +213,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// <exception cref="ValueMappingException">The value is NULL.</exception>
 	static async ValueTask<decimal> NotNullAsync(string name, ValueTask<decimal?> value)
 		=> await value.ConfigureAwait(false)
-			?? throw new ValueMappingException(
-				$"The decimal output parameter '{name}' is NULL, which a decimal cannot hold. "
-				+ $"Read it as decimal? (ExecuteOutputAsync<decimal?>(\"{name}\", precision, scale)) or with ExecuteOutputDecimalAsync(\"{name}\", precision, scale), which return null for NULL.",
-				name,
-				name,
-				typeof(decimal));
+			?? throw OutputArguments.DecimalNull(name, OutputForm.Execute);
 
 	/// <summary>
 	/// Asynchronously executes the command, as
@@ -265,38 +264,23 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		return RunNamedAsync<decimal?>(OutputValue<decimal?>.Shaped(name, precision, scale), cancellationToken);
 	}
 
-	// One rule with [Column(TypeName = "decimal(p,s)")]: OutputWire.IsDecimalShape.
-	static void ThrowIfBadShape(string name, byte precision, byte scale)
-	{
-		if (OutputWire.IsDecimalShape(precision, scale)) return;
-
-		if (precision is 0 or > 38)
-		{
-			throw new ArgumentOutOfRangeException(
-				nameof(precision),
-				precision,
-				$"The precision of the decimal output parameter '{name}' is {precision}, but it must be from 1 to 38: the number of digits its SQL type declares. "
-				+ $"For decimal(19,4), pass ExecuteOutputAsync<decimal>(\"{name}\", 19, 4).");
-		}
-
-		throw new ArgumentOutOfRangeException(
-			nameof(scale),
-			scale,
-			$"The scale of the decimal output parameter '{name}' is {scale}, more than its precision of {precision}: the scale counts the digits after the decimal point, out of the precision. "
-			+ $"For decimal(19,4), pass ExecuteOutputAsync<decimal>(\"{name}\", 19, 4).");
-	}
-
-	const string NameRequired = "A parameter name is required, for example ExecuteOutputAsync<int>(\"total\").";
-
 	// First in each named form: a model type with a null name binds here (ExecuteOutputAsync<Model>(null) compiles).
 	static void ThrowIfNoName(string name)
-	{
-		if (name is null) throw new ArgumentNullException(nameof(name), NameRequired);
-		if (string.IsNullOrWhiteSpace(name) || name.Trim() == "@") throw new ArgumentException(NameRequired, nameof(name));
-	}
+		=> OutputArguments.ThrowIfNoName(name, OutputForm.Execute);
+
+	static void ThrowIfBadShape(string name, byte precision, byte scale)
+		=> OutputArguments.ThrowIfBadShape(
+			name,
+			precision,
+			scale,
+			OutputForm.Execute);
 
 	ValueTask<T> RunNamedAsync<T>(OutputLayout layout, CancellationToken cancellationToken)
 	{
+		// Before the cancel: a capture on the command is completed by the
+		// refusal.
+		RefuseBesideCaptures($"ExecuteOutputAsync(\"{layout.Model}\")");
+
 		// Thrown synchronously, not through the returned task.
 		CancellationToken.ThrowIfCancellationRequested();
 		cancellationToken.ThrowIfCancellationRequested();
@@ -406,7 +390,14 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 			if (member.IsReturnValue)
 			{
 				// Only a stored procedure gets here (checked at the call): no declared parameter may also answer to the name.
-				if (known && real!.Match(OutputLayout.ReturnValue, Command, member.Display) is { } declared)
+				// CaptureReturn asks for the return code itself, not by a
+				// member's name, so nothing can be mistaken for it.
+				if (!member.Named
+					&& known
+					&& real!.Match(
+						OutputLayout.ReturnValue,
+						Command,
+						member.Display) is { } declared)
 				{
 					throw new InvalidOperationException(
 						$"{member.Display} reads the return code, but {where} also declares the parameter '{declared}', which the name {OutputLayout.ReturnValue} matches, so it is unclear which one to read. "
@@ -423,7 +414,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 			}
 
 			resolved[i] = (member.Exact ? real!.Find(member.Name)?.Real : real!.Match(member.Name, Command, member.Display))
-				?? throw NoOutputMatch(member, layout, real.Names, where);
+				?? throw NoOutputMatch(member, real.Names, where);
 		}
 
 		// Two members that resolve to one parameter would read the same value under two meanings.
@@ -443,15 +434,27 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		run.Names = resolved;
 	}
 
-	static InvalidOperationException NoOutputMatch(OutputMember member, OutputLayout layout, ImmutableArray<string> real, string where)
+	static InvalidOperationException NoOutputMatch(
+		OutputMember member,
+		ImmutableArray<string> real,
+		string where)
 	{
 		string declared = string.Join(", ", real);
-		if (layout.IsNamed)
+		if (member.Named)
 		{
 			// A decimal reaches here through the form that takes a precision and scale; any other type through the plain named form.
+			bool capture = member.Form == OutputForm.Capture;
 			string call = member.Wire!.Type == DbType.Decimal
-				? "Pass one of those names to ExecuteOutputAsync<decimal>(name, precision, scale) or ExecuteOutputDecimalAsync(name, precision, scale)"
-				: "Pass one of those names to ExecuteOutputAsync<T>(name)";
+				? capture
+					? "Pass one of those names to CaptureOutput<decimal>(name, "
+					+ "precision, scale, out …) or CaptureOutputDecimal(name, "
+					+ "precision, scale, out …)"
+					: "Pass one of those names to "
+					+ "ExecuteOutputAsync<decimal>(name, precision, scale) "
+					+ "or ExecuteOutputDecimalAsync(name, precision, scale)"
+				: capture
+					? "Pass one of those names to CaptureOutput<T>(name, out …)"
+					: "Pass one of those names to ExecuteOutputAsync<T>(name)";
 
 			return new(
 				$"{member.Display} is not a parameter of {where}, which declares: {declared}. "

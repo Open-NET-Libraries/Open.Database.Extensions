@@ -66,6 +66,11 @@ internal sealed class StallStream<T> : IAsyncEnumerable<T>, IStallSignal
 	// The enumeration's own state, set when it starts.
 	ChannelWriter<T>? _writer;
 	CancellationTokenSource? _read;
+
+	// Captured only: the consumer's stop, linked to _read. It ends the
+	// hand-off waits instead of a cancel of _read, which would cancel the
+	// command, and a cancelled command gives no output parameters.
+	CancellationTokenSource? _stop;
 	CancellationTokenSource? _wait;
 	CancellationToken _enumeration;
 	ReaderAbandon? _abandon;
@@ -127,7 +132,17 @@ internal sealed class StallStream<T> : IAsyncEnumerable<T>, IStallSignal
 		_enumeration = cancellationToken;
 		_writer = channel.Writer;
 		_read = CancellationTokenSource.CreateLinkedTokenSource(_caller, cancellationToken);
-		if (_finite) _wait = CancellationTokenSource.CreateLinkedTokenSource(_read.Token);
+		if (_query.CapturedRun is not null)
+		{
+			_stop = CancellationTokenSource.CreateLinkedTokenSource(
+				_read.Token);
+		}
+
+		if (_finite)
+		{
+			_wait = CancellationTokenSource.CreateLinkedTokenSource(
+				HandOffToken);
+		}
 
 		Task producer = StartProducer(channel.Writer);
 		try
@@ -158,7 +173,7 @@ internal sealed class StallStream<T> : IAsyncEnumerable<T>, IStallSignal
 		finally
 		{
 			Volatile.Write(ref _disposed, 1);
-			try { _read.Cancel(); }
+			try { (_stop ?? _read).Cancel(); }
 			catch { }
 
 			// The producer never faults: it catches everything and completes the channel with it.
@@ -166,6 +181,7 @@ internal sealed class StallStream<T> : IAsyncEnumerable<T>, IStallSignal
 			finally
 			{
 				_wait?.Dispose();
+				_stop?.Dispose();
 				_read.Dispose();
 			}
 		}
@@ -187,6 +203,7 @@ internal sealed class StallStream<T> : IAsyncEnumerable<T>, IStallSignal
 		catch
 		{
 			_wait?.Dispose();
+			_stop?.Dispose();
 			_read!.Dispose();
 			throw;
 		}
@@ -232,9 +249,22 @@ internal sealed class StallStream<T> : IAsyncEnumerable<T>, IStallSignal
 			await HandOffAsync(row, token).ConfigureAwait(false);
 	}
 
+	// The token of the hand-off waits: the consumer's stop when captured,
+	// else the read's own.
+	CancellationToken HandOffToken
+		=> (_stop ?? _read)!.Token;
+
 	async ValueTask HandOffAsync(T row, CancellationToken token)
 	{
 		ChannelWriter<T> writer = _writer!;
+
+		// Captured: the consumer stopped, so nothing more is handed off.
+		// The run delivers the captures once the reader is closed.
+		if (_stop is { } stop)
+		{
+			stop.Token.ThrowIfCancellationRequested();
+			token = stop.Token;
+		}
 
 		// Room in the channel: the consumer is keeping up and nothing waits.
 		if (writer.TryWrite(row)) return;
@@ -251,7 +281,8 @@ internal sealed class StallStream<T> : IAsyncEnumerable<T>, IStallSignal
 		{
 			token.ThrowIfCancellationRequested();
 			_wait.Dispose();
-			_wait = CancellationTokenSource.CreateLinkedTokenSource(_read!.Token);
+			_wait = CancellationTokenSource.CreateLinkedTokenSource(
+				HandOffToken);
 		}
 
 		// The wait is the stall. A cancel of the read ends it too, and is told apart from an expiry below.

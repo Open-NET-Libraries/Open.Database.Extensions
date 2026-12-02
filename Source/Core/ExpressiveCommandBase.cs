@@ -1170,6 +1170,10 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// <returns>The result of <paramref name="func"/>.</returns>
 	private protected TResult ExecuteCore<TState, TResult>(TState state, Func<TCommand, ConnectionState, TState, TResult> func)
 	{
+		// Captures are async only: refused before anything runs, and nothing is
+		// claimed.
+		if (_captures is { } captures) throw captures.SyncRefused();
+
 		if (_poolOrConnection is TConnection single)
 			return ExecuteDirect(single, state, func);
 
@@ -1234,6 +1238,36 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 
 	/// <summary>
 	/// Runs a function on a command built on a connection from the source,
+	/// asynchronously, filling the captures of the call if it has any.
+	/// </summary>
+	/// <remarks>
+	/// Without a capture this is the plain run (one null check); with one, the
+	/// captured run, whose first statement claims it.
+	/// </remarks>
+	/// <typeparam name="TState">The type of the state passed to the
+	/// function.</typeparam>
+	/// <typeparam name="TResult">The type of the result.</typeparam>
+	/// <param name="state">The state to pass to the function.</param>
+	/// <param name="func">The function to run.</param>
+	/// <param name="cancellationToken">The token that governs the call.</param>
+	/// <param name="captures">The captures of a mapped query (its own, or a run
+	/// its stream or buffer claimed), or <see langword="null"/> for the
+	/// command's own.</param>
+	/// <returns>A task that represents the asynchronous operation; its result
+	/// is the result of <paramref name="func"/>.</returns>
+	// Not async: the plain run keeps its own state machine, so a call without a
+	// capture allocates nothing more.
+	private protected ValueTask<TResult> ExecuteCoreAsync<TState, TResult>(
+		TState state,
+		Func<TCommand, ConnectionState, TState, ValueTask<TResult>> func,
+		CancellationToken cancellationToken,
+		CaptureHolder? captures = null)
+		=> (captures ?? _captures) is { } holder
+			? ExecuteCapturedAsync(holder, state, func, cancellationToken)
+			: ExecutePlainAsync(state, func, cancellationToken);
+
+	/// <summary>
+	/// Runs a function on a command built on a connection from the source,
 	/// asynchronously.
 	/// </summary>
 	/// <remarks>
@@ -1250,7 +1284,10 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// <exception cref="OperationCanceledException">
 	/// <paramref name="cancellationToken"/> is already canceled.
 	/// </exception>
-	private protected async ValueTask<TResult> ExecuteCoreAsync<TState, TResult>(TState state, Func<TCommand, ConnectionState, TState, ValueTask<TResult>> func, CancellationToken cancellationToken)
+	async ValueTask<TResult> ExecutePlainAsync<TState, TResult>(
+		TState state,
+		Func<TCommand, ConnectionState, TState, ValueTask<TResult>> func,
+		CancellationToken cancellationToken)
 	{
 		cancellationToken.ThrowIfCancellationRequested(); // Since cancelled awaited tasks throw, we will follow the same pattern here.
 
@@ -1422,6 +1459,14 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		if (handler is null) throw new ArgumentNullException(nameof(handler));
 		Contract.EndContractBlock();
 
+		// Your code runs the command, so nothing can fill a capture: refused,
+		// and the capture completed with the refusal.
+		if (_captures is { } captures)
+		{
+			throw captures.Refuse(new InvalidOperationException(
+				CaptureMessages.ExecuteAsync(captures)));
+		}
+
 		CancellationToken.ThrowIfCancellationRequested(); // Thrown synchronously, not through the returned task.
 
 		// Completes a ValueTask<T> as a plain ValueTask without allocating when it has already finished.
@@ -1437,6 +1482,13 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	{
 		if (transform is null) throw new ArgumentNullException(nameof(transform));
 		Contract.EndContractBlock();
+
+		// As above.
+		if (_captures is { } captures)
+		{
+			throw captures.Refuse(new InvalidOperationException(
+				CaptureMessages.ExecuteAsync(captures)));
+		}
 
 		CancellationToken.ThrowIfCancellationRequested(); // Thrown synchronously, not through the returned task.
 
@@ -1575,7 +1627,12 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		CommandBehavior behavior)
 		=> ExecuteReaderAsync(handler, behavior, default);
 
-	ValueTask<TResult> ExecuteReaderCoreAsync<TState, TResult>(TState state, Func<IDataReader, TState, ValueTask<TResult>> transform, CommandBehavior behavior, CancellationToken cancellationToken)
+	ValueTask<TResult> ExecuteReaderCoreAsync<TState, TResult>(
+		TState state,
+		Func<IDataReader, TState, ValueTask<TResult>> transform,
+		CommandBehavior behavior,
+		CancellationToken cancellationToken,
+		CaptureHolder? captures = null)
 		=> ExecuteCoreAsync((state, transform, behavior: WithAccess(behavior), cancellationToken), static async (cmd, prior, s) =>
 		{
 			ReaderAbandon.ArmFor(s.transform, cmd);
@@ -1593,7 +1650,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 
 			using IDataReader reader = cmd.ExecuteReader(b);
 			return await s.transform(reader, s.state).ConfigureAwait(false);
-		}, cancellationToken);
+		}, cancellationToken, captures);
 
 	/// <inheritdoc />
 	internal void ExecuteReader(Action<TReader> handler, CommandBehavior behavior = CommandBehavior.Default)
@@ -1855,10 +1912,20 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	public ValueTask<object?> ExecuteReturnAsync(
 		CancellationToken cancellationToken = default)
 	{
+		// A capture of the return code and this would read it twice: refused,
+		// and the capture completed with the refusal.
+		if (_captures?.ReturnReader is { } returnReader)
+		{
+			throw _captures.Refuse(
+				new InvalidOperationException(
+					CaptureMessages.ReturnBeside(returnReader)),
+				cancellationToken);
+		}
+
 		// Thrown synchronously, not through the returned task:
-		// both tokens are checked before anything is linked.
-		CancellationToken.ThrowIfCancellationRequested();
-		cancellationToken.ThrowIfCancellationRequested();
+		// both tokens are checked before anything is linked (a capture on the
+		// command is completed as canceled).
+		ThrowIfCanceled(cancellationToken);
 
 		return ExecuteCombinedAsync(cancellationToken, static async (cmd, _, token) =>
 		{

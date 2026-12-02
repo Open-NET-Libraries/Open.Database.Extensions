@@ -150,7 +150,10 @@ public static partial class CoreExtensions
 /// <param name="cancelOnEarlyStop"><see langword="true"/> to cancel the command when a terminal stops before the last row; otherwise, <see langword="false"/>.</param>
 /// <param name="sequentialAccess"><see langword="true"/> to ask the reader for <see cref="CommandBehavior.SequentialAccess"/>; otherwise, <see langword="false"/>.</param>
 /// <param name="config">The pool, the clear rule, the chunk sizes and the bin the pooling terminals use.</param>
-readonly struct MappedQueryCore<T>(
+/// <param name="captures">The captures attached on the query, a run its stream
+/// or buffer claimed, or <see langword="null"/> (a query without its own runs
+/// on its command, which uses the command's).</param>
+readonly partial struct MappedQueryCore<T>(
 	IExecuteReader? command,
 	DbQueryCall call,
 	IRowSource<T> source,
@@ -160,7 +163,8 @@ readonly struct MappedQueryCore<T>(
 	bool asyncReads,
 	bool cancelOnEarlyStop,
 	bool sequentialAccess,
-	ChunkConfig<T> config)
+	ChunkConfig<T> config,
+	CaptureHolder? captures = null)
 	: IEquatable<MappedQueryCore<T>>
 {
 	readonly IRowSource<T> _source = source;
@@ -170,6 +174,8 @@ readonly struct MappedQueryCore<T>(
 	readonly bool _asyncReads = asyncReads; // AsyncReads() was called: the rows of an async terminal are read with ReadAsync (the default is Read).
 	readonly bool _cancelOnEarlyStop = cancelOnEarlyStop; // CancelOnEarlyStop() was called: see ReaderAbandon.
 	readonly bool _sequentialAccess = sequentialAccess; // SequentialAccess() was called on the query.
+	// See MappedQuery.Capture.cs; part of the equality, by reference.
+	readonly CaptureHolder? _captures = captures;
 
 	/// <summary>
 	/// The command, or <see langword="null"/> for a default value.
@@ -245,7 +251,8 @@ readonly struct MappedQueryCore<T>(
 		&& _asyncReads == other._asyncReads
 		&& _cancelOnEarlyStop == other._cancelOnEarlyStop
 		&& _sequentialAccess == other._sequentialAccess
-		&& ReferenceEquals(Config, other.Config);
+		&& ReferenceEquals(Config, other.Config)
+		&& ReferenceEquals(_captures, other._captures);
 
 	public override bool Equals(object? obj)
 		=> obj is MappedQueryCore<T> other && Equals(other);
@@ -263,7 +270,10 @@ readonly struct MappedQueryCore<T>(
 				+ (_cancelOnEarlyStop ? 4 : 0)
 				+ (_singleResult ? 2 : 0)
 				+ (_asyncReads ? 1 : 0)
-				+ RuntimeHelpers.GetHashCode(Config); // Reference equality, null for a default value.
+				// Reference equality, null for a default value.
+				+ RuntimeHelpers.GetHashCode(Config)
+				// Reference equality, null without a capture.
+				+ RuntimeHelpers.GetHashCode(_captures) * 7;
 		}
 	}
 
@@ -276,13 +286,65 @@ readonly struct MappedQueryCore<T>(
 		=> (_singleResult ? CommandBehavior.SingleResult : CommandBehavior.Default)
 		| (_sequentialAccess ? CommandBehavior.SequentialAccess : CommandBehavior.Default);
 
-	public MappedQueryCore<T> WithSingleResult() => Checked(new(_command, _call, _source, _skip, _take, true, _asyncReads, _cancelOnEarlyStop, _sequentialAccess, Config));
+	public MappedQueryCore<T> WithSingleResult()
+		=> Checked(
+			new(
+				_command,
+				_call,
+				_source,
+				_skip,
+				_take,
+				true,
+				_asyncReads,
+				_cancelOnEarlyStop,
+				_sequentialAccess,
+				Config,
+				_captures));
 
-	public MappedQueryCore<T> WithAsyncReads() => Checked(new(_command, _call, _source, _skip, _take, _singleResult, true, _cancelOnEarlyStop, _sequentialAccess, Config));
+	public MappedQueryCore<T> WithAsyncReads()
+		=> Checked(
+			new(
+				_command,
+				_call,
+				_source,
+				_skip,
+				_take,
+				_singleResult,
+				true,
+				_cancelOnEarlyStop,
+				_sequentialAccess,
+				Config,
+				_captures));
 
-	public MappedQueryCore<T> WithCancelOnEarlyStop() => Checked(new(_command, _call, _source, _skip, _take, _singleResult, _asyncReads, true, _sequentialAccess, Config));
+	public MappedQueryCore<T> WithCancelOnEarlyStop()
+		=> Checked(
+			new(
+				_command,
+				_call,
+				_source,
+				_skip,
+				_take,
+				_singleResult,
+				_asyncReads,
+				true,
+				_sequentialAccess,
+				Config,
+				_captures));
 
-	public MappedQueryCore<T> WithSequentialAccess() => Checked(new(_command, _call, _source, _skip, _take, _singleResult, _asyncReads, _cancelOnEarlyStop, true, Config));
+	public MappedQueryCore<T> WithSequentialAccess()
+		=> Checked(
+			new(
+				_command,
+				_call,
+				_source,
+				_skip,
+				_take,
+				_singleResult,
+				_asyncReads,
+				_cancelOnEarlyStop,
+				true,
+				Config,
+				_captures));
 
 	/// <summary>
 	/// Gets the configuration the query was given.
@@ -319,11 +381,38 @@ readonly struct MappedQueryCore<T>(
 	/// <param name="config">The configuration to use.</param>
 	/// <returns>A copy of the query that uses <paramref name="config"/>.</returns>
 	public MappedQueryCore<T> WithConfig(ChunkConfig<T> config)
-		=> Checked(new(_command, _call, _source, _skip, _take, _singleResult, _asyncReads, _cancelOnEarlyStop, _sequentialAccess, config));
+		=> Checked(
+			new(
+				_command,
+				_call,
+				_source,
+				_skip,
+				_take,
+				_singleResult,
+				_asyncReads,
+				_cancelOnEarlyStop,
+				_sequentialAccess,
+				config,
+				_captures));
 
 	/// <summary>Returns the same query over another call.</summary>
+	/// <exception cref="InvalidOperationException">The query carries a capture,
+	/// which only a command can fill.</exception>
 	public MappedQueryCore<T> WithCall(DbQueryCall call)
-		=> new(null, call, _source, _skip, _take, _singleResult, _asyncReads, _cancelOnEarlyStop, _sequentialAccess, Config);
+		=> _captures is null
+			? new(
+				null,
+				call,
+				_source,
+				_skip,
+				_take,
+				_singleResult,
+				_asyncReads,
+				_cancelOnEarlyStop,
+				_sequentialAccess,
+				Config)
+			: throw new InvalidOperationException(
+				CaptureMessages.NotFromDefinition(_captures.Set.Sources[0]));
 
 	public MappedQueryCore<T> WithSkip(int count)
 		=> count >= 0
@@ -337,7 +426,8 @@ readonly struct MappedQueryCore<T>(
 				_asyncReads,
 				_cancelOnEarlyStop,
 				_sequentialAccess,
-				Config))
+				Config,
+				_captures))
 			: throw new ArgumentOutOfRangeException(nameof(count), count, "Cannot be negative.");
 
 	/// <summary>
@@ -360,7 +450,8 @@ readonly struct MappedQueryCore<T>(
 				_asyncReads,
 				_cancelOnEarlyStop,
 				_sequentialAccess,
-				Config))
+				Config,
+				_captures))
 			: throw new ArgumentOutOfRangeException(nameof(count), count, "Cannot be negative.");
 
 	/// <summary>
@@ -468,16 +559,29 @@ readonly struct MappedQueryCore<T>(
 			: ExecuteAbandonableAsync(state, transform, behavior, abandon, false, linked, token);
 
 	/// <summary>Runs the reader function on the call, held as it is, or on the command.</summary>
+	// Captures are async only: a synchronous run is refused before anything
+	// runs, and nothing is claimed.
 	TResult ExecuteReader<TState, TResult>(TState state, Func<IDataReader, TState, TResult> transform, CommandBehavior behavior)
-		=> _call.IsBound
-			? _call.Run(state, transform, behavior)
-			: Command.AsSync().ExecuteReader(state, transform, behavior);
+		=> _captures is not null
+			? throw _captures.SyncRefused()
+			: _call.IsBound
+				? _call.Run(state, transform, behavior)
+				: Command.AsSync().ExecuteReader(state, transform, behavior);
 
 	/// <summary>Runs the asynchronous reader function on the call, held as it is, or on the command.</summary>
+	// With captures, the command fills them (only a command can be given them:
+	// see WithCapture).
 	ValueTask<TResult> ExecuteReaderAsync<TState, TResult>(TState state, Func<IDataReader, TState, ValueTask<TResult>> transform, CommandBehavior behavior, CancellationToken token)
-		=> _call.IsBound
-			? _call.RunAsync(state, transform, behavior, token)
-			: Command.ExecuteReaderAsync(state, transform, behavior, token);
+		=> _captures is not null
+			? ((ICaptureRunner)_command!).ExecuteReaderAsync(
+				_captures,
+				state,
+				transform,
+				behavior,
+				token)
+			: _call.IsBound
+				? _call.RunAsync(state, transform, behavior, token)
+				: Command.ExecuteReaderAsync(state, transform, behavior, token);
 
 	/// <summary>
 	/// Runs an execution that opted in with <c>CancelOnEarlyStop()</c>.
@@ -496,6 +600,16 @@ readonly struct MappedQueryCore<T>(
 	{
 		using (linked)
 		{
+			// A canceled command does not give its output parameters: refused,
+			// and every capture completed with the refusal.
+			if (Captured() is { } captures)
+			{
+				throw captures.Refuse(
+					new InvalidOperationException(
+						CaptureMessages.CancelOnEarlyStop(captures.Set)),
+					token);
+			}
+
 			return _call.IsBound || Command is ICommandHandOut
 				? await ExecuteReaderAsync((state, transform, readThrough, token), abandon.ReadAsync, behavior, token).ConfigureAwait(false)
 				: throw ReaderAbandon.NoCommand();
@@ -996,25 +1110,45 @@ readonly struct MappedQueryCore<T>(
 		CancellationToken cancellationToken)
 	{
 		EnsureCommand();
-		return new(this, Config, cancellationToken);
+		return Captured() is CaptureSet captures
+			? CapturedBuffer(captures, cancellationToken)
+			: new(this, Config, cancellationToken);
 	}
 
 	public IAsyncEnumerable<ReadOnlyMemory<T>> ToPooledBufferStream(
 		CancellationToken cancellationToken)
 	{
 		EnsureCommand();
-		return new ChunkStream<T>(this, Config, cancellationToken);
+		if (Captured() is not CaptureSet captures)
+		{
+			return new ChunkStream<T>(this, Config, cancellationToken);
+		}
+
+		CaptureRun run = StreamRun(captures, cancellationToken);
+		return new CapturedStream<ReadOnlyMemory<T>>(
+			new ChunkStream<T>(WithRun(run), Config, cancellationToken),
+			run);
 	}
 
 	public IAsyncEnumerable<T> ToPooledStream(
 		CancellationToken cancellationToken)
 	{
 		EnsureCommand();
+		CaptureRun? run = Captured() is CaptureSet captures
+			? StreamRun(captures, cancellationToken)
+			: null;
+
 		// The stream carries the caller's token; the token Flatten takes is
 		// the enumeration's own (WithCancellation), so none is passed here.
-		return Flatten(
-			new ChunkStream<T>(this, Config, cancellationToken),
+		IAsyncEnumerable<T> rows = Flatten(
+			new ChunkStream<T>(
+				run is null ? this : WithRun(run),
+				Config,
+				cancellationToken),
 			CancellationToken.None);
+
+		// Captured: the claim is at the flattened stream's GetAsyncEnumerator.
+		return run is null ? rows : new CapturedStream<T>(rows, run);
 	}
 
 	/// <summary>
@@ -1071,9 +1205,28 @@ readonly struct MappedQueryCore<T>(
 		}
 
 		EnsureCommand();
-		return bufferSize == 0
-			? new DirectStream<T>(this, stallTimeout, cancellationToken)
-			: new StallStream<T>(this, stallTimeout, bufferSize, cancellationToken);
+		if (Captured() is not CaptureSet captures)
+		{
+			return bufferSize == 0
+				? new DirectStream<T>(this, stallTimeout, cancellationToken)
+				: new StallStream<T>(
+					this,
+					stallTimeout,
+					bufferSize,
+					cancellationToken);
+		}
+
+		CaptureRun run = StreamRun(captures, cancellationToken);
+		MappedQueryCore<T> claimed = WithRun(run);
+		return new CapturedStream<T>(
+			bufferSize == 0
+				? new DirectStream<T>(claimed, stallTimeout, cancellationToken)
+				: new StallStream<T>(
+					claimed,
+					stallTimeout,
+					bufferSize,
+					cancellationToken),
+			run);
 	}
 
 	/// <summary>
@@ -1105,7 +1258,7 @@ readonly struct MappedQueryCore<T>(
 
 /// <summary>A deferred, type-locked query over any <see cref="IExecuteReader"/>. Terminals are methods here.</summary>
 /// <include file="Mapped.docs.xml" path="docs/members[@name='row-type']/*" />
-public readonly record struct MappedQuery<T>
+public readonly partial record struct MappedQuery<T>
 	: IMappedQuery<T>
 {
 	readonly MappedQueryCore<T> _core;
@@ -1746,7 +1899,7 @@ public readonly record struct MappedQuery<T>
 
 /// <summary>A <see cref="MappedQuery{T}"/> with a pending skip; can still be limited with <see cref="Take(int)"/>.</summary>
 /// <include file="Mapped.docs.xml" path="docs/members[@name='row-type']/*" />
-public readonly record struct MappedQueryWithSkip<T>
+public readonly partial record struct MappedQueryWithSkip<T>
 	: IMappedQuery<T>
 {
 	readonly MappedQueryCore<T> _core;
@@ -1888,7 +2041,7 @@ public readonly record struct MappedQueryWithSkip<T>
 
 /// <summary>A <see cref="MappedQuery{T}"/> with a take (and any preceding skip), ready for a terminal.</summary>
 /// <include file="Mapped.docs.xml" path="docs/members[@name='row-type']/*" />
-public readonly record struct MappedQueryWithTake<T>
+public readonly partial record struct MappedQueryWithTake<T>
 	: IMappedQuery<T>
 {
 	readonly MappedQueryCore<T> _core;

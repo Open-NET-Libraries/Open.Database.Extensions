@@ -1,4 +1,4 @@
-﻿namespace Open.Database.Extensions;
+namespace Open.Database.Extensions;
 
 /// <summary>
 /// Represents the base class of the expressive commands that execute on a
@@ -180,7 +180,8 @@ public abstract partial class ExpressiveDbCommandBase<TConnection, TCommand, TRe
 		Func<object?, T> transform,
 		CancellationToken cancellationToken = default)
 	{
-		if (transform is null) throw new ArgumentNullException(nameof(transform));
+		// A capture on the command is faulted with it.
+		if (transform is null) throw NullArgument(nameof(transform));
 		Contract.EndContractBlock();
 
 		return transform(
@@ -221,7 +222,8 @@ public abstract partial class ExpressiveDbCommandBase<TConnection, TCommand, TRe
 		Func<object?, ValueTask<T>> transform,
 		CancellationToken cancellationToken = default)
 	{
-		if (transform is null) throw new ArgumentNullException(nameof(transform));
+		// A capture on the command is faulted with it.
+		if (transform is null) throw NullArgument(nameof(transform));
 		Contract.EndContractBlock();
 
 		return await transform(

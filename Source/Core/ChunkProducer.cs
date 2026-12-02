@@ -165,6 +165,9 @@ internal sealed class ChunkProducer<T>(
 			Volatile.Write(ref _ended, 1);
 			target.Finish(new OperationCanceledException(caller));
 			_linked.Dispose();
+
+			// The command never runs: a capture is completed as canceled.
+			query.CapturedRun?.Settle(null);
 			return Task.CompletedTask;
 		}
 
@@ -183,9 +186,10 @@ internal sealed class ChunkProducer<T>(
 				TaskScheduler.Current)
 				.Unwrap();
 		}
-		catch
+		catch (Exception ex)
 		{
 			_linked.Dispose();
+			query.CapturedRun?.Settle(ex);
 			throw;
 		}
 	}
@@ -200,6 +204,17 @@ internal sealed class ChunkProducer<T>(
 	public void Cancel()
 	{
 		if (Volatile.Read(ref _ended) != 0) return;
+
+		// A captured read that the consumer stopped is not cancelled: a
+		// cancelled command gives no output parameters. The target refuses
+		// the next chunk instead, and the run delivers the captures once the
+		// reader is closed. A cancel of the caller's (an enumeration token
+		// this source is not linked to) still cancels the read.
+		if (query.CapturedRun is { OwnerCanceled: false } run)
+		{
+			run.ConsumerStopped = true;
+			return;
+		}
 
 		try { _linked.Cancel(); }
 		catch { }
@@ -254,6 +269,10 @@ internal sealed class ChunkProducer<T>(
 		finally
 		{
 			_linked.Dispose();
+
+			// The run completed its captures; this completes any a read
+			// that never reached the command left pending.
+			query.CapturedRun?.Settle(error);
 		}
 	}
 
@@ -310,6 +329,11 @@ internal sealed class ChunkProducer<T>(
 			if (!target.Publish(full))
 			{
 				full.Release();
+
+				// Refused: the owner disposed the target, which can come
+				// before its Cancel. A captured run delivers on this stop.
+				if (query.CapturedRun is { } run) run.ConsumerStopped = true;
+
 				throw new OperationCanceledException();
 			}
 		}
