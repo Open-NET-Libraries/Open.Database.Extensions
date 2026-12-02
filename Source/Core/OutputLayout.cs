@@ -18,6 +18,8 @@ sealed class OutputMember
 	/// <param name="display">The member for the messages: <c>Model.Member</c>, or <c>The output parameter 'name'</c>.</param>
 	/// <param name="named"><see langword="true"/> for the one value of a named
 	/// form, which the caller named.</param>
+	/// <param name="candidates">The names a non-exact named output is matched by,
+	/// most specific first; the default value means <paramref name="name"/>.</param>
 	/// <param name="form">The members the call comes from, for the fixes the
 	/// messages give.</param>
 	public OutputMember(
@@ -27,9 +29,11 @@ sealed class OutputMember
 		OutputWire wire,
 		string display,
 		bool named = false,
-		OutputForm form = OutputForm.Execute)
+		OutputForm form = OutputForm.Execute,
+		ImmutableArray<string> candidates = default)
 	{
 		Name = name;
+		Candidates = candidates;
 		Exact = exact;
 		Label = label;
 		Wire = wire;
@@ -58,14 +62,22 @@ sealed class OutputMember
 	/// <param name="member">The member.</param>
 	/// <param name="display">The name for the messages.</param>
 	/// <param name="form">The members the call comes from.</param>
-	public OutputMember(OutputMember member, string display, OutputForm form)
+	/// <param name="receivedName">The name a model capture was given, which it
+	/// does not use, for the message of a member that matches nothing.</param>
+	public OutputMember(
+		OutputMember member,
+		string display,
+		OutputForm form,
+		string? receivedName = null)
 	{
+		ReceivedName = receivedName;
 		Name = member.Name;
 		Exact = member.Exact;
 		Label = member.Label;
 		IsReturnValue = member.IsReturnValue;
 		Wire = member.Wire;
 		Named = member.Named;
+		Candidates = member.Candidates;
 		Display = display;
 		Form = form;
 	}
@@ -84,6 +96,15 @@ sealed class OutputMember
 	/// <summary>The member for the messages: <c>Model.Member</c>, or <c>The output parameter 'name'</c> in the named form.</summary>
 	public readonly string Display;
 
+	/// <summary>The name a model capture received (typed or from its variable),
+	/// or <see langword="null"/>: a model maps by its members and ignores
+	/// it.</summary>
+	public readonly string? ReceivedName;
+
+	/// <summary>The names a non-exact named output is matched by through the
+	/// tiers, most specific first; the default value means <see cref="Name"/>.</summary>
+	public readonly ImmutableArray<string> Candidates;
+
 	/// <summary>Whether <see cref="Name"/> names the parameter exactly (<c>[Column]</c>), with or without its <c>@</c> and in any case; otherwise the name is matched in the four tiers like the name of <c>AddParam</c>.</summary>
 	public readonly bool Exact;
 
@@ -95,6 +116,26 @@ sealed class OutputMember
 
 	/// <summary>How the parameter is sent; <see langword="null"/> for the return code, which is the provider's own.</summary>
 	public readonly OutputWire? Wire;
+
+	/// <summary>
+	/// Gets whether two members read the same output the same way.
+	/// </summary>
+	/// <param name="a">A member.</param>
+	/// <param name="b">A member.</param>
+	/// <returns><see langword="true"/> when every part that shapes the read is equal.</returns>
+	public static bool Same(OutputMember a, OutputMember b)
+		=> ReferenceEquals(a, b)
+		|| a.Form == b.Form
+			&& a.Named == b.Named
+			&& a.Exact == b.Exact
+			&& a.IsReturnValue == b.IsReturnValue
+			&& string.Equals(a.Name, b.Name, StringComparison.Ordinal)
+			&& string.Equals(a.Label, b.Label, StringComparison.Ordinal)
+			&& string.Equals(a.Display, b.Display, StringComparison.Ordinal)
+			&& a.Candidates.IsDefault == b.Candidates.IsDefault
+			&& (a.Candidates.IsDefault
+				|| a.Candidates.SequenceEqual(b.Candidates, StringComparer.Ordinal))
+			&& OutputWire.Same(a.Wire, b.Wire);
 }
 
 /// <summary>
@@ -110,6 +151,10 @@ enum OutputForm : byte
 	/// <summary><c>CaptureOutput</c>, <c>CaptureOutputDecimal</c> and
 	/// <c>CaptureReturn</c>.</summary>
 	Capture,
+
+	/// <summary><c>Output&lt;T&gt;</c> and <c>OutputDecimal</c>, which declare
+	/// the outputs of a definition.</summary>
+	Definition,
 }
 
 /// <summary>
@@ -156,6 +201,21 @@ sealed class OutputWire(DbType type, int size, byte precision, byte scale)
 
 	/// <summary>Whether precision and scale are set.</summary>
 	public bool HasPrecision => Precision != 0;
+
+	/// <summary>
+	/// Gets whether two wires send the parameter the same way.
+	/// </summary>
+	/// <param name="a">A wire, or <see langword="null"/>.</param>
+	/// <param name="b">A wire, or <see langword="null"/>.</param>
+	/// <returns><see langword="true"/> when both are <see langword="null"/>, or their type, size, precision and scale are equal.</returns>
+	public static bool Same(OutputWire? a, OutputWire? b)
+		=> ReferenceEquals(a, b)
+		|| a is not null
+			&& b is not null
+			&& a.Type == b.Type
+			&& a.Size == b.Size
+			&& a.Precision == b.Precision
+			&& a.Scale == b.Scale;
 
 	/// <summary>
 	/// Sets the size, precision and scale on a parameter (not its type).
@@ -308,6 +368,47 @@ sealed class OutputLayout
 
 	/// <summary>Whether a member reads a parameter (not only the return code).</summary>
 	public readonly bool HasOutputParameter;
+
+	/// <summary>
+	/// Gets whether two layouts read the same outputs the same way.
+	/// </summary>
+	/// <remarks>
+	/// By value: a model's layout is built once, but a named output builds
+	/// its layout per declaration.
+	/// </remarks>
+	/// <param name="a">A layout, or <see langword="null"/>.</param>
+	/// <param name="b">A layout, or <see langword="null"/>.</param>
+	/// <returns><see langword="true"/> when both are <see langword="null"/>, or both read the same members.</returns>
+	public static bool Same(OutputLayout? a, OutputLayout? b)
+	{
+		if (ReferenceEquals(a, b)) return true;
+		if (a is null
+			|| b is null
+			|| a.Members.Length != b.Members.Length
+			|| !string.Equals(a.Model, b.Model, StringComparison.Ordinal))
+		{
+			return false;
+		}
+
+		for (int i = 0; i < a.Members.Length; i++)
+		{
+			if (!OutputMember.Same(a.Members[i], b.Members[i])) return false;
+		}
+
+		return true;
+	}
+
+	/// <summary>
+	/// Gets a hash code that agrees with <see cref="Same"/>.
+	/// </summary>
+	/// <param name="layout">The layout, or <see langword="null"/>.</param>
+	/// <returns>The hash code; 0 for <see langword="null"/>.</returns>
+	public static int Hash(OutputLayout? layout)
+		=> layout is null
+			? 0
+			: unchecked(
+				StringComparer.Ordinal.GetHashCode(layout.Model) * 31
+				+ layout.Members.Length);
 }
 
 /// <summary>
@@ -347,15 +448,10 @@ static class OutputLayout<TOut>
 	static string Refusal(OutputForm form)
 	{
 		string model = Shape.TypeName(typeof(TOut));
-		bool capture = form == OutputForm.Capture;
-		string call = capture
-			? $"CaptureOutput(out DbCapture<{model}>)"
-			: $"ExecuteOutputAsync<{model}>()";
+		string call = OutputArguments.ModelCall(form, model);
 		if (IsScalar)
 		{
-			string named = capture
-				? $"CaptureOutput<{model}>(name, out …)"
-				: $"ExecuteOutputAsync<{model}>(name)";
+			string named = OutputArguments.NamedCall(form, model, "name");
 			return $"{call} reads a model of output parameters, "
 				+ $"but {model} is a single value with no members to match to "
 				+ "parameters. "
@@ -531,15 +627,26 @@ static class OutputValue<T>
 	/// <param name="name">The parameter's name.</param>
 	/// <param name="form">The members the call comes from: the display of the
 	/// value and the fixes of the messages.</param>
+	/// <param name="candidates">The names a capture is matched by, most specific
+	/// first, or the default value for <paramref name="name"/> alone.</param>
 	/// <returns>The layout.</returns>
 	/// <exception cref="InvalidOperationException"><typeparamref name="T"/> cannot be read as one output parameter.</exception>
 	public static OutputLayout Get(
 		string name,
-		OutputForm form = OutputForm.Execute)
+		OutputForm form = OutputForm.Execute,
+		ImmutableArray<string> candidates = default)
 	{
-		string display = form == OutputForm.Capture
-			? $"CaptureOutput<{Shape.TypeName(typeof(T))}>(\"{name}\")"
-			: $"The output parameter '{name}'";
+		string display = form switch
+		{
+			OutputForm.Capture
+				=> $"CaptureOutput(out DbCapture<{Shape.TypeName(typeof(T))}> {name})",
+			OutputForm.Definition
+				=> OutputArguments.NamedCall(
+					form,
+					Shape.TypeName(typeof(T)),
+					$"\"{name}\""),
+			_ => $"The output parameter '{name}'",
+		};
 		OutputWire wire = Wire ?? throw new InvalidOperationException(
 			Message(name, display, form));
 		return new(
@@ -550,7 +657,8 @@ static class OutputValue<T>
 				wire,
 				display,
 				named: true,
-				form));
+				form,
+				candidates));
 	}
 
 	/// <summary>
@@ -566,27 +674,18 @@ static class OutputValue<T>
 		if (Reason == OutputValueRefusal.DecimalNeedsShape) return;
 
 		string shown = Shape.TypeName(typeof(T));
-		bool capture = form == OutputForm.Capture;
 		string fix = Reason switch
 		{
 			// A model has no single value to read: the named form refuses it too.
 			OutputValueRefusal.NotScalar
-				=> capture
-					? $"{shown} is a model; "
-					+ $"call CaptureOutput(out DbCapture<{shown}>) "
-					+ "without a name to read its members, "
-					+ "giving each decimal member [Column(TypeName = "
-					+ "\"decimal(p,s)\")]."
-					: $"{shown} is a model; "
-					+ $"call ExecuteOutputAsync<{shown}>() "
-					+ "without a name to read its members, "
-					+ "giving each decimal member [Column(TypeName = "
-					+ "\"decimal(p,s)\")].",
+				=> $"{shown} is a model; "
+				+ $"call {OutputArguments.ModelCall(form, shown)} "
+				+ "without a name to read its members, "
+				+ "giving each decimal member [Column(TypeName = "
+				+ "\"decimal(p,s)\")].",
 			OutputValueRefusal.NoDbType
 				=> $"{shown} has no database type for an output; read it as a type that has one, {OutputWire.SupportedTypes}.",
-			_ => capture
-				? $"Use CaptureOutput<{shown}>(\"{name}\", out …)."
-				: $"Use ExecuteOutputAsync<{shown}>(\"{name}\").",
+			_ => $"Use {OutputArguments.NamedCall(form, shown, $"\"{name}\"")}.",
 		};
 
 		throw new InvalidOperationException(
@@ -601,17 +700,20 @@ static class OutputValue<T>
 	/// <param name="scale">The scale, checked by the caller.</param>
 	/// <param name="display">The value for the messages, or
 	/// <see langword="null"/> for the one of <c>ExecuteOutputAsync</c>.</param>
+	/// <param name="form">The members the call comes from, for the fixes the
+	/// messages give.</param>
+	/// <param name="candidates">The names a capture is matched by, most specific
+	/// first, or the default value for <paramref name="name"/> alone.</param>
 	/// <returns>The layout; <typeparamref name="T"/> is checked by the caller, which has called <see cref="ThrowUnlessDecimal"/>.</returns>
 	public static OutputLayout Shaped(
 		string name,
 		byte precision,
 		byte scale,
-		string? display = null)
+		string? display = null,
+		OutputForm form = OutputForm.Execute,
+		ImmutableArray<string> candidates = default)
 	{
 		Debug.Assert(Reason == OutputValueRefusal.DecimalNeedsShape);
-		OutputForm form = display is null
-			? OutputForm.Execute
-			: OutputForm.Capture;
 		display ??= $"The output parameter '{name}'";
 		return new(
 			new OutputMember(
@@ -621,45 +723,31 @@ static class OutputValue<T>
 				new OutputWire(DbType.Decimal, 0, precision, scale),
 				display,
 				named: true,
-				form));
+				form,
+				candidates));
 	}
 
 	static string Message(string name, string display, OutputForm form)
 	{
 		string shown = Shape.TypeName(typeof(T));
-		bool capture = form == OutputForm.Capture;
+		string quoted = $"\"{name}\"";
 		return Reason switch
 		{
 			OutputValueRefusal.NotScalar
-				=> capture
-					? $"CaptureOutput<{shown}>(\"{name}\", out …) "
-					+ $"reads one value, but {shown} is a model, "
-					+ "not a single value. "
-					+ $"Call CaptureOutput(out DbCapture<{shown}>) "
-					+ "without a name to read its members, "
-					+ $"or read '{name}' as a single-value type "
-					+ $"{OutputWire.SupportedTypes}."
-					: $"ExecuteOutputAsync<{shown}>(\"{name}\") "
-					+ $"reads one value, but {shown} is a model, "
-					+ "not a single value. "
-					+ $"Call ExecuteOutputAsync<{shown}>() "
-					+ "without a name to read its members, "
-					+ $"or read '{name}' as a single-value type "
-					+ $"{OutputWire.SupportedTypes}.",
+				=> $"{OutputArguments.NamedCall(form, shown, quoted)} "
+				+ $"reads one value, but {shown} is a model, "
+				+ "not a single value. "
+				+ $"Call {OutputArguments.ModelCall(form, shown)} "
+				+ "without a name to read its members, "
+				+ $"or read '{name}' as a single-value type "
+				+ $"{OutputWire.SupportedTypes}.",
 			OutputValueRefusal.DecimalNeedsShape
-				=> capture
-					? $"{display} is read as {shown}. "
-					+ "A decimal output needs its precision and scale, "
-					+ "or the server rounds it to a whole number. "
-					+ $"Use CaptureOutput<decimal>(\"{name}\", 19, 4, out …) "
-					+ $"or CaptureOutputDecimal(\"{name}\", 19, 4, out …) "
-					+ "with the column's precision and scale."
-					: $"{display} is read as {shown}. "
-					+ "A decimal output needs its precision and scale, "
-					+ "or the server rounds it to a whole number. "
-					+ $"Use ExecuteOutputAsync<decimal>(\"{name}\", 19, 4) "
-					+ $"or ExecuteOutputDecimalAsync(\"{name}\", 19, 4) "
-					+ "with the column's precision and scale.",
+				=> $"{display} is read as {shown}. "
+				+ "A decimal output needs its precision and scale, "
+				+ "or the server rounds it to a whole number. "
+				+ $"Use {OutputArguments.ShapedCall(form, quoted)} "
+				+ $"or {OutputArguments.DecimalCall(form, quoted)} "
+				+ "with the column's precision and scale.",
 			_
 				=> $"{display} is read as {shown}, which has no database type, so it cannot be sent as an output parameter. "
 				+ $"Read it as a type that has one, {OutputWire.SupportedTypes}.",
@@ -718,6 +806,26 @@ class OutputRun(OutputLayout layout)
 	/// <summary>Whether each member's parameter is pure output (no value sent), so a <see langword="null"/> means it never arrived.</summary>
 	public bool[]? Pure;
 
+	// The values copied off the provider's command by Snapshot, so they can
+	// be read after the command is disposed.
+	object?[]? _values;
+
+	/// <summary>
+	/// Copies the values off the provider's parameters, while the command is
+	/// still alive; <see cref="Value"/> and <see cref="Delivered"/> then read the
+	/// copy.
+	/// </summary>
+	public void Snapshot()
+	{
+		IDbDataParameter?[] parameters = Parameters!;
+		var values = new object?[parameters.Length];
+		for (int i = 0; i < values.Length; i++) values[i] = parameters[i]!.Value;
+		_values = values;
+	}
+
+	object? Raw(int index)
+		=> _values is { } values ? values[index] : Parameters![index]!.Value;
+
 	/// <summary>
 	/// Gets the value of a member once the response is complete.
 	/// </summary>
@@ -726,7 +834,7 @@ class OutputRun(OutputLayout layout)
 	/// <exception cref="InvalidOperationException">The value never arrived.</exception>
 	public object? Value(int index)
 	{
-		object? value = Parameters![index]!.Value;
+		object? value = Raw(index);
 		if (!Delivered(index))
 		{
 			OutputMember member = Layout.Members[index];
@@ -747,7 +855,7 @@ class OutputRun(OutputLayout layout)
 	/// <returns><see langword="false"/> when the value never arrived;
 	/// otherwise, <see langword="true"/>.</returns>
 	public bool Delivered(int index)
-		=> Parameters![index]!.Value is not null || !Pure![index];
+		=> Raw(index) is not null || !Pure![index];
 
 	/// <summary>
 	/// Builds the model from the values, once the response is complete.
@@ -819,6 +927,90 @@ static class ReturnCode<T>
 static class OutputArguments
 {
 	/// <summary>
+	/// Gets what to do about a name that fits two parameters equally well.
+	/// </summary>
+	/// <param name="form">The members the call comes from.</param>
+	/// <returns>The fix, ending the message.</returns>
+	public static string ExactNameFix(OutputForm form)
+		=> form switch
+		{
+			OutputForm.Capture
+				=> "Pass the exact name of the parameter last: "
+				+ "CaptureOutput(out DbCapture<int> x, \"exact_name\").",
+			OutputForm.Definition
+				=> "Pass the exact name of the parameter to Output<T>(name).",
+			_ => "Pass the exact parameter name, naming one of those two.",
+		};
+
+	/// <summary>
+	/// Gets the call that reads a model, as a message tells the caller to
+	/// write it.
+	/// </summary>
+	/// <param name="form">The members the call comes from.</param>
+	/// <param name="model">The model's type name.</param>
+	/// <returns>The call.</returns>
+	public static string ModelCall(OutputForm form, string model)
+		=> form switch
+		{
+			OutputForm.Capture => $"CaptureOutput(out DbCapture<{model}>)",
+			OutputForm.Definition => $"Output<{model}>()",
+			_ => $"ExecuteOutputAsync<{model}>()",
+		};
+
+	/// <summary>
+	/// Gets the call that reads one value by name, as a message tells the caller
+	/// to write it.
+	/// </summary>
+	/// <param name="form">The members the call comes from.</param>
+	/// <param name="type">The value's type name.</param>
+	/// <param name="argument">The name as the call writes it: a placeholder, or
+	/// a quoted name.</param>
+	/// <returns>The call.</returns>
+	public static string NamedCall(
+		OutputForm form,
+		string type,
+		string argument)
+		=> form switch
+		{
+			OutputForm.Capture
+				=> $"CaptureOutput(out DbCapture<{type}> x, {argument})",
+			OutputForm.Definition => $"Output<{type}>({argument})",
+			_ => $"ExecuteOutputAsync<{type}>({argument})",
+		};
+
+	/// <summary>
+	/// Gets the call that reads a <see cref="decimal"/> by name with a
+	/// precision and scale, read as <see cref="decimal"/>.
+	/// </summary>
+	/// <param name="form">The members the call comes from.</param>
+	/// <param name="argument">The name as the call writes it.</param>
+	/// <returns>The call, written for decimal(19,4).</returns>
+	public static string ShapedCall(OutputForm form, string argument)
+		=> form switch
+		{
+			OutputForm.Capture
+				=> $"CaptureOutput(out DbCapture<decimal> x, 19, 4, {argument})",
+			OutputForm.Definition => $"Output<decimal>({argument}, 19, 4)",
+			_ => $"ExecuteOutputAsync<decimal>({argument}, 19, 4)",
+		};
+
+	/// <summary>
+	/// Gets the call that reads a <see cref="decimal"/> by name as a
+	/// <see cref="Nullable{T}"/> of it.
+	/// </summary>
+	/// <param name="form">The members the call comes from.</param>
+	/// <param name="argument">The name as the call writes it.</param>
+	/// <returns>The call, written for decimal(19,4).</returns>
+	public static string DecimalCall(OutputForm form, string argument)
+		=> form switch
+		{
+			OutputForm.Capture
+				=> $"CaptureOutputDecimal(out DbCapture<decimal?> x, 19, 4, {argument})",
+			OutputForm.Definition => $"OutputDecimal({argument}, 19, 4)",
+			_ => $"ExecuteOutputDecimalAsync({argument}, 19, 4)",
+		};
+
+	/// <summary>
 	/// Throws unless a name is given: <see langword="null"/>, empty, white
 	/// space and a bare <c>@</c> are not names.
 	/// </summary>
@@ -842,11 +1034,8 @@ static class OutputArguments
 	}
 
 	static string NameRequired(OutputForm form)
-		=> form == OutputForm.Capture
-			? "A parameter name is required, "
-			+ "for example CaptureOutput<int>(\"total\", out …)."
-			: "A parameter name is required, "
-			+ "for example ExecuteOutputAsync<int>(\"total\").";
+		=> "A parameter name is required, for example "
+		+ $"{NamedCall(form, "int", "\"total\"")}.";
 
 	// One rule with [Column(TypeName = "decimal(p,s)")]:
 	// OutputWire.IsDecimalShape.
@@ -868,11 +1057,8 @@ static class OutputArguments
 	{
 		if (OutputWire.IsDecimalShape(precision, scale)) return;
 
-		string example = form == OutputForm.Capture
-			? $"For decimal(19,4), pass CaptureOutput<decimal>(\"{name}\", 19, "
-			+ "4, out …)."
-			: "For decimal(19,4), "
-			+ $"pass ExecuteOutputAsync<decimal>(\"{name}\", 19, 4).";
+		string example = "For decimal(19,4), pass "
+			+ $"{ShapedCall(form, $"\"{name}\"")}.";
 
 		if (precision is 0 or > 38)
 		{
@@ -908,15 +1094,21 @@ static class OutputArguments
 		=> new(
 			$"The decimal output parameter '{name}' is NULL, "
 			+ "which a decimal cannot hold. "
-			+ (form == OutputForm.Capture
-				? $"Read it as decimal? (CaptureOutput<decimal?>(\"{name}\", "
-				+ "precision, scale, out …)) "
-				+ $"or with CaptureOutputDecimal(\"{name}\", precision, scale, "
-				+ "out …), which give null for NULL."
-				: "Read it as decimal? "
-				+ $"(ExecuteOutputAsync<decimal?>(\"{name}\", precision, "
-				+ $"scale)) or with ExecuteOutputDecimalAsync(\"{name}\", "
-				+ "precision, scale), which return null for NULL."),
+			+ form switch
+			{
+				OutputForm.Capture
+					=> "Read it with CaptureOutputDecimal(out DbCapture<decimal?> "
+					+ $"{name}, precision, scale), which gives null for NULL.",
+				OutputForm.Definition
+					=> $"Read it as decimal? (Output<decimal?>(\"{name}\", "
+					+ "precision, scale)) "
+					+ $"or with OutputDecimal(\"{name}\", precision, scale), "
+					+ "which give null for NULL.",
+				_ => "Read it as decimal? "
+					+ $"(ExecuteOutputAsync<decimal?>(\"{name}\", precision, "
+					+ $"scale)) or with ExecuteOutputDecimalAsync(\"{name}\", "
+					+ "precision, scale), which return null for NULL.",
+			},
 			name,
 			name,
 			typeof(decimal));

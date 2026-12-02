@@ -26,7 +26,7 @@ public static class CaptureStreamTests
 		out DbCapture<int> total)
 		=> c.StoredProcedure("p")
 			.Map<Row>()
-			.CaptureOutput<int>("total", out total);
+			.CaptureOutput(out total, "total");
 
 	// ---- a run that fails ------------------------------------------------
 
@@ -615,7 +615,7 @@ public static class CaptureStreamTests
 	static MappedQuery<Row> OnCommand(
 		OwnReaderCommand command,
 		out DbCapture<int> total)
-		=> command.CaptureOutput<int>("total", out total)
+		=> command.CaptureOutput(out total, "total")
 			.Map<Row>();
 
 	[Fact]
@@ -626,7 +626,7 @@ public static class CaptureStreamTests
 		MappedQuery<Row> query = command.Map<Row>();
 
 		var ex = Assert.Throws<NotSupportedException>(
-			() => query.CaptureOutput<int>("total", out _));
+			() => query.CaptureOutput(out DbCapture<int> _, "total"));
 		Contains(
 			ex,
 			nameof(OwnReaderCommand),
@@ -635,7 +635,7 @@ public static class CaptureStreamTests
 		Assert.Throws<NotSupportedException>(
 			() => query.CaptureReturn<int>(out _));
 		Assert.Throws<NotSupportedException>(
-			() => query.Skip(1).CaptureOutput<int>("total", out _));
+			() => query.Skip(1).CaptureOutput(out DbCapture<int> _, "total"));
 		Assert.Equal(0, command.OwnReads);
 		Assert.Equal(0, c.Executed);
 	}
@@ -718,14 +718,14 @@ public static class CaptureStreamTests
 			}
 			case "AsObjectArrays":
 			{
-				command.CaptureOutput<int>("total", out total);
+				command.CaptureOutput(out total, "total");
 				run = async () =>
 					await command.AsObjectArrays().ToListAsync(Token);
 				break;
 			}
 			default:
 			{
-				command.CaptureOutput<int>("total", out total);
+				command.CaptureOutput(out total, "total");
 				run = async () => await command.SingleResult()
 					.Map<Row>()
 					.ToListAsync(Token);
@@ -823,7 +823,7 @@ public static class CaptureStreamTests
 		var c = new CaptureConnection(("total", 9));
 
 		List<Row> onCommand = await new PlainCommand(c)
-			.CaptureOutput<int>("total", out DbCapture<int> first)
+			.CaptureOutput(out DbCapture<int> first, "total")
 			.Map<Row>()
 			.ToListAsync(Token);
 		Assert.Equal(3, onCommand.Count);
@@ -831,13 +831,13 @@ public static class CaptureStreamTests
 
 		List<Row> onQuery = await new PlainCommand(c)
 			.Map<Row>()
-			.CaptureOutput<int>("total", out DbCapture<int> second)
+			.CaptureOutput(out DbCapture<int> second, "total")
 			.ToListAsync(Token);
 		Assert.Equal(3, onQuery.Count);
 		Assert.Equal(9, await second);
 
 		List<Row> onDbCommand = await new PlainDbCommand(c)
-			.CaptureOutput<int>("total", out DbCapture<int> third)
+			.CaptureOutput(out DbCapture<int> third, "total")
 			.Map<Row>()
 			.ToListAsync(Token);
 		Assert.Equal(3, onDbCommand.Count);
@@ -845,7 +845,7 @@ public static class CaptureStreamTests
 
 		List<Row> onDbQuery = await new PlainDbCommand(c)
 			.Map<Row>()
-			.CaptureOutput<int>("total", out DbCapture<int> fourth)
+			.CaptureOutput(out DbCapture<int> fourth, "total")
 			.ToListAsync(Token);
 		Assert.Equal(3, onDbQuery.Count);
 		Assert.Equal(9, await fourth);
@@ -862,14 +862,14 @@ public static class CaptureStreamTests
 		var c = new CaptureConnection(("total", 9));
 
 		await new ExpressiveCommand(() => c, CommandType.StoredProcedure, "p")
-			.CaptureOutput<int>("total", out DbCapture<int> first)
+			.CaptureOutput(out DbCapture<int> first, "total")
 			.Map<Row>()
 			.ToListAsync(Token);
 		Assert.Equal(9, await first);
 
 		await new ExpressiveDbCommand(() => c, CommandType.StoredProcedure, "p")
 			.Map<Row>()
-			.CaptureOutput<int>("total", out DbCapture<int> second)
+			.CaptureOutput(out DbCapture<int> second, "total")
 			.ToListAsync(Token);
 		Assert.Equal(9, await second);
 
@@ -890,7 +890,7 @@ public static class CaptureStreamTests
 	{
 		var c = new CaptureConnection(("total", 9));
 		var command = c.StoredProcedure("p")
-			.CaptureOutput<int>("total", out DbCapture<int> total);
+			.CaptureOutput(out DbCapture<int> total, "total");
 		var reader = (IExecuteReader)command;
 
 		await Assert.ThrowsAsync<ArgumentNullException>(

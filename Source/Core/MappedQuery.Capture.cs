@@ -1,10 +1,12 @@
 namespace Open.Database.Extensions;
 
-// The captures of a mapped query (see Capture.cs). A query holds its own
-// captures in MappedQueryCore, appended to its command's; a query without its
-// own runs on its command, which fills the command's. Every builder carries
-// them, and they are part of the equality by reference. The async run hands
-// them to the command (ICaptureRunner); a synchronous run refuses them.
+// The captures of a mapped query (see Capture.cs). A query keeps only its own
+// captures in MappedQueryCore; a run combines them with the command's current
+// ones, the command's first. A query without its own runs on its command,
+// which fills the command's; a query from a definition has no command and
+// fills only its own. Every builder carries them, and they are part of the
+// equality by reference. The async run hands them to the command
+// (ICaptureRunner); a synchronous run refuses them.
 readonly partial struct MappedQueryCore<T>
 {
 	/// <summary>
@@ -35,6 +37,10 @@ readonly partial struct MappedQueryCore<T>
 	public CaptureRun? CapturedRun
 		=> _captures as CaptureRun;
 
+	// A query from a definition has no command, so no token of its own.
+	CancellationToken CommandToken
+		=> _call.IsBound ? default : _command!.CancellationToken;
+
 	/// <summary>
 	/// Returns the query with one more capture.
 	/// </summary>
@@ -54,8 +60,15 @@ readonly partial struct MappedQueryCore<T>
 		EnsureCommand();
 		if (_call.IsBound)
 		{
-			throw new NotSupportedException(
-				CaptureMessages.NotFromDefinition(source));
+			// A definition's kind is immutable, so the return code is checked
+			// here; a command's type can change, so its check is at the run.
+			// A query from a definition has no command: its captures are its
+			// own, with nothing to combine and no reader to refuse.
+			return new(
+				null, _call, _source,
+				_skip, _take, Options, Config,
+				CaptureSet.WithOnDefinition(
+					_captures as CaptureSet, source, _call.Definition.Kind));
 		}
 		if (_command is not ICaptureRunner runner)
 		{
@@ -111,7 +124,7 @@ readonly partial struct MappedQueryCore<T>
 		CancellationToken cancellationToken)
 	{
 		var run = new CaptureRun(captures);
-		run.Owners(cancellationToken, default, _command!.CancellationToken);
+		run.Owners(cancellationToken, default, CommandToken);
 		return run;
 	}
 
@@ -127,7 +140,7 @@ readonly partial struct MappedQueryCore<T>
 		CancellationToken cancellationToken)
 	{
 		CaptureRun run = captures.Claim(cancellationToken);
-		run.Owners(cancellationToken, default, _command!.CancellationToken);
+		run.Owners(cancellationToken, default, CommandToken);
 		try
 		{
 			return new(WithRun(run), Config, cancellationToken);
@@ -146,44 +159,28 @@ public readonly partial record struct MappedQuery<T>
 {
 	/// <summary>
 	/// Reads the command's output parameters into a <typeparamref name="TOut"/>
-	/// when the query's terminal runs.
+	/// when the query's terminal runs: a model by its members, or one value by
+	/// the name of the variable.
 	/// </summary>
 	/// <include file="Output.docs.xml"
 	///          path="docs/members[@name='capture-model']/*" />
 	/// <include file="Output.docs.xml"
+	///          path="docs/members[@name='out-name-param']/*" />
+	/// <include file="Output.docs.xml"
 	///          path="docs/members[@name='capture-query']/*" />
-	public MappedQuery<T> CaptureOutput<TOut>(out DbCapture<TOut> output)
+	public MappedQuery<T> CaptureOutput<TOut>(
+		out DbCapture<TOut> output,
+		[CallerArgumentExpression(nameof(output))] string? name = null)
 	{
-		CaptureSource<TOut> source = Captures.Model<TOut>();
+		CaptureSource<TOut> source = Captures.Output<TOut>(name);
 		MappedQuery<T> captured = new(_core.WithCapture(source));
 		output = new(source);
 		return captured;
 	}
 
 	/// <summary>
-	/// Reads one output parameter, converted to <typeparamref name="TValue"/>,
-	/// when the query's terminal runs.
-	/// </summary>
-	/// <include file="Output.docs.xml"
-	///          path="docs/members[@name='capture-named']/*" />
-	/// <include file="Output.docs.xml"
-	///          path="docs/members[@name='out-name-param']/*" />
-	/// <include file="Output.docs.xml"
-	///          path="docs/members[@name='capture-query']/*" />
-	public MappedQuery<T> CaptureOutput<TValue>(
-		string name,
-		out DbCapture<TValue> value)
-	{
-		CaptureSource<TValue> source = Captures.Named<TValue>(name);
-		MappedQuery<T> captured = new(_core.WithCapture(source));
-		value = new(source);
-		return captured;
-	}
-
-	/// <summary>
 	/// Reads one <see cref="decimal"/> output parameter of the given precision
-	/// and scale, converted to <typeparamref name="TValue"/>, when the query's
-	/// terminal runs.
+	/// and scale when the query's terminal runs.
 	/// </summary>
 	/// <include file="Output.docs.xml"
 	///          path="docs/members[@name='capture-shaped']/*" />
@@ -191,16 +188,13 @@ public readonly partial record struct MappedQuery<T>
 	///          path="docs/members[@name='out-name-param']/*" />
 	/// <include file="Output.docs.xml"
 	///          path="docs/members[@name='capture-query']/*" />
-	public MappedQuery<T> CaptureOutput<TValue>(
-		string name,
+	public MappedQuery<T> CaptureOutput(
+		out DbCapture<decimal> value,
 		byte precision,
 		byte scale,
-		out DbCapture<TValue> value)
+		[CallerArgumentExpression(nameof(value))] string? name = null)
 	{
-		CaptureSource<TValue> source = Captures.Shaped<TValue>(
-			name,
-			precision,
-			scale);
+		CaptureSource<decimal> source = Captures.Shaped(name, precision, scale);
 		MappedQuery<T> captured = new(_core.WithCapture(source));
 		value = new(source);
 		return captured;
@@ -217,15 +211,12 @@ public readonly partial record struct MappedQuery<T>
 	/// <include file="Output.docs.xml"
 	///          path="docs/members[@name='capture-query']/*" />
 	public MappedQuery<T> CaptureOutputDecimal(
-		string name,
+		out DbCapture<decimal?> value,
 		byte precision,
 		byte scale,
-		out DbCapture<decimal?> value)
+		[CallerArgumentExpression(nameof(value))] string? name = null)
 	{
-		CaptureSource<decimal?> source = Captures.Decimal(
-			name,
-			precision,
-			scale);
+		CaptureSource<decimal?> source = Captures.Decimal(name, precision, scale);
 		MappedQuery<T> captured = new(_core.WithCapture(source));
 		value = new(source);
 		return captured;
@@ -252,57 +243,40 @@ public readonly partial record struct MappedQuery<T>
 public readonly partial record struct MappedQueryWithSkip<T>
 {
 	/// <inheritdoc
-	///  cref="MappedQuery{T}.CaptureOutput{TOut}(out DbCapture{TOut})"/>
+	///  cref="MappedQuery{T}.CaptureOutput{TOut}(out DbCapture{TOut}, string)"/>
 	public MappedQueryWithSkip<T> CaptureOutput<TOut>(
-		out DbCapture<TOut> output)
+		out DbCapture<TOut> output,
+		[CallerArgumentExpression(nameof(output))] string? name = null)
 	{
-		CaptureSource<TOut> source = Captures.Model<TOut>();
+		CaptureSource<TOut> source = Captures.Output<TOut>(name);
 		MappedQueryWithSkip<T> captured = new(_core.WithCapture(source));
 		output = new(source);
 		return captured;
 	}
 
 	/// <inheritdoc
-	///  cref="MappedQuery{T}.CaptureOutput{TValue}(string, out DbCapture{TValue})"/>
-	public MappedQueryWithSkip<T> CaptureOutput<TValue>(
-		string name,
-		out DbCapture<TValue> value)
-	{
-		CaptureSource<TValue> source = Captures.Named<TValue>(name);
-		MappedQueryWithSkip<T> captured = new(_core.WithCapture(source));
-		value = new(source);
-		return captured;
-	}
-
-	/// <inheritdoc
-	///  cref="MappedQuery{T}.CaptureOutput{TValue}(string, byte, byte, out DbCapture{TValue})"/>
-	public MappedQueryWithSkip<T> CaptureOutput<TValue>(
-		string name,
+	///  cref="MappedQuery{T}.CaptureOutput(out DbCapture{decimal}, byte, byte, string)"/>
+	public MappedQueryWithSkip<T> CaptureOutput(
+		out DbCapture<decimal> value,
 		byte precision,
 		byte scale,
-		out DbCapture<TValue> value)
+		[CallerArgumentExpression(nameof(value))] string? name = null)
 	{
-		CaptureSource<TValue> source = Captures.Shaped<TValue>(
-			name,
-			precision,
-			scale);
+		CaptureSource<decimal> source = Captures.Shaped(name, precision, scale);
 		MappedQueryWithSkip<T> captured = new(_core.WithCapture(source));
 		value = new(source);
 		return captured;
 	}
 
 	/// <inheritdoc
-	///  cref="MappedQuery{T}.CaptureOutputDecimal(string, byte, byte, out DbCapture{decimal?})"/>
+	///  cref="MappedQuery{T}.CaptureOutputDecimal(out DbCapture{decimal?}, byte, byte, string)"/>
 	public MappedQueryWithSkip<T> CaptureOutputDecimal(
-		string name,
+		out DbCapture<decimal?> value,
 		byte precision,
 		byte scale,
-		out DbCapture<decimal?> value)
+		[CallerArgumentExpression(nameof(value))] string? name = null)
 	{
-		CaptureSource<decimal?> source = Captures.Decimal(
-			name,
-			precision,
-			scale);
+		CaptureSource<decimal?> source = Captures.Decimal(name, precision, scale);
 		MappedQueryWithSkip<T> captured = new(_core.WithCapture(source));
 		value = new(source);
 		return captured;
@@ -323,57 +297,40 @@ public readonly partial record struct MappedQueryWithSkip<T>
 public readonly partial record struct MappedQueryWithTake<T>
 {
 	/// <inheritdoc
-	///  cref="MappedQuery{T}.CaptureOutput{TOut}(out DbCapture{TOut})"/>
+	///  cref="MappedQuery{T}.CaptureOutput{TOut}(out DbCapture{TOut}, string)"/>
 	public MappedQueryWithTake<T> CaptureOutput<TOut>(
-		out DbCapture<TOut> output)
+		out DbCapture<TOut> output,
+		[CallerArgumentExpression(nameof(output))] string? name = null)
 	{
-		CaptureSource<TOut> source = Captures.Model<TOut>();
+		CaptureSource<TOut> source = Captures.Output<TOut>(name);
 		MappedQueryWithTake<T> captured = new(_core.WithCapture(source));
 		output = new(source);
 		return captured;
 	}
 
 	/// <inheritdoc
-	///  cref="MappedQuery{T}.CaptureOutput{TValue}(string, out DbCapture{TValue})"/>
-	public MappedQueryWithTake<T> CaptureOutput<TValue>(
-		string name,
-		out DbCapture<TValue> value)
-	{
-		CaptureSource<TValue> source = Captures.Named<TValue>(name);
-		MappedQueryWithTake<T> captured = new(_core.WithCapture(source));
-		value = new(source);
-		return captured;
-	}
-
-	/// <inheritdoc
-	///  cref="MappedQuery{T}.CaptureOutput{TValue}(string, byte, byte, out DbCapture{TValue})"/>
-	public MappedQueryWithTake<T> CaptureOutput<TValue>(
-		string name,
+	///  cref="MappedQuery{T}.CaptureOutput(out DbCapture{decimal}, byte, byte, string)"/>
+	public MappedQueryWithTake<T> CaptureOutput(
+		out DbCapture<decimal> value,
 		byte precision,
 		byte scale,
-		out DbCapture<TValue> value)
+		[CallerArgumentExpression(nameof(value))] string? name = null)
 	{
-		CaptureSource<TValue> source = Captures.Shaped<TValue>(
-			name,
-			precision,
-			scale);
+		CaptureSource<decimal> source = Captures.Shaped(name, precision, scale);
 		MappedQueryWithTake<T> captured = new(_core.WithCapture(source));
 		value = new(source);
 		return captured;
 	}
 
 	/// <inheritdoc
-	///  cref="MappedQuery{T}.CaptureOutputDecimal(string, byte, byte, out DbCapture{decimal?})"/>
+	///  cref="MappedQuery{T}.CaptureOutputDecimal(out DbCapture{decimal?}, byte, byte, string)"/>
 	public MappedQueryWithTake<T> CaptureOutputDecimal(
-		string name,
+		out DbCapture<decimal?> value,
 		byte precision,
 		byte scale,
-		out DbCapture<decimal?> value)
+		[CallerArgumentExpression(nameof(value))] string? name = null)
 	{
-		CaptureSource<decimal?> source = Captures.Decimal(
-			name,
-			precision,
-			scale);
+		CaptureSource<decimal?> source = Captures.Decimal(name, precision, scale);
 		MappedQueryWithTake<T> captured = new(_core.WithCapture(source));
 		value = new(source);
 		return captured;
