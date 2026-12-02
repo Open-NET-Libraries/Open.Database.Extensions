@@ -32,6 +32,11 @@ How code gets into Open.Database.Extensions (ODX): the code rules a reviewer che
 - **Generated code is at least as fast as hand-written code.** Parity is the floor, not the goal.
 - **Benchmarks consume what they measure** (return it, or keep it alive), so the compiler cannot remove the work. A small gap counts only when it repeats and is larger than an A/A run of the same code.
 
+### Names
+
+- **No new terms without the maintainer's OK.** Name types, members, comments and docs with the words .NET, ADO.NET and SQL already use, or with names already in this repository. A new word for a concept is proposed to the maintainer before it is used.
+- **No `bool` parameter that switches what a method does.** Write two methods whose names say what each one does.
+
 ### Members and types
 
 - Members of an `internal` type are `public` or private, not `internal`.
