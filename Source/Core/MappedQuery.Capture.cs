@@ -12,9 +12,9 @@ readonly partial struct MappedQueryCore<T>
 	/// command's.
 	/// </summary>
 	/// <returns>The captures, or <see langword="null"/>.</returns>
-	// For the streams, the buffer and CancelOnEarlyStop() only: a direct
-	// terminal without its own captures runs on the command, which checks its
-	// own.
+	// Every run checks it: the two chokes, the streams, the buffer and
+	// CancelOnEarlyStop(). Without a capture it costs a type check of the
+	// command and a field read.
 	CaptureHolder? Captured()
 		=> _captures ?? (_command as ICaptureRunner)?.Captures;
 

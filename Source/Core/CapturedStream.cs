@@ -22,7 +22,7 @@ namespace Open.Database.Extensions;
 sealed class CapturedStream<TItem>(
 	IAsyncEnumerable<TItem> inner,
 	CaptureRun run)
-	: IAsyncEnumerable<TItem>, IAsyncEnumerator<TItem>
+	: IAsyncEnumerable<TItem>, IAsyncEnumerator<TItem>, IStallSignal
 {
 	IAsyncEnumerator<TItem>? _inner;
 	Exception? _error;
@@ -32,6 +32,14 @@ sealed class CapturedStream<TItem>(
 
 	public TItem Current
 		=> _inner!.Current;
+
+	// The inner stream's stall signal, so the Channel and Dataflow pumps
+	// see it through the wrapper; none for a stream without a timeout.
+	public CancellationToken Expired
+		=> (inner as IStallSignal)?.Expired ?? default;
+
+	public TimeoutException ToException()
+		=> ((IStallSignal)inner).ToException();
 
 	public IAsyncEnumerator<TItem> GetAsyncEnumerator(
 		CancellationToken cancellationToken = default)

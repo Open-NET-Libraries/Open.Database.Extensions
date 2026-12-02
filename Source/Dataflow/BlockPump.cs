@@ -36,12 +36,8 @@ internal static class BlockPump
 		Exception? error = null;
 		try
 		{
-			// A block has no way to ask for room: only a row can tell.
-			// A block that is already finished is the one thing known now,
-			// and no command is run for it.
-			if (target.Completion.IsCompleted)
-				return 0;
-
+			// Reached at the call: the feed takes the stream's enumerator
+			// before its first await, then checks the block (Open).
 			return await feed
 				.WriteAsync(target, cancellationToken)
 				.ConfigureAwait(false);
@@ -59,6 +55,34 @@ internal static class BlockPump
 				else target.Fault(error);
 			}
 		}
+	}
+
+	/// <summary>
+	/// Takes the enumerator of a feed's stream, then checks the block.
+	/// </summary>
+	/// <remarks>
+	/// The enumerator is taken first, synchronously, so a stream that fills
+	/// captures claims them at the call; it starts nothing until the first
+	/// pull. A block has no way to ask for room: only a row can tell. A block
+	/// that is already finished is the one thing known now, and no command
+	/// is run for it.
+	/// </remarks>
+	/// <returns>
+	/// The enumerator, or <see langword="null"/> when the block is already
+	/// finished (the enumerator is disposed: nothing read).
+	/// </returns>
+	internal static async ValueTask<IAsyncEnumerator<TItem>?> Open<T, TItem>(
+		IAsyncEnumerable<TItem> stream,
+		ITargetBlock<T> target,
+		CancellationToken cancellationToken)
+	{
+		IAsyncEnumerator<TItem> rows
+			= stream.GetAsyncEnumerator(cancellationToken);
+		if (!target.Completion.IsCompleted) return rows;
+
+		await rows.DisposeAsync()
+			.ConfigureAwait(false);
+		return null;
 	}
 }
 
@@ -92,30 +116,44 @@ internal readonly struct ChunkFeed<T>(
 		ITargetBlock<T> target,
 		CancellationToken cancellationToken)
 	{
-		long count = 0;
-		await foreach (ReadOnlyMemory<T> chunk in chunks
-			.WithCancellation(cancellationToken)
-			.ConfigureAwait(false))
+		IAsyncEnumerator<ReadOnlyMemory<T>>? chunked
+			= await BlockPump.Open(chunks, target, cancellationToken)
+				.ConfigureAwait(false);
+		if (chunked is null) return 0;
+
+		try
 		{
-			for (int i = 0; i < chunk.Length; ++i)
+			long count = 0;
+			while (await chunked.MoveNextAsync()
+				.ConfigureAwait(false))
 			{
-				// SendAsync waits while a bounded target is full;
-				// false means the target declined for good.
-				// Leaving the loop disposes the stream, which cancels the
-				// query and releases every chunk.
-				T row = chunk.Span[i];
-				if (!await target
-					.SendAsync(row, cancellationToken)
-					.ConfigureAwait(false))
+				ReadOnlyMemory<T> chunk = chunked.Current;
+				for (int i = 0; i < chunk.Length; ++i)
 				{
-					return count;
+					// SendAsync waits while a bounded target is full;
+					// false means the target declined for good.
+					// Leaving the loop disposes the stream, which cancels
+					// the query and releases every chunk (a query with a
+					// capture stops at its next chunk instead, and fills
+					// the capture).
+					T row = chunk.Span[i];
+					if (!await target.SendAsync(row, cancellationToken)
+						.ConfigureAwait(false))
+					{
+						return count;
+					}
+
+					++count;
 				}
-
-				++count;
 			}
-		}
 
-		return count;
+			return count;
+		}
+		finally
+		{
+			await chunked.DisposeAsync()
+				.ConfigureAwait(false);
+		}
 	}
 }
 
@@ -146,27 +184,40 @@ internal readonly struct RowFeed<T>(IAsyncEnumerable<T> rows)
 				: null;
 		CancellationToken wait = link?.Token ?? cancellationToken;
 
-		long count = 0;
-		await foreach (T row in rows
-			.WithCancellation(cancellationToken)
-			.ConfigureAwait(false))
+		IAsyncEnumerator<T>? pulled
+			= await BlockPump.Open(rows, target, cancellationToken)
+				.ConfigureAwait(false);
+		if (pulled is null) return 0;
+
+		try
 		{
-			bool accepted = link is null
-				? await target
-					.SendAsync(row, cancellationToken)
-					.ConfigureAwait(false)
-				: await SendAsync(
-					target,
-					row,
-					signal!,
-					wait,
-					cancellationToken).ConfigureAwait(false);
+			long count = 0;
+			while (await pulled.MoveNextAsync()
+				.ConfigureAwait(false))
+			{
+				T row = pulled.Current;
+				bool accepted = link is null
+					? await target.SendAsync(row, cancellationToken)
+						.ConfigureAwait(false)
+					: await SendAsync(
+							target,
+							row,
+							signal!,
+							wait,
+							cancellationToken)
+						.ConfigureAwait(false);
 
-			if (!accepted) return count;
-			++count;
+				if (!accepted) return count;
+				++count;
+			}
+
+			return count;
 		}
-
-		return count;
+		finally
+		{
+			await pulled.DisposeAsync()
+				.ConfigureAwait(false);
+		}
 	}
 
 	static async ValueTask<bool> SendAsync(

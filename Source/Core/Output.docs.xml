@@ -252,6 +252,9 @@
       It completes once, with the run: with the value; faulted with the run's error or the conversion's
       (the terminal's own result is unaffected by a conversion error); canceled when the caller's token is;
       or faulted when the outputs were not delivered (the response did not complete).
+      A fault that only the capture carries
+      (a conversion, outputs not delivered) is reported only there:
+      a capture that is never awaited leaves it unobserved.
     </para>
   </members>
 

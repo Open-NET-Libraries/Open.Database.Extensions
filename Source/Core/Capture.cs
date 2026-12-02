@@ -962,10 +962,10 @@ static class CaptureMessages
 
 	public static string NotRun(ICaptureSource source)
 		=> $"{source.Display} has no value: "
-		+ "the stream was disposed before it read anything, "
-		+ "so the query never ran. "
-		+ "Enumerate the stream (await foreach) to the end, "
-		+ "then await the capture.";
+		+ "the query never ran: its stream was disposed, or its target "
+		+ "closed, before the first row. "
+		+ "Read the stream (await foreach) to the end, or give the target "
+		+ "room, then await the capture.";
 
 	public static string Internal(ICaptureSource source)
 		=> $"{source.Display} was armed, "

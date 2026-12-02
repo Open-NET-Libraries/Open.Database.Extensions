@@ -560,21 +560,24 @@ readonly partial struct MappedQueryCore<T>(
 
 	/// <summary>Runs the reader function on the call, held as it is, or on the command.</summary>
 	// Captures are async only: a synchronous run is refused before anything
-	// runs, and nothing is claimed.
+	// runs, and nothing is claimed. The command's captures are checked here
+	// too, so a command that re-implements the reader cannot skip the check.
 	TResult ExecuteReader<TState, TResult>(TState state, Func<IDataReader, TState, TResult> transform, CommandBehavior behavior)
-		=> _captures is not null
-			? throw _captures.SyncRefused()
+		=> Captured() is { } captures
+			? throw captures.SyncRefused()
 			: _call.IsBound
 				? _call.Run(state, transform, behavior)
 				: Command.AsSync().ExecuteReader(state, transform, behavior);
 
 	/// <summary>Runs the asynchronous reader function on the call, held as it is, or on the command.</summary>
-	// With captures, the command fills them (only a command can be given them:
-	// see WithCapture).
+	// With captures (the query's or its command's), the command's own reader
+	// path fills them (only a command can be given them: see WithCapture).
+	// It is taken even when a subclass re-implements IExecuteReader, so the
+	// claim and the completion never depend on that override.
 	ValueTask<TResult> ExecuteReaderAsync<TState, TResult>(TState state, Func<IDataReader, TState, ValueTask<TResult>> transform, CommandBehavior behavior, CancellationToken token)
-		=> _captures is not null
+		=> Captured() is { } captures
 			? ((ICaptureRunner)_command!).ExecuteReaderAsync(
-				_captures,
+				captures,
 				state,
 				transform,
 				behavior,
