@@ -509,17 +509,7 @@ sealed class CaptureSet : CaptureHolder
 	/// a command that is not a stored procedure.</summary>
 	/// <returns>The exception.</returns>
 	public InvalidOperationException NotProcedure()
-	{
-		foreach (ICaptureSource source in Sources)
-		{
-			if (source.ReadsReturn)
-			{
-				return new(CaptureMessages.NotProcedure(source));
-			}
-		}
-
-		return new(CaptureMessages.NotProcedure(Sources[0]));
-	}
+		=> new(CaptureMessages.NotProcedure(ReturnReader!));
 
 	/// <summary>Gets the capture that reads the return code, or
 	/// <see langword="null"/>.</summary>
@@ -982,8 +972,7 @@ static class CaptureMessages
 	public static string NotFromDefinition(ICaptureSource source)
 		=> $"{source.Display} needs a query built from an expressive command "
 		+ "(connection.Command(…).Map<T>()); "
-		+ "a query from a DbQuery definition gets captures in a later release "
-		+ "candidate. "
+		+ "a query from a DbQuery definition cannot take a capture. "
 		+ "Build it from a command, "
 		+ "or read the outputs with ExecuteOutputAsync.";
 

@@ -65,29 +65,69 @@ internal static class ChannelPump
 	/// The enumerator, or <see langword="null"/> when the writer was closed
 	/// before the first row (the enumerator is disposed: nothing read).
 	/// </returns>
-	internal static async ValueTask<IAsyncEnumerator<TItem>?> Open<T, TItem>(
+	// Not async: with room now, it returns the enumerator with no frame and
+	// nothing allocated. Only a wait, a closed writer or a failure goes on.
+	internal static ValueTask<IAsyncEnumerator<TItem>?> Open<T, TItem>(
 		IAsyncEnumerable<TItem> stream,
 		ChannelWriter<T> writer,
 		CancellationToken cancellationToken)
 	{
 		IAsyncEnumerator<TItem> rows
 			= stream.GetAsyncEnumerator(cancellationToken);
-		bool room = false;
+		ValueTask<bool> wait;
 		try
 		{
-			room = await writer.WaitToWriteAsync(cancellationToken)
-				.ConfigureAwait(false);
+			wait = writer.WaitToWriteAsync(cancellationToken);
 		}
-		finally
+		catch (Exception ex)
 		{
-			if (!room)
+			return OpenAsync(rows, new(Task.FromException<bool>(ex)));
+		}
+
+		if (!wait.IsCompletedSuccessfully) return OpenAsync(rows, wait);
+
+		return wait.Result
+			? new(rows)
+			: CloseAsync(rows);
+	}
+
+	static async ValueTask<IAsyncEnumerator<TItem>?> OpenAsync<TItem>(
+		IAsyncEnumerator<TItem> rows,
+		ValueTask<bool> wait)
+	{
+		bool room;
+		try
+		{
+			room = await wait.ConfigureAwait(false);
+		}
+		catch
+		{
+			try
 			{
 				await rows.DisposeAsync()
 					.ConfigureAwait(false);
 			}
+			catch
+			{
+				// The wait's exception is the one the pass reports (a cancel
+				// stays a cancel): a failed dispose must not replace it.
+			}
+
+			throw;
 		}
 
-		return room ? rows : null;
+		return room
+			? rows
+			: await CloseAsync(rows)
+				.ConfigureAwait(false);
+	}
+
+	static async ValueTask<IAsyncEnumerator<TItem>?> CloseAsync<TItem>(
+		IAsyncEnumerator<TItem> rows)
+	{
+		await rows.DisposeAsync()
+			.ConfigureAwait(false);
+		return null;
 	}
 
 	/// <summary>

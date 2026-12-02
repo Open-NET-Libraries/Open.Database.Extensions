@@ -160,11 +160,56 @@ public static class CaptureStreamTests
 		var c = new CaptureConnection(("total", 9)) { Rows = 200_000 };
 		MappedQuery<Row> query = Query(c, out DbCapture<int> total);
 
-		query.ToPooledBuffer(Token)
-			.Dispose();
+		// Disposed once the first chunk has arrived: the read has started.
+		PooledBuffer<Row> buffer = query.ToPooledBuffer(Token);
+		await using (IAsyncEnumerator<Row> e = buffer.AsAsyncEnumerable(Token)
+			.GetAsyncEnumerator(Token))
+		{
+			Assert.True(await e.MoveNextAsync());
+		}
+
+		buffer.Dispose();
 
 		// Stopped at a chunk, or read to the end: the outputs either way.
 		Assert.Equal(9, await total);
+		Assert.Equal(1, c.Executed);
+	}
+
+	// The buffer's read starts on the ambient scheduler: one that refuses
+	// the start leaves nothing running, and the capture faults with the
+	// call's exception instead of waiting.
+	[Fact]
+	public static void APooledBuffer_WhoseSchedulerRefusesTheStart_FaultsIt()
+	{
+		var c = new CaptureConnection(("total", 9));
+		MappedQuery<Row> query = Query(c, out DbCapture<int> total);
+
+		Exception? thrown = null;
+		var call = new Task(() => thrown = Record.Exception(
+			() => query.ToPooledBuffer(Token)));
+		call.RunSynchronously(new RefusingScheduler());
+
+		Assert.IsType<TaskSchedulerException>(thrown);
+		Task<int> task = total.AsTask();
+		Assert.True(task.IsFaulted);
+		Assert.Same(thrown, task.Exception!.InnerException);
+		Assert.Equal(0, c.Executed);
+	}
+
+	// Runs a task inline, and refuses to queue one.
+	sealed class RefusingScheduler : TaskScheduler
+	{
+		protected override void QueueTask(Task task)
+			=> throw new InvalidOperationException(
+				"This scheduler queues nothing.");
+
+		protected override bool TryExecuteTaskInline(
+			Task task,
+			bool taskWasPreviouslyQueued)
+			=> TryExecuteTask(task);
+
+		protected override IEnumerable<Task> GetScheduledTasks()
+			=> [];
 	}
 
 	[Fact]
@@ -193,6 +238,7 @@ public static class CaptureStreamTests
 			"ToChannelReader",
 			"ToChannel",
 			"ToBoundedChannelReader",
+			"ToBoundedChannel",
 			"ToChannel(target)",
 			"ToChannelHoldingConnection",
 			"AsSourceBlock",
@@ -236,6 +282,8 @@ public static class CaptureStreamTests
 				return Drain(query.ToChannel(Token).Reader);
 			case "ToBoundedChannelReader":
 				return Drain(query.ToBoundedChannelReader(1, Token));
+			case "ToBoundedChannel":
+				return Drain(query.ToBoundedChannel(1, Token).Reader);
 			case "ToChannel(target)":
 			{
 				var channel = Channel.CreateUnbounded<Row>();
@@ -377,6 +425,64 @@ public static class CaptureStreamTests
 		await Assert.ThrowsAnyAsync<OperationCanceledException>(
 			async () => await total);
 		Assert.Equal(0, c.Executed);
+	}
+
+	// The cancel of the wait is what the pass reports, even when disposing
+	// the unread stream fails too.
+	[Fact]
+	public static async Task ACanceledWait_IsNotReplacedByAFailedDispose()
+	{
+		var channel = Channel.CreateBounded<Row>(1);
+		Assert.True(channel.Writer.TryWrite(new Row(0)));
+		using var stop = new CancellationTokenSource();
+		var source = new DisposeFails();
+
+		ValueTask<long> pass = source.ToChannel(channel, true, stop.Token);
+		await stop.CancelAsync();
+
+		await Assert.ThrowsAnyAsync<OperationCanceledException>(
+			async () => await pass);
+	}
+
+	// A source whose one stream has no rows and fails to dispose.
+	sealed class DisposeFails
+		: IMappedQuery<Row>,
+			IAsyncEnumerable<ReadOnlyMemory<Row>>,
+			IAsyncEnumerator<ReadOnlyMemory<Row>>
+	{
+		public ReadOnlyMemory<Row> Current
+			=> default;
+
+		public IAsyncEnumerable<ReadOnlyMemory<Row>> ToPooledBufferStream(
+			CancellationToken cancellationToken = default)
+			=> this;
+
+		public IAsyncEnumerator<ReadOnlyMemory<Row>> GetAsyncEnumerator(
+			CancellationToken cancellationToken = default)
+			=> this;
+
+		public ValueTask<bool> MoveNextAsync()
+			=> new(false);
+
+		public ValueTask DisposeAsync()
+			=> ValueTask.FromException(
+				new InvalidOperationException("The dispose failed."));
+
+		public IAsyncEnumerable<Row> Stream(
+			TimeSpan stallTimeout,
+			CancellationToken cancellationToken = default)
+			=> throw new NotSupportedException();
+
+		public IAsyncEnumerable<Row> StreamBuffered(
+			TimeSpan stallTimeout,
+			CancellationToken cancellationToken = default)
+			=> throw new NotSupportedException();
+
+		public IAsyncEnumerable<Row> StreamBuffered(
+			TimeSpan stallTimeout,
+			int bufferSize,
+			CancellationToken cancellationToken = default)
+			=> throw new NotSupportedException();
 	}
 
 	// A target that closes after the first row: the feed stops and disposes
@@ -550,14 +656,15 @@ public static class CaptureStreamTests
 	// The guard throws before anything is armed (decision 9): the capture
 	// was never started, so awaiting it throws instead of waiting forever.
 	[Fact]
-	public static void ANullTransform_ThrowsBeforeArming()
+	public static async Task ANullTransform_ThrowsBeforeArming()
 	{
 		var c = new CaptureConnection(("total", 9));
 		var command = c.StoredProcedure("p")
 			.CaptureOutput<int>("total", out DbCapture<int> total);
+		var reader = (IExecuteReader)command;
 
-		Assert.Throws<ArgumentNullException>(
-			() => ((IExecuteReader)command).ExecuteReaderAsync<int, int>(
+		await Assert.ThrowsAsync<ArgumentNullException>(
+			async () => await reader.ExecuteReaderAsync<int, int>(
 				0,
 				null!,
 				CommandBehavior.Default,

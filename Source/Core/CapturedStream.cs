@@ -108,7 +108,6 @@ sealed class CapturedStream<TItem>(
 	{
 		if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
 
-		// Stopped before the end, by the consumer: the run delivers.
 		if (!_ended && _error is null && !run.OwnerCanceled)
 			run.ConsumerStopped = true;
 

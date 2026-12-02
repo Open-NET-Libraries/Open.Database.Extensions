@@ -22,7 +22,6 @@ public readonly struct DbCapture<T>
 	internal DbCapture(CaptureSource<T> source)
 		=> Source = source;
 
-	// Null in a default value, which every member refuses.
 	CaptureSource<T> Source
 		=> field ?? throw Unassigned();
 
@@ -162,10 +161,6 @@ public readonly struct DbCapture<T>
 	/// <summary>
 	/// The awaiter of <see cref="ConfigureAwait(bool)"/>.
 	/// </summary>
-	/// <remarks>
-	/// <see cref="GetResult"/> throws while the capture is not complete,
-	/// instead of blocking.
-	/// </remarks>
 	public readonly struct ConfiguredAwaiter : ICriticalNotifyCompletion
 	{
 		readonly CaptureSource<T>? _source;

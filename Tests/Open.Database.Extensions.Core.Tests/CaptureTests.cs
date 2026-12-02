@@ -149,6 +149,31 @@ public static class CaptureTests
 		Assert.Equal(1, c.Executed);
 	}
 
+	// AnyAsync and CountAsync on a command run it as a query over it: they
+	// fill the command's capture, and a second run gets the command's message.
+	[Fact]
+	public static async Task AnyAsyncAndCountAsync_OnACommand_FillIt()
+	{
+		var c = new CaptureConnection(("total", 5));
+		var any = c.StoredProcedure("p")
+			.CaptureOutput<int>("total", out DbCapture<int> first);
+		var count = c.StoredProcedure("p")
+			.CaptureOutput<int>("total", out DbCapture<int> second);
+
+		Assert.True(await any.AnyAsync(Token));
+		Assert.Equal(3, await count.CountAsync(Token));
+		Assert.Equal(5, await first);
+		Assert.Equal(5, await second);
+
+		var ex = await Assert.ThrowsAsync<InvalidOperationException>(
+			async () => await any.CountAsync(Token));
+		Contains(ex,
+			"already used by an earlier run of this command",
+			"Build the command again, with a new capture");
+		Assert.True(first.AsTask().IsCompletedSuccessfully);
+		Assert.Equal(2, c.Executed);
+	}
+
 	[Fact]
 	public static void ASynchronousTerminal_Throws_AndArmsNothing()
 	{
@@ -205,6 +230,68 @@ public static class CaptureTests
 		await Assert.ThrowsAsync<InvalidOperationException>(
 			async () => await total);
 		Assert.Equal(0, c.Executed);
+	}
+
+	// Its argument and shape guards throw at the call, before the refusal:
+	// nothing is armed, and the capture says it has not started.
+	[Fact]
+	public static async Task ExecuteOutputAsync_WithABadArgument_ArmsNothing()
+	{
+		var c = new CaptureConnection(("total", 5));
+		var command = c.StoredProcedure("p")
+			.CaptureOutput(out DbCapture<PageInfo> page);
+
+		Contains(
+			await Assert.ThrowsAsync<InvalidOperationException>(
+				async () => await command.ExecuteOutputAsync<int>(
+					"x",
+					0,
+					0,
+					Token)),
+			"Only a decimal output takes a precision and scale");
+		Contains(
+			await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
+				async () => await command.ExecuteOutputAsync<decimal>(
+					"x",
+					0,
+					0,
+					Token)),
+			"must be from 1 to 38");
+
+		Contains(
+			Assert.Throws<InvalidOperationException>(
+				() => { _ = page.AsTask(); }),
+			"has not started");
+		Assert.Equal(0, c.Executed);
+	}
+
+	// A guard inside an async method faults the task and arms nothing: the
+	// capture says it has not started, and never waits.
+	[Fact]
+	public static async Task ExecuteScalarAsync_WithANullTransform_ArmsNothing()
+	{
+		var c = new CaptureConnection(("total", 5));
+		var command = c.StoredProcedure("p")
+			.CaptureOutput<int>("total", out DbCapture<int> total);
+
+		await Assert.ThrowsAsync<ArgumentNullException>(
+			async () => await command.ExecuteScalarAsync(
+				(Func<object?, int>)null!,
+				Token));
+		await Assert.ThrowsAsync<ArgumentNullException>(
+			async () => await command.ExecuteScalarAsync(
+				(Func<object?, ValueTask<int>>)null!,
+				Token));
+
+		Contains(
+			Assert.Throws<InvalidOperationException>(
+				() => { _ = total.AsTask(); }),
+			"has not started");
+		Assert.Equal(0, c.Executed);
+
+		// Still unused: a terminal runs it.
+		await command.ExecuteNonQueryAsync(Token);
+		Assert.Equal(5, await total);
 	}
 
 	[Fact]
@@ -321,6 +408,14 @@ public static class CaptureTests
 		Assert.Throws<InvalidOperationException>(() => c
 			.StoredProcedure("p")
 			.CaptureOutput<decimal>("a", out DbCapture<decimal> _));
+
+		// decimal? too: a decimal needs its precision and scale.
+		Contains(
+			Assert.Throws<InvalidOperationException>(
+				() => c.StoredProcedure("p")
+					.CaptureOutput<decimal?>("a", out DbCapture<decimal?> _)),
+			"A decimal output needs its precision and scale",
+			"CaptureOutputDecimal(\"a\", 19, 4, out …)");
 		Assert.Throws<InvalidOperationException>(() => c
 			.StoredProcedure("p")
 			.CaptureOutput(out DbCapture<int> _));
@@ -342,6 +437,31 @@ public static class CaptureTests
 		Assert.Equal(3, rows.Count);
 		Assert.True(total.GetAwaiter().IsCompleted);
 		Assert.Equal(9, await total);
+	}
+
+	// "No rows" is thrown after a complete run: the capture holds its value.
+	[Fact]
+	public static async Task FirstAsyncAndSingleAsync_WithNoRows_StillFillIt()
+	{
+		var c = new CaptureConnection(("total", 9)) { Rows = 0 };
+		MappedQuery<Row> first = c.StoredProcedure("p")
+			.Map<Row>()
+			.CaptureOutput<int>("total", out DbCapture<int> firstTotal);
+		MappedQuery<Row> single = c.StoredProcedure("p")
+			.Map<Row>()
+			.CaptureOutput<int>("total", out DbCapture<int> singleTotal);
+
+		Contains(
+			await Assert.ThrowsAsync<InvalidOperationException>(
+				async () => await first.FirstAsync(Token)),
+			"the query returned no rows");
+		Contains(
+			await Assert.ThrowsAsync<InvalidOperationException>(
+				async () => await single.SingleAsync(Token)),
+			"the query returned no rows");
+
+		Assert.Equal(9, await firstTotal);
+		Assert.Equal(9, await singleTotal);
 	}
 
 	[Fact]
@@ -392,6 +512,21 @@ public static class CaptureTests
 				async () => await command.ExecuteNonQueryAsync(Token)),
 			"already used by an earlier run of this command");
 		Assert.Equal(1, c.Executed);
+	}
+
+	// The query reads its command's captures when it runs, not when Map made
+	// it: a capture added to the command afterwards is filled too.
+	[Fact]
+	public static async Task ACaptureAddedToTheCommandAfterMap_IsFilled()
+	{
+		var c = new CaptureConnection(("total", 9));
+		var command = c.StoredProcedure("p");
+		MappedQuery<Row> query = command.Map<Row>();
+
+		_ = command.CaptureOutput<int>("total", out DbCapture<int> total);
+
+		Assert.Equal(3, (await query.ToListAsync(Token)).Count);
+		Assert.Equal(9, await total);
 	}
 
 	[Fact]
@@ -490,7 +625,7 @@ public static class CaptureTests
 				.Using(c)
 				.Map<Row>()
 				.CaptureOutput<int>("total", out DbCapture<int> _)),
-			"a query from a DbQuery definition gets captures in a later");
+			"a query from a DbQuery definition cannot take a capture");
 		Contains(
 			Assert.Throws<NotSupportedException>(() => source
 				.Map<Row>()
@@ -631,14 +766,22 @@ public static class CaptureTests
 		// The terminal throws the same exception, so a capture that is never
 		// awaited is not reported again when it is collected.
 		const string marker = "cannot be used with CancelOnEarlyStop()";
+
+		// The positive control: a fault only the capture carries (a
+		// conversion) is reported, so the harness does see unobserved faults.
+		const string control = "unobserved_control";
 		int unobserved = 0;
+		int controls = 0;
 		void OnUnobserved(object? sender, UnobservedTaskExceptionEventArgs e)
 		{
-			if (e.Exception.ToString().Contains(
-				marker,
-				StringComparison.Ordinal))
+			string text = e.Exception.ToString();
+			if (text.Contains(marker, StringComparison.Ordinal))
 			{
 				Interlocked.Increment(ref unobserved);
+			}
+			if (text.Contains(control, StringComparison.Ordinal))
+			{
+				Interlocked.Increment(ref controls);
 			}
 		}
 
@@ -646,15 +789,19 @@ public static class CaptureTests
 		try
 		{
 			await FaultWithoutAwaiting();
-			GC.Collect();
-			GC.WaitForPendingFinalizers();
-			GC.Collect();
+			await FaultOnlyTheCapture(control);
+			for (int i = 0; i < 10 && Volatile.Read(ref controls) == 0; i++)
+			{
+				GC.Collect();
+				GC.WaitForPendingFinalizers();
+			}
 		}
 		finally
 		{
 			TaskScheduler.UnobservedTaskException -= OnUnobserved;
 		}
 
+		Assert.NotEqual(0, controls);
 		Assert.Equal(0, unobserved);
 
 		static async Task FaultWithoutAwaiting()
@@ -668,6 +815,15 @@ public static class CaptureTests
 			await Assert.ThrowsAsync<InvalidOperationException>(
 				async () => await query.ToListAsync(Token));
 			Assert.True(total.AsTask().IsFaulted);
+		}
+
+		static async Task FaultOnlyTheCapture(string name)
+		{
+			var c = new CaptureConnection((name, DBNull.Value));
+			var command = c.StoredProcedure("p")
+				.CaptureOutput<decimal>(name, 19, 4, out DbCapture<decimal> v);
+			await command.ExecuteNonQueryAsync(Token);
+			Assert.True(v.AsTask().IsFaulted);
 		}
 	}
 

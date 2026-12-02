@@ -62,6 +62,29 @@ public static class CaptureLocalDbTests
 		Assert.Equal(7, await code);
 	}
 
+	// SingleResult() asks the provider for one row (CommandBehavior.SingleRow)
+	// and skips the read-through: closing the reader still brings the output.
+	[Fact]
+	public static async Task ASingleRowRead_StillDelivers()
+	{
+		LocalDbFixture.SkipUnlessAvailable();
+		using LocalDbFixture.Scratch procedure = Procedure(
+			"@total int output",
+			"select n as Id from (values (1), (2), (3)) v(n);"
+			+ " set @total = 3;");
+		await using SqlConnection connection = await OpenAsync();
+		string name = "dbo." + procedure.Name;
+
+		Row? row = await connection.StoredProcedure(name)
+			.Map<Row>()
+			.SingleResult()
+			.CaptureOutput<int>("total", out DbCapture<int> total)
+			.FirstOrDefaultAsync(Token);
+
+		Assert.Equal(new Row(1), row);
+		Assert.Equal(3, await total);
+	}
+
 	// The real drain: the outputs are sent after every row, so they arrive
 	// only when closing the reader reads the rows nobody asked for.
 	[Theory]

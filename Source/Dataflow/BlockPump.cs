@@ -71,15 +71,23 @@ internal static class BlockPump
 	/// The enumerator, or <see langword="null"/> when the block is already
 	/// finished (the enumerator is disposed: nothing read).
 	/// </returns>
-	internal static async ValueTask<IAsyncEnumerator<TItem>?> Open<T, TItem>(
+	// Not async: an open block gets the enumerator with no frame and nothing
+	// allocated. Only a finished block goes on, to dispose the enumerator.
+	internal static ValueTask<IAsyncEnumerator<TItem>?> Open<T, TItem>(
 		IAsyncEnumerable<TItem> stream,
 		ITargetBlock<T> target,
 		CancellationToken cancellationToken)
 	{
 		IAsyncEnumerator<TItem> rows
 			= stream.GetAsyncEnumerator(cancellationToken);
-		if (!target.Completion.IsCompleted) return rows;
+		return target.Completion.IsCompleted
+			? CloseAsync(rows)
+			: new(rows);
+	}
 
+	static async ValueTask<IAsyncEnumerator<TItem>?> CloseAsync<TItem>(
+		IAsyncEnumerator<TItem> rows)
+	{
 		await rows.DisposeAsync()
 			.ConfigureAwait(false);
 		return null;

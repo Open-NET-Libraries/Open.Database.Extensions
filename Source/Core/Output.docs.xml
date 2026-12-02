@@ -228,6 +228,8 @@
         The capture belongs to the copy, which also shares any capture on its command, and is complete when the terminal's task is.
         A stream's capture completes when its enumerator is disposed: await it after the loop.
         A loop that stops early (a <see langword="break"/>) still fills it, since the read is closed, not canceled.
+        That stop waits for the server to finish sending the response, which closing the reader reads through;
+        the stall timeout does not bound that wait.
       </para>
       <para>
         A query that carries a capture runs once, with an async terminal only:
@@ -252,6 +254,8 @@
       It completes once, with the run: with the value; faulted with the run's error or the conversion's
       (the terminal's own result is unaffected by a conversion error); canceled when the caller's token is;
       or faulted when the outputs were not delivered (the response did not complete).
+      A terminal that throws after a complete run, such as <c>FirstAsync</c> or <c>SingleAsync</c> with no rows,
+      still fills it: the outputs were read before the terminal threw.
       A fault that only the capture carries
       (a conversion, outputs not delivered) is reported only there:
       a capture that is never awaited leaves it unobserved.

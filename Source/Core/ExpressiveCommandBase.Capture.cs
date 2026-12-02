@@ -297,10 +297,11 @@ public abstract partial class ExpressiveCommandBase<
 			catch (OperationCanceledException)
 				when (call._run.StoppedByConsumer)
 			{
-				// The consumer stopped early (a break, a dispose): the reader
-				// is closed, and closing it read the rest of the response, the
-				// outputs included. The stream's own stop is not the caller's
-				// failure.
+				// The consumer stopped early (a break, a dispose), so no
+				// read-through ran: the outputs are there because the
+				// provider's close of the reader drained the rest of the
+				// response (SqlClient does). The stream's own stop is not
+				// the caller's failure.
 				call._run.Deliver(call);
 				throw;
 			}
@@ -349,19 +350,5 @@ public abstract partial class ExpressiveCommandBase<
 		}
 
 		throw exception;
-	}
-
-	/// <summary>
-	/// Makes the exception of a missing argument of an asynchronous terminal; a
-	/// capture on the command is faulted with it.
-	/// </summary>
-	/// <param name="name">The argument's name.</param>
-	/// <returns>The exception, to throw.</returns>
-	private protected Exception NullArgument(string name)
-	{
-		var exception = new ArgumentNullException(name);
-		return _captures is { } captures
-			? captures.Refuse(exception)
-			: exception;
 	}
 }
