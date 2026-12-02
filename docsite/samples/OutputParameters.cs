@@ -131,7 +131,9 @@ public static class OutputParameters
 
 		await foreach (PostRow row in rows)
 		{
-			await writer.WriteLineAsync(row.Title);
+			await writer.WriteLineAsync(
+				row.Title.AsMemory(),
+				cancellationToken);
 		}
 
 		// Complete once the loop has ended, a break included: await it
