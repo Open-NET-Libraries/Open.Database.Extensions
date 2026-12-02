@@ -1,0 +1,187 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The texts the output-parameter members share: ExecuteOutputAsync (the model
+  form, the named form and the two decimal shape forms), ExecuteOutputDecimalAsync
+  and ExecuteReturnAsync. Each fact is written here once, so the members that
+  state it cannot word it differently.
+  A member pulls one in with an include of the compiler:
+  <include file="Output.docs.xml" path="docs/members[@name='key']/*" />
+  (the file path is relative to the source file that includes it).
+  A key holds the elements it names (params, returns, exceptions) or paragraphs
+  that go into the including member's own remarks or exception; the member
+  keeps its own summary and whatever differs.
+  This file is the one for the output family, not a section of Commands.docs.xml:
+  the text is about one feature, it is long, and the members that use it all
+  sit in ExpressiveCommandBase.Output.cs (the token text stays in
+  Commands.docs.xml, which every command member shares).
+-->
+<docs>
+  <!-- Results: what each form returns and when its task completes. -->
+  <members name="out-returns-model">
+    <returns>
+      A task that completes when the command has executed and its output parameters are read; its result is the model.
+    </returns>
+  </members>
+
+  <members name="out-returns-value">
+    <returns>
+      A task that completes when the command has executed and its output parameters are read; its result is the value.
+    </returns>
+  </members>
+
+  <members name="out-returns-decimal">
+    <returns>
+      A task that completes when the command has executed and its output parameters are read; its result is the value, or <see langword="null"/> for NULL.
+    </returns>
+  </members>
+
+  <!-- The named forms: name, null-placeholder / InputOutput limit, return code. -->
+  <members name="out-name">
+    <param name="name">The name of the output parameter.</param>
+    <exception cref="ArgumentNullException"><paramref name="name"/> is <see langword="null"/>.</exception>
+    <exception cref="ArgumentException"><paramref name="name"/> is empty, white space or a bare <c>@</c>.</exception>
+  </members>
+
+  <members name="out-name-exact">
+    <para>
+      <paramref name="name"/> names the parameter exactly, with or without its <c>@</c> and in any case.
+      A value added under the same name makes it <see cref="ParameterDirection.InputOutput"/>.
+    </para>
+  </members>
+
+  <members name="out-null-input">
+    <para>
+      A parameter added with a null value is sent as <see cref="ParameterDirection.InputOutput"/> too,
+      so a lost output cannot be told from a NULL: add no value for a pure output, only when the procedure reads it.
+    </para>
+  </members>
+
+  <members name="out-return-name">
+    <para>
+      A named form never reads the return code: <c>"ReturnValue"</c> there names a declared parameter,
+      and <see cref="ExecuteReturnAsync{T}(CancellationToken)"/> reads the return code.
+    </para>
+  </members>
+
+  <!-- Decimals: why the precision and scale, which form, where they are declared. -->
+  <members name="out-decimal-why">
+    <para>
+      A <see cref="decimal"/> output parameter needs its precision and scale, as its SQL type declares them
+      (<c>decimal(19,4)</c>: 19 and 4): it is sent as <see cref="DbType.Decimal"/> with them, and without them the server rounds the value to a whole number.
+      The scale also rounds a value sent in.
+    </para>
+  </members>
+
+  <members name="out-decimal-forms">
+    <para>
+      Read a <see cref="decimal"/> of a given precision and scale with
+      <see cref="ExecuteOutputAsync{T}(string, byte, byte, CancellationToken)"/>
+      or <see cref="ExecuteOutputDecimalAsync(string, byte, byte, CancellationToken)"/>.
+    </para>
+  </members>
+
+  <members name="out-decimal-choice">
+    <para>
+      <see cref="ExecuteOutputAsync{T}(string, byte, byte, CancellationToken)"/> lets <c>T</c> decide how NULL is handled
+      (<see langword="null"/> in a <see cref="Nullable{T}"/> of <see cref="decimal"/>, an error in a <see cref="decimal"/>)
+      and is checked when it is called: any other <c>T</c> throws.
+      <see cref="ExecuteOutputDecimalAsync(string, byte, byte, CancellationToken)"/> always returns a <see cref="Nullable{T}"/> of
+      <see cref="decimal"/> (NULL is <see langword="null"/>) and is checked by the compiler.
+      Otherwise the two are the same.
+      A model member declares the same with <c>[Column(TypeName = "decimal(p,s)")]</c>
+      (<see cref="ExecuteOutputAsync{TOut}(CancellationToken)"/>).
+    </para>
+  </members>
+
+  <members name="out-shape">
+    <param name="precision">The number of digits its SQL type declares, from 1 to 38.</param>
+    <param name="scale">The number of those digits after the decimal point, from 0 to <paramref name="precision"/>.</param>
+    <exception cref="ArgumentOutOfRangeException">
+      Before anything runs: <paramref name="precision"/> is 0 or more than 38, or <paramref name="scale"/> is more than <paramref name="precision"/>.
+    </exception>
+  </members>
+
+  <members name="out-datetime">
+    <para>
+      A <see cref="DateTime"/> is sent as <see cref="DbType.DateTime2"/>.
+      One read from a legacy <c>datetime</c> can differ from a row's in the last digits of its fraction
+      (<c>.997</c> reads back as <c>.9966667</c>; see the article on expressive commands).
+    </para>
+  </members>
+
+  <!-- Failures every form shares. -->
+  <members name="out-not-delivered">
+    <para>
+      After the command has run: the output parameters were not delivered (the response did not complete).
+    </para>
+  </members>
+
+  <members name="out-after-run">
+    <para>
+      It is thrown after the command has run, so its effects have happened.
+    </para>
+  </members>
+
+  <members name="out-cancel">
+    <exception cref="OperationCanceledException">
+      The command's token or <paramref name="cancellationToken"/> is canceled; one already canceled throws before a task is returned.
+    </exception>
+  </members>
+
+  <!--
+    Designed for PR C (the captures: CaptureOutput, CaptureReturn and their
+    named and decimal forms). Nothing includes the keys below yet; PR C is
+    their user, and each key is a paragraph for the including member's own
+    exception or remarks.
+  -->
+  <members name="capture-before-terminal">
+    <para>
+      The capture is awaited, or turned into a task, before its terminal was called:
+      call the terminal (for example <c>ToListAsync</c>) first, then await the capture.
+    </para>
+  </members>
+
+  <members name="capture-sync-terminal">
+    <para>
+      A synchronous terminal (<c>ToList</c>, <c>ExecuteNonQuery</c>, a synchronous enumeration) is called on a chain that carries a capture:
+      captures need an async terminal. It throws before the run, so nothing is armed.
+    </para>
+  </members>
+
+  <members name="capture-second-run">
+    <para>
+      The chain, or a copy of it, runs a second time: a chain that carries a capture runs once.
+      It throws before a connection opens; build a new chain to run again.
+    </para>
+  </members>
+
+  <members name="capture-stream-await">
+    <para>
+      The capture is awaited while the stream it belongs to is still open, in the loop that reads it:
+      await the capture after the loop. <c>AsTask</c> is allowed there, to hand the capture to code that runs after the loop.
+    </para>
+  </members>
+
+  <members name="capture-default">
+    <para>
+      The capture is a default value (a <c>default</c> declaration, never the <c>out</c> of a capture call):
+      it belongs to no call, so awaiting it throws.
+    </para>
+  </members>
+
+  <members name="capture-two-owners">
+    <para>
+      Two captures own the same outputs: the same name twice, a named capture together with a model capture,
+      or two sources of the return code. Name each output once.
+    </para>
+  </members>
+
+  <members name="capture-placement">
+    <para>
+      It returns the type it is called on, with the capture attached, and is available on a command,
+      after <c>Map</c> (including the views that skip or take rows), and on a bound definition of a mapped query
+      (after <c>Using</c> or <c>AddParam</c>).
+      The capture belongs to that one chain value, never to the definition.
+    </para>
+  </members>
+</docs>

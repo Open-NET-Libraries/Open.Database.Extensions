@@ -1851,10 +1851,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// </summary>
 	/// <inheritdoc cref="SyncExpressiveExtensions.ExecuteReturn(IExecuteCommand)"/>
 	/// <include file="Commands.docs.xml" path="docs/members[@name='token']/*" />
-	/// <exception cref="OperationCanceledException">
-	/// The command's token or <paramref name="cancellationToken"/> is already
-	/// canceled; thrown before anything runs.
-	/// </exception>
+	/// <include file="Output.docs.xml" path="docs/members[@name='out-cancel']/*" />
 	public ValueTask<object?> ExecuteReturnAsync(
 		CancellationToken cancellationToken = default)
 	{

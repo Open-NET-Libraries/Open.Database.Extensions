@@ -30,35 +30,41 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// A member whose parameter was given a value (<c>AddParam</c>, <c>AddParams</c>) is sent as
 	/// <see cref="ParameterDirection.InputOutput"/>, any other as <see cref="ParameterDirection.Output"/>, which sends NULL:
 	/// a procedure's default for that parameter is not used.
-	/// A parameter added with a null value is sent as InputOutput too, so a lost output cannot be told from a NULL: add no value for a pure output, only when the procedure reads it.
-	/// A member named <c>ReturnValue</c> reads a stored procedure's return code. (In the named forms, <c>"ReturnValue"</c> names a declared parameter: the return code is <see cref="ExecuteReturnAsync{T}(CancellationToken)"/>.)
 	/// </para>
+	/// <include file="Output.docs.xml" path="docs/members[@name='out-null-input']/*" />
 	/// <para>
-	/// A <see cref="DateTime"/> is sent as <see cref="DbType.DateTime2"/>; a <see cref="string"/> or <see cref="byte"/> array with size -1 (the whole value);
-	/// a <see cref="decimal"/> needs <c>[Column(TypeName = "decimal(p,s)")]</c>; the declared scale also rounds a value sent in.
-	/// A member of a <see cref="DateTime"/> read from a legacy <c>datetime</c> can differ from a row's in the last digits of its fraction (<c>.997</c> reads back as <c>.9966667</c>; see the article on expressive commands).
+	/// A member named <c>ReturnValue</c> reads a stored procedure's return code.
+	/// </para>
+	/// <include file="Output.docs.xml" path="docs/members[@name='out-return-name']/*" />
+	/// <include file="Output.docs.xml" path="docs/members[@name='out-datetime']/*" />
+	/// <para>
+	/// A <see cref="string"/> or <see cref="byte"/> array is sent with size -1 (the whole value).
+	/// </para>
+	/// <include file="Output.docs.xml" path="docs/members[@name='out-decimal-why']/*" />
+	/// <para>
+	/// A <see cref="decimal"/> member declares them with <c>[Column(TypeName = "decimal(p,s)")]</c>.
 	/// </para>
 	/// <para>
 	/// To read one value instead of a model, name it: <see cref="ExecuteOutputAsync{T}(string, CancellationToken)"/>.
-	/// A <see cref="decimal"/> of a given precision and scale is read with <see cref="ExecuteOutputAsync{T}(string, byte, byte, CancellationToken)"/>
-	/// or <see cref="ExecuteOutputDecimalAsync(string, byte, byte, CancellationToken)"/>.
 	/// </para>
+	/// <include file="Output.docs.xml" path="docs/members[@name='out-decimal-forms']/*" />
 	/// </remarks>
 	/// <typeparam name="TOut">The model the output parameters are read into.</typeparam>
 	/// <include file="Commands.docs.xml" path="docs/members[@name='token']/*" />
-	/// <returns>
-	/// A task that completes when the command has executed and its output parameters have arrived; its result is the model.
-	/// </returns>
+	/// <include file="Output.docs.xml" path="docs/members[@name='out-returns-model']/*" />
 	/// <exception cref="InvalidOperationException">
+	/// <para>
 	/// Before anything runs: <typeparamref name="TOut"/> has no member to read, is a single value, has a <see cref="decimal"/> member without its type name or a member of a type
 	/// that has no database type, or reads the return code of a command that is not a stored procedure.
 	/// Before the command executes: a member matches no parameter, two match one, or the procedure declares a parameter a <c>ReturnValue</c> member would also match.
-	/// After: the output parameters were not delivered (the response did not complete).
+	/// </para>
+	/// <include file="Output.docs.xml" path="docs/members[@name='out-not-delivered']/*" />
 	/// </exception>
-	/// <exception cref="ValueMappingException">After the command has run, so its effects have happened: a value does not convert to its member, or is NULL and the member does not take it.</exception>
-	/// <exception cref="OperationCanceledException">
-	/// The command's token or <paramref name="cancellationToken"/> is canceled; one already canceled throws before a task is returned.
+	/// <exception cref="ValueMappingException">
+	/// <para>A value does not convert to its member, or is NULL and the member does not take it.</para>
+	/// <include file="Output.docs.xml" path="docs/members[@name='out-after-run']/*" />
 	/// </exception>
+	/// <include file="Output.docs.xml" path="docs/members[@name='out-cancel']/*" />
 	public ValueTask<TOut> ExecuteOutputAsync<TOut>(
 		CancellationToken cancellationToken = default)
 	{
@@ -89,34 +95,32 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// and reads one output parameter, converted to <typeparamref name="T"/>.
 	/// </summary>
 	/// <remarks>
-	/// <para>
-	/// <paramref name="name"/> names the parameter exactly, with or without its <c>@</c> and in any case; <c>"ReturnValue"</c> names a declared parameter,
-	/// not the return code (that is <see cref="ExecuteReturnAsync{T}(CancellationToken)"/>).
-	/// A value added under the same name makes it <see cref="ParameterDirection.InputOutput"/> (a null value too: then a lost output cannot be told from a NULL, so add no value for a pure output, only when the procedure reads it).
-	/// </para>
+	/// <include file="Output.docs.xml" path="docs/members[@name='out-name-exact']/*" />
+	/// <include file="Output.docs.xml" path="docs/members[@name='out-null-input']/*" />
+	/// <include file="Output.docs.xml" path="docs/members[@name='out-return-name']/*" />
 	/// <para>
 	/// The value converts as <c>Map&lt;T&gt;()</c> converts a single column; NULL is <see langword="null"/> only when <typeparamref name="T"/> takes it.
-	/// A <see cref="decimal"/> needs its precision and scale, or the server rounds it to a whole number, so this form refuses it: use
-	/// <see cref="ExecuteOutputAsync{T}(string, byte, byte, CancellationToken)"/> or <see cref="ExecuteOutputDecimalAsync(string, byte, byte, CancellationToken)"/>.
+	/// This form refuses a <see cref="decimal"/>.
 	/// </para>
+	/// <include file="Output.docs.xml" path="docs/members[@name='out-decimal-why']/*" />
+	/// <include file="Output.docs.xml" path="docs/members[@name='out-decimal-forms']/*" />
 	/// </remarks>
 	/// <typeparam name="T">The type of the value.</typeparam>
-	/// <param name="name">The name of the output parameter.</param>
+	/// <include file="Output.docs.xml" path="docs/members[@name='out-name']/*" />
 	/// <include file="Commands.docs.xml" path="docs/members[@name='token']/*" />
-	/// <returns>
-	/// A task that completes when the command has executed and its output parameters are read; its result is the value.
-	/// </returns>
-	/// <exception cref="ArgumentNullException"><paramref name="name"/> is <see langword="null"/>.</exception>
-	/// <exception cref="ArgumentException"><paramref name="name"/> is empty, white space or a bare <c>@</c>.</exception>
+	/// <include file="Output.docs.xml" path="docs/members[@name='out-returns-value']/*" />
 	/// <exception cref="InvalidOperationException">
+	/// <para>
 	/// Before anything runs: <typeparamref name="T"/> is not a single value, is a <see cref="decimal"/>, or has no database type.
 	/// Before the command executes: the names are known and none is <paramref name="name"/>.
-	/// After: the output parameter was not delivered (the response did not complete).
+	/// </para>
+	/// <include file="Output.docs.xml" path="docs/members[@name='out-not-delivered']/*" />
 	/// </exception>
-	/// <exception cref="ValueMappingException">After the command has run, so its effects have happened: the value does not convert to <typeparamref name="T"/>, or is NULL and <typeparamref name="T"/> is a non-nullable value type.</exception>
-	/// <exception cref="OperationCanceledException">
-	/// The command's token or <paramref name="cancellationToken"/> is canceled; one already canceled throws before a task is returned.
+	/// <exception cref="ValueMappingException">
+	/// <para>The value does not convert to <typeparamref name="T"/>, or is NULL and <typeparamref name="T"/> is a non-nullable value type.</para>
+	/// <include file="Output.docs.xml" path="docs/members[@name='out-after-run']/*" />
 	/// </exception>
+	/// <include file="Output.docs.xml" path="docs/members[@name='out-cancel']/*" />
 	public ValueTask<T> ExecuteOutputAsync<T>(
 		string name,
 		CancellationToken cancellationToken = default)
@@ -132,24 +136,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// <see cref="DbCommand.ExecuteNonQueryAsync(System.Threading.CancellationToken)"/> does,
 	/// and reads one <see cref="decimal"/> output parameter of the given precision and scale, converted to <typeparamref name="T"/>.
 	/// </summary>
-	/// <remarks>
-	/// <para>
-	/// The parameter is sent as <see cref="DbType.Decimal"/> with <paramref name="precision"/> and <paramref name="scale"/>, as its SQL type
-	/// declares them (<c>decimal(19,4)</c>: 19 and 4); without them the server rounds the value to a whole number.
-	/// The scale also rounds a value sent in.
-	/// </para>
-	/// <para>
-	/// Otherwise as <see cref="ExecuteOutputAsync{T}(string, CancellationToken)"/>: <paramref name="name"/> names the parameter exactly,
-	/// and a value added under the same name makes it <see cref="ParameterDirection.InputOutput"/> (a null value too: then a lost output cannot be told from a NULL, so add no value for a pure output, only when the procedure reads it). <c>"ReturnValue"</c> names a declared parameter, not the return code (that is <see cref="ExecuteReturnAsync{T}(CancellationToken)"/>).
-	/// NULL is <see langword="null"/> in a <see cref="Nullable{T}"/> of <see cref="decimal"/> and an error in a <see cref="decimal"/>.
-	/// </para>
-	/// <para>
-	/// This form lets <typeparamref name="T"/> decide how NULL is handled and is checked when it is called: any other <typeparamref name="T"/> throws.
-	/// <see cref="ExecuteOutputDecimalAsync(string, byte, byte, CancellationToken)"/> always returns a <see cref="Nullable{T}"/> of
-	/// <see cref="decimal"/> and is checked by the compiler. A model member declares the same with <c>[Column(TypeName = "decimal(p,s)")]</c>
-	/// (<see cref="ExecuteOutputAsync{TOut}(CancellationToken)"/>).
-	/// </para>
-	/// </remarks>
+	/// <inheritdoc cref="ExecuteOutputDecimalAsync(string, byte, byte, CancellationToken)" path="/remarks"/>
 	/// <example>
 	/// <code>
 	/// decimal total = await connection
@@ -159,27 +146,22 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// </code>
 	/// </example>
 	/// <typeparam name="T"><see cref="decimal"/>, or a <see cref="Nullable{T}"/> of it.</typeparam>
-	/// <param name="name">The name of the output parameter.</param>
-	/// <param name="precision">The number of digits its SQL type declares, from 1 to 38.</param>
-	/// <param name="scale">The number of those digits after the decimal point, from 0 to <paramref name="precision"/>.</param>
+	/// <include file="Output.docs.xml" path="docs/members[@name='out-name']/*" />
+	/// <include file="Output.docs.xml" path="docs/members[@name='out-shape']/*" />
 	/// <include file="Commands.docs.xml" path="docs/members[@name='token']/*" />
-	/// <returns>
-	/// A task that completes when the command has executed and its output parameters are read; its result is the value.
-	/// </returns>
-	/// <exception cref="ArgumentNullException"><paramref name="name"/> is <see langword="null"/>.</exception>
-	/// <exception cref="ArgumentException"><paramref name="name"/> is empty, white space or a bare <c>@</c>.</exception>
-	/// <exception cref="ArgumentOutOfRangeException">
-	/// Before anything runs: <paramref name="precision"/> is 0 or more than 38, or <paramref name="scale"/> is more than <paramref name="precision"/>.
-	/// </exception>
+	/// <include file="Output.docs.xml" path="docs/members[@name='out-returns-value']/*" />
 	/// <exception cref="InvalidOperationException">
+	/// <para>
 	/// Before anything runs: <typeparamref name="T"/> is not a <see cref="decimal"/> (only a decimal takes a precision and scale).
 	/// Before the command executes: the names are known and none is <paramref name="name"/>.
-	/// After: the output parameter was not delivered (the response did not complete).
+	/// </para>
+	/// <include file="Output.docs.xml" path="docs/members[@name='out-not-delivered']/*" />
 	/// </exception>
-	/// <exception cref="ValueMappingException">After the command has run, so its effects have happened: the value does not convert to <typeparamref name="T"/>, or is NULL and <typeparamref name="T"/> is <see cref="decimal"/>.</exception>
-	/// <exception cref="OperationCanceledException">
-	/// The command's token or <paramref name="cancellationToken"/> is canceled; one already canceled throws before a task is returned.
+	/// <exception cref="ValueMappingException">
+	/// <para>The value does not convert to <typeparamref name="T"/>, or is NULL and <typeparamref name="T"/> is <see cref="decimal"/>.</para>
+	/// <include file="Output.docs.xml" path="docs/members[@name='out-after-run']/*" />
 	/// </exception>
+	/// <include file="Output.docs.xml" path="docs/members[@name='out-cancel']/*" />
 	public ValueTask<T> ExecuteOutputAsync<T>(
 		string name,
 		byte precision,
@@ -241,15 +223,11 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// and reads one <see cref="decimal"/> output parameter of the given precision and scale.
 	/// </summary>
 	/// <remarks>
-	/// <para>
-	/// The parameter is sent with <paramref name="precision"/> and <paramref name="scale"/>, as its SQL type declares them
-	/// (<c>decimal(19,4)</c>: 19 and 4); without them the server rounds the value to a whole number.
-	/// </para>
-	/// <para>
-	/// This form always returns a <see cref="Nullable{T}"/> of <see cref="decimal"/> (NULL is <see langword="null"/>) and is checked by the compiler.
-	/// <see cref="ExecuteOutputAsync{T}(string, byte, byte, CancellationToken)"/> lets its type decide how NULL is handled and is checked when it is called.
-	/// Otherwise the two are the same, and as <see cref="ExecuteOutputAsync{T}(string, CancellationToken)"/>.
-	/// </para>
+	/// <include file="Output.docs.xml" path="docs/members[@name='out-decimal-why']/*" />
+	/// <include file="Output.docs.xml" path="docs/members[@name='out-name-exact']/*" />
+	/// <include file="Output.docs.xml" path="docs/members[@name='out-null-input']/*" />
+	/// <include file="Output.docs.xml" path="docs/members[@name='out-return-name']/*" />
+	/// <include file="Output.docs.xml" path="docs/members[@name='out-decimal-choice']/*" />
 	/// </remarks>
 	/// <example>
 	/// <code>
@@ -259,26 +237,21 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	///     .ExecuteOutputDecimalAsync("total", 19, 4);
 	/// </code>
 	/// </example>
-	/// <param name="name">The name of the output parameter.</param>
-	/// <param name="precision">The number of digits its SQL type declares, from 1 to 38.</param>
-	/// <param name="scale">The number of those digits after the decimal point, from 0 to <paramref name="precision"/>.</param>
+	/// <include file="Output.docs.xml" path="docs/members[@name='out-name']/*" />
+	/// <include file="Output.docs.xml" path="docs/members[@name='out-shape']/*" />
 	/// <include file="Commands.docs.xml" path="docs/members[@name='token']/*" />
-	/// <returns>
-	/// A task that completes when the command has executed and its output parameters are read; its result is the value, or <see langword="null"/> for NULL.
-	/// </returns>
-	/// <exception cref="ArgumentNullException"><paramref name="name"/> is <see langword="null"/>.</exception>
-	/// <exception cref="ArgumentException"><paramref name="name"/> is empty, white space or a bare <c>@</c>.</exception>
-	/// <exception cref="ArgumentOutOfRangeException">
-	/// Before anything runs: <paramref name="precision"/> is 0 or more than 38, or <paramref name="scale"/> is more than <paramref name="precision"/>.
-	/// </exception>
+	/// <include file="Output.docs.xml" path="docs/members[@name='out-returns-decimal']/*" />
 	/// <exception cref="InvalidOperationException">
+	/// <para>
 	/// Before the command executes: the names are known and none is <paramref name="name"/>.
-	/// After: the output parameter was not delivered (the response did not complete).
+	/// </para>
+	/// <include file="Output.docs.xml" path="docs/members[@name='out-not-delivered']/*" />
 	/// </exception>
-	/// <exception cref="ValueMappingException">After the command has run, so its effects have happened: the value does not convert to a <see cref="decimal"/>.</exception>
-	/// <exception cref="OperationCanceledException">
-	/// The command's token or <paramref name="cancellationToken"/> is canceled; one already canceled throws before a task is returned.
+	/// <exception cref="ValueMappingException">
+	/// <para>The value does not convert to a <see cref="decimal"/>.</para>
+	/// <include file="Output.docs.xml" path="docs/members[@name='out-after-run']/*" />
 	/// </exception>
+	/// <include file="Output.docs.xml" path="docs/members[@name='out-cancel']/*" />
 	public ValueTask<decimal?> ExecuteOutputDecimalAsync(
 		string name,
 		byte precision,
