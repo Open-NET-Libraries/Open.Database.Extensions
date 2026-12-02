@@ -45,7 +45,22 @@ while (await reader.ReadAsync(cancellationToken))
 }
 ```
 
-And with Open.Database.Extensions:
+And with Open.Database.Extensions, the query declared once (immutable, with no connection, safe in a static field) and run where it is needed:
+
+```cs
+// A field of your data-access class: declared once, with no connection.
+static readonly MappedDbQuery<Post> ByAuthor
+    = DbQuery.Text("select * from posts where author = @author order by id")
+        .Map<Post>();
+
+int author = 42;
+
+Post[] posts = await ByAuthor.Using(connectionFactory)
+    .AddParam(author) // name and type inferred from the variable
+    .ToArrayAsync(cancellationToken);
+```
+
+Or, simply expressive, with nothing to declare:
 
 ```cs
 int author = 42;
@@ -57,7 +72,7 @@ Post[] posts = await connectionFactory
     .ToArrayAsync(cancellationToken);
 ```
 
-`AddParam(author)` names the parameter after the variable. `connectionFactory` is created once per application, for example `new DbConnectionFactory<SqliteConnection>(() => new SqliteConnection(connectionString))`. Or start from a connection you already have: the command opens it only if it is closed, and closes only what it opened.
+`AddParam(author)` names the parameter after the variable. `connectionFactory` is created once per application, for example `new DbConnectionFactory<SqliteConnection>(() => new SqliteConnection(connectionString))`. Or start from a connection you already have: the call opens it only if it is closed, and closes only what it opened.
 
 ## Install
 

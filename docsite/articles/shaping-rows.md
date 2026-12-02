@@ -72,6 +72,10 @@ You may look for an `Ignore(member)`. It exists as a pair whose column is the C#
 
 `City` is `""` in every row although the query returns `city`. The `null` needs no `!` after it.
 
+A map is a static value, so it can be declared with the query it shapes, in the same `static readonly` field as the SQL text, and every call of the query reads with it:
+
+[!code-csharp[](../samples/Defined.cs#defined_shaped)]
+
 ## Being strict
 
 There is no strict mode, because a mode would change every rule. There are three ways to say what you mean, each at the place it applies:

@@ -17,16 +17,27 @@ public record Post(int Id, string Title);
 // connectionFactory is a DbConnectionFactory<TConnection>, created once per application (see the Core package page, which also names the provider to install).
 var block = new BufferBlock<Post>();
 
+// A field of your data-access class: declared once, immutable, with no connection.
+static readonly MappedDbQuery<Post> Latest
+    = DbQuery.Text("select * from posts order by id").Map<Post>();
+
 // complete: true completes the block after the last row, or faults it with the exception that ended the pass, a cancel included.
-long count = await connectionFactory
-    .Command("select * from posts order by id")
-    .Map<Post>()
+long count = await Latest.Using(connectionFactory)
     .ToTargetBlock(block, complete: true);
 
 // The block completes once every row has been received.
 var received = new List<Post>();
 while (await block.OutputAvailableAsync())
     received.Add(await block.ReceiveAsync());
+```
+
+Or, simply expressive, with nothing to declare:
+
+```cs
+long count = await connectionFactory
+    .Command("select * from posts order by id")
+    .Map<Post>()
+    .ToTargetBlock(block, complete: true);
 ```
 
 Each row is sent with `SendAsync`, so a bounded block that is full makes the pass wait. See [Channels and Dataflow](https://open-net-libraries.github.io/Open.Database.Extensions/articles/channels-and-dataflow.html).

@@ -327,13 +327,29 @@ Some columns are not the type the model wants: a number the model keeps as text,
 
 `ToArrayAsync`, `ToListAsync`, `ToImmutableArrayAsync`, `ToDictionaryAsync`, `ToHashSetAsync`, `FirstAsync`, `FirstOrDefaultAsync`, `SingleAsync` and `SingleOrDefaultAsync`. `FirstAsync` and `SingleAsync` throw `InvalidOperationException` when the query returns no row (and `SingleAsync` when it returns more than one); the `OrDefault` forms return `null` for no rows. A row whose value is `NULL` is still a row. Prefer `ToArrayAsync` for results you only read: it allocates one exactly sized array, and an empty result is the shared empty array. Use `ToListAsync` when you add to or remove from the result afterwards.
 
+An application declares these queries once and runs them where it needs them, so the queries are declared first, and each call below is shown on them, then written ad hoc, with nothing to declare:
+
+[!code-csharp[](../samples/Defined.cs#defined_queries)]
+
+[!code-csharp[](../samples/Defined.cs#defined_first_single)]
+
+Or, simply expressive, ad hoc:
+
 [!code-csharp[](../samples/Mapping.cs#map_first_single)]
 
 An insert that returns its new id is one `SingleAsync`: no handler, and no check for the row you expect, because it throws unless there is exactly one. The failure is thrown after the connection is released and the later result sets are read, so a failure in one of them comes first.
 
+[!code-csharp[](../samples/Defined.cs#defined_new_id)]
+
+Or, simply expressive, ad hoc:
+
 [!code-csharp[](../samples/Mapping.cs#map_single_insert)]
 
 `ToDictionary` keys the rows by a key selector. Add a value selector to keep something other than the whole row, such as an id-to-text lookup, built in one pass:
+
+[!code-csharp[](../samples/Defined.cs#defined_dictionary)]
+
+Or, simply expressive, ad hoc:
 
 [!code-csharp[](../samples/Mapping.cs#map_dictionary_values)]
 
@@ -341,9 +357,17 @@ For a result that nobody else can change, use `ToImmutableArrayAsync`: it wraps 
 
 `Skip` and `Take` are part of the query: skipped rows are advanced without being mapped, and reading stops once the take is satisfied. Call `Skip` before `Take`, as the types enforce:
 
+[!code-csharp[](../samples/Defined.cs#defined_page)]
+
+Or, simply expressive, ad hoc:
+
 [!code-csharp[](../samples/Mapping.cs#map_paging)]
 
 Buffered terminals are the way to read all the rows: use `ToArrayAsync` unless you need rows as they arrive. **`Stream(stallTimeout, cancellationToken)` holds the reader and the connection open while your loop works on each row**, so keep that loop fast; to hand rows to another consumer, use [`ToPooledStream`](channels-and-dataflow.md); for the raw reader, use `ExecuteReaderAsync`:
+
+[!code-csharp[](../samples/Defined.cs#defined_stream_early)]
+
+Or, simply expressive, ad hoc:
 
 [!code-csharp[](../samples/Mapping.cs#map_stream)]
 

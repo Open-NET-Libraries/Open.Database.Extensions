@@ -37,7 +37,15 @@ A command needs a connection. A connection factory creates them, and you create 
 
 [!code-csharp[](../samples/ConnectionPattern.cs#ode_setup_once)]
 
-There are two ways to start a command: from the factory, or from a connection you own. Both end the same way, with `AddParam` for parameters and a terminal (the call that runs the query, such as `ToListAsync()`). In the samples `author` is a variable (`int author = 42;`) and `AddParam(author)` names the parameter `author` after it; `AddParam("author", 42)` names it yourself. Side by side, row against row ("nothing" marks a step the factory makes unnecessary):
+The way to write a query an application runs again and again is to declare it once. A query is immutable and holds no connection, so it lives in a `static readonly` field; where it runs you bind the source (`Using`), add the values (`AddParam`) and call a terminal (the call that runs the query, such as `ToListAsync()`). In the samples `author` is a variable (`int author = 42;`) and `AddParam(author)` names the parameter `author` after it; `AddParam("author", 42)` names it yourself:
+
+[!code-csharp[](../samples/Defined.cs#defined_list)]
+
+The source is a connection factory, as above, or a connection you own:
+
+[!code-csharp[](../samples/Defined.cs#defined_list_own)]
+
+Or, simply expressive: for a one-off call there is nothing to declare. Build the command where you need it, from the factory or from a connection you own. Both end the same way, with `AddParam` and a terminal. Side by side, row against row ("nothing" marks a step the factory makes unnecessary):
 
 <div class="side-by-side">
 <div>
@@ -56,7 +64,7 @@ There are two ways to start a command: from the factory, or from a connection yo
 </div>
 </div>
 
-In both forms the command opens the connection only if it is closed. The factory form disposes the connection when the terminal returns; in the connection form the command closes only what it opened and never disposes it. See [Who owns the connection](foundation.md#who-owns-the-connection).
+In every form the call opens the connection only if it is closed. The factory form disposes the connection when the terminal returns; in the connection form the command closes only what it opened and never disposes it. See [Who owns the connection](foundation.md#who-owns-the-connection).
 
 ## Before and after
 

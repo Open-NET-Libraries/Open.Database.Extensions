@@ -31,7 +31,11 @@ Three panels, each a pair of bars that start at zero, on one scale: how long the
 
 The streams do nothing until the first `MoveNextAsync`, and they can be enumerated once. A second `GetAsyncEnumerator` on the chunk stream throws `InvalidOperationException`; on the element stream the same exception comes at the first `MoveNextAsync`.
 
-The same terminals are on a view with `Skip` and `Take`:
+The same terminals are on a query with `Skip` and `Take`, whether it was declared once or built at the call:
+
+[!code-csharp[](../samples/Defined.cs#defined_buffer_page)]
+
+Or, simply expressive, ad hoc:
 
 [!code-csharp[](../samples/AsyncBuffers.cs#buffers_skip_take)]
 
@@ -53,6 +57,10 @@ The same terminals are on a view with `Skip` and `Take`:
 ## The controller story
 
 The use case that shaped `ToPooledBuffer` is a data layer that hands rows up to a layer that does not know about the database. A command factory method returns `PooledBuffer<T>`:
+
+[!code-csharp[](../samples/Defined.cs#defined_buffer_data_layer)]
+
+Or, simply expressive, ad hoc:
 
 [!code-csharp[](../samples/AsyncBuffers.cs#buffers_data_layer)]
 

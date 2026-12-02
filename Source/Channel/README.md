@@ -16,16 +16,27 @@ using Open.Database.Extensions;
 public record Post(int Id, string Title);
 
 // connectionFactory is a DbConnectionFactory<TConnection>, created once per application (see the Core package page, which also names the provider to install).
+// A field of your data-access class: declared once, immutable, with no connection.
+static readonly MappedDbQuery<Post> Latest
+    = DbQuery.Text("select * from posts order by id").Map<Post>();
+
 // Returns right away: the rows are read in the background and the channel completes when they are all written.
-ChannelReader<Post> reader = connectionFactory
-    .Command("select * from posts order by id")
-    .Map<Post>()
+ChannelReader<Post> reader = Latest.Using(connectionFactory)
     .ToChannelReader();
 
 await foreach (Post post in reader.ReadAllAsync())
 {
     // Use the post.
 }
+```
+
+Or, simply expressive, with nothing to declare:
+
+```cs
+ChannelReader<Post> reader = connectionFactory
+    .Command("select * from posts order by id")
+    .Map<Post>()
+    .ToChannelReader();
 ```
 
 `ToChannelReader()` and `ToChannel()` make an unbounded channel, and the connection is closed when the read ends, however slowly you read the channel. `ToChannel(channel)` writes into a channel you own and leaves it open. `ToChannelHoldingConnection` pulls the rows one at a time to cap memory and holds the connection until the last row is read: use it only for that. See [Channels and Dataflow](https://open-net-libraries.github.io/Open.Database.Extensions/articles/channels-and-dataflow.html).
