@@ -496,6 +496,31 @@ public static class CaptureTests
 	}
 
 	[Fact]
+	public static async Task ACapture_SurvivesWithOptions_OnTheQueryAndTheSkipView()
+	{
+		var c = new CaptureConnection(("total", 9));
+
+		List<Row> rows = await c
+			.StoredProcedure("p")
+			.Map<Row>()
+			.CaptureOutput<int>("total", out DbCapture<int> total)
+			.WithOptions(QueryOptions.SingleResult)
+			.ToListAsync(Token);
+		List<Row> skipped = await c
+			.StoredProcedure("p")
+			.Map<Row>()
+			.Skip(1)
+			.CaptureOutput<int>("total", out DbCapture<int> skipTotal)
+			.WithOptions(QueryOptions.SingleResult)
+			.ToListAsync(Token);
+
+		Assert.Equal(3, rows.Count);
+		Assert.Equal(9, await total);
+		Assert.Equal(2, skipped.Count);
+		Assert.Equal(9, await skipTotal);
+	}
+
+	[Fact]
 	public static async Task Map_SharesTheCommandsCapture_TheFirstRunTakesIt()
 	{
 		var c = new CaptureConnection(("total", 9));

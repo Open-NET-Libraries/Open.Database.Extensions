@@ -89,6 +89,64 @@ public static class ToTargetBlockStreamingTests
 			0,
 			await Read(tally).ToTargetBlockHoldingConnection(block, Short, Ct));
 		Assert.Empty(tally.Connections);
+		Assert.Empty(tally.Commands);
+	}
+
+	[Fact]
+	public static async Task AFaultedBlock_ReturnsZero_BeforeTheCommandRuns()
+	{
+		DbTally tally = Tally(3);
+		BufferBlock<ChannelRow> block = NewBlock();
+		Fault(block, new InvalidOperationException("faulted"));
+		await Assert.ThrowsAsync<InvalidOperationException>(
+			() => block.Completion);
+
+		Assert.Equal(
+			0,
+			await Read(tally).ToTargetBlockHoldingConnection(block, Short, Ct));
+		Assert.Empty(tally.Connections);
+		Assert.Empty(tally.Commands);
+	}
+
+	// A block has no wait for room (BlockPump.Open only checks that the
+	// block is finished), so a full block is not a reason to hold the command.
+	[Fact]
+	public static async Task AFullBlock_RunsTheCommandOnce_AndDeliversEveryRow()
+	{
+		DbTally tally = Tally(5);
+		BufferBlock<ChannelRow> block = NewBounded(1);
+		Assert.True(block.Post(new(0)));
+
+		Task<long> task = Read(tally)
+			.ToTargetBlockHoldingConnection(block, Long, Ct)
+			.AsTask();
+
+		Assert.Equal([0, 1, 2, 3, 4, 5], await Receive(block, 6));
+		Assert.Equal(5, await task.Within());
+		Assert.Single(tally.Connections);
+		Assert.Single(tally.Commands);
+	}
+
+	// The difference from a channel, pinned: a block that is finishing but
+	// not yet finished (it still holds a row) is not closed at the call, so
+	// the command runs once; the first row is declined and the pass returns 0.
+	[Fact]
+	public static async Task AFullBlock_ThatCompletes_StillRunsTheCommand_AndReturnsZero()
+	{
+		DbTally tally = Tally(5);
+		BufferBlock<ChannelRow> block = NewBounded(1);
+		Assert.True(block.Post(new(0)));
+		block.Complete();
+		Assert.False(block.Completion.IsCompleted);
+
+		long count = await Read(tally)
+			.ToTargetBlockHoldingConnection(block, Long, Ct)
+			.AsTask()
+			.Within();
+
+		Assert.Equal(0, count);
+		Assert.Single(tally.Connections);
+		Assert.Single(tally.Commands);
 	}
 
 	[Fact]

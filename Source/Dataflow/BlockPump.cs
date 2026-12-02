@@ -129,39 +129,33 @@ internal readonly struct ChunkFeed<T>(
 				.ConfigureAwait(false);
 		if (chunked is null) return 0;
 
-		try
+		await using var _ = chunked.ConfigureAwait(false);
+
+		long count = 0;
+		while (await chunked.MoveNextAsync()
+			.ConfigureAwait(false))
 		{
-			long count = 0;
-			while (await chunked.MoveNextAsync()
-				.ConfigureAwait(false))
+			ReadOnlyMemory<T> chunk = chunked.Current;
+			for (int i = 0; i < chunk.Length; ++i)
 			{
-				ReadOnlyMemory<T> chunk = chunked.Current;
-				for (int i = 0; i < chunk.Length; ++i)
+				// SendAsync waits while a bounded target is full;
+				// false means the target declined for good.
+				// Leaving the loop disposes the stream, which cancels
+				// the query and releases every chunk (a query with a
+				// capture stops at its next chunk instead, and fills
+				// the capture).
+				T row = chunk.Span[i];
+				if (!await target.SendAsync(row, cancellationToken)
+					.ConfigureAwait(false))
 				{
-					// SendAsync waits while a bounded target is full;
-					// false means the target declined for good.
-					// Leaving the loop disposes the stream, which cancels
-					// the query and releases every chunk (a query with a
-					// capture stops at its next chunk instead, and fills
-					// the capture).
-					T row = chunk.Span[i];
-					if (!await target.SendAsync(row, cancellationToken)
-						.ConfigureAwait(false))
-					{
-						return count;
-					}
-
-					++count;
+					return count;
 				}
-			}
 
-			return count;
+				++count;
+			}
 		}
-		finally
-		{
-			await chunked.DisposeAsync()
-				.ConfigureAwait(false);
-		}
+
+		return count;
 	}
 }
 
@@ -197,35 +191,29 @@ internal readonly struct RowFeed<T>(IAsyncEnumerable<T> rows)
 				.ConfigureAwait(false);
 		if (pulled is null) return 0;
 
-		try
-		{
-			long count = 0;
-			while (await pulled.MoveNextAsync()
-				.ConfigureAwait(false))
-			{
-				T row = pulled.Current;
-				bool accepted = link is null
-					? await target.SendAsync(row, cancellationToken)
-						.ConfigureAwait(false)
-					: await SendAsync(
-							target,
-							row,
-							signal!,
-							wait,
-							cancellationToken)
-						.ConfigureAwait(false);
+		await using var _ = pulled.ConfigureAwait(false);
 
-				if (!accepted) return count;
-				++count;
-			}
-
-			return count;
-		}
-		finally
+		long count = 0;
+		while (await pulled.MoveNextAsync()
+			.ConfigureAwait(false))
 		{
-			await pulled.DisposeAsync()
-				.ConfigureAwait(false);
+			T row = pulled.Current;
+			bool accepted = link is null
+				? await target.SendAsync(row, cancellationToken)
+					.ConfigureAwait(false)
+				: await SendAsync(
+						target,
+						row,
+						signal!,
+						wait,
+						cancellationToken)
+					.ConfigureAwait(false);
+
+			if (!accepted) return count;
+			++count;
 		}
+
+		return count;
 	}
 
 	static async ValueTask<bool> SendAsync(

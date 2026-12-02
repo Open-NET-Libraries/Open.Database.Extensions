@@ -184,41 +184,35 @@ internal readonly struct ChunkFeed<T>(
 				.ConfigureAwait(false);
 		if (chunked is null) return 0;
 
-		try
-		{
-			long count = 0;
-			while (await chunked.MoveNextAsync()
-				.ConfigureAwait(false))
-			{
-				ReadOnlyMemory<T> chunk = chunked.Current;
-				int i = 0;
-				while (true)
-				{
-					int next = ChannelPump.TryWriteFrom(writer, chunk, i);
-					count += next - i;
-					i = next;
-					if (i == chunk.Length) break;
+		await using var _ = chunked.ConfigureAwait(false);
 
-					// Full, or closed: wait for room, then write the same
-					// row. Leaving the loop disposes the stream, which
-					// cancels the query and releases every chunk (a query
-					// with a capture stops at its next chunk instead, and
-					// fills the capture).
-					if (!await writer.WaitToWriteAsync(cancellationToken)
-						.ConfigureAwait(false))
-					{
-						return count;
-					}
+		long count = 0;
+		while (await chunked.MoveNextAsync()
+			.ConfigureAwait(false))
+		{
+			ReadOnlyMemory<T> chunk = chunked.Current;
+			int i = 0;
+			while (true)
+			{
+				int next = ChannelPump.TryWriteFrom(writer, chunk, i);
+				count += next - i;
+				i = next;
+				if (i == chunk.Length) break;
+
+				// Full, or closed: wait for room, then write the same
+				// row. Leaving the loop disposes the stream, which
+				// cancels the query and releases every chunk (a query
+				// with a capture stops at its next chunk instead, and
+				// fills the capture).
+				if (!await writer.WaitToWriteAsync(cancellationToken)
+					.ConfigureAwait(false))
+				{
+					return count;
 				}
 			}
+		}
 
-			return count;
-		}
-		finally
-		{
-			await chunked.DisposeAsync()
-				.ConfigureAwait(false);
-		}
+		return count;
 	}
 }
 
@@ -255,40 +249,34 @@ internal readonly struct RowFeed<T>(IAsyncEnumerable<T> rows)
 				.ConfigureAwait(false);
 		if (pulled is null) return 0;
 
-		try
+		await using var _ = pulled.ConfigureAwait(false);
+
+		long count = 0;
+		while (await pulled.MoveNextAsync()
+			.ConfigureAwait(false))
 		{
-			long count = 0;
-			while (await pulled.MoveNextAsync()
-				.ConfigureAwait(false))
+			T row = pulled.Current;
+			while (!writer.TryWrite(row))
 			{
-				T row = pulled.Current;
-				while (!writer.TryWrite(row))
-				{
-					// Without a link there is no signal that can fire:
-					// the plain wait, nothing created.
-					bool room = link is null
-						? await writer.WaitToWriteAsync(cancellationToken)
-							.ConfigureAwait(false)
-						: await WaitAsync(
-								writer,
-								signal!,
-								wait,
-								cancellationToken)
-							.ConfigureAwait(false);
+				// Without a link there is no signal that can fire:
+				// the plain wait, nothing created.
+				bool room = link is null
+					? await writer.WaitToWriteAsync(cancellationToken)
+						.ConfigureAwait(false)
+					: await WaitAsync(
+							writer,
+							signal!,
+							wait,
+							cancellationToken)
+						.ConfigureAwait(false);
 
-					if (!room) return count;
-				}
-
-				++count;
+				if (!room) return count;
 			}
 
-			return count;
+			++count;
 		}
-		finally
-		{
-			await pulled.DisposeAsync()
-				.ConfigureAwait(false);
-		}
+
+		return count;
 	}
 
 	static async ValueTask<bool> WaitAsync(
