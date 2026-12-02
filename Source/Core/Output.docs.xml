@@ -87,8 +87,13 @@
       and is checked when it is called: any other <c>T</c> throws.
       <see cref="ExecuteOutputDecimalAsync(string, byte, byte, CancellationToken)"/> always returns a <see cref="Nullable{T}"/> of
       <see cref="decimal"/> (NULL is <see langword="null"/>) and is checked by the compiler.
-      Otherwise the two are the same.
-      A model member declares the same with <c>[Column(TypeName = "decimal(p,s)")]</c>
+      Otherwise the two are the same, and the value converts as <c>Map&lt;T&gt;()</c> converts a single column.
+    </para>
+  </members>
+
+  <members name="out-decimal-column">
+    <para>
+      A <see cref="decimal"/> member of a model declares them with <c>[Column(TypeName = "decimal(p,s)")]</c>
       (<see cref="ExecuteOutputAsync{TOut}(CancellationToken)"/>).
     </para>
   </members>

@@ -41,9 +41,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// A <see cref="string"/> or <see cref="byte"/> array is sent with size -1 (the whole value).
 	/// </para>
 	/// <include file="Output.docs.xml" path="docs/members[@name='out-decimal-why']/*" />
-	/// <para>
-	/// A <see cref="decimal"/> member declares them with <c>[Column(TypeName = "decimal(p,s)")]</c>.
-	/// </para>
+	/// <include file="Output.docs.xml" path="docs/members[@name='out-decimal-column']/*" />
 	/// <para>
 	/// To read one value instead of a model, name it: <see cref="ExecuteOutputAsync{T}(string, CancellationToken)"/>.
 	/// </para>
@@ -98,6 +96,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// <include file="Output.docs.xml" path="docs/members[@name='out-name-exact']/*" />
 	/// <include file="Output.docs.xml" path="docs/members[@name='out-null-input']/*" />
 	/// <include file="Output.docs.xml" path="docs/members[@name='out-return-name']/*" />
+	/// <include file="Output.docs.xml" path="docs/members[@name='out-datetime']/*" />
 	/// <para>
 	/// The value converts as <c>Map&lt;T&gt;()</c> converts a single column; NULL is <see langword="null"/> only when <typeparamref name="T"/> takes it.
 	/// This form refuses a <see cref="decimal"/>.
@@ -228,6 +227,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// <include file="Output.docs.xml" path="docs/members[@name='out-null-input']/*" />
 	/// <include file="Output.docs.xml" path="docs/members[@name='out-return-name']/*" />
 	/// <include file="Output.docs.xml" path="docs/members[@name='out-decimal-choice']/*" />
+	/// <include file="Output.docs.xml" path="docs/members[@name='out-decimal-column']/*" />
 	/// </remarks>
 	/// <example>
 	/// <code>

@@ -7,6 +7,8 @@ namespace Samples;
 // Compile-only: this needs a SQL Server, so Program.cs never calls it.
 public static class OutputParameters
 {
+	static readonly SqlConnectionFactory Blog = new(@"Server=(localdb)\MSSQLLocalDB;Database=Blog;Integrated Security=true");
+
 	#region sql_server_output_model
 	// The procedure declares @id and @created_utc as OUTPUT and ends with a RETURN code.
 	// ReturnValue reads the return code; every other member is an output parameter.
@@ -16,9 +18,7 @@ public static class OutputParameters
 		string title,
 		CancellationToken cancellationToken)
 	{
-		var connectionFactory = new SqlConnectionFactory(@"Server=(localdb)\MSSQLLocalDB;Database=Blog;Integrated Security=true");
-
-		AddPostResult created = await connectionFactory
+		AddPostResult created = await Blog
 			.StoredProcedure("[dbo].[AddPost]")
 			.AddParam(title)
 			.ExecuteOutputAsync<AddPostResult>(cancellationToken);
@@ -39,7 +39,20 @@ public static class OutputParameters
 			.StoredProcedure("[dbo].[AddPost]")
 			.AddParam(title)
 			.ExecuteOutputAsync<int>("id", cancellationToken);
+
+		// One decimal output needs its precision and scale.
+		decimal total = await connectionFactory
+			.StoredProcedure("[dbo].[CountPosts]")
+			.ExecuteOutputAsync<decimal>("total", 19, 4, cancellationToken);
+
+		// The same, returning null when the procedure sets the output to NULL.
+		decimal? maybe = await connectionFactory
+			.StoredProcedure("[dbo].[CountPosts]")
+			.ExecuteOutputDecimalAsync("total", 19, 4, cancellationToken);
 		#endregion
+
+		_ = total;
+		_ = maybe;
 
 		return id;
 	}
@@ -50,27 +63,14 @@ public static class OutputParameters
 		int Count,
 		[property: Column(TypeName = "decimal(19,4)")] decimal Total);
 
-	public static async Task<decimal> Decimals(
+	public static async Task<Totals> Decimals(
 		CancellationToken cancellationToken)
 	{
-		var connectionFactory = new SqlConnectionFactory(@"Server=(localdb)\MSSQLLocalDB;Database=Blog;Integrated Security=true");
-
-		Totals totals = await connectionFactory
+		Totals totals = await Blog
 			.StoredProcedure("[dbo].[CountPosts]")
 			.ExecuteOutputAsync<Totals>(cancellationToken);
 
-		decimal total = await connectionFactory
-			.StoredProcedure("[dbo].[CountPosts]")
-			.ExecuteOutputAsync<decimal>("total", 19, 4, cancellationToken);
-
-		// The same, returning null when the procedure sets the output to NULL.
-		decimal? maybe = await connectionFactory
-			.StoredProcedure("[dbo].[CountPosts]")
-			.ExecuteOutputDecimalAsync("total", 19, 4, cancellationToken);
-
-		_ = maybe;
-		_ = totals;
-		return total;
+		return totals;
 	}
 	#endregion
 
