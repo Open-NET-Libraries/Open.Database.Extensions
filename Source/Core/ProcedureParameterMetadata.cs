@@ -57,8 +57,6 @@ sealed class ParameterMetadata(bool[] modeIn, int[] scales)
 /// </remarks>
 static class ProcedureParameterMetadata
 {
-	const string Collection = "ProcedureParameters";
-
 	/// <summary>
 	/// Reads the metadata of a procedure's parameters into its set, unless the set
 	/// already holds them.
@@ -93,22 +91,27 @@ static class ProcedureParameterMetadata
 		{
 #if NET10_0_OR_GREATER
 			using DataTable table = await db.GetSchemaAsync(
-					Collection, restrictions, cancellationToken)
+					ProcedureSchemaNames.Collection, restrictions, cancellationToken)
 				.ConfigureAwait(false);
 #else
 			// DbConnection.GetSchemaAsync does not exist on the netstandard
 			// targets.
 			cancellationToken.ThrowIfCancellationRequested();
-			using DataTable table = db.GetSchema(Collection, restrictions);
+			using DataTable table = db.GetSchema(
+				ProcedureSchemaNames.Collection, restrictions);
 #endif
-			metadata = restrictions[1] is not null
-				? ReadForSchema(table, names)
-				: ReadForAnySchema(table, names);
+			// A table that tells nothing usable, or that spans schemas for a
+			// name given without one (ambiguous), leaves nothing known.
+			bool schemaGiven = restrictions[1] is not null;
+			metadata = table is null
+				|| (!schemaGiven && ProcedureSchemaNames.SpansSchemas(table))
+				? ParameterMetadata.Unknown
+				: ReadRows(table, names);
 		}
 		catch (Exception ex) when (
-			ex is NotSupportedException
+			(ex is NotSupportedException
 				or NotImplementedException
-				or ArgumentException
+				or ArgumentException)
 			&& !cancellationToken.IsCancellationRequested)
 		{
 			// Not while the call is canceled: a cancellation surfaced as one of
@@ -130,52 +133,6 @@ static class ProcedureParameterMetadata
 		}
 
 		names.KeepMetadata(metadata);
-	}
-
-	/// <summary>
-	/// Works out the metadata of the set's parameters from the schema table of a
-	/// procedure whose name included its schema.
-	/// </summary>
-	/// <param name="table">The schema table.</param>
-	/// <param name="names">The procedure's set.</param>
-	/// <returns>The metadata; <see cref="ParameterMetadata.Unknown"/> when the table tells nothing usable.</returns>
-	static ParameterMetadata ReadForSchema(DataTable? table, NameSet names)
-		=> table is null
-			? ParameterMetadata.Unknown
-			: ReadRows(table, names);
-
-	/// <summary>
-	/// Works out the metadata of the set's parameters from the schema table of a
-	/// procedure whose name had no schema: rows from more than one schema are
-	/// ambiguous, and nothing is known.
-	/// </summary>
-	/// <param name="table">The schema table.</param>
-	/// <param name="names">The procedure's set.</param>
-	/// <returns>The metadata; <see cref="ParameterMetadata.Unknown"/> when the table tells nothing usable or spans schemas.</returns>
-	static ParameterMetadata ReadForAnySchema(DataTable? table, NameSet names)
-		=> table is null || SpansSchemas(table)
-			? ParameterMetadata.Unknown
-			: ReadRows(table, names);
-
-	static bool SpansSchemas(DataTable table)
-	{
-		if (!table.Columns.Contains("SPECIFIC_SCHEMA")) return false;
-
-		string? schema = null;
-		foreach (DataRow row in table.Rows)
-		{
-			string current = row["SPECIFIC_SCHEMA"] as string ?? "";
-			schema ??= current;
-			if (!string.Equals(
-					schema,
-					current,
-					StringComparison.OrdinalIgnoreCase))
-			{
-				return true;
-			}
-		}
-
-		return false;
 	}
 
 	/// <summary>
@@ -235,37 +192,32 @@ static class ProcedureParameterMetadata
 	}
 
 	static bool IsReturnRow(object ordinal)
-	{
-		if (ordinal is DBNull) return false;
-
-		try
-		{
-			return Convert.ToInt32(ordinal, CultureInfo.InvariantCulture) == 0;
-		}
-		catch (Exception ex) when (
-			ex is FormatException
-				or InvalidCastException
-				or OverflowException)
-		{
-			return false;
-		}
-	}
+		=> ordinal is not DBNull
+			&& TryInt(ordinal, out int position)
+			&& position == 0;
 
 	static int ScaleOf(object value)
-	{
-		if (value is DBNull) return ParameterMetadata.NoScale;
+		=> value is not DBNull
+			&& TryInt(value, out int scale)
+			&& scale >= 0
+			? scale
+			: ParameterMetadata.NoScale;
 
+	// A value the database reports that is not a number is "not known".
+	static bool TryInt(object value, out int result)
+	{
 		try
 		{
-			int scale = Convert.ToInt32(value, CultureInfo.InvariantCulture);
-			return scale < 0 ? ParameterMetadata.NoScale : scale;
+			result = Convert.ToInt32(value, CultureInfo.InvariantCulture);
+			return true;
 		}
 		catch (Exception ex) when (
 			ex is FormatException
 				or InvalidCastException
 				or OverflowException)
 		{
-			return ParameterMetadata.NoScale;
+			result = 0;
+			return false;
 		}
 	}
 }

@@ -95,17 +95,13 @@ internal sealed class DirectStream<T>
 	internal bool HasTimer => Volatile.Read(ref _timer) is not null;
 
 	TimeoutException ToException()
-		=> new($"The consumer made no pull for {_stall} while the reader and the connection were held; the read was stopped.");
+		=> StallStream.TimeoutFor(_stall);
 
 	public IAsyncEnumerator<T> GetAsyncEnumerator(
 		CancellationToken cancellationToken = default)
 	{
 		if (Interlocked.Exchange(ref _taken, 1) != 0)
-		{
-			throw new InvalidOperationException(
-				"This stream can be enumerated only once."
-				+ " Call ToListAsync() or ToPooledBuffer() to read the rows more than once.");
-		}
+			throw StallStream.EnumeratedTwice();
 
 		return Read(cancellationToken);
 	}

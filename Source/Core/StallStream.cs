@@ -23,10 +23,43 @@ internal interface IStallSignal
 }
 
 /// <summary>
-/// The sizes of the stream buffer, kept out of the generic <see cref="StallStream{T}"/> so they are one value for every row type.
+/// What a write loop does with the <see cref="IStallSignal"/> of the stream it reads.
+/// </summary>
+internal static class StallSignal
+{
+	// A token that ends a wait when the caller cancels or the stream expires;
+	// null when no expiry can fire (the plain wait needs nothing created).
+	public static CancellationTokenSource? Link(
+		IStallSignal? signal,
+		CancellationToken cancellationToken)
+		=> signal?.Expired.CanBeCanceled is true
+			? CancellationTokenSource.CreateLinkedTokenSource(
+				cancellationToken,
+				signal.Expired)
+			: null;
+
+	// A canceled wait that was the expiry, not the caller: the stream's own
+	// exception is the one to throw.
+	public static bool ExpiredWithoutCancel(
+		IStallSignal signal,
+		CancellationToken cancellationToken)
+		=> signal.Expired.IsCancellationRequested
+			&& !cancellationToken.IsCancellationRequested;
+}
+
+/// <summary>
+/// The sizes of the stream buffer and the exceptions of a stream with a stall timeout (this one and <see cref="DirectStream{T}"/>), kept out of the generic <see cref="StallStream{T}"/> so they are one value for every row type.
 /// </summary>
 internal static class StallStream
 {
+	public static TimeoutException TimeoutFor(TimeSpan stall)
+		=> new($"The consumer made no pull for {stall} while the reader and the connection were held; the read was stopped.");
+
+	public static InvalidOperationException EnumeratedTwice()
+		=> new(
+			"This stream can be enumerated only once."
+			+ " Call ToListAsync() or ToPooledBuffer() to read the rows more than once.");
+
 	/// <summary>
 	/// Gets the buffer size, in rows, unless the caller asks for another one.
 	/// </summary>
@@ -97,17 +130,13 @@ internal sealed class StallStream<T> : IAsyncEnumerable<T>, IStallSignal
 		=> _expiredSource?.Token ?? default;
 
 	public TimeoutException ToException()
-		=> new($"The consumer made no pull for {_stall} while the reader and the connection were held; the read was stopped.");
+		=> StallStream.TimeoutFor(_stall);
 
 	public IAsyncEnumerator<T> GetAsyncEnumerator(
 		CancellationToken cancellationToken = default)
 	{
 		if (Interlocked.Exchange(ref _taken, 1) != 0)
-		{
-			throw new InvalidOperationException(
-				"This stream can be enumerated only once."
-				+ " Call ToListAsync() or ToPooledBuffer() to read the rows more than once.");
-		}
+			throw StallStream.EnumeratedTwice();
 
 		return Read(cancellationToken);
 	}

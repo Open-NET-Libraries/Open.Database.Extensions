@@ -59,7 +59,9 @@ static class DbQueryBinding
 		if (last is null || !ReferenceEquals(last.Names, names))
 		{
 			string real = names!.Match(derived.Expression, definition.CommandText)
-				?? throw NoMatch(derived.Expression, names!, definition);
+				?? throw NoMatch(
+					derived.Expression, definition.CommandText,
+					"It declares", names!.Names);
 			last = new(names!, real, names!.Find(real));
 			derived.Last = last;
 		}
@@ -312,9 +314,12 @@ static class DbQueryBinding
 				: "The parameter names are not known, so each argument is used under its last member as written.")
 			+ " Name one of them explicitly: AddParam(\"name\", value).");
 
-	static InvalidOperationException NoMatch(
+	// The one text of "matches none", for a command and for a query: the owner
+	// is the command text or procedure name, declares the words before the names.
+	public static InvalidOperationException NoMatch(
 		string expression,
-		NameSet names,
-		DbQuery definition)
-		=> new($"The argument '{expression}' matches none of the parameters of '{definition.CommandText}' (tried {string.Join(", ", ParameterNames.Candidates(expression))}). It declares: {string.Join(", ", names.Names)}. Name the parameter explicitly: AddParam(\"name\", value).");
+		string owner,
+		string declares,
+		ImmutableArray<string> declared)
+		=> new($"The argument '{expression}' matches none of the parameters of '{owner}' (tried {string.Join(", ", ParameterNames.Candidates(expression))}). {declares}: {string.Join(", ", declared)}. Name the parameter explicitly: AddParam(\"name\", value).");
 }

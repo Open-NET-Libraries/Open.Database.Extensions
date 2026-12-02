@@ -63,7 +63,7 @@ public class ExpressiveDbCommand : ExpressiveDbCommandBase<DbConnection, DbComma
 		CommandType type,
 		string command,
 		IEnumerable<Param>? @params = null)
-	: base(connFactory.AsPool(), type, command, @params)
+		: base(connFactory, type, command, @params)
 	{
 	}
 
