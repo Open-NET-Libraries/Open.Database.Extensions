@@ -112,6 +112,7 @@ Open.Database.Extensions.MappedQueryWithTake<T>.WithOptions(Open.Database.Extens
 Open.Database.Extensions.MappedCommand<T>.WithOptions(Open.Database.Extensions.QueryOptions options) -> Open.Database.Extensions.MappedCommand<T>
 Open.Database.Extensions.MappedDbQuery<T>.WithOptions(Open.Database.Extensions.QueryOptions options) -> Open.Database.Extensions.MappedDbQuery<T>!
 Open.Database.Extensions.MappedDbQuery<TParams, T>.WithOptions(Open.Database.Extensions.QueryOptions options) -> Open.Database.Extensions.MappedDbQuery<TParams, T>!
+override Open.Database.Extensions.ExpressiveCommand.GetProcedureParameterNamesAsync(System.Data.IDbConnection! connection, string! procedure, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Immutable.ImmutableArray<string!>>
 Open.Database.Extensions.OutputDbNonQuery<TOut>
 Open.Database.Extensions.OutputDbNonQuery<TOut>.AddParam(string! name, string? value) -> Open.Database.Extensions.PendingCall<Open.Database.Extensions.OutputKind<TOut>>
 Open.Database.Extensions.OutputDbNonQuery<TOut>.AddParam<TValue>(string! name, TValue value) -> Open.Database.Extensions.PendingCall<Open.Database.Extensions.OutputKind<TOut>>

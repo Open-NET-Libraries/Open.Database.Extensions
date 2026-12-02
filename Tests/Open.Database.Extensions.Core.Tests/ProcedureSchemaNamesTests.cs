@@ -17,6 +17,8 @@ public static class ProcedureSchemaNamesTests
 	{
 		public DerivedParameterNameTests.RecordingDbCommand Command { get; } = new();
 		public int SchemaCalls { get; private set; }
+		public int AsyncSchemaCalls { get; private set; }
+		public CancellationToken SchemaToken { get; private set; }
 		public string? Collection { get; private set; }
 		public string?[]? Restrictions { get; private set; }
 
@@ -39,6 +41,20 @@ public static class ProcedureSchemaNamesTests
 			Restrictions = restrictionValues;
 			if (failure is not null) throw failure;
 			return table ?? throw new NotSupportedException();
+		}
+
+		// The default GetSchemaAsync may call GetSchema, so SchemaCalls can count both.
+		public override Task<DataTable> GetSchemaAsync(
+			string collectionName,
+			string?[] restrictionValues,
+			CancellationToken cancellationToken)
+		{
+			AsyncSchemaCalls++;
+			SchemaToken = cancellationToken;
+			return base.GetSchemaAsync(
+				collectionName,
+				restrictionValues,
+				cancellationToken);
 		}
 	}
 
@@ -316,6 +332,87 @@ public static class ProcedureSchemaNamesTests
 
 		Assert.Equal(["@order_id"], Sent(connection));
 		Assert.Equal(1, connection.SchemaCalls);
+	}
+
+	[Fact]
+	public static async Task ExpressiveCommand_OverADbConnection_LooksTheNamesUpAsynchronously_OnTheAsyncPath()
+	{
+		const int orderId = 5;
+		var connection = new SchemaConnection(Table(Row(1, "@order_id")), null);
+		IDbConnection asInterface = connection;
+
+		connection.Command.Rows = new DataTable();
+
+		await new ExpressiveCommand(asInterface, CommandType.StoredProcedure, Proc())
+			.AddParam(orderId)
+			.ExecuteReaderAsync(
+				static _ => { },
+				TestContext.Current.CancellationToken);
+
+		Assert.Equal(["@order_id"], Sent(connection));
+		Assert.Equal(1, connection.AsyncSchemaCalls);
+	}
+
+	[Fact]
+	public static void ExpressiveCommand_OverADbConnection_LooksTheNamesUpSynchronously_OnTheSyncPath()
+	{
+		const int orderId = 5;
+		var connection = new SchemaConnection(Table(Row(1, "@order_id")), null);
+		IDbConnection asInterface = connection;
+
+		new ExpressiveCommand(asInterface, CommandType.StoredProcedure, Proc())
+			.AddParam(orderId)
+			.ExecuteNonQuery();
+
+		Assert.Equal(["@order_id"], Sent(connection));
+		Assert.Equal(1, connection.SchemaCalls);
+		Assert.Equal(0, connection.AsyncSchemaCalls);
+	}
+
+	// Exposes the protected lookup, to call it without a run around it.
+	sealed class LookupCommand()
+		: ExpressiveCommand(
+			new ConnectionProbe(ConnectionState.Open).Connection,
+			CommandType.StoredProcedure,
+			"dbo.p")
+	{
+		public ValueTask<ImmutableArray<string>> NamesAsync(
+			IDbConnection connection,
+			string procedure,
+			CancellationToken cancellationToken)
+			=> GetProcedureParameterNamesAsync(
+				connection,
+				procedure,
+				cancellationToken);
+	}
+
+	[Fact]
+	public static async Task ExpressiveCommand_AsyncLookup_OverAConnectionThatIsNotADbConnection_GivesNoNames()
+	{
+		var probe = new ConnectionProbe(ConnectionState.Open);
+
+		ImmutableArray<string> names = await new LookupCommand().NamesAsync(
+			probe.Connection,
+			Proc(),
+			TestContext.Current.CancellationToken);
+
+		Assert.True(names.IsDefault);
+		Assert.Empty(probe.Calls);
+	}
+
+	[Fact]
+	public static async Task ExpressiveCommand_AsyncLookup_PassesTheCallersTokenToGetSchemaAsync()
+	{
+		var connection = new SchemaConnection(Table(Row(1, "@order_id")), null);
+		using var source = new CancellationTokenSource();
+
+		ImmutableArray<string> names = await new LookupCommand().NamesAsync(
+			connection,
+			Proc(),
+			source.Token);
+
+		Assert.Equal(["@order_id"], names);
+		Assert.Equal(source.Token, connection.SchemaToken);
 	}
 
 	[Fact]
