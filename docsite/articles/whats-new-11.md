@@ -11,12 +11,21 @@ Packages: use `Open.Database.Extensions.MSSqlClient` (on `Microsoft.Data.SqlClie
 A query is defined once, mapped, with no connection; the source and the values are given where it runs. There is nothing to migrate: it is new in 11.
 
 ```cs
-static readonly MappedDbQuery<Post> ByAuthor = DbQuery
-	.Text("select * from posts where author = @author")
-	.Map<Post>();
+using System.Data.Common;
 
-public ValueTask<List<Post>> ByAuthorAsync(int author, CancellationToken cancellationToken)
-	=> ByAuthor.Using(connectionFactory).AddParam(author).ToListAsync(cancellationToken);
+public class PostQueries(IDbConnectionFactory<DbConnection> connectionFactory)
+{
+	static readonly MappedDbQuery<Post> ByAuthor
+		= DbQuery.Text("select * from posts where author = @author")
+			.Map<Post>();
+
+	public ValueTask<List<Post>> ByAuthorAsync(
+		int author,
+		CancellationToken cancellationToken)
+		=> ByAuthor.Using(connectionFactory)
+			.AddParam(author)
+			.ToListAsync(cancellationToken);
+}
 ```
 
 See [Expressive commands](expressive-commands.md).
@@ -28,6 +37,8 @@ See [Expressive commands](expressive-commands.md).
 Every way of turning rows into objects is `Map<T>()` followed by a terminal. The terminals read straight from the reader through a mapping compiled once and cached, so nothing is boxed on the common path.
 
 [!code-csharp[](../samples/Migration.cs#migration_results_after)]
+
+A plain `Map<T>()` on a command, a reader or a `DbQuery` gets a row reader written at build time, which does not apply the runtime map's conversions: see [Generated readers](mapping.md#generated-readers) for the differences and the switch.
 
 | In 10.x | In 11 |
 |---|---|
@@ -139,7 +150,7 @@ See [Parameters](expressive-commands.md#name-a-parameter-from-its-argument).
 
 ## Pooling and clearing
 
-Rows that hold references are always cleared before their array goes back to the pool. Rows without references are cleared only when asked: per query with `.UsePool(pool, clearOnReturn)` after `Map`, or for the whole app with the switch `Open.Database.Extensions.ClearPooledArrays`. A chunk of 128 KB or more of rows (rows times row size, value rows included) is cleared off the read path. A read that finds no rows completes `Items` with a shared empty view, which keeps working after the buffer is disposed. See [Pooled buffers and streams](async-buffers.md#pooled-memory).
+Rows that hold references are always cleared before their array goes back to the pool. A collecting terminal (`ToList`, `ToArray`, `ToImmutableArray`, `ToHashSet` and the dictionaries) that is offered no pool also clears plain value rows, because it copies its rows out and hides its pooling; `.UsePool(pool, clearOnReturn)` after `Map` is followed as written. For a buffer or a stream, rows without references are cleared only when asked: per query with `.UsePool(pool, clearOnReturn)`, or for the whole app with the switch `Open.Database.Extensions.ClearPooledArrays`. A chunk of 128 KB or more of rows (rows times row size, value rows included) is cleared off the read path. A read that finds no rows completes `Items` with a shared empty view, which keeps working after the buffer is disposed. See [Pooled buffers and streams](async-buffers.md#pooled-memory).
 
 ## Transactions and connections
 
