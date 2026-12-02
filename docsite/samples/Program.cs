@@ -606,6 +606,67 @@ await using (LittleCodeSqlServer? sqlServer = await LittleCodeSqlServer.TryStart
 			&& HowLittleCode.Fingerprint(await HowLittleCode.SearchPostsEfAsync(serverEf, searchAuthor, searchTitle, littleCodeToken)) == expectedSearch
 			&& HowLittleCode.Fingerprint(await HowLittleCode.SearchPostsAdoAsync(serverConnectionString, searchAuthor, searchTitle, littleCodeToken)) == expectedSearch,
 			"how little code, task 4 (SQL Server): the stored procedure with two parameters returns the same row in all four");
+
+		// Output parameters: each sample runs against procedures created in tempdb.
+		// Set before OutputParameters is first used: its Blog reads it once.
+		Environment.SetEnvironmentVariable(
+			OutputParameters.ConnectionVariable,
+			serverConnectionString);
+		await using OutputParametersSqlServer outputProcedures = await OutputParametersSqlServer.StartAsync(littleCodeToken);
+		var createdAt = new DateTime(2026, 1, 2, 3, 4, 5);
+		var addPostResult = new OutputParameters.AddPostResult(7, createdAt, 3);
+		Check(
+			await OutputParameters.Model("T", littleCodeToken) == addPostResult
+			&& await OutputParameters.ModelAdHoc("T", littleCodeToken) == addPostResult
+			&& await OutputParameters.Typed("T", littleCodeToken) == addPostResult,
+			"output parameters: a stored definition, an ad hoc command and typed values read the same model");
+		Check(
+			await OutputParameters.Named("T", littleCodeToken) == (7, 12.5m, 12.5m)
+			&& await OutputParameters.NamedAdHoc("T", littleCodeToken) == (7, 12.5m, 12.5m),
+			"output parameters: one value, a decimal and a nullable decimal are read by name, on a definition and ad hoc");
+		Check(
+			await OutputParameters.Decimals(littleCodeToken) == new OutputParameters.Totals(3, 12.5m),
+			"output parameters: a decimal member declares its type with Column");
+		Check(
+			await OutputParameters.Delete(1, littleCodeToken) == 1,
+			"output parameters: a definition reads the return code with ExecuteReturnAsync");
+		OutputParameters.PostPage definitionPage = await OutputParameters.Page(1, littleCodeToken);
+		OutputParameters.PostPage adHocPage = await OutputParameters.PageAdHoc(1, littleCodeToken);
+		Check(
+			definitionPage.Total == 42 && adHocPage.Total == 42
+			&& definitionPage.Rows.Select(static row => row.Id).SequenceEqual([1, 2])
+			&& adHocPage.Rows.Select(static row => row.Id).SequenceEqual([1, 2]),
+			"output parameters: a capture on a call of a stored definition and on an ad hoc command give the rows and the output");
+		(List<OutputParameters.PostRow> infoRows, OutputParameters.PageInfo info)
+			= await OutputParameters.PageWithInfo(1, littleCodeToken);
+		Check(
+			infoRows.Count == 2 && info == new OutputParameters.PageInfo(42, 5),
+			"output parameters: a model capture reads several outputs beside the rows");
+		Check(
+			(await OutputParameters.Archive(createdAt, littleCodeToken)).Count == 1
+			&& (await OutputParameters.ArchiveAdHoc(createdAt, littleCodeToken)).Count == 1,
+			"output parameters: CaptureReturn reads the return code beside the rows, on a definition and ad hoc");
+		Check(
+			await OutputParameters.Insert("T", littleCodeToken) == (-1, 7),
+			"output parameters: a captured write on a definition gives its rows affected and the output");
+		Check(
+			await OutputParameters.Count(littleCodeToken) == (3, 12.5m),
+			"output parameters: a captured scalar on a definition gives its value and the output");
+		Check(
+			await OutputParameters.Names(1, littleCodeToken) == 126
+			&& await new OutputParameters.PagePager().PageAsync(1, littleCodeToken) == 42,
+			"output parameters: a capture is named by a declared local, an earlier local, a field or a name passed last");
+		Check(
+			await OutputParameters.Raw("T", littleCodeToken) == (7, 3),
+			"output parameters: the raw command reads an output and the return code after it runs");
+		using StringWriter exported = new();
+		Check(
+			await OutputParameters.Export(exported, littleCodeToken) == 2
+			&& await OutputParameters.ExportAdHoc(exported, littleCodeToken) == 2
+			&& exported.ToString()
+				.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries)
+				.SequenceEqual(["One", "Two", "One", "Two"]),
+			"output parameters: a capture on a stream is filled when the loop ends, on a definition and ad hoc");
 	}
 }
 

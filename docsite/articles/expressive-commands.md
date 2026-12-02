@@ -78,7 +78,7 @@ A write is a `DbNonQuery`, made with `Text` or `Procedure` and run with `Execute
 
 [!code-csharp[](../samples/WritesAndScalars.cs#writes_and_scalars)]
 
-Both take the same sources as a query, and their values before or after `Using`; `Params<TParams>()` declares typed values. Set a timeout with `SetTimeout` on a `DbNonQuery`, or on the `DbQuery` before `Scalar<T>()`. Output and return parameters are not supported here: use a command for them (see [Return values and output parameters](#return-values-and-output-parameters)).
+Both take the same sources as a query, and their values before or after `Using`; `Params<TParams>()` declares typed values. Set a timeout with `SetTimeout` on a `DbNonQuery`, or on the `DbQuery` before `Scalar<T>()`. A write that sets output parameters is a `DbNonQuery` too: `Output<TOut>()` declares what it reads and `ExecuteReturnAsync<T>()` reads a procedure's return code (see [Output parameters](#output-parameters)). `Output<TOut>()` is on `DbNonQuery` (outputs without rows), `Scalar<T>()` on `DbQuery`; a query that reads rows takes its outputs with a capture on each call (see [Output parameters beside rows](#output-parameters-beside-rows)).
 
 ## Building a command where you need it
 
@@ -136,7 +136,7 @@ A name you write is sent exactly as written: the library never adds or removes a
 For a stored procedure the name is settled when the command runs. The provider reports the procedure's real parameter names (SQL Server does), and each argument is matched to one of them:
 
 1. Exactly, else ignoring case, else ignoring case and underscores: `TitleContains` finds `@title_contains`.
-2. Else with one common parameter prefix dropped from the real name (`p_`, `in_`, `i_`, `prm_`, `par_`, `v_`, or a lone `p` before a capital letter): `Author` finds `@p_author` and `@pAuthor`. A field prefix on the argument (`m_author`, `s_author`, `_author`) is also tried without it.
+2. Else with one common parameter prefix dropped from the real name (`p_`, `in_`, `i_`, `prm_`, `par_`, `v_`, or a lone `p` before a capital letter): `Author` finds `@p_author` and `@pAuthor`. A field prefix on the argument (`m_author`, `s_author`) is also tried without it.
 3. A chain tries its longer endings first, each through all of those steps before the next: `order.Customer.Id` tries `orderCustomerId`, `CustomerId`, then `Id`, so `@customer_id` and `@p_customer_id` are chosen over a bare `@id`.
 
 For example `AddParam(search.Author)` sends `@p_author` when the procedure declares that, `@Author` or `@author` when it declares one of those, and throws when it declares none of them. The prefix step (rule 2) can bind a parameter whose name only starts like a prefix: `Stock` finds `@in_stock`, `Value` finds `@par_value` and `Progress` finds `@in_progress`. When that is not the parameter you mean, name it yourself: `AddParam("stock", stock)`.
@@ -191,7 +191,11 @@ To get the id an insert generated, select it in the same command and read it wit
 
 ### Return values and output parameters
 
-`ExecuteReturnAsync<T>()` runs the command and returns the value of its return-value parameter, which it adds itself. As with `ExecuteScalarAsync<T>()`, the value is converted to `T` the way `Map<T>()` converts a column: a NULL is `null` for a nullable `T` and throws `ValueMappingException` for a non-nullable value type. A token that is already cancelled fails the call with `OperationCanceledException` before anything runs. A SQL Server stored procedure returns an `int`, its `RETURN` code:
+`ExecuteReturnAsync<T>()` runs the command and returns the value of its return-value parameter, which it adds itself. As with `ExecuteScalarAsync<T>()`, the value is converted to `T` the way `Map<T>()` converts a column: a NULL is `null` for a nullable `T` and throws `ValueMappingException` for a non-nullable value type. A token that is already cancelled fails the call with `OperationCanceledException` before anything runs. A SQL Server stored procedure returns an `int`, its `RETURN` code. Declared once, as a `DbNonQuery`, and read on each call (a text definition has no return code, so `ExecuteReturnAsync<T>()` on one throws before any connection is used):
+
+[!code-csharp[](../samples/OutputParameters.cs#sql_server_output_def_return)]
+
+Ad hoc, on a command:
 
 [!code-csharp[](../samples/SqlServer.cs#sql_server_return)]
 
@@ -201,7 +205,11 @@ A result set and the return value are readable on the chain; output parameters a
 
 ### Output parameters
 
-`ExecuteOutputAsync<TOut>()` runs the command and reads its output parameters, and its return code, into one model. Each member `Map<TOut>()` would read is an output parameter, and the model is built by the same rules (records, constructors, `required`, conversions, `[NullPolicy]`):
+A write that reads its outputs is declared once with `Output<TOut>()` on a `DbNonQuery`, stored in a `static readonly` field; each call binds it with `Using`, adds its values and reads the outputs with `ExecuteOutputAsync()`. The outputs, and the return code, are read into one model. Each member `Map<TOut>()` would read is an output parameter, and the model is built by the same rules (records, constructors, `required`, conversions, `[NullPolicy]`). The model is checked when the definition is declared, so a model that cannot be read fails there, not on the first call (in a static field, as the inner exception of a `TypeInitializationException`); a name is matched against the procedure's parameters when the call runs.
+
+[!code-csharp[](../samples/OutputParameters.cs#sql_server_output_def_model)]
+
+An ad hoc command does the same: `ExecuteOutputAsync<TOut>()` runs the command and reads the model.
 
 [!code-csharp[](../samples/OutputParameters.cs#sql_server_output_model)]
 
@@ -209,13 +217,23 @@ A result set and the return value are readable on the chain; output parameters a
 - **Direction.** A member whose parameter got a value (`AddParam`, `AddParams`) is sent as InputOutput; any other as Output.
 - **Return code.** A member named `ReturnValue` reads a stored procedure's return code. On a text command it throws, and so does a procedure that declares a parameter that name would also match: name that member with `[Column]`.
 - **Types.** A `DateTime` is sent as `datetime2`, a `DateOnly` as `date` and a `TimeOnly` as `time` (nullable forms too; a `TimeOnly` keeps all seven fraction digits); a `string` or `byte[]` with size -1, so the whole value comes back; a `char` with size 1, so it reads one character (a `char(3)` holding `XYZ` reads `X`: use a `string` for more). A `decimal` needs `[Column(TypeName = "decimal(10,2)")]` (positional records: `[property: Column(...)]`); without it the call throws before it runs.
-- **One value.** `ExecuteOutputAsync<T>("name")` reads one parameter, found the way `AddParam` finds its name (with or without `@`: exactly, else ignoring case, else ignoring case and underscores, else without a common prefix such as `p_`; the exact name wins, and a name that fits two parameters equally well throws, so pass the exact one); `"ReturnValue"` there names a declared parameter, not the return code. A `decimal` needs its precision and scale: `ExecuteOutputAsync<decimal>("total", 19, 4)` for a `decimal(19,4)` (`decimal?` for NULL), or `ExecuteOutputDecimalAsync("total", 19, 4)`, which returns a `decimal?`. Without them `ExecuteOutputAsync<decimal>(name)` throws before it runs, and only a `decimal` takes them.
+- **One value.** `Output<T>("name")` on a definition (`ExecuteOutputAsync<T>("name")` on a command) reads one parameter, found the way `AddParam` finds its name (with or without `@`: exactly, else ignoring case, else ignoring case and underscores, else without a common prefix such as `p_`; the exact name wins, and a name that fits two parameters equally well throws, so pass the exact one); `"ReturnValue"` there names a declared parameter, not the return code. A `decimal` needs its precision and scale: `Output<decimal>("total", 19, 4)` for a `decimal(19,4)`, or `OutputDecimal("total", 19, 4)`, which gives a `decimal?` (on a command, `ExecuteOutputAsync<decimal>("total", 19, 4)` and `ExecuteOutputDecimalAsync("total", 19, 4)`). A NULL throws for a `decimal` and is `null` for a `decimal?`, so use the nullable form when the parameter can be NULL. Without the precision and scale a `decimal` throws when the definition is declared (before the command runs, on a command), and only a `decimal` takes them. `ExecuteReturnAsync<T>()` checks its `T` when it is called.
 - **Not delivered.** An Output parameter still empty after the call means the response never completed: the call throws `InvalidOperationException`, never a NULL.
 - **Checked before the run.** When the procedure's parameter metadata is available (SQL Server, and any provider whose ADO.NET `ProcedureParameters` schema collection answers), a member on a parameter whose mode is `IN` (an input parameter), and a `decimal` member whose scale is lower than the parameter's, throw `InvalidOperationException` before the command runs, naming the member, the parameter and the fix. A higher scale passes, and no precision is checked. The metadata only checks: it never supplies a value, a type or a scale. It is read once per procedure, only for a call that reads an output parameter. Without it the call runs and the provider's own error applies.
 
 One value, and a decimal with its precision and scale:
 
+[!code-csharp[](../samples/OutputParameters.cs#sql_server_output_def_named)]
+
+Ad hoc, on a command:
+
 [!code-csharp[](../samples/OutputParameters.cs#sql_server_output_named)]
+
+Typed values (`Params<TParams>()`) and `Output<TOut>()` combine in either order:
+
+[!code-csharp[](../samples/OutputParameters.cs#sql_server_output_def_typed)]
+
+A `decimal` member declares its type in the model:
 
 [!code-csharp[](../samples/OutputParameters.cs#sql_server_output_decimal)]
 
@@ -234,21 +252,41 @@ There is no blocking form. Known limits:
 
 ### Output parameters beside rows
 
-`ExecuteOutputAsync` runs the command for its outputs alone. To read rows and outputs from one call, capture the outputs: `CaptureOutput` (a model, one value, or a `decimal` with its precision and scale, as `ExecuteOutputAsync` takes them), `CaptureOutputDecimal` and `CaptureReturn` give a `DbCapture<T>` as an `out` argument, and the query's async terminal fills it. Await the capture after the terminal:
+`ExecuteOutputAsync` and `Output<TOut>()` read a write's outputs alone. To read rows and outputs from one call, capture the outputs on the call: `CaptureOutput` (a model, one value, or a `decimal` with its precision and scale, as `Output<TOut>()` takes them), `CaptureOutputDecimal` and `CaptureReturn` give a `DbCapture<T>` as an `out` argument, and the call's async terminal fills it. Await the capture after the terminal.
+
+The definition is declared once, in a `static readonly` field, and each call binds it with `Using`, adds its values, and then captures. A capture is per call, after `Using` and the parameters, and never on the stored definition: it is filled once, so a definition that held one could run only once.
+
+[!code-csharp[](../samples/OutputParameters.cs#sql_server_output_def_capture_list)]
+
+Ad hoc, a capture goes on the command:
 
 [!code-csharp[](../samples/OutputParameters.cs#sql_server_output_capture_list)]
 
-A capture can go on the command, before `Map`; the query runs the command and fills it. The return code needs a stored procedure, which is checked when the command runs (its type can be set after the capture), not at the capture call:
+A capture takes the name of its variable: `CaptureOutput(out DbCapture<int> total)` reads the parameter `@total`, found by the four tiers a name is matched by (exactly, ignoring case, ignoring case and underscores, without a common prefix), so a variable `totalCount` finds `@total_count`. A local declared in the call, a local declared earlier and a field (`out this.total`) all name it. A field holds one call's capture, so use it for one call at a time. When the variable's name differs, pass the name last: `CaptureOutput(out DbCapture<int> count, "total")`. A discard (`out _`), an element access (`out totals[0]`) and a null name derive no name, and throw with that fix. A capture of a model needs no name: its members name the parameters, as they do for `Output<TOut>()`. The compiler fills the name from the variable in C# 10 and later; with an older language version, pass the name last.
+
+[!code-csharp[](../samples/OutputParameters.cs#sql_server_output_def_names)]
+
+Several outputs in one capture are a model:
+
+[!code-csharp[](../samples/OutputParameters.cs#sql_server_output_def_capture_model)]
+
+A write and a scalar capture the same way, and their terminal returns the rows affected, or the value, beside the outputs. A decimal takes its precision and scale: `CaptureOutput(out DbCapture<decimal> total, 19, 4)`, or `CaptureOutputDecimal(out DbCapture<decimal?> total, 19, 4)` for a NULL. A call that already reads its outputs (`Output<TOut>()`) takes no capture; it reads them itself.
+
+[!code-csharp[](../samples/OutputParameters.cs#sql_server_output_def_capture_write)]
+
+The return code needs a stored procedure. On a definition made with `DbNonQuery.Text` or `DbQuery.Text` the capture call throws; on a command, whose type can be set after the capture, it is checked when the command runs:
+
+[!code-csharp[](../samples/OutputParameters.cs#sql_server_output_def_capture_return)]
 
 [!code-csharp[](../samples/OutputParameters.cs#sql_server_output_capture_return)]
 
 A stream fills its captures when the loop ends, and a `break` still fills them: the read is closed, not canceled, and closing it waits for the server to send the rest of the response. The stall timeout does not bound that wait, so a large or slow response keeps the loop's exit waiting; a token you passed (to the call, the enumerator or the command) still cancels the read, and the capture is then canceled. If a stream may stop early and you cannot wait, do not capture on it: read the outputs with `ExecuteOutputAsync`. Await the capture after the loop; awaiting it inside the loop throws, since the loop would wait on itself (`AsTask()` there hands it to code that runs later):
 
+[!code-csharp[](../samples/OutputParameters.cs#sql_server_output_def_capture_stream)]
+
 [!code-csharp[](../samples/OutputParameters.cs#sql_server_output_capture_stream)]
 
-The recommended form for a query is the definition: `static readonly MappedDbQuery<T> X = DbQuery.Procedure("…").Map<T>();`, then `X.Using(factory).AddParam(…)` and the terminal per call (see [Map the definition too](#map-the-definition-too)). A query made from a definition does not take a capture, so these samples use the ad hoc form. A capture is per call: it goes after the parameters, never on a stored definition.
-
-- **Once.** A command or query that carries a capture runs once: a second run throws, and needs a new capture. A query made by `Map` shares the command's capture: the first run, by either route, fills it.
+- **Once.** A command, a query or a bound call that carries a capture runs once: a second run throws, and needs a new capture. A query made by `Map` shares the command's capture: the first run, by either route, fills it.
 - **Async only.** A synchronous terminal, `ExecuteAsync(command => ...)`, `CancelOnEarlyStop()` and `ExecuteOutputAsync` beside a capture throw `InvalidOperationException`; so does `ExecuteReturnAsync` beside `CaptureReturn`.
 - **Checked at the call.** A type that cannot be read and two captures of one output (the same name twice, or a model beside another capture) throw at the capture call, before anything runs; a command capture added after a query was made from it, and conflicting with the query's own, throws when the terminal or stream is called. A run fills every capture its command has when it starts, a later one included; a stream or buffer takes them when it is made.
 - **Not on a command that re-implements `IExecuteReader`.** A capture reads through the library's reader, which such a command replaces, so it is refused: a capture on the query throws `NotSupportedException` at the call, and one on the command is refused when a mapped query over it runs, with `InvalidOperationException`, before anything executes; the command's own terminals do not use the re-implemented reader. Read the outputs with `ExecuteOutputAsync` instead.

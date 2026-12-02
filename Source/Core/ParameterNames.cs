@@ -160,7 +160,7 @@ static class ParameterNames
 	/// <param name="start">The index where the member name starts.</param>
 	/// <param name="length">The length of the member name.</param>
 	/// <returns>The length of the prefix, or 0 when there is none.</returns>
-	static int FieldPrefixLength(string s, int start, int length)
+	public static int FieldPrefixLength(string s, int start, int length)
 	{
 		int prefix = s[start] == '_' ? 1 : length > 1 && (s[start] == 'm' || s[start] == 's') && s[start + 1] == '_' ? 2 : 0;
 		return prefix > 0 && prefix < length && char.IsLetterOrDigit(s[start + prefix]) ? prefix : 0;

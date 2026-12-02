@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 
 namespace Open.Database.Extensions;
 
@@ -79,42 +80,28 @@ public abstract partial class ExpressiveCommandBase<
 
 	/// <summary>
 	/// Reads the command's output parameters into a <typeparamref name="TOut"/>
-	/// when the next terminal runs it.
+	/// when the next terminal runs it: a model by its members, or one value by
+	/// the name of the variable.
 	/// </summary>
 	/// <include file="Output.docs.xml"
 	///          path="docs/members[@name='capture-model']/*" />
 	/// <include file="Output.docs.xml"
+	///          path="docs/members[@name='out-name-param']/*" />
+	/// <include file="Output.docs.xml"
 	///          path="docs/members[@name='capture-returns-command']/*" />
-	public TThis CaptureOutput<TOut>(out DbCapture<TOut> output)
+	public TThis CaptureOutput<TOut>(
+		out DbCapture<TOut> output,
+		[CallerArgumentExpression(nameof(output))] string? name = null)
 	{
-		CaptureSource<TOut> source = Captures.Model<TOut>();
+		CaptureSource<TOut> source = Captures.Output<TOut>(name);
 		Attach(source);
 		output = new(source);
 		return (TThis)this;
 	}
 
 	/// <summary>
-	/// Reads one output parameter, converted to <typeparamref name="TValue"/>,
-	/// when the next terminal runs the command.
-	/// </summary>
-	/// <include file="Output.docs.xml"
-	///          path="docs/members[@name='capture-named']/*" />
-	/// <include file="Output.docs.xml"
-	///          path="docs/members[@name='out-name-param']/*" />
-	/// <include file="Output.docs.xml"
-	///          path="docs/members[@name='capture-returns-command']/*" />
-	public TThis CaptureOutput<TValue>(string name, out DbCapture<TValue> value)
-	{
-		CaptureSource<TValue> source = Captures.Named<TValue>(name);
-		Attach(source);
-		value = new(source);
-		return (TThis)this;
-	}
-
-	/// <summary>
 	/// Reads one <see cref="decimal"/> output parameter of the given precision
-	/// and scale, converted to <typeparamref name="TValue"/>, when the next
-	/// terminal runs the command.
+	/// and scale when the next terminal runs the command.
 	/// </summary>
 	/// <include file="Output.docs.xml"
 	///          path="docs/members[@name='capture-shaped']/*" />
@@ -122,16 +109,13 @@ public abstract partial class ExpressiveCommandBase<
 	///          path="docs/members[@name='out-name-param']/*" />
 	/// <include file="Output.docs.xml"
 	///          path="docs/members[@name='capture-returns-command']/*" />
-	public TThis CaptureOutput<TValue>(
-		string name,
+	public TThis CaptureOutput(
+		out DbCapture<decimal> value,
 		byte precision,
 		byte scale,
-		out DbCapture<TValue> value)
+		[CallerArgumentExpression(nameof(value))] string? name = null)
 	{
-		CaptureSource<TValue> source = Captures.Shaped<TValue>(
-			name,
-			precision,
-			scale);
+		CaptureSource<decimal> source = Captures.Shaped(name, precision, scale);
 		Attach(source);
 		value = new(source);
 		return (TThis)this;
@@ -148,15 +132,12 @@ public abstract partial class ExpressiveCommandBase<
 	/// <include file="Output.docs.xml"
 	///          path="docs/members[@name='capture-returns-command']/*" />
 	public TThis CaptureOutputDecimal(
-		string name,
+		out DbCapture<decimal?> value,
 		byte precision,
 		byte scale,
-		out DbCapture<decimal?> value)
+		[CallerArgumentExpression(nameof(value))] string? name = null)
 	{
-		CaptureSource<decimal?> source = Captures.Decimal(
-			name,
-			precision,
-			scale);
+		CaptureSource<decimal?> source = Captures.Decimal(name, precision, scale);
 		Attach(source);
 		value = new(source);
 		return (TThis)this;
@@ -334,14 +315,22 @@ public abstract partial class ExpressiveCommandBase<
 	/// Refuses <c>ExecuteOutputAsync</c> on a command that carries a capture:
 	/// two readers of one parameter set.
 	/// </summary>
-	/// <param name="call">The <c>ExecuteOutputAsync</c> form, for the
-	/// message.</param>
+	/// <param name="callFormat">The <c>ExecuteOutputAsync</c> form, for the
+	/// message, with <c>{0}</c> where the model goes.</param>
+	/// <param name="model">The model's type name, or the parameter's name in
+	/// the named form.</param>
 	/// <exception cref="InvalidOperationException">The command carries a
 	/// capture; the capture is completed with the same exception.</exception>
-	void RefuseBesideCaptures(string call)
+	// The text is formatted only on the refusal: a call without a capture
+	// allocates nothing here.
+	void RefuseBesideCaptures(string callFormat, string model)
 	{
 		if (_captures is { } captures)
 		{
+			string call = string.Format(
+				CultureInfo.InvariantCulture,
+				callFormat,
+				model);
 			throw captures.Refuse(
 				new InvalidOperationException(
 					CaptureMessages.OutputBeside(captures, call)));
