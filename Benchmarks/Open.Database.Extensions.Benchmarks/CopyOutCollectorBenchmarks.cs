@@ -5,6 +5,7 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using BenchmarkDotNet.Attributes;
 using BenchmarkDotNet.Configs;
+using Open.Database.Extensions.Core;
 
 namespace Open.Database.Extensions.Benchmarks;
 
@@ -14,6 +15,10 @@ namespace Open.Database.Extensions.Benchmarks;
 //
 //   Chain_*       the library's terminal as shipped: rows into pooled chunks, one copy out, the chunks
 //                 cleared on the way back (value rows too: the copy-out rule when no pool is offered).
+//   RawChain_*    the same chunk chain and copy-out as Chain_*, in the same raw read loop as List_Grow: no Map view,
+//                 no abandon, none of the terminal's plumbing, so the difference to List_Grow is the collection strategy alone.
+//                 Chain_* minus RawChain_* is what the terminal path itself costs. Needs the benchmark assembly to see
+//                 Core's internals (InternalsVisibleTo in the Core project).
 //   List_Grow     a List<T> that grows, Add per row.
 //   List_ToArray  that list, then ToArray().
 //   Builder_      ImmutableArray.CreateBuilder<T>() of unknown capacity, then ToImmutable().
@@ -148,6 +153,33 @@ public abstract class CopyOutCollectorBenchmarks<T>
 		}
 	}
 
+	[Benchmark, BenchmarkCategory("Sync")]
+	public List<T> Sync_RawChain_ToList()
+	{
+		using DataTableReader reader = _table.CreateDataReader();
+		using ChunkChain<T> chain = ChunkChain<T>.Rent(Views.Defaults<T>.Config);
+		while (reader.Read()) chain.Add(_read(reader));
+		return chain.ToList();
+	}
+
+	[Benchmark, BenchmarkCategory("Sync")]
+	public T[] Sync_RawChain_ToArray()
+	{
+		using DataTableReader reader = _table.CreateDataReader();
+		using ChunkChain<T> chain = ChunkChain<T>.Rent(Views.Defaults<T>.Config);
+		while (reader.Read()) chain.Add(_read(reader));
+		return chain.ToArray();
+	}
+
+	[Benchmark, BenchmarkCategory("Sync")]
+	public ImmutableArray<T> Sync_RawChain_ToImmutableArray()
+	{
+		using DataTableReader reader = _table.CreateDataReader();
+		using ChunkChain<T> chain = ChunkChain<T>.Rent(Views.Defaults<T>.Config);
+		while (reader.Read()) chain.Add(_read(reader));
+		return default(ImmutableArrayBuild<T>).Build(chain);
+	}
+
 	// ---- asynchronous -----------------------------------------------------
 
 	[Benchmark, BenchmarkCategory("Async")]
@@ -198,6 +230,15 @@ public abstract class CopyOutCollectorBenchmarks<T>
 		return builder.ToImmutable();
 	}
 
+	[Benchmark, BenchmarkCategory("Async")]
+	public async ValueTask<List<T>> Async_RawChain_ToList()
+	{
+		using DataTableReader reader = _table.CreateDataReader();
+		using ChunkChain<T> chain = ChunkChain<T>.Rent(Views.Defaults<T>.Config);
+		while (await reader.ReadAsync().ConfigureAwait(false)) chain.Add(_read(reader));
+		return chain.ToList();
+	}
+
 	// The reader is the caller's: disposed when the terminal is done.
 	static async ValueTask<TResult> Finish<TResult>(DataTableReader reader, ValueTask<TResult> terminal)
 	{
@@ -213,8 +254,12 @@ public abstract class CopyOutCollectorBenchmarks<T>
 		nameof(Sync_List_Grow) => Sync_List_Grow(),
 		nameof(Sync_List_ToArray) => Sync_List_ToArray(),
 		nameof(Sync_Builder_ToImmutable) => Sync_Builder_ToImmutable(),
+		nameof(Sync_RawChain_ToList) => Sync_RawChain_ToList(),
+		nameof(Sync_RawChain_ToArray) => Sync_RawChain_ToArray(),
+		nameof(Sync_RawChain_ToImmutableArray) => Sync_RawChain_ToImmutableArray(),
 		nameof(Sync_Scratch_ToList) => Sync_Scratch_ToList(),
 		nameof(Sync_Scratch_ToArray) => Sync_Scratch_ToArray(),
+		nameof(Async_RawChain_ToList) => Async_RawChain_ToList().AsTask().GetAwaiter().GetResult(),
 		nameof(Async_Chain_ToList) => Async_Chain_ToList().AsTask().GetAwaiter().GetResult(),
 		nameof(Async_Chain_ToArray) => Async_Chain_ToArray().AsTask().GetAwaiter().GetResult(),
 		nameof(Async_Chain_ToImmutableArray) => Async_Chain_ToImmutableArray().AsTask().GetAwaiter().GetResult(),
@@ -228,7 +273,9 @@ public abstract class CopyOutCollectorBenchmarks<T>
 	[
 		nameof(Sync_Chain_ToList), nameof(Sync_Chain_ToArray), nameof(Sync_Chain_ToImmutableArray),
 		nameof(Sync_List_Grow), nameof(Sync_List_ToArray), nameof(Sync_Builder_ToImmutable),
+		nameof(Sync_RawChain_ToList), nameof(Sync_RawChain_ToArray), nameof(Sync_RawChain_ToImmutableArray),
 		nameof(Sync_Scratch_ToList), nameof(Sync_Scratch_ToArray),
+		nameof(Async_RawChain_ToList),
 		nameof(Async_Chain_ToList), nameof(Async_Chain_ToArray), nameof(Async_Chain_ToImmutableArray),
 		nameof(Async_List_Grow), nameof(Async_List_ToArray), nameof(Async_Builder_ToImmutable),
 	];

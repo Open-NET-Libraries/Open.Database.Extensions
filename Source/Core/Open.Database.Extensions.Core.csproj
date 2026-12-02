@@ -30,7 +30,8 @@
 	</ItemGroup>
 
 	<!-- The sibling assemblies use Core's internals: the internal OverloadResolutionPriorityAttribute polyfill on the netstandard shims, and on every
-	     target the conversion of the tuple convenience overloads into a RowMap<T>. -->
+	     target the conversion of the tuple convenience overloads into a RowMap<T>.
+	     The Benchmarks assembly measures the internal chunk chain beside the hand-written collectors (CopyOutCollectorBenchmarks). -->
 	<ItemGroup>
 	  <InternalsVisibleTo Include="Open.Database.Extensions.Channel" />
 	  <InternalsVisibleTo Include="Open.Database.Extensions.Dataflow" />
@@ -38,6 +39,7 @@
 	  <InternalsVisibleTo Include="Open.Database.Extensions.MSSqlClient" />
 	  <InternalsVisibleTo Include="Open.Database.Extensions.Core.Tests" />
 	  <InternalsVisibleTo Include="Open.Database.Extensions.Generator.Tests" />
+	  <InternalsVisibleTo Include="Open.Database.Extensions.Benchmarks" />
 	</ItemGroup>
 
 	<!-- In-box on net10; only needed as a package on the netstandard shims (avoids NU1510 on net10). -->
