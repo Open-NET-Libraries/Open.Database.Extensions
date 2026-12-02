@@ -16,7 +16,18 @@ readonly partial struct MappedQueryCore<T>
 	// CancelOnEarlyStop(). Without a capture it costs a type check of the
 	// command and a field read.
 	CaptureHolder? Captured()
-		=> _captures ?? (_command as ICaptureRunner)?.Captures;
+	{
+		if (_captures is not CaptureSet own)
+		{
+			return _captures ?? (_command as ICaptureRunner)?.Captures;
+		}
+
+		// The command's captures as they are now, then the query's own: a
+		// capture added to the command after the query was made is filled too.
+		return _command is ICaptureRunner { Captures: { } command }
+			? own.CombinedWith(command)
+			: own;
+	}
 
 	/// <summary>
 	/// Gets the run a stream or a buffer claimed, or <see langword="null"/>.
@@ -29,11 +40,15 @@ readonly partial struct MappedQueryCore<T>
 	/// </summary>
 	/// <param name="source">The capture, its arguments checked.</param>
 	/// <returns>A copy of the query that carries the capture.</returns>
-	/// <exception cref="InvalidOperationException">A default value, a capture
-	/// of the return code of a command that is not a stored procedure, or a
+	/// <exception cref="InvalidOperationException">A default value, or a
 	/// capture that reads what another one reads.</exception>
+	/// <exception cref="InvalidOperationException">The command's type could not
+	/// be examined for a re-implemented reader (see
+	/// <see cref="ReaderReplacement.Of"/>).</exception>
 	/// <exception cref="NotSupportedException">The query does not read from an
-	/// expressive command.</exception>
+	/// expressive command, or the command's type re-implements
+	/// <see cref="IExecuteReader"/>, which a capture cannot read
+	/// through.</exception>
 	public MappedQueryCore<T> WithCapture(ICaptureSource source)
 	{
 		EnsureCommand();
@@ -47,12 +62,27 @@ readonly partial struct MappedQueryCore<T>
 			throw new NotSupportedException(
 				CaptureMessages.NotFromCommand(source, _command!.GetType()));
 		}
+		if (runner.ReplacesReader)
+		{
+			throw new NotSupportedException(
+				CaptureMessages.ReplacedReader(
+					source.Display,
+					_command!.GetType()));
+		}
 
-		// Appended to the command's, so the query and the command share the
-		// first capture, and one run claims them.
+		// The query keeps only its own. A run takes the command's captures as
+		// they are then, first, so the query and the command share the first
+		// capture and one run claims them. A conflict with what the command
+		// has now is refused here, without storing it.
+		if (runner.Captures is { } current)
+		{
+			foreach (ICaptureSource other in current.Sources)
+				CaptureSet.ThrowIfSameOwner(other, source, "query");
+		}
+
 		CaptureSet captures = CaptureSet.With(
-			_captures as CaptureSet ?? runner.Captures,
-			source, onQuery: true, runner.IsProcedure);
+			_captures as CaptureSet,
+			source, onQuery: true);
 		return new(
 			_command, _call, _source,
 			_skip, _take, Options, Config, captures);
@@ -137,6 +167,8 @@ public readonly partial record struct MappedQuery<T>
 	/// <include file="Output.docs.xml"
 	///          path="docs/members[@name='capture-named']/*" />
 	/// <include file="Output.docs.xml"
+	///          path="docs/members[@name='out-name-param']/*" />
+	/// <include file="Output.docs.xml"
 	///          path="docs/members[@name='capture-query']/*" />
 	public MappedQuery<T> CaptureOutput<TValue>(
 		string name,
@@ -155,6 +187,8 @@ public readonly partial record struct MappedQuery<T>
 	/// </summary>
 	/// <include file="Output.docs.xml"
 	///          path="docs/members[@name='capture-shaped']/*" />
+	/// <include file="Output.docs.xml"
+	///          path="docs/members[@name='out-name-param']/*" />
 	/// <include file="Output.docs.xml"
 	///          path="docs/members[@name='capture-query']/*" />
 	public MappedQuery<T> CaptureOutput<TValue>(
@@ -178,6 +212,8 @@ public readonly partial record struct MappedQuery<T>
 	/// </summary>
 	/// <include file="Output.docs.xml"
 	///          path="docs/members[@name='capture-decimal']/*" />
+	/// <include file="Output.docs.xml"
+	///          path="docs/members[@name='out-name-param']/*" />
 	/// <include file="Output.docs.xml"
 	///          path="docs/members[@name='capture-query']/*" />
 	public MappedQuery<T> CaptureOutputDecimal(

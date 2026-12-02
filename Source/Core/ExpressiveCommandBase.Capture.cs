@@ -17,9 +17,12 @@ interface ICaptureRunner
 	/// <see langword="null"/>.</summary>
 	CaptureSet? Captures { get; }
 
-	/// <summary>Gets whether the command is a stored procedure, which has a
-	/// return code.</summary>
-	bool IsProcedure { get; }
+	/// <summary>Gets whether the command's type re-implements
+	/// <see cref="IExecuteReader"/>, which a capture cannot read
+	/// through.</summary>
+	/// <exception cref="InvalidOperationException">The type could not be
+	/// examined.</exception>
+	bool ReplacesReader { get; }
 
 	/// <summary>Executes a reader on the command, filling the given
 	/// captures.</summary>
@@ -97,6 +100,8 @@ public abstract partial class ExpressiveCommandBase<
 	/// <include file="Output.docs.xml"
 	///          path="docs/members[@name='capture-named']/*" />
 	/// <include file="Output.docs.xml"
+	///          path="docs/members[@name='out-name-param']/*" />
+	/// <include file="Output.docs.xml"
 	///          path="docs/members[@name='capture-returns-command']/*" />
 	public TThis CaptureOutput<TValue>(string name, out DbCapture<TValue> value)
 	{
@@ -113,6 +118,8 @@ public abstract partial class ExpressiveCommandBase<
 	/// </summary>
 	/// <include file="Output.docs.xml"
 	///          path="docs/members[@name='capture-shaped']/*" />
+	/// <include file="Output.docs.xml"
+	///          path="docs/members[@name='out-name-param']/*" />
 	/// <include file="Output.docs.xml"
 	///          path="docs/members[@name='capture-returns-command']/*" />
 	public TThis CaptureOutput<TValue>(
@@ -136,6 +143,8 @@ public abstract partial class ExpressiveCommandBase<
 	/// </summary>
 	/// <include file="Output.docs.xml"
 	///          path="docs/members[@name='capture-decimal']/*" />
+	/// <include file="Output.docs.xml"
+	///          path="docs/members[@name='out-name-param']/*" />
 	/// <include file="Output.docs.xml"
 	///          path="docs/members[@name='capture-returns-command']/*" />
 	public TThis CaptureOutputDecimal(
@@ -173,14 +182,24 @@ public abstract partial class ExpressiveCommandBase<
 		=> _captures = CaptureSet.With(
 			_captures,
 			source,
-			onQuery: false,
-			Type == CommandType.StoredProcedure);
+			onQuery: false);
 
 	CaptureSet? ICaptureRunner.Captures
 		=> _captures;
 
-	bool ICaptureRunner.IsProcedure
-		=> Type == CommandType.StoredProcedure;
+	/// <summary>
+	/// Gets whether this is exactly one of the library's own command types,
+	/// which never re-implement the reader, so a capture needs no lookup.
+	/// </summary>
+	/// <remarks>
+	/// Overridden by each concrete library command as an exact type test
+	/// (those types are not sealed, and a subclass is looked up).
+	/// </remarks>
+	internal virtual bool IsLibraryCommand
+		=> false;
+
+	bool ICaptureRunner.ReplacesReader
+		=> !IsLibraryCommand && ReaderReplacement.Of(GetType());
 
 	ValueTask<TResult> ICaptureRunner.ExecuteReaderAsync<TState, TResult>(
 		CaptureHolder captures,
@@ -234,8 +253,8 @@ public abstract partial class ExpressiveCommandBase<
 				"ExecuteOutputAsync refuses a command that carries a capture "
 				+ "at its call.");
 
-			// The kind was checked at the capture call; the command's type can
-			// change after it.
+			// Checked here, not at the capture call: the command's type can be
+			// set after a capture is added.
 			if (run.Set.ReadsReturn && Type != CommandType.StoredProcedure)
 			{
 				throw run.Set.NotProcedure();

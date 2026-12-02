@@ -96,7 +96,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// and reads one output parameter, converted to <typeparamref name="T"/>.
 	/// </summary>
 	/// <remarks>
-	/// <include file="Output.docs.xml" path="docs/members[@name='out-name-exact']/*" />
+	/// <include file="Output.docs.xml" path="docs/members[@name='out-name-rule']/*" />
 	/// <include file="Output.docs.xml" path="docs/members[@name='out-null-input']/*" />
 	/// <include file="Output.docs.xml" path="docs/members[@name='out-return-name']/*" />
 	/// <include file="Output.docs.xml" path="docs/members[@name='out-datetime']/*" />
@@ -223,7 +223,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// </summary>
 	/// <remarks>
 	/// <include file="Output.docs.xml" path="docs/members[@name='out-decimal-why']/*" />
-	/// <include file="Output.docs.xml" path="docs/members[@name='out-name-exact']/*" />
+	/// <include file="Output.docs.xml" path="docs/members[@name='out-name-rule']/*" />
 	/// <include file="Output.docs.xml" path="docs/members[@name='out-null-input']/*" />
 	/// <include file="Output.docs.xml" path="docs/members[@name='out-return-name']/*" />
 	/// <include file="Output.docs.xml" path="docs/members[@name='out-decimal-choice']/*" />
@@ -425,7 +425,15 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 				continue;
 			}
 
-			resolved[i] = (member.Exact ? real!.Find(member.Name)?.Real : real!.Match(member.Name, Command, member.Display))
+			resolved[i] = (member.Exact
+				? real!.Find(member.Name)?.Real
+				: member.Named
+					? real!.MatchName(
+						member.Name,
+						Command,
+						member.Display,
+						"Pass the exact parameter name, naming one of those two.")
+					: real!.Match(member.Name, Command, member.Display))
 				?? throw NoOutputMatch(member, real.Names, where);
 		}
 
@@ -439,7 +447,9 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 
 				throw new InvalidOperationException(
 					$"{layout.Members[i].Display} and {layout.Members[j].Display} both resolve to the output parameter '{first}' of {where}, so one value would be read under two meanings. "
-					+ "Name each member's parameter with [Column(\"name\")], or remove one of them.");
+					+ (layout.Members[i].Named || layout.Members[j].Named
+						? "Name one of them exactly as the parameter is declared (a name that matches exactly wins over one that matches only ignoring case or underscores), or drop one."
+						: "Name each member's parameter with [Column(\"name\")], or remove one of them."));
 			}
 		}
 

@@ -408,24 +408,14 @@ sealed class CaptureSet : CaptureHolder
 	/// <param name="source">The new capture.</param>
 	/// <param name="onQuery"><see langword="true"/> when it is attached on a
 	/// mapped query.</param>
-	/// <param name="isProcedure">Whether the command is a stored
-	/// procedure.</param>
 	/// <returns>The new set.</returns>
-	/// <exception cref="InvalidOperationException">The capture reads the return
-	/// code of a command that is not a stored procedure, or reads what another
-	/// capture reads.</exception>
+	/// <exception cref="InvalidOperationException">The capture reads what
+	/// another capture reads.</exception>
 	public static CaptureSet With(
 		CaptureSet? set,
 		ICaptureSource source,
-		bool onQuery,
-		bool isProcedure)
+		bool onQuery)
 	{
-		if (source.ReadsReturn && !isProcedure)
-		{
-			throw new InvalidOperationException(
-				CaptureMessages.NotProcedure(source));
-		}
-
 		if (set is null) return new([source], onQuery);
 
 		string noun = onQuery ? "query" : "command";
@@ -435,9 +425,67 @@ sealed class CaptureSet : CaptureHolder
 		return new([.. set.Sources, source], onQuery || set.OnQuery);
 	}
 
+	/// <summary>
+	/// Returns what a run of a query fills when the query has captures of its
+	/// own and its command has some too: the command's, then the query's.
+	/// </summary>
+	/// <param name="command">The command's captures.</param>
+	/// <param name="own">The query's own captures.</param>
+	/// <returns>A set of the command's sources, then the query's own.</returns>
+	/// <exception cref="InvalidOperationException">A capture of the command
+	/// and one of the query read the same output or the return code: the
+	/// command got its capture after the query was made.</exception>
+	public static CaptureSet Combine(CaptureSet command, CaptureSet own)
+	{
+		foreach (ICaptureSource first in command.Sources)
+		{
+			foreach (ICaptureSource second in own.Sources)
+				ThrowIfSameOwner(first, second, "query");
+		}
+
+		return new([.. command.Sources, .. own.Sources], onQuery: true);
+	}
+
+	/// <summary>
+	/// The last set made by <see cref="CombinedWith"/>, with the command's set
+	/// it was made for.
+	/// </summary>
+	sealed class Combination(CaptureSet command, CaptureSet result)
+	{
+		public readonly CaptureSet Command = command;
+
+		public readonly CaptureSet Result = result;
+	}
+
+	Combination? _combined;
+
+	/// <summary>
+	/// Gets what a run fills: the command's captures as they are now,
+	/// combined with these (see <see cref="Combine"/>).
+	/// </summary>
+	/// <remarks>
+	/// The last answer is kept for the command's set it was made for, so the
+	/// calls of one run (a stream and its reader, say) get the same set.
+	/// </remarks>
+	/// <param name="command">The command's captures now.</param>
+	/// <returns>The set the run claims.</returns>
+	/// <exception cref="InvalidOperationException">See
+	/// <see cref="Combine"/>.</exception>
+	public CaptureSet CombinedWith(CaptureSet command)
+	{
+		Combination? last = Volatile.Read(ref _combined);
+		if (last is not null && ReferenceEquals(last.Command, command))
+			return last.Result;
+
+		// Two threads may both combine: the sets are the same.
+		var made = new Combination(command, Combine(command, this));
+		Volatile.Write(ref _combined, made);
+		return made.Result;
+	}
+
 	// One owner per output and per return code: a model reads every output, so
 	// it shares them with no other capture.
-	static void ThrowIfSameOwner(
+	public static void ThrowIfSameOwner(
 		ICaptureSource first,
 		ICaptureSource second,
 		string noun)
@@ -983,4 +1031,18 @@ static class CaptureMessages
 		+ $"this query reads from {reader.Name}, which cannot. "
 		+ "Build it from an expressive command, "
 		+ "or read the outputs with ExecuteOutputAsync.";
+
+	public static string ReplacedReader(string display, Type command)
+		=> $"{display} reads through the library's reader, "
+		+ $"which {command.Name} replaces by re-implementing IExecuteReader, "
+		+ "so the outputs would never be read. "
+		+ "Capture on a command that does not re-implement IExecuteReader, "
+		+ "or read the outputs with ExecuteOutputAsync.";
+
+	public static string ReplacementUnknown(Type command, string reason)
+		=> $"Could not tell whether {command.Name} re-implements "
+		+ $"IExecuteReader, which a capture needs to know ({reason}). "
+		+ "Read the outputs with ExecuteOutputAsync, "
+		+ "or capture on a command type that can be examined "
+		+ "(reflection on its interfaces must be allowed).";
 }

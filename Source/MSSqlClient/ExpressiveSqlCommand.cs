@@ -208,4 +208,11 @@ public class ExpressiveSqlCommand : ExpressiveDbCommandBase<SqlConnection, SqlCo
 		while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false)) names.Add(reader.GetString(0));
 		return names.ToImmutable();
 	}
+
+	/// <summary>
+	/// Gets whether this is exactly <see cref="ExpressiveSqlCommand"/>, which a capture
+	/// needs no lookup for.
+	/// </summary>
+	internal override bool IsLibraryCommand
+		=> GetType() == typeof(ExpressiveSqlCommand);
 }

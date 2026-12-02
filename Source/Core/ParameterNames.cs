@@ -303,11 +303,19 @@ static class ParameterNames
 	/// <param name="expression">The text of the argument, for the message of an ambiguity.</param>
 	/// <param name="procedure">The procedure's name, for the message of an ambiguity.</param>
 	/// <param name="subject">What matches, for the message of an ambiguity; <see langword="null"/> names the argument.</param>
-	internal static string? MatchBareAs(ImmutableArray<string> candidates, ImmutableArray<string> parameterNames, ImmutableArray<string> bareNames, string expression, string procedure, string? subject)
+	/// <param name="fix">What to do about an ambiguity, ending its message; <see langword="null"/> advises <c>[Column]</c> on the subject, or an explicit <c>AddParam</c> name.</param>
+	internal static string? MatchBareAs(
+		ImmutableArray<string> candidates,
+		ImmutableArray<string> parameterNames,
+		ImmutableArray<string> bareNames,
+		string expression,
+		string procedure,
+		string? subject,
+		string? fix = null)
 	{
 		foreach (string candidate in candidates)
 		{
-			if (Find(expression, procedure, candidate, parameterNames, bareNames, subject) is { } found) return found;
+			if (Find(expression, procedure, candidate, parameterNames, bareNames, subject, fix) is { } found) return found;
 		}
 
 		return null;
@@ -327,7 +335,7 @@ static class ParameterNames
 		_ => "ignoring case and underscores once one parameter prefix (p_, in_, i_, prm_, par_, v_ or a lone p) is removed from the real name",
 	};
 
-	static string? Find(string expression, string procedure, string candidate, ImmutableArray<string> parameterNames, ImmutableArray<string> bareNames, string? subject)
+	static string? Find(string expression, string procedure, string candidate, ImmutableArray<string> parameterNames, ImmutableArray<string> bareNames, string? subject, string? fix = null)
 	{
 		// Tier 1: exact. Tier 2: ignoring case. Tier 3: ignoring case and underscores. Tier 4: the same without one common parameter prefix.
 		for (int tier = 1; tier <= 4; tier++)
@@ -342,7 +350,7 @@ static class ParameterNames
 					throw new InvalidOperationException(
 						$"{subject ?? $"The argument '{expression}'"} matches both '{found}' and '{real}' of '{procedure}'. "
 						+ $"Its candidate name '{candidate}' fits each of them {TierText(tier)}. "
-						+ $"The procedure declares: {string.Join(", ", parameterNames)}. {(subject is null ? "Name the parameter explicitly: AddParam(\"name\", value)." : $"Name its parameter exactly with [Column(\"name\")] on {subject}.")}");
+						+ $"The procedure declares: {string.Join(", ", parameterNames)}. {fix ?? (subject is null ? "Name the parameter explicitly: AddParam(\"name\", value)." : $"Name its parameter exactly with [Column(\"name\")] on {subject}.")}");
 				}
 
 				found = real;

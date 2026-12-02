@@ -366,26 +366,16 @@ public static class CaptureTests
 	}
 
 	[Fact]
-	public static void TheReturnCode_NeedsAStoredProcedure_AndAnInteger()
+	public static void TheReturnCode_NeedsAnInteger()
 	{
 		var c = new CaptureConnection();
 
 		Contains(
 			Assert.Throws<InvalidOperationException>(() => c
-				.Command("select 1")
-				.CaptureReturn(out DbCapture<int> _)),
-			"CaptureReturn<Int32> needs a stored procedure",
-			"StoredProcedure(…)");
-		Contains(
-			Assert.Throws<InvalidOperationException>(() => c
-				.Command("select 1")
-				.CaptureOutput(out DbCapture<Touched> _)),
-			"the ReturnValue member of Touched, which needs a stored procedure");
-		Contains(
-			Assert.Throws<InvalidOperationException>(() => c
 				.StoredProcedure("p")
 				.CaptureReturn(out DbCapture<PageInfo> _)),
-			"CaptureReturn<PageInfo> cannot hold it");
+			"CaptureReturn<PageInfo> cannot hold it",
+			"Use CaptureReturn<int>");
 	}
 
 	[Fact]
@@ -989,6 +979,226 @@ public static class CaptureTests
 			await Assert.ThrowsAsync<InvalidOperationException>(
 				async () => await total),
 			"the query never ran");
+		Assert.Equal(0, c.Executed);
+	}
+
+	// ---- a capture added to the command after the query was made ----------
+
+	[Theory]
+	[InlineData(false, false)]
+	[InlineData(false, true)]
+	[InlineData(true, false)]
+	[InlineData(true, true)]
+	public static async Task ACommandCapture_AddedAfterMap_IsFilledToo(
+		bool commandFirst,
+		bool stream)
+	{
+		var c = new CaptureConnection(("total", 9), ("count", 4));
+		var command = c.StoredProcedure("p");
+		DbCapture<int> total;
+		DbCapture<int> count;
+		MappedQuery<Row> query;
+		if (commandFirst)
+		{
+			command.CaptureOutput<int>("count", out count);
+			query = command.Map<Row>()
+				.CaptureOutput<int>("total", out total);
+		}
+		else
+		{
+			query = command.Map<Row>()
+				.CaptureOutput<int>("total", out total);
+			command.CaptureOutput<int>("count", out count);
+		}
+
+		if (stream)
+		{
+			await foreach (Row _ in query.ToPooledStream(Token)) { }
+		}
+		else
+		{
+			await query.ToListAsync(Token);
+		}
+
+		Assert.Equal(9, await total);
+		Assert.Equal(4, await count);
+		Assert.Equal(1, c.Executed);
+
+		// One run: a second is refused.
+		await Assert.ThrowsAsync<InvalidOperationException>(
+			async () => await query.ToListAsync(Token));
+	}
+
+	[Fact]
+	public static async Task ALateCommandCapture_ThatConflicts_ThrowsAtTheTerminal()
+	{
+		var c = new CaptureConnection(("total", 9));
+		var command = c.StoredProcedure("p");
+		MappedQuery<Row> query = command.Map<Row>()
+			.CaptureOutput<int>("total", out DbCapture<int> own);
+		command.CaptureOutput<int>("total", out DbCapture<int> late);
+
+		Contains(
+			await Assert.ThrowsAsync<InvalidOperationException>(
+				async () => await query.ToListAsync(Token)),
+			"reads output parameter @total twice",
+			"Capture each parameter once");
+		Assert.Equal(0, c.Executed);
+
+		// Nothing was armed: each capture says it has not started.
+		foreach (DbCapture<int> capture in (DbCapture<int>[])[own, late])
+		{
+			Contains(
+				Assert.Throws<InvalidOperationException>(
+					() => { _ = capture.AsTask(); }),
+				"has not started");
+		}
+	}
+
+	[Fact]
+	public static void ALateCommandCapture_ThatConflicts_ThrowsAtASyncTerminal()
+	{
+		var c = new CaptureConnection(("total", 9));
+		var command = c.StoredProcedure("p");
+		MappedQuery<Row> query = command.Map<Row>()
+			.CaptureOutput<int>("total", out DbCapture<int> _);
+		command.CaptureOutput<int>("total", out DbCapture<int> _);
+
+		Contains(
+			Assert.Throws<InvalidOperationException>(() => query.ToList()),
+			"reads output parameter @total twice");
+		Assert.Equal(0, c.Executed);
+	}
+
+	[Fact]
+	public static void ALateCommandCapture_ThatConflicts_ThrowsAtAStreamCall()
+	{
+		var c = new CaptureConnection(("total", 9));
+		var command = c.StoredProcedure("p");
+		MappedQuery<Row> query = command.Map<Row>()
+			.CaptureOutput<int>("total", out DbCapture<int> _);
+		command.CaptureOutput<int>("total", out DbCapture<int> _);
+
+		Contains(
+			Assert.Throws<InvalidOperationException>(
+				() => query.ToPooledStream(Token)),
+			"reads output parameter @total twice",
+			"Capture each parameter once");
+		Assert.Equal(0, c.Executed);
+	}
+
+	// A stream or a buffer takes the command's captures when it is made: one
+	// added to the command after that is not part of its run.
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public static async Task ACommandCapture_AddedAfterTheStreamIsMade_IsNotFilled(
+		bool buffer)
+	{
+		var c = new CaptureConnection(("total", 9), ("count", 4));
+		var command = c.StoredProcedure("p");
+		MappedQuery<Row> query = command.Map<Row>()
+			.CaptureOutput<int>("total", out DbCapture<int> total);
+
+		if (buffer)
+		{
+			using PooledBuffer<Row> made = query.ToPooledBuffer(Token);
+			command.CaptureOutput<int>("count", out DbCapture<int> late);
+			_ = await made.Items;
+			AssertNotFilled(c, late);
+		}
+		else
+		{
+			IAsyncEnumerable<Row> rows = query.ToPooledStream(Token);
+			command.CaptureOutput<int>("count", out DbCapture<int> late);
+			await foreach (Row _ in rows) { }
+			AssertNotFilled(c, late);
+		}
+
+		Assert.Equal(9, await total);
+	}
+
+	static void AssertNotFilled(CaptureConnection c, DbCapture<int> late)
+	{
+		Assert.DoesNotContain(
+			c.Last!.All,
+			static p => p.ParameterName == "count");
+		Contains(
+			Assert.Throws<InvalidOperationException>(
+				() => { _ = late.AsTask(); }),
+			"has not started");
+	}
+
+	// ---- the return code: the run decides, the command's type can change ----
+
+	[Fact]
+	public static async Task ACommandTypeSetAfterCaptureReturn_IsHonored()
+	{
+		var c = new CaptureConnection(("", 7));
+		var command = c.Command("p")
+			.CaptureReturn(out DbCapture<int> code);
+
+		command.Type = CommandType.StoredProcedure;
+		await command.ExecuteNonQueryAsync(Token);
+
+		Assert.Equal(7, await code);
+	}
+
+	[Fact]
+	public static async Task AReturnCode_OnATextCommand_IsRefusedAtTheRun()
+	{
+		var c = new CaptureConnection(("", 7));
+		var command = c.Command("select 1")
+			.CaptureReturn(out DbCapture<int> code);
+
+		Contains(
+			await Assert.ThrowsAsync<InvalidOperationException>(
+				async () => await command.ExecuteNonQueryAsync(Token)),
+			"CaptureReturn<Int32> needs a stored procedure",
+			"StoredProcedure(…)");
+		Contains(
+			await Assert.ThrowsAsync<InvalidOperationException>(
+				async () => await code),
+			"needs a stored procedure");
+		Assert.Equal(0, c.Executed);
+	}
+
+	[Fact]
+	public static async Task AModelWithAReturnValue_OnATextCommand_IsRefusedAtTheRun()
+	{
+		var c = new CaptureConnection(("Count", 1), ("", 7));
+		MappedQuery<Row> query = c.Command("select 1")
+			.Map<Row>()
+			.CaptureOutput(out DbCapture<Touched> touched);
+
+		Contains(
+			await Assert.ThrowsAsync<InvalidOperationException>(
+				async () => await query.ToListAsync(Token)),
+			"the ReturnValue member of Touched, which needs a stored procedure");
+		Contains(
+			await Assert.ThrowsAsync<InvalidOperationException>(
+				async () => await touched),
+			"which needs a stored procedure");
+		Assert.Equal(0, c.Executed);
+	}
+
+	// ---- ExecuteReturnAsync with a model ---------------------------------
+
+	// Takes the value task as an argument: the call under test must throw
+	// before one exists, so nothing is awaited.
+	static void Discard<T>(ValueTask<T> _) { }
+
+	[Fact]
+	public static void ExecuteReturnAsync_OfAModel_ThrowsAtTheCall()
+	{
+		var c = new CaptureConnection(("", 1));
+		var command = c.StoredProcedure("p");
+
+		// Not in a task: it throws before one exists.
+		Contains(
+			Assert.Throws<InvalidOperationException>(
+				() => Discard(command.ExecuteReturnAsync<Touched>(Token))),
+			"cannot hold it");
 		Assert.Equal(0, c.Executed);
 	}
 }

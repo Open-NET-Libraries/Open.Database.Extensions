@@ -135,6 +135,31 @@ public static class CaptureLocalDbTests
 		}
 	}
 
+	// The loop's exit waits for the rest of the response: the output is set
+	// after 50000 rows, so it arrives only because closing the reader read
+	// them all. (The fake provider cannot tell: it does not read.)
+	[Fact]
+	public static async Task ABreak_AfterOneRow_StillFillsIt_BecauseTheRestIsRead()
+	{
+		LocalDbFixture.SkipUnlessAvailable();
+		using LocalDbFixture.Scratch procedure = Procedure(
+			"@total int output",
+			ManyRows + " set @total = 42;");
+		await using SqlConnection connection = await OpenAsync();
+		MappedQuery<Row> query = connection
+			.StoredProcedure("dbo." + procedure.Name)
+			.Map<Row>()
+			.CaptureOutput<int>("total", out DbCapture<int> total);
+
+		await foreach (Row row in query.ToPooledStream(Token))
+		{
+			Assert.Equal(1, row.Id);
+			break;
+		}
+
+		Assert.Equal(42, await total);
+	}
+
 	[Fact]
 	public static async Task ALaterError_FaultsIt_WithTheProvidersError()
 	{
@@ -212,6 +237,71 @@ public static class CaptureLocalDbTests
 			.ToListAsync(Token));
 		Assert.Equal(12.34m, await total);
 		Assert.Equal(2, await count);
+	}
+
+	[Fact]
+	public static async Task ANamedCapture_FindsItsParameter_ThroughTheTiers()
+	{
+		LocalDbFixture.SkipUnlessAvailable();
+		using LocalDbFixture.Scratch procedure = Procedure(
+			"@total_count int output",
+			"select n as Id from (values (1), (2)) v(n); set @total_count = 2;");
+		await using SqlConnection connection = await OpenAsync();
+
+		List<Row> rows = await connection.StoredProcedure("dbo." + procedure.Name)
+			.CaptureOutput<int>("totalCount", out DbCapture<int> total)
+			.Map<Row>()
+			.ToListAsync(Token);
+
+		Assert.Equal(2, rows.Count);
+		Assert.Equal(2, await total);
+	}
+
+	[Fact]
+	public static async Task TwoNamedCaptures_OnOneParameter_FailTheRun()
+	{
+		LocalDbFixture.SkipUnlessAvailable();
+		using LocalDbFixture.Scratch procedure = Procedure(
+			"@total_count int output",
+			"select n as Id from (values (1), (2)) v(n); set @total_count = 2;");
+		await using SqlConnection connection = await OpenAsync();
+
+		// The call compares the names as written, so only the run finds the collision.
+		var query = connection.StoredProcedure("dbo." + procedure.Name)
+			.CaptureOutput<int>("total_count", out DbCapture<int> first)
+			.CaptureOutput<int>("totalCount", out DbCapture<int> second)
+			.Map<Row>();
+
+		var ex = await Assert.ThrowsAsync<InvalidOperationException>(async () => await query.ToListAsync(Token));
+		Assert.Contains("both resolve to the output parameter", ex.Message);
+		Assert.Contains("Name one of them exactly", ex.Message);
+		await Assert.ThrowsAsync<InvalidOperationException>(async () => await first);
+		await Assert.ThrowsAsync<InvalidOperationException>(async () => await second);
+	}
+
+	// The named form finds @p_total by the common-prefix rule (the fourth
+	// tier), on a capture and on ExecuteOutputAsync.
+	[Fact]
+	public static async Task ANamedCapture_FindsAPrefixedParameter()
+	{
+		LocalDbFixture.SkipUnlessAvailable();
+		using LocalDbFixture.Scratch procedure = Procedure(
+			"@p_total int output",
+			"select n as Id from (values (1), (2)) v(n); set @p_total = 2;");
+		await using SqlConnection connection = await OpenAsync();
+		string name = "dbo." + procedure.Name;
+
+		List<Row> rows = await connection.StoredProcedure(name)
+			.CaptureOutput<int>("total", out DbCapture<int> total)
+			.Map<Row>()
+			.ToListAsync(Token);
+
+		Assert.Equal(2, rows.Count);
+		Assert.Equal(2, await total);
+		Assert.Equal(
+			2,
+			await connection.StoredProcedure(name)
+				.ExecuteOutputAsync<int>("total", Token));
 	}
 
 	// A text command's @name OUTPUT marker.
