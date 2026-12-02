@@ -132,7 +132,7 @@ public static class CaptureNameLocalDbTests
 	// ---- a variable named after an input parameter ----
 
 	[Fact]
-	public static async Task AModelMember_NamedAfterAnInput_BecomesInputOutput_AndSqlServerRefuses()
+	public static async Task AModelMember_NamedAfterAnInput_BecomesInputOutput_AndIsRefusedBeforeTheRun()
 	{
 		LocalDbFixture.SkipUnlessAvailable();
 		using LocalDbFixture.Scratch procedure = Procedure(
@@ -141,16 +141,18 @@ public static class CaptureNameLocalDbTests
 		await using SqlConnection connection = await OpenAsync();
 		int id = 5;
 
-		var ex = await Assert.ThrowsAsync<SqlException>(
+		// The procedure's metadata reports @id as mode IN: refused before the run.
+		var ex = await Assert.ThrowsAsync<InvalidOperationException>(
 			async () => await connection.StoredProcedure("dbo." + procedure.Name)
 				.AddParam(id)
 				.ExecuteOutputAsync<IdOnly>(Token));
 
-		Assert.Equal(8162, ex.Number);
+		Assert.Contains("IdOnly.Id reads '@id'", ex.Message);
+		Assert.Contains("an input parameter (mode IN)", ex.Message);
 	}
 
 	[Fact]
-	public static async Task ACapture_NamedAfterAnInput_IsSentAsOutput_AndSqlServerRefuses()
+	public static async Task ACapture_NamedAfterAnInput_IsSentAsOutput_AndIsRefusedBeforeTheRun()
 	{
 		LocalDbFixture.SkipUnlessAvailable();
 		using LocalDbFixture.Scratch procedure = Procedure(
@@ -159,12 +161,14 @@ public static class CaptureNameLocalDbTests
 		await using SqlConnection connection = await OpenAsync();
 		DbCapture<int> capture;
 
-		var ex = await Assert.ThrowsAsync<SqlException>(
+		// The procedure's metadata reports @id as mode IN: refused before the run.
+		var ex = await Assert.ThrowsAsync<InvalidOperationException>(
 			async () => await connection.StoredProcedure("dbo." + procedure.Name)
 				.CaptureOutput(out DbCapture<int> id)
 				.ExecuteNonQueryAsync(Token));
 
-		Assert.Equal(8162, ex.Number);
+		Assert.Contains("CaptureOutput(out DbCapture<Int32> id) reads '@id'", ex.Message);
+		Assert.Contains("an input parameter (mode IN)", ex.Message);
 		capture = default;
 		Assert.Equal(default, capture);
 	}
