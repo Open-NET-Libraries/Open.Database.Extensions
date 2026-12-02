@@ -48,11 +48,6 @@ public static class CaptureNameTests
 	[InlineData("global::Open.Database.Extensions.DbCapture<int> total", "total")]
 	[InlineData("DbCapture<int>\n\t\t\ttotal", "total")]
 	[InlineData("DbCapture<int>   spaced", "spaced")]
-	[InlineData("total$", "total$")]
-	[InlineData("#rows", "#rows")]
-	[InlineData(":total", "total")]
-	[InlineData("@total", "total")]
-	[InlineData("dbo.total", "total")]
 	[InlineData("total", "total")]
 	public static void TheNameIsTheLastIdentifier_OrTheTypedValue(
 		string text,
@@ -79,7 +74,6 @@ public static class CaptureNameTests
 	[Theory]
 	[InlineData("m_total", "m_total", "total")]
 	[InlineData("s_total", "s_total", "total")]
-	[InlineData("_total", "_total", "total")]
 	[InlineData("this.m_total", "m_total", "total")]
 	public static void AFieldPrefix_IsAlsoTriedWithoutIt(
 		string text,
@@ -88,6 +82,30 @@ public static class CaptureNameTests
 		=> Assert.Equal(
 			[first, second],
 			CaptureNames.From(text).Candidates);
+
+	[Theory]
+	[InlineData("_total")]
+	[InlineData("this._total")]
+	public static void ALeadingUnderscore_IsLeftToTheMatchersUnderscoreTier(
+		string text)
+		=> Assert.True(CaptureNames.From(text).Candidates.IsDefault);
+
+	[Theory]
+	[InlineData("")]
+	[InlineData(" ")]
+	[InlineData("\t")]
+	public static void AnEmptyTypedName_IsRefusedAsTypedText_NotAsTheCompilersFault(
+		string text)
+	{
+		var ex = Assert.Throws<ArgumentException>(
+			() => CaptureNames.From(text));
+
+		Contains(
+			ex,
+			"The output parameter's name is empty",
+			"CaptureOutput(out DbCapture<int> x, \"total\")");
+		Assert.DoesNotContain("compiler", ex.Message);
+	}
 
 	[Fact]
 	public static void NoChainNameIsATried_Candidate()

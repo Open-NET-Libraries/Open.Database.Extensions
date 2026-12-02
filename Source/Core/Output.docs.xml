@@ -158,7 +158,7 @@
         <paramref name="name"/> is optional. A single value reads the parameter named after the variable (<c>out DbCapture&lt;int&gt; total</c>
         reads <c>@total</c>; the last identifier of <c>out this.total</c> or <c>out state.total</c> is <c>total</c>), or the name passed last
         (<c>CaptureOutput(out DbCapture&lt;int&gt; x, "total")</c>). One rule reads both: the last identifier, with a leading <c>@</c> or <c>:</c> dropped;
-        a field prefix (<c>m_</c>, <c>s_</c>, <c>_</c>) is also tried without it.
+        a field prefix (<c>m_</c> or <c>s_</c>) is also tried without it.
         A model maps by its members and ignores the name: it never derives or refuses one, and a member that matches no parameter says so in its message.
         Name the variable after the output parameter, or pass the name last; a variable named after an input parameter with a value is sent as
         <see cref="ParameterDirection.InputOutput"/>, and a variable named after an input parameter without a default is refused by SQL Server (error 8162 for a procedure,

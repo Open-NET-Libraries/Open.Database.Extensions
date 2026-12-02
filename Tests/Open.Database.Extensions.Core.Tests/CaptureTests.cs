@@ -323,6 +323,20 @@ public static class CaptureTests
 		Assert.Equal(5, await total);
 	}
 
+	[Fact]
+	public static async Task ExecuteReturnAsync_BesideAModelCapture_ReadsEachValueOnce()
+	{
+		var c = new CaptureConnection(("Total", 7), ("Pages", 2), ("", 3));
+
+		int code = await c
+			.StoredProcedure("p")
+			.CaptureOutput(out DbCapture<PageInfo> page)
+			.ExecuteReturnAsync<int>(Token);
+
+		Assert.Equal(3, code);
+		Assert.Equal(new PageInfo(7, 2), await page);
+	}
+
 	// ---- one owner per output --------------------------------------------
 
 	[Fact]

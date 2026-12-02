@@ -144,4 +144,35 @@ public static class BoundCallCaptureCompileTests
 			errors.All(static d => d.Id == "CS1929"),
 			Show(errors));
 	}
+
+	[Theory]
+	[InlineData("c.StoredProcedure(\"p\")")]
+	[InlineData("c.StoredProcedure(\"p\").Map<Totals>()")]
+	public static void ADecimalShape_WithANonDecimalCapture_DoesNotCompile_OnACommandAndAMappedQuery(
+		string receiver)
+	{
+		Diagnostic[] errors = Errors(
+			"static void M(DbConnection c) { var call = " + receiver
+			+ ".CaptureOutput(out DbCapture<int> x, 19, 4); }");
+
+		Assert.NotEmpty(errors);
+		Assert.Contains(errors, static d => d.Severity == DiagnosticSeverity.Error);
+		Assert.True(
+			// Seen: no argument converts to the decimal form (CS1503).
+			errors.All(static d => d.Id == "CS1503"),
+			Show(errors));
+	}
+
+	[Theory]
+	[InlineData("c.StoredProcedure(\"p\")")]
+	[InlineData("c.StoredProcedure(\"p\").Map<Totals>()")]
+	public static void ADecimalShape_InfersADecimalCapture_OnACommandAndAMappedQuery(
+		string receiver)
+	{
+		Diagnostic[] errors = Errors(
+			"static void M(DbConnection c) { var call = " + receiver
+			+ ".CaptureOutput(out var x, 19, 4); DbCapture<decimal> check = x; }");
+
+		Assert.True(errors.Length == 0, Show(errors));
+	}
 }

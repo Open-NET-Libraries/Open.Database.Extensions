@@ -13,15 +13,17 @@ sealed class CaptureName(string name)
 
 	/// <summary>
 	/// Gets the names the capture is matched by, most specific first: the name
-	/// as written, then without a field prefix (<c>m_total</c> gives
-	/// <c>total</c>). The default value means only <see cref="Name"/>.
+	/// as written, then without an <c>m_</c> or <c>s_</c> prefix
+	/// (<c>m_total</c> gives <c>total</c>). A leading underscore is left to the
+	/// matcher's underscore tier. The default value means only
+	/// <see cref="Name"/>.
 	/// </summary>
 	public ImmutableArray<string> Candidates { get; } = Prefixed(name);
 
 	static ImmutableArray<string> Prefixed(string name)
 	{
 		int prefix = ParameterNames.FieldPrefixLength(name, 0, name.Length);
-		return prefix == 0
+		return prefix < 2
 			? default
 			: [name, name[prefix..]];
 	}
@@ -35,9 +37,10 @@ sealed class CaptureName(string name)
 /// </summary>
 static class CaptureNames
 {
-	// Texts that are not one plain name are worked out once each: they are
-	// compile-time literals, so the table holds one entry per call site, and
-	// it does not keep them alive. A plain name has no entry.
+	// Texts that are not one plain name are worked out once each. The table
+	// holds one entry per distinct such text, weakly: an entry is released with
+	// its text, so a typed text built at runtime adds entries until it is
+	// collected. A plain name has no entry.
 	static readonly ConditionalWeakTable<string, Parsed> Cache = new();
 
 	sealed class Parsed(CaptureName? name)
@@ -123,11 +126,14 @@ static class CaptureNames
 		"CA2208:Instantiate argument exceptions correctly")]
 	static ArgumentException NoName(string? text)
 		=> new(
-			(string.IsNullOrWhiteSpace(text)
+			(text is null
 				? "The output parameter's name was not given: the compiler did "
 				+ "not supply the variable's name (that needs a C# 10 compiler "
 				+ "or newer, and a dynamic call gives none), or null was "
 				+ "passed. "
+				: string.IsNullOrWhiteSpace(text)
+				? "The output parameter's name is empty: the name passed last "
+				+ "has no characters. "
 				: $"Cannot take the output parameter's name from '{text}': a "
 				+ "discard (_) and an element access (arr[0]) have no name. ")
 			+ "Declare a variable named after the parameter, or pass the name "

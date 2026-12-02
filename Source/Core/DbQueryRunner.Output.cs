@@ -213,8 +213,10 @@ static partial class DbQueryRunner
 					execute,
 					(value, output) =>
 					{
-						// The conversion happens once, in each capture; its
-						// failure is the capture's, never the terminal's.
+						// The conversion of each capture happens once, there. The
+						// terminal's own conversion may still throw: the terminal
+						// throws, and the captures keep the values already
+						// delivered.
 						run.Deliver(output);
 						return convert(value, output);
 					},

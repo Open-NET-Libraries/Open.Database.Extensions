@@ -185,8 +185,6 @@ public readonly struct PendingCall<TKind>
 		// DbQuery.Using throws ArgumentNullException for a null source.
 		=> Bind(Definition.Using(factory));
 
-	// A call made here has no captures: a capture is added after Using, on the
-	// bound call.
 	BoundCall<TKind> Bind(DbQueryUsing root)
 		=> new(root.WithParams(_list));
 }

@@ -347,4 +347,3 @@ public readonly partial record struct MappedQueryWithTake<T>
 		return captured;
 	}
 }
-

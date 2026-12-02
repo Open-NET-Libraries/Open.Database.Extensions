@@ -389,6 +389,24 @@ public static class CaptureDefinitionLocalDbTests
 	}
 
 	[Fact]
+	public static async Task ExecuteReturnAsync_BesideAModelCapture_OnADefinition_ReadsEachValueOnce()
+	{
+		LocalDbFixture.SkipUnlessAvailable();
+		using LocalDbFixture.Scratch procedure = Procedure(
+			"@total int output, @pages int output",
+			"set @total = 8; set @pages = 5; return 3;");
+		await using SqlConnection connection = await OpenAsync();
+
+		int code = await DbNonQuery.Procedure("dbo." + procedure.Name)
+			.Using(connection)
+			.CaptureOutput(out DbCapture<Page> model)
+			.ExecuteReturnAsync<int>(Token);
+
+		Assert.Equal(3, code);
+		Assert.Equal(new Page(8, 5), await model);
+	}
+
+	[Fact]
 	public static void CaptureReturn_OnATextDefinition_ThrowsAtTheCaptureCall()
 	{
 		var connection = new SqlConnection("Server=nowhere");
