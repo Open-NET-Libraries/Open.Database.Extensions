@@ -187,6 +187,5 @@ public static class ParameterBindingMatrixTests
 		var p = Assert.Single(cmd.Params);
 		Assert.Equal(DBNull.Value, p.Value);
 		Assert.Equal(DbType.Binary, p.Type);
-		Assert.Equal(ParameterDirection.Input, p.Direction);
 	}
 }

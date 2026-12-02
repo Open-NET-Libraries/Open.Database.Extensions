@@ -67,3 +67,6 @@ Open.Database.Extensions.ExpressiveCommandBase<TConnection, TCommand, TReader, T
 Open.Database.Extensions.ExpressiveCommandBase<TConnection, TCommand, TReader, TDbType, TThis>.AddParam(string! name, object? value, TDbType type) -> TThis!
 *REMOVED*Open.Database.Extensions.ExpressiveCommandBase<TConnection, TCommand, TReader, TDbType, TThis>.AddParamIf(bool condition, string! name, object? value, TDbType type, System.Data.ParameterDirection direction = System.Data.ParameterDirection.Input) -> TThis!
 Open.Database.Extensions.ExpressiveCommandBase<TConnection, TCommand, TReader, TDbType, TThis>.AddParamIf(bool condition, string! name, object? value, TDbType type) -> TThis!
+*REMOVED*Open.Database.Extensions.ExpressiveCommandBase<TConnection, TCommand, TReader, TDbType, TThis>.Param.Direction.get -> System.Data.ParameterDirection
+*REMOVED*Open.Database.Extensions.ExpressiveCommandBase<TConnection, TCommand, TReader, TDbType, TThis>.Param.Param(string! name, object? value, TDbType? type = null, System.Data.ParameterDirection direction = System.Data.ParameterDirection.Input) -> void
+Open.Database.Extensions.ExpressiveCommandBase<TConnection, TCommand, TReader, TDbType, TThis>.Param.Param(string! name, object? value, TDbType? type = null) -> void

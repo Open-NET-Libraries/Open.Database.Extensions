@@ -24,9 +24,9 @@ public static class ParameterTypeOverloadTests
 	static string Show(object? value)
 		=> value is null ? "null" : value is DBNull ? "DBNull" : Convert.ToString(value, CultureInfo.InvariantCulture)!;
 
-	// What the command holds: name=value databaseType direction, "-" when no database type was given.
+	// What the command holds: name=value databaseType, "-" when no database type was given.
 	static string Sent(SqlTyped command)
-		=> string.Join("; ", command.Params.Select(p => $"{p.Name}={Show(p.Value)} {(p.Type.HasValue ? p.Type.Value.ToString() : "-")} {p.Direction}"));
+		=> string.Join("; ", command.Params.Select(p => $"{p.Name}={Show(p.Value)} {(p.Type.HasValue ? p.Type.Value.ToString() : "-")}"));
 
 	static string Only(bool condition, string expected) => condition ? expected : "";
 
@@ -41,10 +41,10 @@ public static class ParameterTypeOverloadTests
 		string s = "a";
 		string? n = null;
 
-		Assert.Equal("x=a NVarChar Input", Sent(New().AddParam("x", s, SqlDbType.NVarChar)));
-		Assert.Equal("x=DBNull NVarChar Input", Sent(New().AddParam("x", n, SqlDbType.NVarChar)));
-		Assert.Equal("x=a NVarChar Input", Sent(New().AddParam("x", "a", SqlDbType.NVarChar)));
-		Assert.Equal("x=DBNull NVarChar Input", Sent(New().AddParam("x", null, SqlDbType.NVarChar)));
+		Assert.Equal("x=a NVarChar", Sent(New().AddParam("x", s, SqlDbType.NVarChar)));
+		Assert.Equal("x=DBNull NVarChar", Sent(New().AddParam("x", n, SqlDbType.NVarChar)));
+		Assert.Equal("x=a NVarChar", Sent(New().AddParam("x", "a", SqlDbType.NVarChar)));
+		Assert.Equal("x=DBNull NVarChar", Sent(New().AddParam("x", null, SqlDbType.NVarChar)));
 	}
 
 	[Fact]
@@ -55,15 +55,15 @@ public static class ParameterTypeOverloadTests
 		short sh = 7;
 		byte b = 8;
 
-		Assert.Equal("x=5 Int Input", Sent(New().AddParam("x", i, SqlDbType.Int)));
-		Assert.Equal("x=6 BigInt Input", Sent(New().AddParam("x", l, SqlDbType.BigInt)));
-		Assert.Equal("x=7 SmallInt Input", Sent(New().AddParam("x", sh, SqlDbType.SmallInt)));
-		Assert.Equal("x=8 TinyInt Input", Sent(New().AddParam("x", b, SqlDbType.TinyInt)));
-		Assert.Equal("x=5 Int Input", Sent(New().AddParam("x", 5, SqlDbType.Int)));
-		Assert.Equal("x=0 Int Input", Sent(New().AddParam("x", 0, SqlDbType.Int)));
-		Assert.Equal("x=6 BigInt Input", Sent(New().AddParam("x", 6L, SqlDbType.BigInt)));
-		Assert.Equal("x=5 Int Input", Sent(New().AddParam(name: "x", value: i, type: SqlDbType.Int)));
-		Assert.Equal("x=5 Int Input", Sent(New().AddParam<int>("x", 5, SqlDbType.Int)));
+		Assert.Equal("x=5 Int", Sent(New().AddParam("x", i, SqlDbType.Int)));
+		Assert.Equal("x=6 BigInt", Sent(New().AddParam("x", l, SqlDbType.BigInt)));
+		Assert.Equal("x=7 SmallInt", Sent(New().AddParam("x", sh, SqlDbType.SmallInt)));
+		Assert.Equal("x=8 TinyInt", Sent(New().AddParam("x", b, SqlDbType.TinyInt)));
+		Assert.Equal("x=5 Int", Sent(New().AddParam("x", 5, SqlDbType.Int)));
+		Assert.Equal("x=0 Int", Sent(New().AddParam("x", 0, SqlDbType.Int)));
+		Assert.Equal("x=6 BigInt", Sent(New().AddParam("x", 6L, SqlDbType.BigInt)));
+		Assert.Equal("x=5 Int", Sent(New().AddParam(name: "x", value: i, type: SqlDbType.Int)));
+		Assert.Equal("x=5 Int", Sent(New().AddParam<int>("x", 5, SqlDbType.Int)));
 	}
 
 	[Fact]
@@ -74,10 +74,10 @@ public static class ParameterTypeOverloadTests
 		uint ui = 5;
 		ulong ul = 6;
 
-		Assert.Equal("x=3 SmallInt Input", Sent(New().AddParam("x", sb, SqlDbType.SmallInt)));
-		Assert.Equal("x=4 Int Input", Sent(New().AddParam("x", us, SqlDbType.Int)));
-		Assert.Equal("x=5 BigInt Input", Sent(New().AddParam("x", ui, SqlDbType.BigInt)));
-		Assert.Equal("x=6 Decimal Input", Sent(New().AddParam("x", ul, SqlDbType.Decimal)));
+		Assert.Equal("x=3 SmallInt", Sent(New().AddParam("x", sb, SqlDbType.SmallInt)));
+		Assert.Equal("x=4 Int", Sent(New().AddParam("x", us, SqlDbType.Int)));
+		Assert.Equal("x=5 BigInt", Sent(New().AddParam("x", ui, SqlDbType.BigInt)));
+		Assert.Equal("x=6 Decimal", Sent(New().AddParam("x", ul, SqlDbType.Decimal)));
 	}
 
 	// A char is sent as the character, not as its code.
@@ -86,9 +86,9 @@ public static class ParameterTypeOverloadTests
 	{
 		char c = 'c';
 
-		Assert.Equal("x=c NChar Input", Sent(New().AddParam("x", c, SqlDbType.NChar)));
-		Assert.Equal("x=c NChar Input", Sent(New().AddParam("x", 'c', SqlDbType.NChar)));
-		Assert.Equal("x=c NChar Input", Sent(New().AddParamIf(true, "x", c, SqlDbType.NChar)));
+		Assert.Equal("x=c NChar", Sent(New().AddParam("x", c, SqlDbType.NChar)));
+		Assert.Equal("x=c NChar", Sent(New().AddParam("x", 'c', SqlDbType.NChar)));
+		Assert.Equal("x=c NChar", Sent(New().AddParamIf(true, "x", c, SqlDbType.NChar)));
 		Assert.IsType<char>(New().AddParam("x", c, SqlDbType.NChar).Params[0].Value);
 	}
 
@@ -108,9 +108,9 @@ public static class ParameterTypeOverloadTests
 		Assert.Equal('c', Assert.IsType<char>(New().AddParamIf(true, "x", c).Params[0].Value));
 		Assert.Equal('c', Assert.IsType<char>(New().AddParamIf(true, "x", 'c').Params[0].Value));
 		Assert.Equal('c', Assert.IsType<char>(New().AddParamIf(true, "x", c, null).Params[0].Value));
-		Assert.Equal("x=c - Input", Sent(New().AddParam("x", c)));
-		Assert.Equal("x=c NChar Input", Sent(New().AddParam("x", c, type)));
-		Assert.Equal("x=c NChar Input", Sent(New().AddParam("x", c, SqlDbType.NChar)));
+		Assert.Equal("x=c -", Sent(New().AddParam("x", c)));
+		Assert.Equal("x=c NChar", Sent(New().AddParam("x", c, type)));
+		Assert.Equal("x=c NChar", Sent(New().AddParam("x", c, SqlDbType.NChar)));
 		Assert.Equal("", Sent(New().AddParamIf(false, "x", c)));
 
 		Assert.Equal(5, Assert.IsType<int>(New().AddParam("x", 5).Params[0].Value));
@@ -150,17 +150,17 @@ public static class ParameterTypeOverloadTests
 		bool? b = true;
 		double? db = 2.5;
 
-		Assert.Equal("x=9 Int Input", Sent(New().AddParam("x", ni, SqlDbType.Int)));
-		Assert.Equal("x=DBNull Int Input", Sent(New().AddParam("x", nn, SqlDbType.Int)));
-		Assert.Equal("x=DBNull Int Input", Sent(New().AddParam("x", (int?)null, SqlDbType.Int)));
-		Assert.Equal("x=10 BigInt Input", Sent(New().AddParam("x", ln, SqlDbType.BigInt)));
-		Assert.Equal("x=11 SmallInt Input", Sent(New().AddParam("x", sh, SqlDbType.SmallInt)));
-		Assert.Equal("x=12 TinyInt Input", Sent(New().AddParam("x", by, SqlDbType.TinyInt)));
-		Assert.Equal("x=1.5 Decimal Input", Sent(New().AddParam("x", d, SqlDbType.Decimal)));
-		Assert.Equal("x=01/02/2020 03:04:05 DateTime2 Input", Sent(New().AddParam("x", dt, SqlDbType.DateTime2)));
-		Assert.Equal("x=11111111-2222-3333-4444-555555555555 UniqueIdentifier Input", Sent(New().AddParam("x", g, SqlDbType.UniqueIdentifier)));
-		Assert.Equal("x=True Bit Input", Sent(New().AddParam("x", b, SqlDbType.Bit)));
-		Assert.Equal("x=2.5 Float Input", Sent(New().AddParam("x", db, SqlDbType.Float)));
+		Assert.Equal("x=9 Int", Sent(New().AddParam("x", ni, SqlDbType.Int)));
+		Assert.Equal("x=DBNull Int", Sent(New().AddParam("x", nn, SqlDbType.Int)));
+		Assert.Equal("x=DBNull Int", Sent(New().AddParam("x", (int?)null, SqlDbType.Int)));
+		Assert.Equal("x=10 BigInt", Sent(New().AddParam("x", ln, SqlDbType.BigInt)));
+		Assert.Equal("x=11 SmallInt", Sent(New().AddParam("x", sh, SqlDbType.SmallInt)));
+		Assert.Equal("x=12 TinyInt", Sent(New().AddParam("x", by, SqlDbType.TinyInt)));
+		Assert.Equal("x=1.5 Decimal", Sent(New().AddParam("x", d, SqlDbType.Decimal)));
+		Assert.Equal("x=01/02/2020 03:04:05 DateTime2", Sent(New().AddParam("x", dt, SqlDbType.DateTime2)));
+		Assert.Equal("x=11111111-2222-3333-4444-555555555555 UniqueIdentifier", Sent(New().AddParam("x", g, SqlDbType.UniqueIdentifier)));
+		Assert.Equal("x=True Bit", Sent(New().AddParam("x", b, SqlDbType.Bit)));
+		Assert.Equal("x=2.5 Float", Sent(New().AddParam("x", db, SqlDbType.Float)));
 	}
 
 	// ---- a value and a database type: the forms that already compiled keep their meaning ----
@@ -170,17 +170,17 @@ public static class ParameterTypeOverloadTests
 	{
 		object o = "a";
 
-		Assert.Equal("x=1.5 Decimal Input", Sent(New().AddParam("x", 1.5m, SqlDbType.Decimal)));
-		Assert.Equal("x=01/02/2020 03:04:05 DateTime2 Input", Sent(New().AddParam("x", Stamp, SqlDbType.DateTime2)));
-		Assert.Equal("x=11111111-2222-3333-4444-555555555555 UniqueIdentifier Input", Sent(New().AddParam("x", Key, SqlDbType.UniqueIdentifier)));
-		Assert.Equal("x=True Bit Input", Sent(New().AddParam("x", true, SqlDbType.Bit)));
-		Assert.Equal("x=System.Byte[] VarBinary Input", Sent(New().AddParam("x", new byte[] { 1 }, SqlDbType.VarBinary)));
-		Assert.Equal("x=2.5 Float Input", Sent(New().AddParam("x", 2.5, SqlDbType.Float)));
-		Assert.Equal("x=3.5 Real Input", Sent(New().AddParam("x", 3.5f, SqlDbType.Real)));
-		Assert.Equal("x=a NVarChar Input", Sent(New().AddParam("x", o, SqlDbType.NVarChar)));
-		Assert.Equal("x=5 Int Input", Sent(New().AddParam("x", (object)5, SqlDbType.Int)));
-		Assert.Equal("x=DBNull NVarChar Input", Sent(New().AddParam("x", DBNull.Value, SqlDbType.NVarChar)));
-		Assert.Equal("x=Monday Int Input", Sent(New().AddParam("x", DayOfWeek.Monday, SqlDbType.Int)));
+		Assert.Equal("x=1.5 Decimal", Sent(New().AddParam("x", 1.5m, SqlDbType.Decimal)));
+		Assert.Equal("x=01/02/2020 03:04:05 DateTime2", Sent(New().AddParam("x", Stamp, SqlDbType.DateTime2)));
+		Assert.Equal("x=11111111-2222-3333-4444-555555555555 UniqueIdentifier", Sent(New().AddParam("x", Key, SqlDbType.UniqueIdentifier)));
+		Assert.Equal("x=True Bit", Sent(New().AddParam("x", true, SqlDbType.Bit)));
+		Assert.Equal("x=System.Byte[] VarBinary", Sent(New().AddParam("x", new byte[] { 1 }, SqlDbType.VarBinary)));
+		Assert.Equal("x=2.5 Float", Sent(New().AddParam("x", 2.5, SqlDbType.Float)));
+		Assert.Equal("x=3.5 Real", Sent(New().AddParam("x", 3.5f, SqlDbType.Real)));
+		Assert.Equal("x=a NVarChar", Sent(New().AddParam("x", o, SqlDbType.NVarChar)));
+		Assert.Equal("x=5 Int", Sent(New().AddParam("x", (object)5, SqlDbType.Int)));
+		Assert.Equal("x=DBNull NVarChar", Sent(New().AddParam("x", DBNull.Value, SqlDbType.NVarChar)));
+		Assert.Equal("x=Monday Int", Sent(New().AddParam("x", DayOfWeek.Monday, SqlDbType.Int)));
 	}
 
 	[Fact]
@@ -191,15 +191,15 @@ public static class ParameterTypeOverloadTests
 		int? ni = 9;
 		SqlDbType? type = SqlDbType.Int;
 
-		Assert.Equal("x=5 - Input", Sent(New().AddParam("x", i)));
-		Assert.Equal("x=a - Input", Sent(New().AddParam("x", s)));
-		Assert.Equal("x=9 - Input", Sent(New().AddParam("x", ni)));
-		Assert.Equal("x=5 - Input", Sent(New().AddParam("x", i, null)));
-		Assert.Equal("x=a - Input", Sent(New().AddParam("x", s, null)));
-		Assert.Equal("x=5 - Input", Sent(New().AddParam<int>("x", 5, null)));
-		Assert.Equal("x=5 Int Input", Sent(New().AddParam("x", i, type)));
-		Assert.Equal("x=a Int Input", Sent(New().AddParam("x", s, type)));
-		Assert.Equal("x=9 Int Input", Sent(New().AddParam("x", ni, type)));
+		Assert.Equal("x=5 -", Sent(New().AddParam("x", i)));
+		Assert.Equal("x=a -", Sent(New().AddParam("x", s)));
+		Assert.Equal("x=9 -", Sent(New().AddParam("x", ni)));
+		Assert.Equal("x=5 -", Sent(New().AddParam("x", i, null)));
+		Assert.Equal("x=a -", Sent(New().AddParam("x", s, null)));
+		Assert.Equal("x=5 -", Sent(New().AddParam<int>("x", 5, null)));
+		Assert.Equal("x=5 Int", Sent(New().AddParam("x", i, type)));
+		Assert.Equal("x=a Int", Sent(New().AddParam("x", s, type)));
+		Assert.Equal("x=9 Int", Sent(New().AddParam("x", ni, type)));
 	}
 
 	// ---- the conditional forms, with the condition true and false ----
@@ -221,20 +221,20 @@ public static class ParameterTypeOverloadTests
 		decimal? dn = 2.5m;
 		char c = 'c';
 
-		Assert.Equal(Only(condition, "x=a NVarChar Input"), Sent(New().AddParamIf(condition, "x", s, SqlDbType.NVarChar)));
-		Assert.Equal(Only(condition, "x=DBNull NVarChar Input"), Sent(New().AddParamIf(condition, "x", n, SqlDbType.NVarChar)));
-		Assert.Equal(Only(condition, "x=DBNull NVarChar Input"), Sent(New().AddParamIf(condition, "x", null, SqlDbType.NVarChar)));
-		Assert.Equal(Only(condition, "x=5 Int Input"), Sent(New().AddParamIf(condition, "x", i, SqlDbType.Int)));
-		Assert.Equal(Only(condition, "x=6 BigInt Input"), Sent(New().AddParamIf(condition, "x", l, SqlDbType.BigInt)));
-		Assert.Equal(Only(condition, "x=7 SmallInt Input"), Sent(New().AddParamIf(condition, "x", sh, SqlDbType.SmallInt)));
-		Assert.Equal(Only(condition, "x=8 TinyInt Input"), Sent(New().AddParamIf(condition, "x", b, SqlDbType.TinyInt)));
-		Assert.Equal(Only(condition, "x=9 Int Input"), Sent(New().AddParamIf(condition, "x", ni, SqlDbType.Int)));
-		Assert.Equal(Only(condition, "x=10 BigInt Input"), Sent(New().AddParamIf(condition, "x", ln, SqlDbType.BigInt)));
-		Assert.Equal(Only(condition, "x=1.5 Decimal Input"), Sent(New().AddParamIf(condition, "x", d, SqlDbType.Decimal)));
-		Assert.Equal(Only(condition, "x=2.5 Decimal Input"), Sent(New().AddParamIf(condition, "x", dn, SqlDbType.Decimal)));
-		Assert.Equal(Only(condition, "x=01/02/2020 03:04:05 DateTime2 Input"), Sent(New().AddParamIf(condition, "x", Stamp, SqlDbType.DateTime2)));
-		Assert.Equal(Only(condition, "x=c NChar Input"), Sent(New().AddParamIf(condition, "x", c, SqlDbType.NChar)));
-		Assert.Equal(Only(condition, "x=3 Int Input"), Sent(New().AddParamIf<int>(condition, "x", 3, SqlDbType.Int)));
+		Assert.Equal(Only(condition, "x=a NVarChar"), Sent(New().AddParamIf(condition, "x", s, SqlDbType.NVarChar)));
+		Assert.Equal(Only(condition, "x=DBNull NVarChar"), Sent(New().AddParamIf(condition, "x", n, SqlDbType.NVarChar)));
+		Assert.Equal(Only(condition, "x=DBNull NVarChar"), Sent(New().AddParamIf(condition, "x", null, SqlDbType.NVarChar)));
+		Assert.Equal(Only(condition, "x=5 Int"), Sent(New().AddParamIf(condition, "x", i, SqlDbType.Int)));
+		Assert.Equal(Only(condition, "x=6 BigInt"), Sent(New().AddParamIf(condition, "x", l, SqlDbType.BigInt)));
+		Assert.Equal(Only(condition, "x=7 SmallInt"), Sent(New().AddParamIf(condition, "x", sh, SqlDbType.SmallInt)));
+		Assert.Equal(Only(condition, "x=8 TinyInt"), Sent(New().AddParamIf(condition, "x", b, SqlDbType.TinyInt)));
+		Assert.Equal(Only(condition, "x=9 Int"), Sent(New().AddParamIf(condition, "x", ni, SqlDbType.Int)));
+		Assert.Equal(Only(condition, "x=10 BigInt"), Sent(New().AddParamIf(condition, "x", ln, SqlDbType.BigInt)));
+		Assert.Equal(Only(condition, "x=1.5 Decimal"), Sent(New().AddParamIf(condition, "x", d, SqlDbType.Decimal)));
+		Assert.Equal(Only(condition, "x=2.5 Decimal"), Sent(New().AddParamIf(condition, "x", dn, SqlDbType.Decimal)));
+		Assert.Equal(Only(condition, "x=01/02/2020 03:04:05 DateTime2"), Sent(New().AddParamIf(condition, "x", Stamp, SqlDbType.DateTime2)));
+		Assert.Equal(Only(condition, "x=c NChar"), Sent(New().AddParamIf(condition, "x", c, SqlDbType.NChar)));
+		Assert.Equal(Only(condition, "x=3 Int"), Sent(New().AddParamIf<int>(condition, "x", 3, SqlDbType.Int)));
 	}
 
 	[Theory]
@@ -246,10 +246,10 @@ public static class ParameterTypeOverloadTests
 		int i = 5;
 		SqlDbType? type = SqlDbType.Int;
 
-		Assert.Equal(Only(condition, "x=a - Input"), Sent(New().AddParamIf(condition, "x", s)));
-		Assert.Equal(Only(condition, "x=5 - Input"), Sent(New().AddParamIf(condition, "x", i)));
-		Assert.Equal(Only(condition, "x=5 - Input"), Sent(New().AddParamIf(condition, "x", i, null)));
-		Assert.Equal(Only(condition, "x=5 Int Input"), Sent(New().AddParamIf(condition, "x", i, type)));
+		Assert.Equal(Only(condition, "x=a -"), Sent(New().AddParamIf(condition, "x", s)));
+		Assert.Equal(Only(condition, "x=5 -"), Sent(New().AddParamIf(condition, "x", i)));
+		Assert.Equal(Only(condition, "x=5 -"), Sent(New().AddParamIf(condition, "x", i, null)));
+		Assert.Equal(Only(condition, "x=5 Int"), Sent(New().AddParamIf(condition, "x", i, type)));
 	}
 
 	// ---- what reaches the provider's parameter (DbType, as ExpressiveCommand uses) ----

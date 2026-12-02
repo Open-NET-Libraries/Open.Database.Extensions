@@ -12,7 +12,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// A parameter to be created on the database command each time the expressive command executes.
 	/// </summary>
 	/// <remarks>
-	/// For <see cref="ParameterDirection.Input"/> and <see cref="ParameterDirection.InputOutput"/> parameters, a <see langword="null"/> value is stored as <see cref="DBNull.Value"/> so the parameter is sent as a database null. For output and return-value parameters the value is stored as given.
+	/// A parameter is an input: a <see langword="null"/> value is stored as <see cref="DBNull.Value"/> so the parameter is sent as a database null.
 	/// </remarks>
 	public readonly record struct Param
 
@@ -21,16 +21,14 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		/// Initializes a new instance of the <see cref="Param"/> struct.
 		/// </summary>
 		/// <param name="name">The name of the parameter. Cannot be <see langword="null"/>, empty, or white space.</param>
-		/// <param name="value">The value of the parameter. A <see langword="null"/> input value is converted to <see cref="DBNull.Value"/>.</param>
+		/// <param name="value">The value of the parameter. A <see langword="null"/> value is converted to <see cref="DBNull.Value"/>.</param>
 		/// <param name="type">The optional database type of the parameter. When <see langword="null"/>, the provider infers it from the value.</param>
-		/// <param name="direction">The direction of the parameter.</param>
 		/// <exception cref="ArgumentNullException"><paramref name="name"/> is <see langword="null"/>.</exception>
 		/// <exception cref="ArgumentException"><paramref name="name"/> is empty or white space.</exception>
 		public Param(
 			string name,
 			object? value,
-			TDbType? type = null,
-			ParameterDirection direction = ParameterDirection.Input)
+			TDbType? type = null)
 		{
 			if (name is null) throw new ArgumentNullException(nameof(name));
 			if (string.IsNullOrWhiteSpace(name))
@@ -39,10 +37,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 
 			Name = name;
 			Type = type;
-			Direction = direction;
-
-			bool isInput = direction is ParameterDirection.Input or ParameterDirection.InputOutput;
-			Value = isInput ? (value ?? DBNull.Value) : value;
+			Value = value ?? DBNull.Value;
 		}
 
 		/// <summary>
@@ -62,9 +57,8 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		/// <param name="fromObject">Whether the parameter is a member of an <c>AddParams</c> object.</param>
 		/// <param name="clrType">The CLR type of the argument.</param>
 		/// <param name="type">The database type, or <see langword="null"/> to let the provider infer it.</param>
-		/// <param name="direction">The direction of the parameter.</param>
-		private Param(string name, object? value, string? expression, bool fromObject, Type? clrType, TDbType? type = null, ParameterDirection direction = ParameterDirection.Input)
-			: this(name, value, type, direction)
+		private Param(string name, object? value, string? expression, bool fromObject, Type? clrType, TDbType? type = null)
+			: this(name, value, type)
 		{
 			Expression = expression;
 			FromObject = fromObject;
@@ -96,10 +90,9 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		/// <param name="value">The value of the parameter.</param>
 		/// <param name="clrType">The CLR type of the argument.</param>
 		/// <param name="type">The database type, or <see langword="null"/> to let the provider infer it.</param>
-		/// <param name="direction">The direction of the parameter.</param>
 		/// <returns>The parameter.</returns>
-		internal static Param Typed(string name, object? value, Type clrType, TDbType? type, ParameterDirection direction = ParameterDirection.Input)
-			=> new(name, value, expression: null, fromObject: false, clrType, type, direction);
+		internal static Param Typed(string name, object? value, Type clrType, TDbType? type)
+			=> new(name, value, expression: null, fromObject: false, clrType, type);
 
 		/// <summary>
 		/// Makes a parameter from a member of an object given to
@@ -123,7 +116,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		/// <param name="name">The real name.</param>
 		/// <returns>The parameter under its real name.</returns>
 		internal Param Resolved(string name)
-			=> new(name, Value, expression: null, fromObject: false, ClrType, Type, Direction);
+			=> new(name, Value, expression: null, fromObject: false, ClrType, Type);
 
 		/// <summary>Gets the CLR type of the argument a derived parameter came from, so a <c>NULL</c> can be sent with a type.</summary>
 		internal Type? ClrType { get; }
@@ -144,9 +137,9 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		public string Name { get; }
 
 		/// <summary>
-		/// Gets the value of the parameter. Input and input/output parameters hold <see cref="DBNull.Value"/> instead of <see langword="null"/>.
+		/// Gets the value of the parameter. A <see langword="null"/> value is held as <see cref="DBNull.Value"/>.
 		/// </summary>
-		/// <value>The value of the parameter, or <see langword="null"/> for an output or return-value parameter that was given none.</value>
+		/// <value>The value of the parameter, never <see langword="null"/>.</value>
 		public object? Value { get; }
 
 		/// <summary>
@@ -157,11 +150,5 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		/// A NULL made by a typed <c>AddParam</c> overload reports <see langword="null"/> here and is still sent with the database type of its argument.
 		/// </remarks>
 		public TDbType? Type { get; }
-
-		/// <summary>
-		/// Gets the direction of the parameter.
-		/// </summary>
-		/// <value>One of the <see cref="ParameterDirection"/> values.</value>
-		public ParameterDirection Direction { get; }
 	}
 }

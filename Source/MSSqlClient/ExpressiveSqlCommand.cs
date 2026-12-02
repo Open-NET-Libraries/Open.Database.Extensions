@@ -101,8 +101,7 @@ public class ExpressiveSqlCommand : ExpressiveDbCommandBase<SqlConnection, SqlCo
 	/// Adds the command's parameters to a new <see cref="SqlCommand"/>.
 	/// </summary>
 	/// <remarks>
-	/// A parameter that has a value is added with it, so the provider infers the type from the value.
-	/// A parameter that has no value (an output or return-value parameter) is still added, so that it reaches the command.
+	/// Each parameter is added with its value, so the provider infers the type from the value.
 	/// The database type is applied when one was given; otherwise a database null that came from an argument of a static type is sent with the <see cref="DbType"/> of that argument, as a null carries no type of its own.
 	/// </remarks>
 	/// <param name="command">The command to add the parameters to.</param>
@@ -114,17 +113,7 @@ public class ExpressiveSqlCommand : ExpressiveDbCommandBase<SqlConnection, SqlCo
 
 		foreach (Param p in Params)
 		{
-			SqlParameter np;
-			if (p.Value is null)
-			{
-				np = command.CreateParameter();
-				np.ParameterName = p.Name;
-				command.Parameters.Add(np); // a parameter with no value (output, return value) must still reach the command
-			}
-			else
-			{
-				np = command.Parameters.AddWithValue(p.Name, p.Value);
-			}
+			SqlParameter np = command.Parameters.AddWithValue(p.Name, p.Value);
 
 			if (p.Type.HasValue)
 				np.SqlDbType = p.Type.Value;

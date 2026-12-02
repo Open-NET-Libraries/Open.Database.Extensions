@@ -120,17 +120,7 @@ public class ExpressiveSqlCommand : ExpressiveDbCommandBase<SqlConnection, SqlCo
 
 		foreach (Param p in Params)
 		{
-			SqlParameter np;
-			if (p.Value is null)
-			{
-				np = command.CreateParameter();
-				np.ParameterName = p.Name;
-				command.Parameters.Add(np); // a parameter with no value (output, return value) must still reach the command
-			}
-			else
-			{
-				np = command.Parameters.AddWithValue(p.Name, p.Value);
-			}
+			SqlParameter np = command.Parameters.AddWithValue(p.Name, p.Value);
 
 			if (p.Type.HasValue)
 				np.SqlDbType = p.Type.Value;

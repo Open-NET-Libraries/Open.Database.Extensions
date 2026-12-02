@@ -19,14 +19,14 @@ public static class SqlServerParameterTypeTests
 	static string Show(object? value)
 		=> value is null ? "null" : value is DBNull ? "DBNull" : Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture)!;
 
-	// What the command holds: name=value databaseType direction, "-" when no database type was given.
+	// What the command holds: name=value databaseType, "-" when no database type was given.
 #pragma warning disable CS0618 // Obsolete in 11.0, removed in 12: kept covered until then.
 	static string Sent(ExpressiveSqlCommand command)
-		=> string.Join("; ", command.Params.Select(p => $"{p.Name}={Show(p.Value)} {(p.Type.HasValue ? p.Type.Value.ToString() : "-")} {p.Direction}"));
+		=> string.Join("; ", command.Params.Select(p => $"{p.Name}={Show(p.Value)} {(p.Type.HasValue ? p.Type.Value.ToString() : "-")}"));
 #pragma warning restore CS0618
 
 	static string Sent(mssql::Open.Database.Extensions.ExpressiveSqlCommand command)
-		=> string.Join("; ", command.Params.Select(p => $"{p.Name}={Show(p.Value)} {(p.Type.HasValue ? p.Type.Value.ToString() : "-")} {p.Direction}"));
+		=> string.Join("; ", command.Params.Select(p => $"{p.Name}={Show(p.Value)} {(p.Type.HasValue ? p.Type.Value.ToString() : "-")}"));
 
 	// ---- the calls that must keep their meaning ----
 
@@ -36,22 +36,22 @@ public static class SqlServerParameterTypeTests
 	{
 		int zero = 0;
 
-		Assert.Equal("@x=0 - Input", Sent(Legacy().AddParam("@x", 0)));
-		Assert.Equal("@x=0 - Input", Sent(Microsoft().AddParam("@x", 0)));
-		Assert.Equal("@x=0 - Input", Sent(Legacy().AddParam("@x", zero)));
-		Assert.Equal("@x=0 - Input", Sent(Microsoft().AddParam("@x", zero)));
-		Assert.Equal("@x=0 - Input", Sent(Legacy().AddParam("@x", 0L)));
-		Assert.Equal("@x=0 Int Input", Sent(Microsoft().AddParam("@x", 0, SqlDbType.Int)));
-		Assert.Equal("@x=0 Int Input", Sent(Legacy().AddParamIf(true, "@x", 0, SqlDbType.Int)));
-		Assert.Equal("@x=0 - Input", Sent(Microsoft().AddParamIf(true, "@x", 0)));
-		Assert.Equal("@x=c - Input", Sent(Legacy().AddParam("@x", 'c')));
-		Assert.Equal("@x=c - Input", Sent(Microsoft().AddParam("@x", 'c')));
-		Assert.Equal("@x=a - Input", Sent(Microsoft().AddParam("@x", "a")));
+		Assert.Equal("@x=0 -", Sent(Legacy().AddParam("@x", 0)));
+		Assert.Equal("@x=0 -", Sent(Microsoft().AddParam("@x", 0)));
+		Assert.Equal("@x=0 -", Sent(Legacy().AddParam("@x", zero)));
+		Assert.Equal("@x=0 -", Sent(Microsoft().AddParam("@x", zero)));
+		Assert.Equal("@x=0 -", Sent(Legacy().AddParam("@x", 0L)));
+		Assert.Equal("@x=0 Int", Sent(Microsoft().AddParam("@x", 0, SqlDbType.Int)));
+		Assert.Equal("@x=0 Int", Sent(Legacy().AddParamIf(true, "@x", 0, SqlDbType.Int)));
+		Assert.Equal("@x=0 -", Sent(Microsoft().AddParamIf(true, "@x", 0)));
+		Assert.Equal("@x=c -", Sent(Legacy().AddParam("@x", 'c')));
+		Assert.Equal("@x=c -", Sent(Microsoft().AddParam("@x", 'c')));
+		Assert.Equal("@x=a -", Sent(Microsoft().AddParam("@x", "a")));
 	}
 
 	[Fact]
 	public static void ASqlDbTypeIsStillASqlDbType()
 	{
-		Assert.Equal("@x=5 Int Input", Sent(Legacy().AddParam("@x", 5, SqlDbType.Int)));
+		Assert.Equal("@x=5 Int", Sent(Legacy().AddParam("@x", 5, SqlDbType.Int)));
 	}
 }
