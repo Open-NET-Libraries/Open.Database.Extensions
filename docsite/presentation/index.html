@@ -2599,7 +2599,7 @@ await foreach (Post post in connection
         </g>
       </svg>
   <aside class="notes">
-    <p>References are always cleared, whatever <code>clearOnReturn</code> says, because the pool would otherwise keep those objects alive; on netstandard2.0 every row type counts as holding references. Rows with no references are cleared only when you set <code>clearOnReturn: true</code> or the app-wide <code>ClearPooledArrays</code> switch, so use one of them if old values are sensitive.</p>
+    <p>References are always cleared, whatever <code>clearOnReturn</code> says, because the pool would otherwise keep those objects alive; on netstandard2.0 every row type counts as holding references. A collecting terminal (<code>ToList</code>, <code>ToArray</code> and the others that copy their rows out) with no <code>UsePool</code> always clears them. For buffers and streams, rows with no references are cleared only when you set <code>clearOnReturn: true</code> or the app-wide <code>ClearPooledArrays</code> switch, so use one of them if old values are sensitive.</p>
     <p>Only the written part is cleared, and never in the read loop that holds the connection; it happens when the buffer is disposed. Large arrays go to a background queue so the caller is not held, and if that queue is full the caller clears the array itself rather than put a dirty array back in the pool.</p>
   </aside>
 </section>

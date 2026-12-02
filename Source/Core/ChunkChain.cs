@@ -14,7 +14,7 @@ namespace Open.Database.Extensions.Core;
 /// dispose it once, with a <see langword="using"/> declaration; after that it
 /// must not be used.
 /// The arrays come from, and go back to, the pool of the call's
-/// <see cref="ChunkConfig{T}"/>; only the rows that were written are cleared.
+/// <see cref="ChunkConfig{T}"/>; only the rows that were written are cleared, by <see cref="ChunkConfig{T}.CopyOutClearOnReturn"/>.
 /// </remarks>
 /// <include file="Internals.docs.xml" path="docs/members[@name='row']/*" />
 // The read runs on the caller's own flow: there is no producer task (that is
@@ -305,7 +305,7 @@ internal sealed class ChunkChain<T> : IDisposable
 			try
 			{
 				int used = i == count - 1 ? lastUsed : chunks[i].Length;
-				config.Seal(chunks[i], used).Release();
+				config.SealCopyOut(chunks[i], used).Release();
 			}
 			catch (Exception ex)
 			{

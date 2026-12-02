@@ -921,7 +921,7 @@ internal readonly struct DictionaryValueBuild<T, TKey, TValue>(
 // The arrays come from the pool of the ChunkConfig (the shared array pool by default)
 // and are as long as the pool makes them: the sink uses all of the array it holds and
 // grows by renting one twice as long. A row is one array store.
-// ChunkConfig.ClearOnReturn is what PoolClearing decided: the rows that were written
+// ChunkConfig.CopyOutClearOnReturn is what PoolClearing decided for a collector: the rows that were written
 // are cleared before an array goes back, and nothing else (an array it outgrew is
 // released the same way, since the rows were copied out of it).
 internal struct ArraySink<T>(ChunkConfig<T> config) : IRowSink<T>
@@ -968,7 +968,7 @@ internal struct ArraySink<T>(ChunkConfig<T> config) : IRowSink<T>
 		// The rows were copied: the old array goes back, its rows cleared
 		// first when the rule says so (they are alive in the new one, so the
 		// old must not keep them).
-		if (old is not null) config.Seal(old, rows).Release();
+		if (old is not null) config.SealCopyOut(old, rows).Release();
 	}
 
 	public readonly T[] ToArray()
@@ -986,6 +986,6 @@ internal struct ArraySink<T>(ChunkConfig<T> config) : IRowSink<T>
 		if (items is null) return;
 
 		_items = null;
-		config.Seal(items, Count).Release();
+		config.SealCopyOut(items, Count).Release();
 	}
 }

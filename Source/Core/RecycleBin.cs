@@ -24,7 +24,7 @@ namespace Open.Database.Extensions.Core;
 /// <remarks>
 /// <para>
 /// Rows that hold references are always cleared; other rows are cleared when <c>UsePool</c> or
-/// the app-wide switch asks for it.
+/// the app-wide switch asks for it, and always by a collecting terminal that was offered no pool.
 /// A large chunk is cleared here; a smaller one is cleared where it is released.
 /// The bin is internal only: nothing outside <see cref="ArrayLease{T}"/> can feed it.
 /// It is lazy: no loop exists until the first post.

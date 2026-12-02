@@ -191,11 +191,11 @@ The measurements behind these choices (which pool, how rows are cleared, and whe
 A pooled array that goes back with rows in it keeps them reachable while it sits in the pool, and any other code in the process can rent the same array next. So ODX decides, for every array it rents, with one rule:
 
 1. **Rows that hold references are always cleared.** A class, a string, a struct that contains either: the used rows are cleared before the array goes back, so a pooled array never keeps a row alive. Nothing turns this off.
-2. **Rows with no references are cleared when asked.** An `int` or a plain struct holds nothing to keep alive, so clearing them costs time for no gain unless the values are sensitive. The default is not to clear them.
+2. **Rows with no references depend on the terminal.** An `int` or a plain struct holds nothing to keep alive, so clearing them costs time for no gain unless the values are sensitive. A collecting terminal (`ToList`, `ToArray`, `ToImmutableArray`, `ToHashSet`, the dictionaries, on a view or on a reader) copies its rows out and never shows its arrays, so it hides its pooling: with no pool offered it **always clears**, whatever the switch says, and with `UsePool(pool, clearOnReturn)` it follows `clearOnReturn`. A buffer or a stream hands its arrays to you, so it does not clear them unless asked, as follows.
 
-Two settings raise that default for rows with no references, and the more specific one wins.
+Two settings raise that default for the buffers and streams, and the more specific one wins.
 
-**The app-wide switch** `Open.Database.Extensions.ClearPooledArrays` clears every array ODX rents, value rows included, for every query that does not say otherwise. It is off by default and is read once, so set it before the first query. The way to set it is in the application's project file, which puts it in `runtimeconfig.json`, where an operator can also change it:
+**The app-wide switch** `Open.Database.Extensions.ClearPooledArrays` clears every array ODX rents for a buffer or a stream, value rows included, for every query that does not say otherwise. It is off by default and is read once, so set it before the first query. The way to set it is in the application's project file, which puts it in `runtimeconfig.json`, where an operator can also change it:
 
 ```xml
 <ItemGroup>
@@ -209,7 +209,7 @@ Or in code, before the first query: `AppContext.SetSwitch("Open.Database.Extensi
 
 [!code-csharp[](../samples/AsyncBuffers.cs#buffers_clearing_shared)]
 
-An explicit `clearOnReturn: true` clears value rows whatever the switch says. An explicit `clearOnReturn: false` keeps them as they are, also when the switch is on: this is the opt-out, and it is per query. It cannot lower the floor: `clear` controls rows with no references, and rows that hold references are always cleared.
+An explicit `clearOnReturn: true` clears value rows whatever the switch says. An explicit `clearOnReturn: false` keeps them as they are, also when the switch is on: this is the opt-out, and it is per query, for the collecting terminals as well as for the buffers and streams. It cannot lower the floor: `clear` controls rows with no references, and rows that hold references are always cleared. The switch has no part in a collecting terminal: with no `UsePool` it clears anyway.
 
 ### Your own pool
 
