@@ -158,17 +158,23 @@ static class OutputBinding
 
 		string fix = OutputArguments.ExactNameFix(member.Form);
 
-		// One candidate, the name as given: remembered by that name.
-		if (member.Candidates.IsDefault)
+		// A named output or definition: one candidate, the name as given,
+		// remembered by that name.
+		if (member.Form != OutputForm.Capture)
 		{
 			return real.MatchName(member.Name, commandText, member.Display, fix);
 		}
 
-		// Not NameSet.Match: its memo is keyed by the text of an argument
-		// expression, which AddParam shares, and its candidates include chain
-		// names. Not MatchName either: its memo answers for one candidate.
+		ImmutableArray<string> candidates = member.Candidates.IsDefault
+			? [DbQueryBinding.Bare(member.Name).ToString()]
+			: member.Candidates;
+
+		// A capture: its own candidates. Not NameSet.Match: its memo is keyed by
+		// the text of an argument expression, which AddParam shares, and its
+		// candidates include chain names. Not MatchName either: its memo, keyed
+		// by the name, answers for one candidate.
 		return ParameterNames.MatchBareAs(
-			member.Candidates, real.Names, real.BareNames,
+			candidates, real.Names, real.BareNames,
 			member.Name, commandText, member.Display, fix);
 	}
 
