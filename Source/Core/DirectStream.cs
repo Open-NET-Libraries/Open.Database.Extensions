@@ -320,6 +320,9 @@ internal sealed class DirectStream<T>
 
 		StopTimer();
 
+		// A capture fails with the expiry, not with the cancel that follows.
+		_query.CapturedRun?.Fail(ToException());
+
 		// The token is canceled first, then the read is woken with the exception, so it unwinds and cleans up, closing the reader and the connection.
 		// With CancelOnEarlyStop(), the unwinding read cancels the command (see ReaderAbandon).
 		try { _read!.Cancel(); }
@@ -337,8 +340,14 @@ internal sealed class DirectStream<T>
 
 		StopTimer();
 
-		try { _read!.Cancel(); }
-		catch { }
+		// A captured read is not cancelled: a cancelled command gives no
+		// output parameters. The wake below ends it, and the run delivers
+		// the captures once the reader is closed.
+		if (_query.CapturedRun is null)
+		{
+			try { _read!.Cancel(); }
+			catch { }
+		}
 
 		// The read is parked: wake it with a cancel, so it unwinds, and cleans up, here.
 		// If the watchdog got there first it did the waking; if the consumer was mid-pull the read sees the state and unwinds itself.

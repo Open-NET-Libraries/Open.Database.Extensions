@@ -64,15 +64,6 @@ public static class ExpressiveCommandParamTests
 	}
 
 	[Fact]
-	public static void AddReturnParam_SetsReturnDirection()
-	{
-		ExpressiveCommand cmd = NewCommand().AddReturnParam("ret");
-
-		Assert.Single(cmd.Params);
-		Assert.Equal(ParameterDirection.ReturnValue, cmd.Params[0].Direction);
-	}
-
-	[Fact]
 	public static void AddParamIf_OnlyAddsWhenConditionTrue()
 	{
 		ExpressiveCommand cmd = NewCommand()

@@ -110,6 +110,50 @@ public static class ToChannelTargetTests
 		Assert.Equal(5, await task.Within());
 	}
 
+	// The wait for room is in ChannelPump.Open, before the first pull: with
+	// no room nothing is opened, however the wait ends. No sleeps: the task
+	// is checked at the instant of the call.
+	[Fact]
+	public static async Task AFullChannel_ThatCloses_ReturnsZero_AndOpensNothing()
+	{
+		DbTally tally = Tally(5);
+		Channel<ChannelRow> channel = Bounded(1);
+		Assert.True(channel.Writer.TryWrite(new(0)));
+
+		Task<long> task = Read(tally).ToChannel(channel, Ct).AsTask();
+
+		Assert.False(task.IsCompleted);
+		Assert.Empty(tally.Connections);
+		Assert.Empty(tally.Commands);
+
+		channel.Writer.Complete();
+
+		Assert.Equal(0, await task.Within());
+		Assert.Empty(tally.Connections);
+		Assert.Empty(tally.Commands);
+	}
+
+	[Fact]
+	public static async Task AFullChannel_RunsTheCommandOnce_WhenARowIsTaken()
+	{
+		DbTally tally = Tally(5);
+		Channel<ChannelRow> channel = Bounded(1);
+		Assert.True(channel.Writer.TryWrite(new(0)));
+
+		Task<long> task = Read(tally).ToChannel(channel, Ct).AsTask();
+
+		Assert.False(task.IsCompleted);
+		Assert.Empty(tally.Connections);
+		Assert.Empty(tally.Commands);
+
+		Assert.Equal(0, (await channel.Reader.ReadAsync(Ct).AsTask().Within()).Id);
+		Assert.Equal([1, 2, 3, 4, 5], await Drain(channel.Reader, 5));
+
+		Assert.Equal(5, await task.Within());
+		Assert.Single(tally.Connections);
+		Assert.Single(tally.Commands);
+	}
+
 	[Fact]
 	public static async Task AClosedTarget_StopsThePass_WithoutAnException()
 	{

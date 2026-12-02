@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Open.Database.Extensions.Synchronous;
 
 namespace Open.Database.Extensions;
@@ -298,6 +299,15 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// The connection creates a command that is not a <typeparamref name="TCommand"/>.
 	/// </exception>
 	protected TCommand PrepareCommand(TConnection connection)
+		=> PrepareCommand(connection, null);
+
+	/// <summary>
+	/// Creates the command from the connection, with its parameters and, for a call that reads output parameters, those.
+	/// </summary>
+	/// <param name="connection">The connection to create the command from.</param>
+	/// <param name="output">The call's output parameters, or <see langword="null"/> for a call that reads none.</param>
+	/// <returns>The new command to use.</returns>
+	TCommand PrepareCommand(TConnection connection, OutputRun? output)
 	{
 		IDbCommand cmd = connection.CreateCommand(Type, Command, Timeout);
 
@@ -309,6 +319,9 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 			if (Transaction != null)
 				c.Transaction = Transaction;
 			if ((ActiveSendList ?? _params) is { Count: > 0 }) AddParams(c);
+
+			// After the provider's own parameters, so an override of AddParams cannot leave them out.
+			if (output is not null) AddOutputs(c, output);
 			return c;
 		}
 		catch
@@ -373,7 +386,6 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// <param name="name">The name of the parameter.</param>
 	/// <param name="value">The value of the parameter.</param>
 	/// <param name="type">The database type of the parameter.</param>
-	/// <param name="direction">The direction of the parameter.</param>
 	/// <returns>This instance for use in method chaining.</returns>
 	/// <remarks>
 	/// A <see langword="null"/> <paramref name="value"/> passed to an overload
@@ -382,91 +394,88 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// is sent with the database type of that type,
 	/// the same choice <c>AddParams</c> makes for a NULL member.
 	/// A <paramref name="type"/> you pass always wins.
-	/// The <see cref="object"/> overloads have no type to use,
-	/// and neither does a call that gives the direction by position
-	/// (<c>AddParam(name, value, ParameterDirection.Input)</c>):
-	/// pass a database type, or name the direction
-	/// (<c>direction: ...</c>).
+	/// The <see cref="object"/> overloads have no type to use:
+	/// pass a database type.
 	/// </remarks>
 	/// <exception cref="ArgumentNullException"><paramref name="name"/> is <see langword="null"/>.</exception>
 	/// <exception cref="ArgumentException"><paramref name="name"/> is empty or white space.</exception>
-	public TThis AddParam(string name, object? value, TDbType type, ParameterDirection direction = ParameterDirection.Input)
-		=> AddParam(new(name, value, type, direction));
+	public TThis AddParam(string name, object? value, TDbType type)
+		=> AddParam(new(name, value, type));
 
-	/// <inheritdoc cref="AddParam(string, object, TDbType, ParameterDirection)"/>
-	public TThis AddParam(string name, object? value, ParameterDirection direction = ParameterDirection.Input)
-		=> AddParam(new(name, value, null, direction));
+	/// <inheritdoc cref="AddParam(string, object, TDbType)"/>
+	public TThis AddParam(string name, object? value)
+		=> AddParam(new(name, value, null));
 
 	/// <typeparam name="T">The type of the value.</typeparam>
-	/// <inheritdoc cref="AddParam(string, object, TDbType, ParameterDirection)"/>
-	public TThis AddParam<T>(string name, T? value, TDbType? type = null, ParameterDirection direction = ParameterDirection.Input)
+	/// <inheritdoc cref="AddParam(string, object, TDbType)"/>
+	public TThis AddParam<T>(string name, T? value, TDbType? type = null)
 		where T : struct
-		=> AddParam(Param.Typed(name, value, typeof(T), type, direction));
+		=> AddParam(Param.Typed(name, value, typeof(T), type));
 
-	// Without this overload, a literal 0 converts to an enum and binds to a type-only or direction-only overload, adding a parameter with no value.
+	// A literal 0 converts to any enum; this overload is the better match, so the 0 stays a value.
 	/// <summary>
 	/// Adds a parameter with an <see cref="int"/> value.
 	/// </summary>
-	/// <inheritdoc cref="AddParam(string, object, TDbType, ParameterDirection)" path="/*[not(self::summary)]"/>
-	public TThis AddParam(string name, int value, TDbType? type = null, ParameterDirection direction = ParameterDirection.Input)
-		=> AddParam(new(name, value, type, direction));
+	/// <inheritdoc cref="AddParam(string, object, TDbType)" path="/*[not(self::summary)]"/>
+	public TThis AddParam(string name, int value, TDbType? type = null)
+		=> AddParam(new(name, value, type));
 
-	// Without this overload, a literal 0L converts to an enum and binds to a type-only or direction-only overload, adding a parameter with no value.
+	// A literal 0L converts to any enum; this overload is the better match, so the 0L stays a value.
 	/// <summary>
 	/// Adds a parameter with a <see cref="long"/> value.
 	/// </summary>
-	/// <inheritdoc cref="AddParam(string, object, TDbType, ParameterDirection)" path="/*[not(self::summary)]"/>
-	public TThis AddParam(string name, long value, TDbType? type = null, ParameterDirection direction = ParameterDirection.Input)
-		=> AddParam(new(name, value, type, direction));
+	/// <inheritdoc cref="AddParam(string, object, TDbType)" path="/*[not(self::summary)]"/>
+	public TThis AddParam(string name, long value, TDbType? type = null)
+		=> AddParam(new(name, value, type));
 
 	// A char converts implicitly to int; without this overload 'c' would be sent as its code.
 	/// <summary>
 	/// Adds a parameter with a <see cref="char"/> value, sent as a character.
 	/// </summary>
-	/// <inheritdoc cref="AddParam(string, object, TDbType, ParameterDirection)" path="/*[not(self::summary)]"/>
-	public TThis AddParam(string name, char value, TDbType? type = null, ParameterDirection direction = ParameterDirection.Input)
-		=> AddParam(new(name, value, type, direction));
+	/// <inheritdoc cref="AddParam(string, object, TDbType)" path="/*[not(self::summary)]"/>
+	public TThis AddParam(string name, char value, TDbType? type = null)
+		=> AddParam(new(name, value, type));
 
-	/// <inheritdoc cref="AddParam(string, object, TDbType, ParameterDirection)"/>
-	public TThis AddParam(string name, string? value, TDbType? type = null, ParameterDirection direction = ParameterDirection.Input)
-		=> AddParam(Param.Typed(name, value, typeof(string), type, direction));
+	/// <inheritdoc cref="AddParam(string, object, TDbType)"/>
+	public TThis AddParam(string name, string? value, TDbType? type = null)
+		=> AddParam(Param.Typed(name, value, typeof(string), type));
 
 	// A required TDbType makes this the best match; with the optional-type overloads alone, AddParam("id", id, SqlDbType.Int) is ambiguous (CS0121).
 	/// <summary>
 	/// Adds a parameter with an <see cref="int"/> value and a required
 	/// database type.
 	/// </summary>
-	/// <inheritdoc cref="AddParam(string, object, TDbType, ParameterDirection)" path="/*[not(self::summary)]"/>
-	public TThis AddParam(string name, int value, TDbType type, ParameterDirection direction = ParameterDirection.Input)
-		=> AddParam(new(name, value, type, direction));
+	/// <inheritdoc cref="AddParam(string, object, TDbType)" path="/*[not(self::summary)]"/>
+	public TThis AddParam(string name, int value, TDbType type)
+		=> AddParam(new(name, value, type));
 
 	// Required type: see the int overload with a required TDbType.
 	/// <summary>
 	/// Adds a parameter with a <see cref="long"/> value and a required
 	/// database type.
 	/// </summary>
-	/// <inheritdoc cref="AddParam(string, object, TDbType, ParameterDirection)" path="/*[not(self::summary)]"/>
-	public TThis AddParam(string name, long value, TDbType type, ParameterDirection direction = ParameterDirection.Input)
-		=> AddParam(new(name, value, type, direction));
+	/// <inheritdoc cref="AddParam(string, object, TDbType)" path="/*[not(self::summary)]"/>
+	public TThis AddParam(string name, long value, TDbType type)
+		=> AddParam(new(name, value, type));
 
 	// A char has its own overload so it is not widened to int and sent as its code; the type is required for the reason given on the int overload.
 	/// <summary>
 	/// Adds a parameter with a <see cref="char"/> value, sent as a character, and a required
 	/// database type.
 	/// </summary>
-	/// <inheritdoc cref="AddParam(string, object, TDbType, ParameterDirection)" path="/*[not(self::summary)]"/>
-	public TThis AddParam(string name, char value, TDbType type, ParameterDirection direction = ParameterDirection.Input)
-		=> AddParam(new(name, value, type, direction));
+	/// <inheritdoc cref="AddParam(string, object, TDbType)" path="/*[not(self::summary)]"/>
+	public TThis AddParam(string name, char value, TDbType type)
+		=> AddParam(new(name, value, type));
 
-	/// <inheritdoc cref="AddParam(string, object, TDbType, ParameterDirection)"/>
-	public TThis AddParam(string name, string? value, TDbType type, ParameterDirection direction = ParameterDirection.Input)
-		=> AddParam(Param.Typed(name, value, typeof(string), type, direction));
+	/// <inheritdoc cref="AddParam(string, object, TDbType)"/>
+	public TThis AddParam(string name, string? value, TDbType type)
+		=> AddParam(Param.Typed(name, value, typeof(string), type));
 
 	/// <typeparam name="T">The type of the value.</typeparam>
-	/// <inheritdoc cref="AddParam(string, object, TDbType, ParameterDirection)"/>
-	public TThis AddParam<T>(string name, T? value, TDbType type, ParameterDirection direction = ParameterDirection.Input)
+	/// <inheritdoc cref="AddParam(string, object, TDbType)"/>
+	public TThis AddParam<T>(string name, T? value, TDbType type)
 		where T : struct
-		=> AddParam(Param.Typed(name, value, typeof(T), type, direction));
+		=> AddParam(Param.Typed(name, value, typeof(T), type));
 
 	// Needed for compilers before C# 13, which ignore OverloadResolutionPriority: without it AddParam("name", someString) binds to AddParam<T>(T, string?), reading the name as the value.
 	/// <summary>
@@ -474,28 +483,16 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// </summary>
 	/// <param name="name">The name of the parameter.</param>
 	/// <param name="value">The value of the parameter.</param>
-	/// <inheritdoc cref="AddParam(string, object, TDbType, ParameterDirection)" path="/*[not(self::param) and not(self::summary)]"/>
+	/// <inheritdoc cref="AddParam(string, object, TDbType)" path="/*[not(self::param) and not(self::summary)]"/>
 	public TThis AddParam(string name, string? value)
-		=> AddParam(name, value, null, ParameterDirection.Input);
-
-	/// <inheritdoc cref="AddParam(string, object, TDbType, ParameterDirection)"/>
-	public TThis AddParam(string name, TDbType type, ParameterDirection direction = ParameterDirection.Input)
-		=> AddParam(new(name, null, type, direction));
-
-	// Requiring the direction keeps AddParam(filter.Name) on the derived-name overload AddParam<T>(T, string?).
-	/// <summary>
-	/// Adds a parameter with no value and the direction given.
-	/// </summary>
-	/// <inheritdoc cref="AddParam(string, object, TDbType, ParameterDirection)" path="/*[not(self::summary)]"/>
-	public TThis AddParam(string name, ParameterDirection direction)
-		=> AddParam(new(name, null, null, direction));
+		=> AddParam(name, value, null);
 
 	/// <summary>
 	/// Adds an input parameter whose name is taken from the argument expression: <c>AddParam(filter.AuthorId)</c> adds a parameter named for <c>AuthorId</c>.
 	/// </summary>
 	/// <remarks>
 	/// <para>The argument must be a variable or a chain of member accesses (properties and fields alike): <c>startDate</c>, <c>filter.AuthorId</c>, <c>post.Author.Id</c>.
-	/// Anything else (a call, an index, an operator, a literal) throws <see cref="ArgumentException"/>: use <see cref="AddParam(string, object?, ParameterDirection)"/> and name the parameter.</para>
+	/// Anything else (a call, an index, an operator, a literal) throws <see cref="ArgumentException"/>: use <see cref="AddParam(string, object?)"/> and name the parameter.</para>
 	/// <para>The name is settled when the command executes. The real parameter names are:</para>
 	/// <list type="bullet">
 	/// <item>for a stored procedure, the names the provider reports for the procedure;</item>
@@ -633,37 +630,25 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 			: new($"Cannot derive a parameter name from the argument '{expression}'. Pass a variable or a chain of members such as filter.CompanySerialNum, or name the parameter: AddParam(\"name\", value).", "value");
 
 	/// <summary>
-	/// Adds a return parameter to the params list.
-	/// </summary>
-	/// <inheritdoc cref="AddParam(string, object, TDbType, ParameterDirection)"/>
-	public TThis AddReturnParam(string name, TDbType type)
-		=> AddParam(new(name, null, type, ParameterDirection.ReturnValue));
-
-	/// <inheritdoc cref="AddReturnParam(string, TDbType)"/>
-	public TThis AddReturnParam(string name)
-		=> AddParam(new(name, null, null, ParameterDirection.ReturnValue));
-
-	/// <summary>
 	/// Conditionally adds a parameter to the params list.
 	/// </summary>
 	/// <include file="Commands.docs.xml" path="docs/members[@name='condition']/*" />
 	/// <param name="name">The name of the parameter.</param>
 	/// <param name="value">The value of the parameter.</param>
 	/// <param name="type">The database type of the parameter.</param>
-	/// <param name="direction">The direction of the parameter.</param>
-	/// <inheritdoc cref="AddParam(string, object, TDbType, ParameterDirection)" path="/*[not(self::param)]"/>
-	public TThis AddParamIf(bool condition, string name, object? value, TDbType type, ParameterDirection direction = ParameterDirection.Input)
-		=> condition ? AddParam(name, value, type, direction) : (TThis)this;
+	/// <inheritdoc cref="AddParam(string, object, TDbType)" path="/*[not(self::param)]"/>
+	public TThis AddParamIf(bool condition, string name, object? value, TDbType type)
+		=> condition ? AddParam(name, value, type) : (TThis)this;
 
 	/// <typeparam name="T">The type of the value.</typeparam>
-	/// <inheritdoc cref="AddParamIf(bool, string, object, TDbType, ParameterDirection)"/>
-	public TThis AddParamIf<T>(bool condition, string name, T? value, ParameterDirection direction = ParameterDirection.Input)
+	/// <inheritdoc cref="AddParamIf(bool, string, object, TDbType)"/>
+	public TThis AddParamIf<T>(bool condition, string name, T? value)
 		where T : struct
-		=> condition ? AddParam(name, value, null, direction) : (TThis)this;
+		=> condition ? AddParam(name, value, null) : (TThis)this;
 
-	/// <inheritdoc cref="AddParamIf(bool, string, object, TDbType, ParameterDirection)"/>
-	public TThis AddParamIf(bool condition, string name, object? value, ParameterDirection direction = ParameterDirection.Input)
-		=> condition ? AddParam(name, value, direction) : (TThis)this;
+	/// <inheritdoc cref="AddParamIf(bool, string, object, TDbType)"/>
+	public TThis AddParamIf(bool condition, string name, object? value)
+		=> condition ? AddParam(name, value) : (TThis)this;
 
 	// Needed for compilers before C# 13, which ignore OverloadResolutionPriority: without it AddParamIf(condition, "name", someString) binds to AddParamIf<T>(bool, T, string?), reading the name as the value.
 	/// <summary>
@@ -672,57 +657,104 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// <include file="Commands.docs.xml" path="docs/members[@name='condition']/*" />
 	/// <param name="name">The name of the parameter.</param>
 	/// <param name="value">The value of the parameter.</param>
-	/// <inheritdoc cref="AddParam(string, object, TDbType, ParameterDirection)" path="/*[not(self::param) and not(self::summary)]"/>
+	/// <inheritdoc cref="AddParam(string, object, TDbType)" path="/*[not(self::param) and not(self::summary)]"/>
 	public TThis AddParamIf(bool condition, string name, string? value)
-		=> condition ? AddParam(name, value, null, ParameterDirection.Input) : (TThis)this;
+		=> condition ? AddParam(name, value, null) : (TThis)this;
 
 	/// <typeparam name="T">The type of the value.</typeparam>
-	/// <inheritdoc cref="AddParamIf(bool, string, object, TDbType, ParameterDirection)"/>
-	public TThis AddParamIf<T>(bool condition, string name, T? value, TDbType? type, ParameterDirection direction = ParameterDirection.Input)
+	/// <inheritdoc cref="AddParamIf(bool, string, object, TDbType)"/>
+	public TThis AddParamIf<T>(bool condition, string name, T? value, TDbType? type)
 		where T : struct
-		=> condition ? AddParam(name, value, type, direction) : (TThis)this;
+		=> condition ? AddParam(name, value, type) : (TThis)this;
 
-	/// <inheritdoc cref="AddParamIf(bool, string, object, TDbType, ParameterDirection)"/>
-	public TThis AddParamIf(bool condition, string name, int value, TDbType? type = null, ParameterDirection direction = ParameterDirection.Input)
-		=> condition ? AddParam(name, value, type, direction) : (TThis)this;
+	/// <inheritdoc cref="AddParamIf(bool, string, object, TDbType)"/>
+	public TThis AddParamIf(bool condition, string name, int value, TDbType? type = null)
+		=> condition ? AddParam(name, value, type) : (TThis)this;
 
-	/// <inheritdoc cref="AddParamIf(bool, string, object, TDbType, ParameterDirection)"/>
-	public TThis AddParamIf(bool condition, string name, long value, TDbType? type = null, ParameterDirection direction = ParameterDirection.Input)
-		=> condition ? AddParam(name, value, type, direction) : (TThis)this;
+	/// <inheritdoc cref="AddParamIf(bool, string, object, TDbType)"/>
+	public TThis AddParamIf(bool condition, string name, long value, TDbType? type = null)
+		=> condition ? AddParam(name, value, type) : (TThis)this;
 
-	/// <inheritdoc cref="AddParamIf(bool, string, object, TDbType, ParameterDirection)"/>
-	public TThis AddParamIf(bool condition, string name, char value, TDbType? type = null, ParameterDirection direction = ParameterDirection.Input)
-		=> condition ? AddParam(name, value, type, direction) : (TThis)this;
+	/// <inheritdoc cref="AddParamIf(bool, string, object, TDbType)"/>
+	public TThis AddParamIf(bool condition, string name, char value, TDbType? type = null)
+		=> condition ? AddParam(name, value, type) : (TThis)this;
 
-	/// <inheritdoc cref="AddParamIf(bool, string, object, TDbType, ParameterDirection)"/>
-	public TThis AddParamIf(bool condition, string name, int value, TDbType type, ParameterDirection direction = ParameterDirection.Input)
-		=> condition ? AddParam(name, value, type, direction) : (TThis)this;
+	/// <inheritdoc cref="AddParamIf(bool, string, object, TDbType)"/>
+	public TThis AddParamIf(bool condition, string name, int value, TDbType type)
+		=> condition ? AddParam(name, value, type) : (TThis)this;
 
-	/// <inheritdoc cref="AddParamIf(bool, string, object, TDbType, ParameterDirection)"/>
-	public TThis AddParamIf(bool condition, string name, long value, TDbType type, ParameterDirection direction = ParameterDirection.Input)
-		=> condition ? AddParam(name, value, type, direction) : (TThis)this;
+	/// <inheritdoc cref="AddParamIf(bool, string, object, TDbType)"/>
+	public TThis AddParamIf(bool condition, string name, long value, TDbType type)
+		=> condition ? AddParam(name, value, type) : (TThis)this;
 
-	/// <inheritdoc cref="AddParamIf(bool, string, object, TDbType, ParameterDirection)"/>
-	public TThis AddParamIf(bool condition, string name, char value, TDbType type, ParameterDirection direction = ParameterDirection.Input)
-		=> condition ? AddParam(name, value, type, direction) : (TThis)this;
+	/// <inheritdoc cref="AddParamIf(bool, string, object, TDbType)"/>
+	public TThis AddParamIf(bool condition, string name, char value, TDbType type)
+		=> condition ? AddParam(name, value, type) : (TThis)this;
 
-	/// <inheritdoc cref="AddParamIf(bool, string, object, TDbType, ParameterDirection)"/>
-	public TThis AddParamIf(bool condition, string name, string? value, TDbType type, ParameterDirection direction = ParameterDirection.Input)
-		=> condition ? AddParam(name, value, type, direction) : (TThis)this;
+	/// <inheritdoc cref="AddParamIf(bool, string, object, TDbType)"/>
+	public TThis AddParamIf(bool condition, string name, string? value, TDbType type)
+		=> condition ? AddParam(name, value, type) : (TThis)this;
 
 	/// <typeparam name="T">The type of the value.</typeparam>
-	/// <inheritdoc cref="AddParamIf(bool, string, object, TDbType, ParameterDirection)"/>
-	public TThis AddParamIf<T>(bool condition, string name, T? value, TDbType type, ParameterDirection direction = ParameterDirection.Input)
+	/// <inheritdoc cref="AddParamIf(bool, string, object, TDbType)"/>
+	public TThis AddParamIf<T>(bool condition, string name, T? value, TDbType type)
 		where T : struct
-		=> condition ? AddParam(name, value, type, direction) : (TThis)this;
+		=> condition ? AddParam(name, value, type) : (TThis)this;
 
-	/// <inheritdoc cref="AddParamIf(bool, string, object, TDbType, ParameterDirection)"/>
-	public TThis AddParamIf(bool condition, string name, TDbType type, ParameterDirection direction = ParameterDirection.Input)
-		=> condition ? AddParam(name, type, direction) : (TThis)this;
+	// These shapes are not part of the API. They exist only so that a call that used to set a direction or send an output type fails to compile
+	// with an explanation, instead of binding to a value overload and sending the enum as the value.
+	const string DirectionMessage = "A parameter direction cannot be set on the chain. Read outputs with ExecuteOutputAsync, or set the direction on the raw command inside ExecuteAsync(command => ...).";
+	const string TypeOnlyMessage = "Pass a value with the type, for example AddParam(name, (int?)null, type).";
 
-	/// <inheritdoc cref="AddParamIf(bool, string, object, TDbType, ParameterDirection)"/>
+	/// <summary>
+	/// Not usable: a parameter direction cannot be set on the chain.
+	/// </summary>
+	/// <param name="name">Not used.</param>
+	/// <param name="direction">Not used.</param>
+	/// <returns>Never returns.</returns>
+	/// <exception cref="NotSupportedException">Always.</exception>
+	[Obsolete(DirectionMessage, error: true)]
+	[EditorBrowsable(EditorBrowsableState.Never)]
+	public TThis AddParam(string name, ParameterDirection direction)
+		=> throw new NotSupportedException(DirectionMessage);
+
+	/// <summary>
+	/// Not usable: a parameter direction cannot be set on the chain.
+	/// </summary>
+	/// <param name="condition">Not used.</param>
+	/// <param name="name">Not used.</param>
+	/// <param name="direction">Not used.</param>
+	/// <returns>Never returns.</returns>
+	/// <exception cref="NotSupportedException">Always.</exception>
+	[Obsolete(DirectionMessage, error: true)]
+	[EditorBrowsable(EditorBrowsableState.Never)]
 	public TThis AddParamIf(bool condition, string name, ParameterDirection direction)
-		=> condition ? AddParam(name, direction) : (TThis)this;
+		=> throw new NotSupportedException(DirectionMessage);
+
+	/// <summary>
+	/// Not usable: a parameter needs a value as well as a type.
+	/// </summary>
+	/// <param name="name">Not used.</param>
+	/// <param name="type">Not used.</param>
+	/// <returns>Never returns.</returns>
+	/// <exception cref="NotSupportedException">Always.</exception>
+	[Obsolete(TypeOnlyMessage, error: true)]
+	[EditorBrowsable(EditorBrowsableState.Never)]
+	public TThis AddParam(string name, TDbType type)
+		=> throw new NotSupportedException(TypeOnlyMessage);
+
+	/// <summary>
+	/// Not usable: a parameter needs a value as well as a type.
+	/// </summary>
+	/// <param name="condition">Not used.</param>
+	/// <param name="name">Not used.</param>
+	/// <param name="type">Not used.</param>
+	/// <returns>Never returns.</returns>
+	/// <exception cref="NotSupportedException">Always.</exception>
+	[Obsolete(TypeOnlyMessage, error: true)]
+	[EditorBrowsable(EditorBrowsableState.Never)]
+	public TThis AddParamIf(bool condition, string name, TDbType type)
+		=> throw new NotSupportedException(TypeOnlyMessage);
 
 	/// <summary>
 	/// Handles adding the list of parameters to a new command.
@@ -909,12 +941,13 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// <param name="written">
 	/// <see langword="true"/> for a command that has no derived names, where only a written name that the text spells differently is resolved.
 	/// </param>
+	/// <param name="output">The call's output parameters, or <see langword="null"/> for a call that reads none; resolved here, with the names.</param>
 	/// <returns>The new command to use.</returns>
-	TCommand PrepareDerived(TConnection connection, NameSet? names, bool written = false)
+	TCommand PrepareDerived(TConnection connection, NameSet? names, bool written = false, OutputRun? output = null)
 	{
 		// Taken out of the spare slot, so a hook that sets up another
 		// command on this thread builds its own list.
-		List<Param> send = _spareList ?? new(_params!.Count);
+		List<Param> send = _spareList ?? new(_params?.Count ?? 0);
 		_spareList = null;
 		object? outerCommand = _preparing;
 		List<Param>? outerList = _sendList;
@@ -922,9 +955,10 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		{
 			if (written) ResolveWritten(send, names!);
 			else BuildSendList(send, names);
+			if (output is not null) ResolveOutputs(output, names);
 			_preparing = this;
 			_sendList = send;
-			return PrepareCommand(connection);
+			return PrepareCommand(connection, output);
 		}
 		finally
 		{
@@ -976,7 +1010,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 				continue;
 			}
 
-			// Two spellings of one name that the text declares, of any direction, are both sent as written, as they always were.
+			// Two spellings of one name that the text declares are both sent as written, as they always were.
 			bool collides = false;
 			for (int j = 0; j < i; j++)
 			{
@@ -987,7 +1021,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 				}
 			}
 
-			send.Add(collides || p.Direction != ParameterDirection.Input || string.Equals(entry.Real, p.Name, StringComparison.Ordinal) ? p : p.Resolved(entry.Real));
+			send.Add(collides || string.Equals(entry.Real, p.Name, StringComparison.Ordinal) ? p : p.Resolved(entry.Real));
 		}
 	}
 
@@ -1000,7 +1034,9 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// <param name="real">The remembered names, or <see langword="null"/> when they are not known.</param>
 	void BuildSendList(List<Param> send, NameSet? real)
 	{
-		List<Param> list = _params!;
+		// A call that only reads output parameters added none.
+		if (_params is not { Count: > 0 } list) return;
+
 		int count = list.Count;
 
 		// The name each parameter ends up with (null: not sent), in a pooled array; only the used part is cleared when it goes back.
@@ -1034,7 +1070,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 			if (p.Expression is not { } expression)
 			{
 				// A name written without its @ goes under the spelling a text command declares.
-				names[i] = p.Direction == ParameterDirection.Input && Type == CommandType.Text && real is { Names.Length: > 0 } && real.Find(p.Name) is { } declared
+				names[i] = Type == CommandType.Text && real is { Names.Length: > 0 } && real.Find(p.Name) is { } declared
 					? declared.Real
 					: p.Name;
 				continue;
@@ -1134,6 +1170,10 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// <returns>The result of <paramref name="func"/>.</returns>
 	private protected TResult ExecuteCore<TState, TResult>(TState state, Func<TCommand, ConnectionState, TState, TResult> func)
 	{
+		// Captures are async only: refused before anything runs, and nothing is
+		// claimed.
+		if (_captures is { } captures) throw captures.SyncRefused();
+
 		if (_poolOrConnection is TConnection single)
 			return ExecuteDirect(single, state, func);
 
@@ -1198,6 +1238,36 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 
 	/// <summary>
 	/// Runs a function on a command built on a connection from the source,
+	/// asynchronously, filling the captures of the call if it has any.
+	/// </summary>
+	/// <remarks>
+	/// Without a capture this is the plain run (one null check); with one, the
+	/// captured run, whose first statement claims it.
+	/// </remarks>
+	/// <typeparam name="TState">The type of the state passed to the
+	/// function.</typeparam>
+	/// <typeparam name="TResult">The type of the result.</typeparam>
+	/// <param name="state">The state to pass to the function.</param>
+	/// <param name="func">The function to run.</param>
+	/// <param name="cancellationToken">The token that governs the call.</param>
+	/// <param name="captures">The captures of a mapped query (its own, or a run
+	/// its stream or buffer claimed), or <see langword="null"/> for the
+	/// command's own.</param>
+	/// <returns>A task that represents the asynchronous operation; its result
+	/// is the result of <paramref name="func"/>.</returns>
+	// Not async: the plain run keeps its own state machine, so a call without a
+	// capture allocates nothing more.
+	private protected ValueTask<TResult> ExecuteCoreAsync<TState, TResult>(
+		TState state,
+		Func<TCommand, ConnectionState, TState, ValueTask<TResult>> func,
+		CancellationToken cancellationToken,
+		CaptureHolder? captures = null)
+		=> (captures ?? _captures) is { } holder
+			? ExecuteCapturedAsync(holder, state, func, cancellationToken)
+			: ExecutePlainAsync(state, func, cancellationToken);
+
+	/// <summary>
+	/// Runs a function on a command built on a connection from the source,
 	/// asynchronously.
 	/// </summary>
 	/// <remarks>
@@ -1214,7 +1284,10 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// <exception cref="OperationCanceledException">
 	/// <paramref name="cancellationToken"/> is already canceled.
 	/// </exception>
-	private protected async ValueTask<TResult> ExecuteCoreAsync<TState, TResult>(TState state, Func<TCommand, ConnectionState, TState, ValueTask<TResult>> func, CancellationToken cancellationToken)
+	async ValueTask<TResult> ExecutePlainAsync<TState, TResult>(
+		TState state,
+		Func<TCommand, ConnectionState, TState, ValueTask<TResult>> func,
+		CancellationToken cancellationToken)
 	{
 		cancellationToken.ThrowIfCancellationRequested(); // Since cancelled awaited tasks throw, we will follow the same pattern here.
 
@@ -1231,17 +1304,19 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 			TCommand built;
 			try
 			{
-				if (_hasDerivedParams)
+				// No local outlives the await, so the state machine gains no field.
+				if (_hasDerivedParams || typeof(TState) == typeof(OutputRun))
 				{
 					names = await ResolveDerivedNamesAsync(
 							single,
 							cancellationToken)
 						.ConfigureAwait(false);
+					built = PrepareDerived(single, names, output: OutputOf(state));
 				}
-
-				built = _hasDerivedParams
-					? PrepareDerived(single, names)
-					: PrepareWritten(single);
+				else
+				{
+					built = PrepareWritten(single);
+				}
 			}
 			catch (Exception ex) when (ProcedureParameterNames.ForgetUnlessCanceled(names, ex))
 			{
@@ -1270,15 +1345,16 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		TCommand leaseBuilt;
 		try
 		{
-			if (_hasDerivedParams)
+			if (_hasDerivedParams || typeof(TState) == typeof(OutputRun))
 			{
 				leaseNames = await ResolveDerivedNamesAsync(lease.Connection, cancellationToken)
 					.ConfigureAwait(false);
+				leaseBuilt = PrepareDerived(lease.Connection, leaseNames, output: OutputOf(state));
 			}
-
-			leaseBuilt = _hasDerivedParams
-				? PrepareDerived(lease.Connection, leaseNames)
-				: PrepareWritten(lease.Connection);
+			else
+			{
+				leaseBuilt = PrepareWritten(lease.Connection);
+			}
 		}
 		catch (Exception ex) when (ProcedureParameterNames.ForgetUnlessCanceled(leaseNames, ex))
 		{
@@ -1383,6 +1459,14 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		if (handler is null) throw new ArgumentNullException(nameof(handler));
 		Contract.EndContractBlock();
 
+		// Your code runs the command, so nothing can fill a capture: refused,
+		// and the capture completed with the refusal.
+		if (_captures is { } captures)
+		{
+			throw captures.Refuse(new InvalidOperationException(
+				CaptureMessages.ExecuteAsync(captures)));
+		}
+
 		CancellationToken.ThrowIfCancellationRequested(); // Thrown synchronously, not through the returned task.
 
 		// Completes a ValueTask<T> as a plain ValueTask without allocating when it has already finished.
@@ -1398,6 +1482,13 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	{
 		if (transform is null) throw new ArgumentNullException(nameof(transform));
 		Contract.EndContractBlock();
+
+		// As above.
+		if (_captures is { } captures)
+		{
+			throw captures.Refuse(new InvalidOperationException(
+				CaptureMessages.ExecuteAsync(captures)));
+		}
 
 		CancellationToken.ThrowIfCancellationRequested(); // Thrown synchronously, not through the returned task.
 
@@ -1536,7 +1627,12 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		CommandBehavior behavior)
 		=> ExecuteReaderAsync(handler, behavior, default);
 
-	ValueTask<TResult> ExecuteReaderCoreAsync<TState, TResult>(TState state, Func<IDataReader, TState, ValueTask<TResult>> transform, CommandBehavior behavior, CancellationToken cancellationToken)
+	ValueTask<TResult> ExecuteReaderCoreAsync<TState, TResult>(
+		TState state,
+		Func<IDataReader, TState, ValueTask<TResult>> transform,
+		CommandBehavior behavior,
+		CancellationToken cancellationToken,
+		CaptureHolder? captures = null)
 		=> ExecuteCoreAsync((state, transform, behavior: WithAccess(behavior), cancellationToken), static async (cmd, prior, s) =>
 		{
 			ReaderAbandon.ArmFor(s.transform, cmd);
@@ -1554,7 +1650,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 
 			using IDataReader reader = cmd.ExecuteReader(b);
 			return await s.transform(reader, s.state).ConfigureAwait(false);
-		}, cancellationToken);
+		}, cancellationToken, captures);
 
 	/// <inheritdoc />
 	internal void ExecuteReader(Action<TReader> handler, CommandBehavior behavior = CommandBehavior.Default)
@@ -1812,17 +1908,24 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// </summary>
 	/// <inheritdoc cref="SyncExpressiveExtensions.ExecuteReturn(IExecuteCommand)"/>
 	/// <include file="Commands.docs.xml" path="docs/members[@name='token']/*" />
-	/// <exception cref="OperationCanceledException">
-	/// The command's token or <paramref name="cancellationToken"/> is already
-	/// canceled; thrown before anything runs.
-	/// </exception>
+	/// <include file="Output.docs.xml" path="docs/members[@name='out-cancel']/*" />
 	public ValueTask<object?> ExecuteReturnAsync(
 		CancellationToken cancellationToken = default)
 	{
+		// A capture of the return code and this would read it twice: refused,
+		// and the capture completed with the refusal.
+		if (_captures?.ReturnReader is { } returnReader)
+		{
+			throw _captures.Refuse(
+				new InvalidOperationException(
+					CaptureMessages.ReturnBeside(returnReader)),
+				cancellationToken);
+		}
+
 		// Thrown synchronously, not through the returned task:
-		// both tokens are checked before anything is linked.
-		CancellationToken.ThrowIfCancellationRequested();
-		cancellationToken.ThrowIfCancellationRequested();
+		// both tokens are checked before anything is linked (a capture on the
+		// command is completed as canceled).
+		ThrowIfCanceled(cancellationToken);
 
 		return ExecuteCombinedAsync(cancellationToken, static async (cmd, _, token) =>
 		{
@@ -1845,8 +1948,15 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// </summary>
 	/// <inheritdoc cref="SyncExpressiveExtensions.ExecuteReturn{T}(IExecuteCommand)"/>
 	/// <include file="Commands.docs.xml" path="docs/members[@name='token']/*" />
-	public async ValueTask<T> ExecuteReturnAsync<T>(
+	public ValueTask<T> ExecuteReturnAsync<T>(
 		CancellationToken cancellationToken = default)
+	{
+		// A model cannot hold the return code: thrown at the call, before anything runs.
+		ReturnCode<T>.ThrowUnlessScalar();
+		return ReturnAsync<T>(cancellationToken);
+	}
+
+	async ValueTask<T> ReturnAsync<T>(CancellationToken cancellationToken)
 		=> RowMap<T>.ConvertScalar(
 			await ExecuteReturnAsync(cancellationToken).ConfigureAwait(false));
 

@@ -34,12 +34,12 @@ namespace Open.Database.Extensions.LegacyCompiler.Tests
 		static string Show(object value)
 			=> value == null ? "null" : value is DBNull ? "DBNull" : Convert.ToString(value, CultureInfo.InvariantCulture);
 
-		// What the command holds: name=value databaseType direction, "-" when no database type was given.
+		// What the command holds: name=value databaseType, "-" when no database type was given.
 		static string Sent(SqlTyped command)
-			=> string.Join("; ", command.Params.Select(p => $"{p.Name}={Show(p.Value)} {(p.Type.HasValue ? p.Type.Value.ToString() : "-")} {p.Direction}"));
+			=> string.Join("; ", command.Params.Select(p => $"{p.Name}={Show(p.Value)} {(p.Type.HasValue ? p.Type.Value.ToString() : "-")}"));
 
 		static string SentDb(ExpressiveCommand command)
-			=> string.Join("; ", command.Params.Select(p => $"{p.Name}={Show(p.Value)} {(p.Type.HasValue ? p.Type.Value.ToString() : "-")} {p.Direction}"));
+			=> string.Join("; ", command.Params.Select(p => $"{p.Name}={Show(p.Value)} {(p.Type.HasValue ? p.Type.Value.ToString() : "-")}"));
 
 		// ---- a value and a database type: the forms that were ambiguous ----
 
@@ -49,13 +49,12 @@ namespace Open.Database.Extensions.LegacyCompiler.Tests
 			string s = "a";
 			string n = null;
 
-			Assert.Equal("x=a NVarChar Input", Sent(New().AddParam("x", s, SqlDbType.NVarChar)));
-			Assert.Equal("x=DBNull NVarChar Input", Sent(New().AddParam("x", n, SqlDbType.NVarChar)));
-			Assert.Equal("x=a NVarChar Input", Sent(New().AddParam("x", "a", SqlDbType.NVarChar)));
-			Assert.Equal("x=DBNull NVarChar Input", Sent(New().AddParam("x", null, SqlDbType.NVarChar)));
-			Assert.Equal("x=DBNull NVarChar Input", Sent(New().AddParam("x", null, SqlDbType.NVarChar)));
-			Assert.Equal("x=a NVarChar Output", Sent(New().AddParam("x", s, SqlDbType.NVarChar, ParameterDirection.Output)));
-			Assert.Equal("x=a NVarChar Input", Sent(New().AddParam(name: "x", value: s, type: SqlDbType.NVarChar)));
+			Assert.Equal("x=a NVarChar", Sent(New().AddParam("x", s, SqlDbType.NVarChar)));
+			Assert.Equal("x=DBNull NVarChar", Sent(New().AddParam("x", n, SqlDbType.NVarChar)));
+			Assert.Equal("x=a NVarChar", Sent(New().AddParam("x", "a", SqlDbType.NVarChar)));
+			Assert.Equal("x=DBNull NVarChar", Sent(New().AddParam("x", null, SqlDbType.NVarChar)));
+			Assert.Equal("x=DBNull NVarChar", Sent(New().AddParam("x", null, SqlDbType.NVarChar)));
+			Assert.Equal("x=a NVarChar", Sent(New().AddParam(name: "x", value: s, type: SqlDbType.NVarChar)));
 		}
 
 		[Fact]
@@ -66,16 +65,15 @@ namespace Open.Database.Extensions.LegacyCompiler.Tests
 			short sh = 7;
 			byte b = 8;
 
-			Assert.Equal("x=5 Int Input", Sent(New().AddParam("x", i, SqlDbType.Int)));
-			Assert.Equal("x=6 BigInt Input", Sent(New().AddParam("x", l, SqlDbType.BigInt)));
-			Assert.Equal("x=7 SmallInt Input", Sent(New().AddParam("x", sh, SqlDbType.SmallInt)));
-			Assert.Equal("x=8 TinyInt Input", Sent(New().AddParam("x", b, SqlDbType.TinyInt)));
-			Assert.Equal("x=5 Int Input", Sent(New().AddParam("x", 5, SqlDbType.Int)));
-			Assert.Equal("x=0 Int Input", Sent(New().AddParam("x", 0, SqlDbType.Int)));
-			Assert.Equal("x=6 BigInt Input", Sent(New().AddParam("x", 6L, SqlDbType.BigInt)));
-			Assert.Equal("x=5 Int Output", Sent(New().AddParam("x", i, SqlDbType.Int, ParameterDirection.Output)));
-			Assert.Equal("x=5 Int Input", Sent(New().AddParam(name: "x", value: i, type: SqlDbType.Int)));
-			Assert.Equal("x=5 Int Input", Sent(New().AddParam<int>("x", 5, SqlDbType.Int)));
+			Assert.Equal("x=5 Int", Sent(New().AddParam("x", i, SqlDbType.Int)));
+			Assert.Equal("x=6 BigInt", Sent(New().AddParam("x", l, SqlDbType.BigInt)));
+			Assert.Equal("x=7 SmallInt", Sent(New().AddParam("x", sh, SqlDbType.SmallInt)));
+			Assert.Equal("x=8 TinyInt", Sent(New().AddParam("x", b, SqlDbType.TinyInt)));
+			Assert.Equal("x=5 Int", Sent(New().AddParam("x", 5, SqlDbType.Int)));
+			Assert.Equal("x=0 Int", Sent(New().AddParam("x", 0, SqlDbType.Int)));
+			Assert.Equal("x=6 BigInt", Sent(New().AddParam("x", 6L, SqlDbType.BigInt)));
+			Assert.Equal("x=5 Int", Sent(New().AddParam(name: "x", value: i, type: SqlDbType.Int)));
+			Assert.Equal("x=5 Int", Sent(New().AddParam<int>("x", 5, SqlDbType.Int)));
 		}
 
 		[Fact]
@@ -86,10 +84,10 @@ namespace Open.Database.Extensions.LegacyCompiler.Tests
 			uint ui = 5;
 			ulong ul = 6;
 
-			Assert.Equal("x=3 SmallInt Input", Sent(New().AddParam("x", sb, SqlDbType.SmallInt)));
-			Assert.Equal("x=4 Int Input", Sent(New().AddParam("x", us, SqlDbType.Int)));
-			Assert.Equal("x=5 BigInt Input", Sent(New().AddParam("x", ui, SqlDbType.BigInt)));
-			Assert.Equal("x=6 Decimal Input", Sent(New().AddParam("x", ul, SqlDbType.Decimal)));
+			Assert.Equal("x=3 SmallInt", Sent(New().AddParam("x", sb, SqlDbType.SmallInt)));
+			Assert.Equal("x=4 Int", Sent(New().AddParam("x", us, SqlDbType.Int)));
+			Assert.Equal("x=5 BigInt", Sent(New().AddParam("x", ui, SqlDbType.BigInt)));
+			Assert.Equal("x=6 Decimal", Sent(New().AddParam("x", ul, SqlDbType.Decimal)));
 		}
 
 		// A char is sent as the character, not as its code.
@@ -98,10 +96,9 @@ namespace Open.Database.Extensions.LegacyCompiler.Tests
 		{
 			char c = 'c';
 
-			Assert.Equal("x=c NChar Input", Sent(New().AddParam("x", c, SqlDbType.NChar)));
-			Assert.Equal("x=c NChar Input", Sent(New().AddParam("x", 'c', SqlDbType.NChar)));
-			Assert.Equal("x=c NChar Output", Sent(New().AddParam("x", c, SqlDbType.NChar, ParameterDirection.Output)));
-			Assert.Equal("x=c NChar Input", Sent(New().AddParamIf(true, "x", c, SqlDbType.NChar)));
+			Assert.Equal("x=c NChar", Sent(New().AddParam("x", c, SqlDbType.NChar)));
+			Assert.Equal("x=c NChar", Sent(New().AddParam("x", 'c', SqlDbType.NChar)));
+			Assert.Equal("x=c NChar", Sent(New().AddParamIf(true, "x", c, SqlDbType.NChar)));
 		}
 
 		// A char converts implicitly to int, but it is a character: AddParam("x", 'c') sends 'c', not 99, as it did before there was an int overload. An int is still an int.
@@ -120,9 +117,9 @@ namespace Open.Database.Extensions.LegacyCompiler.Tests
 			Assert.Equal('c', Assert.IsType<char>(New().AddParamIf(true, "x", c).Params[0].Value));
 			Assert.Equal('c', Assert.IsType<char>(New().AddParamIf(true, "x", 'c').Params[0].Value));
 			Assert.Equal('c', Assert.IsType<char>(New().AddParamIf(true, "x", c, null).Params[0].Value));
-			Assert.Equal("x=c - Input", Sent(New().AddParam("x", c)));
-			Assert.Equal("x=c NChar Input", Sent(New().AddParam("x", c, type)));
-			Assert.Equal("x=c NChar Input", Sent(New().AddParam("x", c, SqlDbType.NChar)));
+			Assert.Equal("x=c -", Sent(New().AddParam("x", c)));
+			Assert.Equal("x=c NChar", Sent(New().AddParam("x", c, type)));
+			Assert.Equal("x=c NChar", Sent(New().AddParam("x", c, SqlDbType.NChar)));
 			Assert.Equal("", Sent(New().AddParamIf(false, "x", c)));
 
 			Assert.Equal(5, Assert.IsType<int>(New().AddParam("x", 5).Params[0].Value));
@@ -146,18 +143,17 @@ namespace Open.Database.Extensions.LegacyCompiler.Tests
 			bool? b = true;
 			double? db = 2.5;
 
-			Assert.Equal("x=9 Int Input", Sent(New().AddParam("x", ni, SqlDbType.Int)));
-			Assert.Equal("x=DBNull Int Input", Sent(New().AddParam("x", nn, SqlDbType.Int)));
-			Assert.Equal("x=DBNull Int Input", Sent(New().AddParam("x", (int?)null, SqlDbType.Int)));
-			Assert.Equal("x=10 BigInt Input", Sent(New().AddParam("x", ln, SqlDbType.BigInt)));
-			Assert.Equal("x=11 SmallInt Input", Sent(New().AddParam("x", sh, SqlDbType.SmallInt)));
-			Assert.Equal("x=12 TinyInt Input", Sent(New().AddParam("x", by, SqlDbType.TinyInt)));
-			Assert.Equal("x=1.5 Decimal Input", Sent(New().AddParam("x", d, SqlDbType.Decimal)));
-			Assert.Equal("x=01/02/2020 03:04:05 DateTime2 Input", Sent(New().AddParam("x", dt, SqlDbType.DateTime2)));
-			Assert.Equal("x=11111111-2222-3333-4444-555555555555 UniqueIdentifier Input", Sent(New().AddParam("x", g, SqlDbType.UniqueIdentifier)));
-			Assert.Equal("x=True Bit Input", Sent(New().AddParam("x", b, SqlDbType.Bit)));
-			Assert.Equal("x=2.5 Float Input", Sent(New().AddParam("x", db, SqlDbType.Float)));
-			Assert.Equal("x=9 Int Output", Sent(New().AddParam("x", ni, SqlDbType.Int, ParameterDirection.Output)));
+			Assert.Equal("x=9 Int", Sent(New().AddParam("x", ni, SqlDbType.Int)));
+			Assert.Equal("x=DBNull Int", Sent(New().AddParam("x", nn, SqlDbType.Int)));
+			Assert.Equal("x=DBNull Int", Sent(New().AddParam("x", (int?)null, SqlDbType.Int)));
+			Assert.Equal("x=10 BigInt", Sent(New().AddParam("x", ln, SqlDbType.BigInt)));
+			Assert.Equal("x=11 SmallInt", Sent(New().AddParam("x", sh, SqlDbType.SmallInt)));
+			Assert.Equal("x=12 TinyInt", Sent(New().AddParam("x", by, SqlDbType.TinyInt)));
+			Assert.Equal("x=1.5 Decimal", Sent(New().AddParam("x", d, SqlDbType.Decimal)));
+			Assert.Equal("x=01/02/2020 03:04:05 DateTime2", Sent(New().AddParam("x", dt, SqlDbType.DateTime2)));
+			Assert.Equal("x=11111111-2222-3333-4444-555555555555 UniqueIdentifier", Sent(New().AddParam("x", g, SqlDbType.UniqueIdentifier)));
+			Assert.Equal("x=True Bit", Sent(New().AddParam("x", b, SqlDbType.Bit)));
+			Assert.Equal("x=2.5 Float", Sent(New().AddParam("x", db, SqlDbType.Float)));
 		}
 
 		// ---- a value and a database type: the forms that already compiled keep their meaning ----
@@ -167,17 +163,17 @@ namespace Open.Database.Extensions.LegacyCompiler.Tests
 		{
 			object o = "a";
 
-			Assert.Equal("x=1.5 Decimal Input", Sent(New().AddParam("x", 1.5m, SqlDbType.Decimal)));
-			Assert.Equal("x=01/02/2020 03:04:05 DateTime2 Input", Sent(New().AddParam("x", new DateTime(2020, 1, 2, 3, 4, 5), SqlDbType.DateTime2)));
-			Assert.Equal("x=11111111-2222-3333-4444-555555555555 UniqueIdentifier Input", Sent(New().AddParam("x", new Guid("11111111-2222-3333-4444-555555555555"), SqlDbType.UniqueIdentifier)));
-			Assert.Equal("x=True Bit Input", Sent(New().AddParam("x", true, SqlDbType.Bit)));
-			Assert.Equal("x=System.Byte[] VarBinary Input", Sent(New().AddParam("x", new byte[] { 1 }, SqlDbType.VarBinary)));
-			Assert.Equal("x=2.5 Float Input", Sent(New().AddParam("x", 2.5, SqlDbType.Float)));
-			Assert.Equal("x=3.5 Real Input", Sent(New().AddParam("x", 3.5f, SqlDbType.Real)));
-			Assert.Equal("x=a NVarChar Input", Sent(New().AddParam("x", o, SqlDbType.NVarChar)));
-			Assert.Equal("x=5 Int Input", Sent(New().AddParam("x", (object)5, SqlDbType.Int)));
-			Assert.Equal("x=DBNull NVarChar Input", Sent(New().AddParam("x", DBNull.Value, SqlDbType.NVarChar)));
-			Assert.Equal("x=Monday Int Input", Sent(New().AddParam("x", DayOfWeek.Monday, SqlDbType.Int)));
+			Assert.Equal("x=1.5 Decimal", Sent(New().AddParam("x", 1.5m, SqlDbType.Decimal)));
+			Assert.Equal("x=01/02/2020 03:04:05 DateTime2", Sent(New().AddParam("x", new DateTime(2020, 1, 2, 3, 4, 5), SqlDbType.DateTime2)));
+			Assert.Equal("x=11111111-2222-3333-4444-555555555555 UniqueIdentifier", Sent(New().AddParam("x", new Guid("11111111-2222-3333-4444-555555555555"), SqlDbType.UniqueIdentifier)));
+			Assert.Equal("x=True Bit", Sent(New().AddParam("x", true, SqlDbType.Bit)));
+			Assert.Equal("x=System.Byte[] VarBinary", Sent(New().AddParam("x", new byte[] { 1 }, SqlDbType.VarBinary)));
+			Assert.Equal("x=2.5 Float", Sent(New().AddParam("x", 2.5, SqlDbType.Float)));
+			Assert.Equal("x=3.5 Real", Sent(New().AddParam("x", 3.5f, SqlDbType.Real)));
+			Assert.Equal("x=a NVarChar", Sent(New().AddParam("x", o, SqlDbType.NVarChar)));
+			Assert.Equal("x=5 Int", Sent(New().AddParam("x", (object)5, SqlDbType.Int)));
+			Assert.Equal("x=DBNull NVarChar", Sent(New().AddParam("x", DBNull.Value, SqlDbType.NVarChar)));
+			Assert.Equal("x=Monday Int", Sent(New().AddParam("x", DayOfWeek.Monday, SqlDbType.Int)));
 		}
 
 		[Fact]
@@ -188,17 +184,15 @@ namespace Open.Database.Extensions.LegacyCompiler.Tests
 			int? ni = 9;
 			SqlDbType? type = SqlDbType.Int;
 
-			Assert.Equal("x=5 - Input", Sent(New().AddParam("x", i)));
-			Assert.Equal("x=a - Input", Sent(New().AddParam("x", s)));
-			Assert.Equal("x=9 - Input", Sent(New().AddParam("x", ni)));
-			Assert.Equal("x=5 - Input", Sent(New().AddParam("x", i, null)));
-			Assert.Equal("x=a - Input", Sent(New().AddParam("x", s, null)));
-			Assert.Equal("x=5 - Input", Sent(New().AddParam<int>("x", 5, null)));
-			Assert.Equal("x=5 Int Input", Sent(New().AddParam("x", i, type)));
-			Assert.Equal("x=a Int Input", Sent(New().AddParam("x", s, type)));
-			Assert.Equal("x=9 Int Input", Sent(New().AddParam("x", ni, type)));
-			Assert.Equal("x=DBNull Int Input", Sent(New().AddParam("x", SqlDbType.Int)));
-			Assert.Equal("x=5 - Output", Sent(New().AddParam("x", i, ParameterDirection.Output)));
+			Assert.Equal("x=5 -", Sent(New().AddParam("x", i)));
+			Assert.Equal("x=a -", Sent(New().AddParam("x", s)));
+			Assert.Equal("x=9 -", Sent(New().AddParam("x", ni)));
+			Assert.Equal("x=5 -", Sent(New().AddParam("x", i, null)));
+			Assert.Equal("x=a -", Sent(New().AddParam("x", s, null)));
+			Assert.Equal("x=5 -", Sent(New().AddParam<int>("x", 5, null)));
+			Assert.Equal("x=5 Int", Sent(New().AddParam("x", i, type)));
+			Assert.Equal("x=a Int", Sent(New().AddParam("x", s, type)));
+			Assert.Equal("x=9 Int", Sent(New().AddParam("x", ni, type)));
 		}
 
 		// ---- the conditional forms ----
@@ -218,20 +212,19 @@ namespace Open.Database.Extensions.LegacyCompiler.Tests
 			decimal? dn = 2.5m;
 			var dt = new DateTime(2020, 1, 2, 3, 4, 5);
 
-			Assert.Equal("x=a NVarChar Input", Sent(New().AddParamIf(true, "x", s, SqlDbType.NVarChar)));
-			Assert.Equal("x=DBNull NVarChar Input", Sent(New().AddParamIf(true, "x", n, SqlDbType.NVarChar)));
-			Assert.Equal("x=DBNull NVarChar Input", Sent(New().AddParamIf(true, "x", null, SqlDbType.NVarChar)));
-			Assert.Equal("x=5 Int Input", Sent(New().AddParamIf(true, "x", i, SqlDbType.Int)));
-			Assert.Equal("x=6 BigInt Input", Sent(New().AddParamIf(true, "x", l, SqlDbType.BigInt)));
-			Assert.Equal("x=7 SmallInt Input", Sent(New().AddParamIf(true, "x", sh, SqlDbType.SmallInt)));
-			Assert.Equal("x=8 TinyInt Input", Sent(New().AddParamIf(true, "x", b, SqlDbType.TinyInt)));
-			Assert.Equal("x=9 Int Input", Sent(New().AddParamIf(true, "x", ni, SqlDbType.Int)));
-			Assert.Equal("x=10 BigInt Input", Sent(New().AddParamIf(true, "x", ln, SqlDbType.BigInt)));
-			Assert.Equal("x=1.5 Decimal Input", Sent(New().AddParamIf(true, "x", d, SqlDbType.Decimal)));
-			Assert.Equal("x=2.5 Decimal Input", Sent(New().AddParamIf(true, "x", dn, SqlDbType.Decimal)));
-			Assert.Equal("x=01/02/2020 03:04:05 DateTime2 Input", Sent(New().AddParamIf(true, "x", dt, SqlDbType.DateTime2)));
-			Assert.Equal("x=5 Int Output", Sent(New().AddParamIf(true, "x", i, SqlDbType.Int, ParameterDirection.Output)));
-			Assert.Equal("x=3 Int Input", Sent(New().AddParamIf<int>(true, "x", 3, SqlDbType.Int)));
+			Assert.Equal("x=a NVarChar", Sent(New().AddParamIf(true, "x", s, SqlDbType.NVarChar)));
+			Assert.Equal("x=DBNull NVarChar", Sent(New().AddParamIf(true, "x", n, SqlDbType.NVarChar)));
+			Assert.Equal("x=DBNull NVarChar", Sent(New().AddParamIf(true, "x", null, SqlDbType.NVarChar)));
+			Assert.Equal("x=5 Int", Sent(New().AddParamIf(true, "x", i, SqlDbType.Int)));
+			Assert.Equal("x=6 BigInt", Sent(New().AddParamIf(true, "x", l, SqlDbType.BigInt)));
+			Assert.Equal("x=7 SmallInt", Sent(New().AddParamIf(true, "x", sh, SqlDbType.SmallInt)));
+			Assert.Equal("x=8 TinyInt", Sent(New().AddParamIf(true, "x", b, SqlDbType.TinyInt)));
+			Assert.Equal("x=9 Int", Sent(New().AddParamIf(true, "x", ni, SqlDbType.Int)));
+			Assert.Equal("x=10 BigInt", Sent(New().AddParamIf(true, "x", ln, SqlDbType.BigInt)));
+			Assert.Equal("x=1.5 Decimal", Sent(New().AddParamIf(true, "x", d, SqlDbType.Decimal)));
+			Assert.Equal("x=2.5 Decimal", Sent(New().AddParamIf(true, "x", dn, SqlDbType.Decimal)));
+			Assert.Equal("x=01/02/2020 03:04:05 DateTime2", Sent(New().AddParamIf(true, "x", dt, SqlDbType.DateTime2)));
+			Assert.Equal("x=3 Int", Sent(New().AddParamIf<int>(true, "x", 3, SqlDbType.Int)));
 		}
 
 		[Fact]
@@ -261,10 +254,10 @@ namespace Open.Database.Extensions.LegacyCompiler.Tests
 			int i = 5;
 			SqlDbType? type = SqlDbType.Int;
 
-			Assert.Equal("x=a - Input", Sent(New().AddParamIf(true, "x", s)));
-			Assert.Equal("x=5 - Input", Sent(New().AddParamIf(true, "x", i)));
-			Assert.Equal("x=5 - Input", Sent(New().AddParamIf(true, "x", i, null)));
-			Assert.Equal("x=5 Int Input", Sent(New().AddParamIf(true, "x", i, type)));
+			Assert.Equal("x=a -", Sent(New().AddParamIf(true, "x", s)));
+			Assert.Equal("x=5 -", Sent(New().AddParamIf(true, "x", i)));
+			Assert.Equal("x=5 -", Sent(New().AddParamIf(true, "x", i, null)));
+			Assert.Equal("x=5 Int", Sent(New().AddParamIf(true, "x", i, type)));
 		}
 
 		// ---- the same with DbType, the database type of ExpressiveCommand ----
@@ -282,23 +275,22 @@ namespace Open.Database.Extensions.LegacyCompiler.Tests
 			int? ni = 9;
 			decimal d = 1.5m;
 
-			Assert.Equal("x=a String Input", SentDb(NewDb().AddParam("x", s, DbType.String)));
-			Assert.Equal("x=DBNull String Input", SentDb(NewDb().AddParam("x", n, DbType.String)));
-			Assert.Equal("x=DBNull String Input", SentDb(NewDb().AddParam("x", null, DbType.String)));
-			Assert.Equal("x=5 Int32 Input", SentDb(NewDb().AddParam("x", i, DbType.Int32)));
-			Assert.Equal("x=6 Int64 Input", SentDb(NewDb().AddParam("x", l, DbType.Int64)));
-			Assert.Equal("x=7 Int16 Input", SentDb(NewDb().AddParam("x", sh, DbType.Int16)));
-			Assert.Equal("x=8 Byte Input", SentDb(NewDb().AddParam("x", b, DbType.Byte)));
-			Assert.Equal("x=c StringFixedLength Input", SentDb(NewDb().AddParam("x", c, DbType.StringFixedLength)));
-			Assert.Equal("x=9 Int32 Input", SentDb(NewDb().AddParam("x", ni, DbType.Int32)));
-			Assert.Equal("x=1.5 Decimal Input", SentDb(NewDb().AddParam("x", d, DbType.Decimal)));
-			Assert.Equal("x=5 Int32 Input", SentDb(NewDb().AddParam("x", 5, DbType.Int32)));
-			Assert.Equal("x=0 Int32 Input", SentDb(NewDb().AddParam("x", 0, DbType.Int32)));
-			Assert.Equal("x=5 Int32 Output", SentDb(NewDb().AddParam("x", i, DbType.Int32, ParameterDirection.Output)));
-			Assert.Equal("x=5 Int32 Input", SentDb(NewDb().AddParamIf(true, "x", i, DbType.Int32)));
-			Assert.Equal("x=a String Input", SentDb(NewDb().AddParamIf(true, "x", s, DbType.String)));
-			Assert.Equal("x=6 Int64 Input", SentDb(NewDb().AddParamIf(true, "x", l, DbType.Int64)));
-			Assert.Equal("x=9 Int32 Input", SentDb(NewDb().AddParamIf(true, "x", ni, DbType.Int32)));
+			Assert.Equal("x=a String", SentDb(NewDb().AddParam("x", s, DbType.String)));
+			Assert.Equal("x=DBNull String", SentDb(NewDb().AddParam("x", n, DbType.String)));
+			Assert.Equal("x=DBNull String", SentDb(NewDb().AddParam("x", null, DbType.String)));
+			Assert.Equal("x=5 Int32", SentDb(NewDb().AddParam("x", i, DbType.Int32)));
+			Assert.Equal("x=6 Int64", SentDb(NewDb().AddParam("x", l, DbType.Int64)));
+			Assert.Equal("x=7 Int16", SentDb(NewDb().AddParam("x", sh, DbType.Int16)));
+			Assert.Equal("x=8 Byte", SentDb(NewDb().AddParam("x", b, DbType.Byte)));
+			Assert.Equal("x=c StringFixedLength", SentDb(NewDb().AddParam("x", c, DbType.StringFixedLength)));
+			Assert.Equal("x=9 Int32", SentDb(NewDb().AddParam("x", ni, DbType.Int32)));
+			Assert.Equal("x=1.5 Decimal", SentDb(NewDb().AddParam("x", d, DbType.Decimal)));
+			Assert.Equal("x=5 Int32", SentDb(NewDb().AddParam("x", 5, DbType.Int32)));
+			Assert.Equal("x=0 Int32", SentDb(NewDb().AddParam("x", 0, DbType.Int32)));
+			Assert.Equal("x=5 Int32", SentDb(NewDb().AddParamIf(true, "x", i, DbType.Int32)));
+			Assert.Equal("x=a String", SentDb(NewDb().AddParamIf(true, "x", s, DbType.String)));
+			Assert.Equal("x=6 Int64", SentDb(NewDb().AddParamIf(true, "x", l, DbType.Int64)));
+			Assert.Equal("x=9 Int32", SentDb(NewDb().AddParamIf(true, "x", ni, DbType.Int32)));
 			Assert.Equal("", SentDb(NewDb().AddParamIf(false, "x", i, DbType.Int32)));
 		}
 
@@ -308,26 +300,26 @@ namespace Open.Database.Extensions.LegacyCompiler.Tests
 		[Fact]
 		public static void AddParam_ALiteralZero_IsAValue_WithNoDatabaseType()
 		{
-			Assert.Equal("id=0 - Input", SentDb(NewDb().AddParam("id", 0)));
-			Assert.Equal("id=0 - Input", SentDb(NewDb().AddParam("id", 0L)));
-			Assert.Equal("id=0 - Input", SentDb(NewDb().AddParamIf(true, "id", 0)));
-			Assert.Equal("id=0 - Input", SentDb(NewDb().AddParamIf(true, "id", 0L)));
-			Assert.Equal("id=0 - Input", Sent(New().AddParam("id", 0)));
-			Assert.Equal("id=0 - Input", Sent(New().AddParam("id", 0L)));
-			Assert.Equal("id=5 - Input", Sent(New().AddParam("id", 5)));
+			Assert.Equal("id=0 -", SentDb(NewDb().AddParam("id", 0)));
+			Assert.Equal("id=0 -", SentDb(NewDb().AddParam("id", 0L)));
+			Assert.Equal("id=0 -", SentDb(NewDb().AddParamIf(true, "id", 0)));
+			Assert.Equal("id=0 -", SentDb(NewDb().AddParamIf(true, "id", 0L)));
+			Assert.Equal("id=0 -", Sent(New().AddParam("id", 0)));
+			Assert.Equal("id=0 -", Sent(New().AddParam("id", 0L)));
+			Assert.Equal("id=5 -", Sent(New().AddParam("id", 5)));
 			int five = 5;
 			long six = 6;
 			DbType? noType = null;
 			SqlDbType? sqlNoType = null;
-			Assert.Equal("id=5 - Input", SentDb(NewDb().AddParam("id", five, null)));
-			Assert.Equal("id=5 - Input", SentDb(NewDb().AddParam("id", five, noType)));
-			Assert.Equal("id=5 Int32 Input", SentDb(NewDb().AddParam("id", five, (DbType?)DbType.Int32)));
-			Assert.Equal("id=6 - Input", SentDb(NewDb().AddParam("id", six, noType)));
-			Assert.Equal("id=5 - Input", Sent(New().AddParam("id", five, sqlNoType)));
-			Assert.Equal("id=5 - Input", SentDb(NewDb().AddParamIf(true, "id", five, null)));
+			Assert.Equal("id=5 -", SentDb(NewDb().AddParam("id", five, null)));
+			Assert.Equal("id=5 -", SentDb(NewDb().AddParam("id", five, noType)));
+			Assert.Equal("id=5 Int32", SentDb(NewDb().AddParam("id", five, (DbType?)DbType.Int32)));
+			Assert.Equal("id=6 -", SentDb(NewDb().AddParam("id", six, noType)));
+			Assert.Equal("id=5 -", Sent(New().AddParam("id", five, sqlNoType)));
+			Assert.Equal("id=5 -", SentDb(NewDb().AddParamIf(true, "id", five, null)));
 
 			// A typed NULL byte array: object value with a database type (DS2 #8).
-			Assert.Equal("b=DBNull Binary Input", SentDb(NewDb().AddParam("b", (byte[])null, DbType.Binary)));
+			Assert.Equal("b=DBNull Binary", SentDb(NewDb().AddParam("b", (byte[])null, DbType.Binary)));
 		}
 	}
 }

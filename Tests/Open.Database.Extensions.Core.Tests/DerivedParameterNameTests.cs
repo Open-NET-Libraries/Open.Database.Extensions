@@ -694,14 +694,14 @@ public static class DerivedParameterNameTests
 			.AddParam("b", 0)
 			.AddParam("c", 5L)
 			.AddParam("d", (object?)null)
-			.AddParam("e", ParameterDirection.Output)
+			.AddParam("e", 'x')
 			.AddParamIf(true, "f", "text")
 			.AddParamIf(true, "g", 0)
 			.AddParam<int>("h", 3, null)
 			.ExecuteNonQuery();
 
 		Assert.Equal(["a", "b", "c", "d", "e", "f", "g", "h"], SentNames(probe));
-		Assert.Equal(["text", 0, 5L, DBNull.Value, null, "text", 0, 3], probe.Parameters.Select(p => p.Value is DBNull ? DBNull.Value : p.Value));
+		Assert.Equal(["text", 0, 5L, DBNull.Value, 'x', "text", 0, 3], probe.Parameters.Select(p => p.Value is DBNull ? DBNull.Value : p.Value));
 		Assert.Equal(0, proc.Lookups); // nothing was derived, so the provider was never asked
 	}
 
@@ -952,5 +952,22 @@ public static class DerivedParameterNameTests
 			.ExecuteNonQuery();
 
 		Assert.Equal(new Dictionary<string, object?> { ["@mode"] = 1, ["@company_serial_num"] = 42, ["@region"] = "west", ["@limit"] = 10 }, Sent(probe));
+	}
+
+	// A name that is derived from the argument gets no direction from the chain, before or after its real name is known: it keeps the provider's default.
+	[Fact]
+	public static void AnArgumentNamedByItsExpression_KeepsTheProvidersDefaultDirection()
+	{
+		var recorder = new RecordingDbCommand();
+		const int orderId = 5;
+
+		new ExpressiveDbCommand(new OpenDbConnection(recorder), CommandType.StoredProcedure, "dbo.p")
+			.AddParam(orderId)
+			.AddParams(new { Name = "ann" })
+			.ExecuteNonQuery();
+
+		Assert.Equal(["orderId", "Name"], recorder.Sent.Select(p => p.ParameterName));
+		// The chain sets no direction: each parameter reports what the provider gives a new one.
+		Assert.All(recorder.Sent, p => Assert.Equal(recorder.CreateParameter().Direction, p.Direction));
 	}
 }

@@ -248,7 +248,7 @@ public static class AllocationQuickWinTests
 		Assert.Throws<ArgumentNullException>(() => record.ToDictionary((IEnumerable<ColumnOrdinal>)null!));
 	}
 
-	// ---- ParameterNames.MatchBare: the @ of the real names is removed once per call, not once per name, candidate and tier ----
+	// ---- ParameterNames.MatchBareAs: the @ of the real names is removed once per call, not once per name, candidate and tier ----
 
 	static readonly Type ParameterNamesType = typeof(DataRecordExtensions).Assembly.GetType("Open.Database.Extensions.ParameterNames", throwOnError: true)!;
 
@@ -256,12 +256,12 @@ public static class AllocationQuickWinTests
 		.GetMethod("BareNames", BindingFlags.Static | BindingFlags.NonPublic)!
 		.CreateDelegate<Func<ImmutableArray<string>, ImmutableArray<string>>>();
 
-	static readonly Func<ImmutableArray<string>, ImmutableArray<string>, ImmutableArray<string>, string, string, string?> MatchBare = ParameterNamesType
-		.GetMethod("MatchBare", BindingFlags.Static | BindingFlags.NonPublic)!
-		.CreateDelegate<Func<ImmutableArray<string>, ImmutableArray<string>, ImmutableArray<string>, string, string, string?>>();
+	static readonly Func<ImmutableArray<string>, ImmutableArray<string>, ImmutableArray<string>, string, string, string?, string?> MatchBare = ParameterNamesType
+		.GetMethod("MatchBareAs", BindingFlags.Static | BindingFlags.NonPublic)!
+		.CreateDelegate<Func<ImmutableArray<string>, ImmutableArray<string>, ImmutableArray<string>, string, string, string?, string?>>();
 
 	// The expression and the procedure only feed the message of an ambiguity; they cost nothing when there is none.
-	static string? Match(ImmutableArray<string> candidates, ImmutableArray<string> parameterNames) => MatchBare(candidates, parameterNames, BareNames(parameterNames), "argument", "dbo.procedure");
+	static string? Match(ImmutableArray<string> candidates, ImmutableArray<string> parameterNames) => MatchBare(candidates, parameterNames, BareNames(parameterNames), "argument", "dbo.procedure", null);
 
 	static readonly ImmutableArray<string> RealNames =
 	[

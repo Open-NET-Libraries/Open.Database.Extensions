@@ -180,7 +180,12 @@ public abstract partial class ExpressiveDbCommandBase<TConnection, TCommand, TRe
 		Func<object?, T> transform,
 		CancellationToken cancellationToken = default)
 	{
-		if (transform is null) throw new ArgumentNullException(nameof(transform));
+		// Before the claim: a capture on the command is not armed, and says
+		// it has not started.
+		if (transform is null)
+		{
+			throw new ArgumentNullException(nameof(transform));
+		}
 		Contract.EndContractBlock();
 
 		return transform(
@@ -221,7 +226,12 @@ public abstract partial class ExpressiveDbCommandBase<TConnection, TCommand, TRe
 		Func<object?, ValueTask<T>> transform,
 		CancellationToken cancellationToken = default)
 	{
-		if (transform is null) throw new ArgumentNullException(nameof(transform));
+		// Before the claim: a capture on the command is not armed, and says
+		// it has not started.
+		if (transform is null)
+		{
+			throw new ArgumentNullException(nameof(transform));
+		}
 		Contract.EndContractBlock();
 
 		return await transform(

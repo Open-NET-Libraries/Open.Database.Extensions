@@ -35,7 +35,6 @@ public static class ParameterNameExplicitTests
 		(c, name) => c.AddParam(name, "text"),
 		(c, name) => c.AddParam(name, (object?)null),
 		(c, name) => c.AddParam(name, (object)5, DbType.Int32),
-		(c, name) => c.AddParam(name, ParameterDirection.Output),
 		(c, name) => c.AddParam<int>(name, 3, null),
 		(c, name) => c.AddParamIf(true, name, 5),
 		(c, name) => c.AddParamIf(true, name, "text"),

@@ -83,11 +83,14 @@ namespace Open.Database.Extensions.Core;
 //   the producer swallows a cancel only while its target says it is
 //   disposed; otherwise a cancel that the stream caused would reach the
 //   consumer as an error.
-// - StreamTarget<T> never refuses a publish (an unbounded
-//   channel with one writer always accepts), so every published array is in
-//   the channel or with the consumer; nothing is returned until the producer
-//   has ended, and the drain (after it) releases what the consumer did not
-//   take.
+// - StreamTarget<T> refuses a publish only once it is disposed (an
+//   unbounded channel with one writer always accepts), and the producer
+//   then releases the refused chunk itself.
+//   A captured read is not cancelled by the dispose (the cancel would lose
+//   the output parameters): the refusal is what stops it, at the next chunk.
+//   Every array the target took is in the channel or with the consumer;
+//   nothing is returned until the producer has ended, and the drain (after
+//   it) releases what the consumer did not take.
 // - The producer's first step runs on a thread of the current scheduler (see
 //   ChunkProducer<T>).
 //
@@ -180,10 +183,10 @@ internal sealed class ChunkStream<T>(
 			target.Dispose();
 			producer.Cancel();
 
-			// The producer cannot fault on this path (Publish is never
-			// refused here, so it never releases anything itself), but
-			// the drain is in a finally anyway: every array goes back
-			// whatever the wait does.
+			// The producer never faults (it reports every failure to the
+			// target, a release of a refused chunk included), but the
+			// drain is in a finally anyway: every array goes back whatever
+			// the wait does.
 			try { await producerTask.ConfigureAwait(false); }
 			finally { target.Drain(); }
 		}
@@ -225,8 +228,11 @@ internal sealed class StreamTarget<T>(ChunkSizes sizes) : IChunkTarget<T>
 	int IChunkTarget<T>.CapacityOf(int index)
 		=> _first << Math.Min(index, _lastDoubling);
 
+	// Refused once disposed: a captured read, which the dispose does not
+	// cancel, stops at the next chunk.
 	bool IChunkTarget<T>.Publish(ArrayLease<T> chunk)
-		=> _channel.Writer.TryWrite(chunk);
+		=> Volatile.Read(ref _disposed) == 0
+			&& _channel.Writer.TryWrite(chunk);
 
 	void IChunkTarget<T>.Finish(Exception? error)
 		=> _channel.Writer.TryComplete(error);

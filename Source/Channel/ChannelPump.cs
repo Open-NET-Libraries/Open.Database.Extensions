@@ -34,16 +34,8 @@ internal static class ChannelPump
 		Exception? error = null;
 		try
 		{
-			// Wait for room before the feed starts, so a full target never
-			// gets a command run or a connection opened for it.
-			// Closed before the first row: nothing to write, nothing read.
-			if (!await writer
-				.WaitToWriteAsync(cancellationToken)
-				.ConfigureAwait(false))
-			{
-				return 0;
-			}
-
+			// Reached at the call: the feed takes the stream's enumerator
+			// before its first await, then waits for room (ChannelPump.Open).
 			return await feed
 				.WriteAsync(writer, cancellationToken)
 				.ConfigureAwait(false);
@@ -58,6 +50,84 @@ internal static class ChannelPump
 			if (complete)
 				writer.TryComplete(error);
 		}
+	}
+
+	/// <summary>
+	/// Takes the enumerator of a feed's stream, then waits for room.
+	/// </summary>
+	/// <remarks>
+	/// The enumerator is taken first, synchronously, so a stream that fills
+	/// captures claims them at the call; it starts nothing until the first
+	/// pull. The wait comes before that pull, so a full target never gets
+	/// a command run or a connection opened for it.
+	/// </remarks>
+	/// <returns>
+	/// The enumerator, or <see langword="null"/> when the writer was closed
+	/// before the first row (the enumerator is disposed: nothing read).
+	/// </returns>
+	// Not async: with room now, it returns the enumerator with no frame and
+	// nothing allocated. Only a wait, a closed writer or a failure goes on.
+	internal static ValueTask<IAsyncEnumerator<TItem>?> Open<T, TItem>(
+		IAsyncEnumerable<TItem> stream,
+		ChannelWriter<T> writer,
+		CancellationToken cancellationToken)
+	{
+		IAsyncEnumerator<TItem> rows
+			= stream.GetAsyncEnumerator(cancellationToken);
+		ValueTask<bool> wait;
+		try
+		{
+			wait = writer.WaitToWriteAsync(cancellationToken);
+		}
+		catch (Exception ex)
+		{
+			return OpenAsync(rows, new(Task.FromException<bool>(ex)));
+		}
+
+		if (!wait.IsCompletedSuccessfully) return OpenAsync(rows, wait);
+
+		return wait.Result
+			? new(rows)
+			: CloseAsync(rows);
+	}
+
+	static async ValueTask<IAsyncEnumerator<TItem>?> OpenAsync<TItem>(
+		IAsyncEnumerator<TItem> rows,
+		ValueTask<bool> wait)
+	{
+		bool room;
+		try
+		{
+			room = await wait.ConfigureAwait(false);
+		}
+		catch
+		{
+			try
+			{
+				await rows.DisposeAsync()
+					.ConfigureAwait(false);
+			}
+			catch
+			{
+				// The wait's exception is the one the pass reports (a cancel
+				// stays a cancel): a failed dispose must not replace it.
+			}
+
+			throw;
+		}
+
+		return room
+			? rows
+			: await CloseAsync(rows)
+				.ConfigureAwait(false);
+	}
+
+	static async ValueTask<IAsyncEnumerator<TItem>?> CloseAsync<TItem>(
+		IAsyncEnumerator<TItem> rows)
+	{
+		await rows.DisposeAsync()
+			.ConfigureAwait(false);
+		return null;
 	}
 
 	/// <summary>
@@ -109,11 +179,18 @@ internal readonly struct ChunkFeed<T>(
 		ChannelWriter<T> writer,
 		CancellationToken cancellationToken)
 	{
+		IAsyncEnumerator<ReadOnlyMemory<T>>? chunked
+			= await ChannelPump.Open(chunks, writer, cancellationToken)
+				.ConfigureAwait(false);
+		if (chunked is null) return 0;
+
+		await using var _ = chunked.ConfigureAwait(false);
+
 		long count = 0;
-		await foreach (ReadOnlyMemory<T> chunk in chunks
-			.WithCancellation(cancellationToken)
+		while (await chunked.MoveNextAsync()
 			.ConfigureAwait(false))
 		{
+			ReadOnlyMemory<T> chunk = chunked.Current;
 			int i = 0;
 			while (true)
 			{
@@ -122,11 +199,12 @@ internal readonly struct ChunkFeed<T>(
 				i = next;
 				if (i == chunk.Length) break;
 
-				// Full, or closed: wait for room, then write the same row.
-				// Leaving the loop disposes the stream, which cancels the
-				// query and releases every chunk.
-				if (!await writer
-					.WaitToWriteAsync(cancellationToken)
+				// Full, or closed: wait for room, then write the same
+				// row. Leaving the loop disposes the stream, which
+				// cancels the query and releases every chunk (a query
+				// with a capture stops at its next chunk instead, and
+				// fills the capture).
+				if (!await writer.WaitToWriteAsync(cancellationToken)
 					.ConfigureAwait(false))
 				{
 					return count;
@@ -166,24 +244,31 @@ internal readonly struct RowFeed<T>(IAsyncEnumerable<T> rows)
 				: null;
 		CancellationToken wait = link?.Token ?? cancellationToken;
 
+		IAsyncEnumerator<T>? pulled
+			= await ChannelPump.Open(rows, writer, cancellationToken)
+				.ConfigureAwait(false);
+		if (pulled is null) return 0;
+
+		await using var _ = pulled.ConfigureAwait(false);
+
 		long count = 0;
-		await foreach (T row in rows
-			.WithCancellation(cancellationToken)
+		while (await pulled.MoveNextAsync()
 			.ConfigureAwait(false))
 		{
+			T row = pulled.Current;
 			while (!writer.TryWrite(row))
 			{
 				// Without a link there is no signal that can fire:
 				// the plain wait, nothing created.
 				bool room = link is null
-					? await writer
-						.WaitToWriteAsync(cancellationToken)
+					? await writer.WaitToWriteAsync(cancellationToken)
 						.ConfigureAwait(false)
 					: await WaitAsync(
-						writer,
-						signal!,
-						wait,
-						cancellationToken).ConfigureAwait(false);
+							writer,
+							signal!,
+							wait,
+							cancellationToken)
+						.ConfigureAwait(false);
 
 				if (!room) return count;
 			}

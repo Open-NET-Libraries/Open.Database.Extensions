@@ -132,7 +132,7 @@ public sealed class RowMap<T> : IEnumerable<KeyValuePair<string, string?>>, IRow
 	{
 		// A model type that cannot be mapped fails here, at the call, not when the first row is read.
 		ThrowIfUnmappable();
-		_slots = ModelSlots;
+		_slots = MappedSlots;
 		_slotIndex = ModelSlotIndex;
 
 		// slot → column, in slot order; a slot reads the column its member declares ([Column(Name)]), else the column of its own name, unless a pair says otherwise.
@@ -459,7 +459,7 @@ public sealed class RowMap<T> : IEnumerable<KeyValuePair<string, string?>>, IRow
 	// The statics below are one immutable copy per model type: see TypeShape.
 
 	// Never throws: an unmappable T holds its error, so no static initializer here can fail with it.
-	// The per-model-type statics (TypeShape, ModelSlots, ModelSlotIndex, Default) are one immutable copy per T, built once.
+	// The per-model-type statics (TypeShape, MappedSlots, ModelSlotIndex, Default) are one immutable copy per T, built once.
 	// Any cache of compiled readers keyed by model type lives as long and costs a lookup per call; a static on the generic type is the cheapest place for it.
 	// Nothing that does not depend on T belongs here.
 	/// <summary>
@@ -479,11 +479,12 @@ public sealed class RowMap<T> : IEnumerable<KeyValuePair<string, string?>>, IRow
 	static readonly SlotTable Model = BuildSlots();
 
 	/// <summary>
-	/// What a column can feed: one slot per parameter of the constructor the model is built through
+	/// What a column can feed, and what the output model of a command (<c>OutputLayout</c>) reads: one slot per parameter of the constructor the model is built through
 	/// (none for a model built as it always was), then one per settable public instance property no parameter covers,
 	/// in declaration order (a property hidden by name keeps the first).
 	/// </summary>
-	static readonly ImmutableArray<Slot> ModelSlots = Model.Slots;
+	[SuppressMessage("Roslynator", "RCS1158:Static member in generic type should use a type parameter", Justification = "They are this T's slots: the type parameter names which T (RowMap<T>.MappedSlots).")]
+	internal static ImmutableArray<Slot> MappedSlots { get; } = Model.Slots;
 
 	/// <summary>
 	/// Why <typeparamref name="T"/> cannot be mapped (its shape, else a contradiction in what its members declare), or <see langword="null"/> when it can.
@@ -765,8 +766,8 @@ public sealed class RowMap<T> : IEnumerable<KeyValuePair<string, string?>>, IRow
 	static bool MustHaveColumn(PropertyInfo property) => !TypeShape.SetsRequiredMembers && Shape.IsRequired(property);
 
 	// Static initializers run in textual order; each must follow what it uses.
-	/// <summary>The index of <see cref="ModelSlots"/> by name.</summary>
-	static readonly FrozenDictionary<string, int> ModelSlotIndex = BuildSlotIndex(ModelSlots);
+	/// <summary>The index of <see cref="MappedSlots"/> by name.</summary>
+	static readonly FrozenDictionary<string, int> ModelSlotIndex = BuildSlotIndex(MappedSlots);
 
 	static FrozenDictionary<string, int> BuildSlotIndex(ImmutableArray<Slot> slots)
 	{
@@ -783,7 +784,7 @@ public sealed class RowMap<T> : IEnumerable<KeyValuePair<string, string?>>, IRow
 	{
 		// Null when T cannot be mapped, so reading Default throws instead of a static initializer failing.
 		get => field ?? throw (TypeError is not null ? new InvalidOperationException(TypeError) : new ArgumentException(PolicyError));
-	} = TypeError is null && PolicyError is null ? new() : null; // Declared after TypeShape, ModelSlots and ModelSlotIndex: its constructor reads them.
+	} = TypeError is null && PolicyError is null ? new() : null; // Declared after TypeShape, MappedSlots and ModelSlotIndex: its constructor reads them.
 
 	/// <summary>
 	/// Throws when <typeparamref name="T"/> cannot be mapped.
@@ -800,7 +801,7 @@ public sealed class RowMap<T> : IEnumerable<KeyValuePair<string, string?>>, IRow
 		if (PolicyError is not null) throw new ArgumentException(PolicyError);
 	}
 
-	/// <summary>What this map's columns can feed: the model's own slots (<c>ModelSlots</c>), or the parameters of its factory (<c>From(factory, pairs)</c>).</summary>
+	/// <summary>What this map's columns can feed: the model's own slots (<c>MappedSlots</c>), or the parameters of its factory (<c>From(factory, pairs)</c>).</summary>
 	readonly ImmutableArray<Slot> _slots;
 	/// <summary>The slots by name.</summary>
 	readonly FrozenDictionary<string, int> _slotIndex;

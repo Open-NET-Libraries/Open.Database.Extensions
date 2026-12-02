@@ -1,0 +1,291 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The texts the output-parameter members share: ExecuteOutputAsync (the model
+  form, the named form and the two decimal shape forms), ExecuteOutputDecimalAsync
+  and ExecuteReturnAsync. Each fact is written here once, so the members that
+  state it cannot word it differently.
+  A member pulls one in with an include of the compiler:
+  <include file="Output.docs.xml" path="docs/members[@name='key']/*" />
+  (the file path is relative to the source file that includes it).
+  A key holds the elements it names (params, returns, exceptions) or paragraphs
+  that go into the including member's own remarks or exception; the member
+  keeps its own summary and whatever differs.
+  This file is the one for the output family, not a section of Commands.docs.xml:
+  the text is about one feature, it is long, and the members that use it all
+  sit in ExpressiveCommandBase.Output.cs (the token text stays in
+  Commands.docs.xml, which every command member shares).
+-->
+<docs>
+  <!-- Results: what each form returns and when its task completes. -->
+  <members name="out-returns-model">
+    <returns>
+      A task that completes when the command has executed and its output parameters are read; its result is the model.
+    </returns>
+  </members>
+
+  <members name="out-returns-value">
+    <returns>
+      A task that completes when the command has executed and its output parameters are read; its result is the value.
+    </returns>
+  </members>
+
+  <members name="out-returns-decimal">
+    <returns>
+      A task that completes when the command has executed and its output parameters are read; its result is the value, or <see langword="null"/> for NULL.
+    </returns>
+  </members>
+
+  <!-- The named forms: name, null-placeholder / InputOutput limit, return code. -->
+  <members name="out-name">
+    <param name="name">The name of the output parameter.</param>
+    <exception cref="ArgumentNullException"><paramref name="name"/> is <see langword="null"/>.</exception>
+    <exception cref="ArgumentException"><paramref name="name"/> is empty, white space or a bare <c>@</c>.</exception>
+  </members>
+
+  <members name="out-name-exact">
+    <para>
+      <paramref name="name"/> names the parameter exactly, with or without its <c>@</c> and in any case.
+      A value added under the same name makes it <see cref="ParameterDirection.InputOutput"/>.
+    </para>
+  </members>
+
+  <members name="out-null-input">
+    <para>
+      A parameter added with a null value is sent as <see cref="ParameterDirection.InputOutput"/> too,
+      so a lost output cannot be told from a NULL: add no value for a pure output, only when the procedure reads it.
+    </para>
+  </members>
+
+  <members name="out-return-name">
+    <para>
+      A named form never reads the return code: <c>"ReturnValue"</c> there names a declared parameter,
+      and <see cref="ExecuteReturnAsync{T}(CancellationToken)"/> reads the return code.
+    </para>
+  </members>
+
+  <!-- Decimals: why the precision and scale, which form, where they are declared. -->
+  <members name="out-decimal-why">
+    <para>
+      A <see cref="decimal"/> output parameter needs its precision and scale, as its SQL type declares them
+      (<c>decimal(19,4)</c>: 19 and 4): it is sent as <see cref="DbType.Decimal"/> with them, and without them the server rounds the value to a whole number.
+      The scale also rounds a value sent in.
+    </para>
+  </members>
+
+  <members name="out-decimal-forms">
+    <para>
+      Read a <see cref="decimal"/> of a given precision and scale with
+      <see cref="ExecuteOutputAsync{T}(string, byte, byte, CancellationToken)"/>
+      or <see cref="ExecuteOutputDecimalAsync(string, byte, byte, CancellationToken)"/>.
+    </para>
+  </members>
+
+  <members name="out-decimal-choice">
+    <para>
+      <see cref="ExecuteOutputAsync{T}(string, byte, byte, CancellationToken)"/> lets <c>T</c> decide how NULL is handled
+      (<see langword="null"/> in a <see cref="Nullable{T}"/> of <see cref="decimal"/>, an error in a <see cref="decimal"/>)
+      and is checked when it is called: any other <c>T</c> throws.
+      <see cref="ExecuteOutputDecimalAsync(string, byte, byte, CancellationToken)"/> always returns a <see cref="Nullable{T}"/> of
+      <see cref="decimal"/> (NULL is <see langword="null"/>) and is checked by the compiler.
+      Otherwise the two are the same, and the value converts as <c>Map&lt;T&gt;()</c> converts a single column.
+    </para>
+  </members>
+
+  <members name="out-decimal-column">
+    <para>
+      A <see cref="decimal"/> member of a model declares them with <c>[Column(TypeName = "decimal(p,s)")]</c>
+      (<see cref="ExecuteOutputAsync{TOut}(CancellationToken)"/>).
+    </para>
+  </members>
+
+  <members name="out-shape">
+    <param name="precision">The number of digits its SQL type declares, from 1 to 38.</param>
+    <param name="scale">The number of those digits after the decimal point, from 0 to <paramref name="precision"/>.</param>
+    <exception cref="ArgumentOutOfRangeException">
+      Before anything runs: <paramref name="precision"/> is 0 or more than 38, or <paramref name="scale"/> is more than <paramref name="precision"/>.
+    </exception>
+  </members>
+
+  <members name="out-datetime">
+    <para>
+      A <see cref="DateTime"/> is sent as <see cref="DbType.DateTime2"/>.
+      One read from a legacy <c>datetime</c> can differ from a row's in the last digits of its fraction
+      (<c>.997</c> reads back as <c>.9966667</c>; see the article on expressive commands).
+    </para>
+  </members>
+
+  <!-- Failures every form shares. -->
+  <members name="out-not-delivered">
+    <para>
+      After the command has run: the output parameters were not delivered (the response did not complete).
+    </para>
+  </members>
+
+  <members name="out-after-run">
+    <para>
+      It is thrown after the command has run, so its effects have happened.
+    </para>
+  </members>
+
+  <members name="out-cancel">
+    <exception cref="OperationCanceledException">
+      The command's token or <paramref name="cancellationToken"/> is canceled; one already canceled throws before a task is returned.
+    </exception>
+  </members>
+
+  <!--
+    The captures: CaptureOutput, CaptureOutputDecimal and CaptureReturn on a
+    command and on a mapped query, and DbCapture<T>. The member keys hold
+    whole elements; the keys after them are paragraphs for a member's own
+    exception or remarks.
+  -->
+  <members name="capture-model">
+    <typeparam name="TOut">
+      The output model: a class or struct whose members name the output parameters,
+      as for <c>ExecuteOutputAsync&lt;TOut&gt;()</c>.
+    </typeparam>
+    <param name="output">The capture: await it after the terminal.</param>
+    <exception cref="InvalidOperationException">
+      At the call: <typeparamref name="TOut"/> cannot be read from output parameters
+      (a single value, or a type with no member to set);
+      or a <c>ReturnValue</c> member reads the return code of a command that is not a stored procedure;
+      or another capture reads the same outputs (a model reads them all: use one model capture, or named captures only)
+      or the return code (remove one).
+    </exception>
+  </members>
+
+  <members name="capture-named">
+    <typeparam name="TValue">The type the value converts to, as <c>Map&lt;T&gt;()</c> converts a single column.</typeparam>
+    <param name="name">The name of the output parameter, with or without its <c>@</c> and in any case.</param>
+    <param name="value">The capture: await it after the terminal.</param>
+    <exception cref="ArgumentNullException"><paramref name="name"/> is <see langword="null"/>.</exception>
+    <exception cref="ArgumentException"><paramref name="name"/> is empty, white space or a bare <c>@</c>.</exception>
+    <exception cref="InvalidOperationException">
+      At the call: <typeparamref name="TValue"/> is not a single value, or is a <see cref="decimal"/>,
+      which needs its precision and scale (use the form that takes them);
+      or another capture reads the same parameter.
+    </exception>
+  </members>
+
+  <members name="capture-shaped">
+    <typeparam name="TValue"><see cref="decimal"/>, which throws on NULL, or a <see cref="Nullable{T}"/> of it, which reads NULL as <see langword="null"/>.</typeparam>
+    <param name="name">The name of the output parameter, with or without its <c>@</c> and in any case.</param>
+    <param name="precision">The number of digits its SQL type declares, from 1 to 38.</param>
+    <param name="scale">The number of those digits after the decimal point, from 0 to <paramref name="precision"/>.</param>
+    <param name="value">The capture: await it after the terminal.</param>
+    <exception cref="ArgumentNullException"><paramref name="name"/> is <see langword="null"/>.</exception>
+    <exception cref="ArgumentException"><paramref name="name"/> is empty, white space or a bare <c>@</c>.</exception>
+    <exception cref="ArgumentOutOfRangeException">
+      <paramref name="precision"/> is 0 or more than 38, or <paramref name="scale"/> is more than <paramref name="precision"/>.
+    </exception>
+    <exception cref="InvalidOperationException">
+      At the call: <typeparamref name="TValue"/> is not <see cref="decimal"/> or a <see cref="Nullable{T}"/> of it;
+      or another capture reads the same parameter.
+    </exception>
+  </members>
+
+  <members name="capture-decimal">
+    <param name="name">The name of the output parameter, with or without its <c>@</c> and in any case.</param>
+    <param name="precision">The number of digits its SQL type declares, from 1 to 38.</param>
+    <param name="scale">The number of those digits after the decimal point, from 0 to <paramref name="precision"/>.</param>
+    <param name="value">The capture: await it after the terminal; NULL is <see langword="null"/>.</param>
+    <exception cref="ArgumentNullException"><paramref name="name"/> is <see langword="null"/>.</exception>
+    <exception cref="ArgumentException"><paramref name="name"/> is empty, white space or a bare <c>@</c>.</exception>
+    <exception cref="ArgumentOutOfRangeException">
+      <paramref name="precision"/> is 0 or more than 38, or <paramref name="scale"/> is more than <paramref name="precision"/>.
+    </exception>
+    <exception cref="InvalidOperationException">At the call: another capture reads the same parameter.</exception>
+  </members>
+
+  <members name="capture-return">
+    <typeparam name="TValue">The type the return code converts to: <see cref="int"/>, a nullable or wider integer, or an enum.</typeparam>
+    <param name="returnCode">The capture: await it after the terminal.</param>
+    <exception cref="InvalidOperationException">
+      At the call: <typeparamref name="TValue"/> is a model; or the command is not a stored procedure, which has no return code;
+      or another capture reads the return code.
+    </exception>
+  </members>
+
+  <members name="capture-returns-command">
+    <returns>The command, which carries the capture; its next async terminal fills it.</returns>
+    <remarks>
+      <para>
+        The capture adds its output parameters when the terminal runs the command, and is complete when the terminal's task is.
+        A query that <c>Map</c> made from this command uses the command's captures too; the first run, by either route, fills them.
+      </para>
+      <para>
+        A command that carries a capture runs once, with an async terminal only:
+        a synchronous terminal, <c>ExecuteAsync(command =&gt; …)</c> and <c>ExecuteOutputAsync</c> throw,
+        and so does a second run, which needs a new command with a new capture.
+      </para>
+    </remarks>
+  </members>
+
+  <members name="capture-query">
+    <returns>A copy of the query that carries the capture; its async terminal fills it.</returns>
+    <remarks>
+      <para>
+        The capture belongs to the copy, which also shares any capture on its command, and is complete when the terminal's task is.
+        A stream's capture completes when its enumerator is disposed: await it after the loop.
+        A loop that stops early (a <see langword="break"/>) still fills it, since the read is closed, not canceled.
+        That stop waits for the server to finish sending the response, which closing the reader reads through;
+        the stall timeout does not bound that wait.
+      </para>
+      <para>
+        A query that carries a capture runs once, with an async terminal only:
+        a synchronous terminal and <c>CancelOnEarlyStop()</c> throw, and so does a second run.
+        It is available on a query built from an expressive command (<c>Map</c>, and the views that skip or take rows);
+        one from a <c>DbQuery</c> definition throws.
+      </para>
+    </remarks>
+    <exception cref="NotSupportedException">The query is not built from an expressive command.</exception>
+  </members>
+
+  <members name="capture-await">
+    <para>
+      Call the terminal first, then await the capture: <c>var rows = await query.ToListAsync(); int total = await capture;</c>.
+      Awaiting it before the terminal was called throws, and so does awaiting it in the loop of the stream it belongs to.
+      A default value belongs to no call, and every member throws.
+    </para>
+  </members>
+
+  <members name="capture-completes">
+    <para>
+      It completes once, with the run: with the value; faulted with the run's error or the conversion's
+      (the terminal's own result is unaffected by a conversion error); canceled when the caller's token is;
+      or faulted when the outputs were not delivered (the response did not complete).
+      A terminal that throws after a complete run, such as <c>FirstAsync</c> or <c>SingleAsync</c> with no rows,
+      still fills it: the outputs were read before the terminal threw.
+      A fault that only the capture carries
+      (a conversion, outputs not delivered) is reported only there:
+      a capture that is never awaited leaves it unobserved.
+    </para>
+  </members>
+
+  <members name="capture-not-complete">
+    <para>
+      The capture is not complete: its <c>GetResult</c> never blocks. Use <see langword="await"/>.
+    </para>
+  </members>
+
+  <members name="capture-before-terminal">
+    <para>
+      The capture is awaited, or turned into a task, before its terminal was called:
+      call the terminal (for example <c>ToListAsync</c>) first, then await the capture.
+    </para>
+  </members>
+
+  <members name="capture-stream-await">
+    <para>
+      The capture is awaited while the stream it belongs to is still open, in the loop that reads it:
+      await the capture after the loop. <c>AsTask</c> is allowed there, to hand the capture to code that runs after the loop.
+    </para>
+  </members>
+
+  <members name="capture-default">
+    <para>
+      The capture is a default value (a <c>default</c> declaration, never the <c>out</c> of a capture call):
+      it belongs to no call, so every member throws.
+    </para>
+  </members>
+</docs>
