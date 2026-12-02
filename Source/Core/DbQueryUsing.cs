@@ -61,7 +61,9 @@ public readonly struct DbQueryUsing
 		if (selector is null) throw new ArgumentNullException(nameof(selector));
 		Contract.EndContractBlock();
 
-		// The selector is checked above, before ToCall() reads the value, so a default value with no selector reports the selector first, as it always did.
+		// The selector is checked above, before ToCall() reads the value, so a
+		// default value with no selector reports the selector first, as it
+		// always did.
 		return ToCall().Map(selector);
 	}
 

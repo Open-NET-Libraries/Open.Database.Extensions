@@ -66,7 +66,12 @@ public sealed class MappedDbQuery<T>
 	/// <returns>A definition that reads only the first result set.</returns>
 
 	public MappedDbQuery<T> SingleResult()
-		=> new(Query, _source, _options | QueryOptions.SingleResult, _pool, _clearOnReturn);
+		=> new(
+			Query,
+			_source,
+			_options | QueryOptions.SingleResult,
+			_pool,
+			_clearOnReturn);
 
 	/// <summary>
 	/// Cancels the command when a terminal stops before the last row, in every query made from this definition
@@ -74,7 +79,12 @@ public sealed class MappedDbQuery<T>
 	/// </summary>
 	/// <returns>A definition whose queries cancel their command on an early stop.</returns>
 	public MappedDbQuery<T> CancelOnEarlyStop()
-		=> new(Query, _source, _options | QueryOptions.CancelOnEarlyStop, _pool, _clearOnReturn);
+		=> new(
+			Query,
+			_source,
+			_options | QueryOptions.CancelOnEarlyStop,
+			_pool,
+			_clearOnReturn);
 
 	/// <summary>
 	/// Reads the rows with the asynchronous read of the provider, in every query made from this definition
@@ -82,7 +92,12 @@ public sealed class MappedDbQuery<T>
 	/// </summary>
 	/// <returns>A definition that reads asynchronously.</returns>
 	public MappedDbQuery<T> AsyncReads()
-		=> new(Query, _source, _options | QueryOptions.AsyncReads, _pool, _clearOnReturn);
+		=> new(
+			Query,
+			_source,
+			_options | QueryOptions.AsyncReads,
+			_pool,
+			_clearOnReturn);
 
 	/// <summary>
 	/// Asks the reader for sequential access, in every query made from this definition
@@ -90,7 +105,12 @@ public sealed class MappedDbQuery<T>
 	/// </summary>
 	/// <returns>A definition whose queries read with sequential access.</returns>
 	public MappedDbQuery<T> SequentialAccess()
-		=> new(Query, _source, _options | QueryOptions.SequentialAccess, _pool, _clearOnReturn);
+		=> new(
+			Query,
+			_source,
+			_options | QueryOptions.SequentialAccess,
+			_pool,
+			_clearOnReturn);
 
 	/// <summary>
 	/// Takes the arrays that hold the rows from <paramref name="pool"/>, in every query made from this definition

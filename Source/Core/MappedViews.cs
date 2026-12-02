@@ -49,7 +49,8 @@ public static partial class CoreExtensions
 		if (reader is null) throw new ArgumentNullException(nameof(reader));
 		Contract.EndContractBlock();
 
-		return new MappedReader<T>(Views.ReaderCore(reader, Views.DefaultSource<T>()));
+		return new MappedReader<T>(
+			Views.ReaderCore(reader, Views.DefaultSource<T>()));
 	}
 
 	/// <summary>
@@ -128,7 +129,8 @@ public static partial class CoreExtensions
 		if (command is null) throw new ArgumentNullException(nameof(command));
 		Contract.EndContractBlock();
 
-		return new MappedCommand<T>(Views.CommandCore(command, Views.DefaultSource<T>()));
+		return new MappedCommand<T>(
+			Views.CommandCore(command, Views.DefaultSource<T>()));
 	}
 
 	/// <summary>
@@ -210,7 +212,8 @@ public static partial class CoreExtensions
 		if (table is null) throw new ArgumentNullException(nameof(table));
 		Contract.EndContractBlock();
 
-		return new MappedTable<T>(Views.TableCore(table, Views.DefaultSource<T>()));
+		return new MappedTable<T>(
+			Views.TableCore(table, Views.DefaultSource<T>()));
 	}
 
 	/// <summary>
@@ -257,8 +260,9 @@ public static partial class CoreExtensions
 static class Views
 {
 	/// <summary>
-	/// Gets the source of a plain <c>Map&lt;T&gt;()</c>: a single value such as <see cref="int"/> is read from the first column,
-	/// any other type maps by column name through the shared default map.
+	/// Gets the source of a plain <c>Map&lt;T&gt;()</c>: a single value such as
+	/// <see cref="int"/> is read from the first column, any other type maps by
+	/// column name through the shared default map.
 	/// </summary>
 	/// <typeparam name="T">The type each row is mapped to.</typeparam>
 	/// <returns>The source that reads and maps one row.</returns>
@@ -287,7 +291,8 @@ static class Views
 		=> NewCore(null, call, source, QueryOptions.None);
 
 	/// <summary>
-	/// Makes the query core of a call made from a <see cref="DbQuery"/> definition, with the options the definition holds.
+	/// Makes the query core of a call made from a <see cref="DbQuery"/>
+	/// definition, with the options the definition holds.
 	/// </summary>
 	/// <typeparam name="T">The type each row is mapped to.</typeparam>
 	/// <param name="call">The call.</param>
@@ -310,9 +315,18 @@ static class Views
 		bool singleResult)
 		=> command switch
 		{
-			DbQueryCall call => NewCore(null, call, source, Single(singleResult)),
-			DbQueryUsing bound => NewCore(null, bound.ToCall(), source, Single(singleResult)),
-			_ => NewCore(command, default, source, Single(singleResult) | (AsyncReads(command) ? QueryOptions.AsyncReads : QueryOptions.None)),
+			DbQueryCall call
+				=> NewCore(null, call, source, Single(singleResult)),
+			DbQueryUsing bound
+				=> NewCore(null, bound.ToCall(), source, Single(singleResult)),
+			_ => NewCore(
+				command,
+				default,
+				source,
+				Single(singleResult)
+					| (AsyncReads(command)
+						? QueryOptions.AsyncReads
+						: QueryOptions.None)),
 		};
 
 	/// <summary>
@@ -327,19 +341,35 @@ static class Views
 	internal static MappedQueryCore<T> ReaderCore<T>(
 		IDataReader reader,
 		IRowSource<T> source)
-		=> NewCore(new ReaderExecutor(reader), default, source, QueryOptions.SingleResult);
+		=> NewCore(
+			new ReaderExecutor(reader),
+			default,
+			source,
+			QueryOptions.SingleResult);
 
 	internal static MappedQueryCore<T> CommandCore<T>(
 		IDbCommand command,
 		IRowSource<T> source)
 		=> command is SingleResultDbCommand single
-			? NewCore(new CommandExecutor(single.Command), default, source, QueryOptions.SingleResult)
-			: NewCore(new CommandExecutor(command), default, source, QueryOptions.None);
+			? NewCore(
+				new CommandExecutor(single.Command),
+				default,
+				source,
+				QueryOptions.SingleResult)
+			: NewCore(
+				new CommandExecutor(command),
+				default,
+				source,
+				QueryOptions.None);
 
 	internal static MappedQueryCore<T> TableCore<T>(
 		DataTable table,
 		IRowSource<T> source)
-		=> NewCore(new TableExecutor(table), default, source, QueryOptions.SingleResult);
+		=> NewCore(
+			new TableExecutor(table),
+			default,
+			source,
+			QueryOptions.SingleResult);
 
 	/// <summary>
 	/// Makes a query core: the one door every query is made through.
@@ -348,7 +378,10 @@ static class Views
 	/// <param name="command">The command the rows are read from.</param>
 	/// <param name="call">The call, when the query is made from a <see cref="DbQuery"/> definition; then <paramref name="command"/> is <see langword="null"/>.</param>
 	/// <param name="source">Reads and maps one row.</param>
-	/// <param name="options">The switches of the query (<c>SingleResult()</c> and the others), the ones a command or a definition chose before <c>Map</c>.</param>
+	/// <param name="options">
+	/// The switches of the query (<c>SingleResult()</c> and the others), the
+	/// ones a command or a definition chose before <c>Map</c>.
+	/// </param>
 	/// <returns>The new query core, with the default configuration for <typeparamref name="T"/>.</returns>
 	// The one place a default pool configuration is chosen: when the query is made, before any terminal runs.
 	// Everything after this (a terminal, UsePool, a collector) uses the query's own configuration and never picks one.
