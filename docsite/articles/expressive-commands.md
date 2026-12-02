@@ -243,7 +243,7 @@ A stream fills its captures when the loop ends, and a `break` still fills them: 
 
 [!code-csharp[](../samples/OutputParameters.cs#sql_server_output_capture_stream)]
 
-The recommended form for a query is the definition: `static readonly MappedDbQuery<T> X = DbQuery.Procedure("…").Map<T>();`, then `X.Using(factory).AddParam(…)` and the terminal per call (see [Map the definition too](#map-the-definition-too)). Captures on the definition form come in a later commit of this pull request, so these samples use the ad hoc form. There, too, a capture is per call: it goes after `Using` and the parameters, never on the stored definition.
+The recommended form for a query is the definition: `static readonly MappedDbQuery<T> X = DbQuery.Procedure("…").Map<T>();`, then `X.Using(factory).AddParam(…)` and the terminal per call (see [Map the definition too](#map-the-definition-too)). A query made from a definition does not take a capture, so these samples use the ad hoc form. A capture is per call: it goes after the parameters, never on a stored definition.
 
 - **Once.** A command or query that carries a capture runs once: a second run throws, and needs a new capture. A query made by `Map` shares the command's capture: the first run, by either route, fills it.
 - **Async only.** A synchronous terminal, `ExecuteAsync(command => ...)`, `CancelOnEarlyStop()` and `ExecuteOutputAsync` beside a capture throw `InvalidOperationException`; so does `ExecuteReturnAsync` beside `CaptureReturn`.
