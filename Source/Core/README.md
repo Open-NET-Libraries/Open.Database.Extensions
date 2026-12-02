@@ -21,13 +21,12 @@ var connectionFactory = new DbConnectionFactory<SqliteConnection>(() => new Sqli
 int author = 42;
 
 // A field of your data-access class: declared once, immutable, with no connection.
-static readonly MappedDbQuery<Post> ByAuthor = DbQuery
-    .Text("select * from posts where author = @author order by id")
-    .Map<Post>();
+static readonly MappedDbQuery<Post> ByAuthor
+    = DbQuery.Text("select * from posts where author = @author order by id")
+        .Map<Post>();
 
 // The call opens a connection when the terminal runs and disposes it afterwards.
-Post[] posts = await ByAuthor
-    .Using(connectionFactory)
+Post[] posts = await ByAuthor.Using(connectionFactory)
     .AddParam(author) // name and type inferred from the variable
     .ToArrayAsync();
 ```

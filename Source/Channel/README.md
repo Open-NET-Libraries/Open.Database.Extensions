@@ -17,13 +17,11 @@ public record Post(int Id, string Title);
 
 // connectionFactory is a DbConnectionFactory<TConnection>, created once per application (see the Core package page, which also names the provider to install).
 // A field of your data-access class: declared once, immutable, with no connection.
-static readonly MappedDbQuery<Post> Latest = DbQuery
-    .Text("select * from posts order by id")
-    .Map<Post>();
+static readonly MappedDbQuery<Post> Latest
+    = DbQuery.Text("select * from posts order by id").Map<Post>();
 
 // Returns right away: the rows are read in the background and the channel completes when they are all written.
-ChannelReader<Post> reader = Latest
-    .Using(connectionFactory)
+ChannelReader<Post> reader = Latest.Using(connectionFactory)
     .ToChannelReader();
 
 await foreach (Post post in reader.ReadAllAsync())

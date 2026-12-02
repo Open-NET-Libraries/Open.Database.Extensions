@@ -18,13 +18,11 @@ public record Post(int Id, string Title);
 var block = new BufferBlock<Post>();
 
 // A field of your data-access class: declared once, immutable, with no connection.
-static readonly MappedDbQuery<Post> Latest = DbQuery
-    .Text("select * from posts order by id")
-    .Map<Post>();
+static readonly MappedDbQuery<Post> Latest
+    = DbQuery.Text("select * from posts order by id").Map<Post>();
 
 // complete: true completes the block after the last row, or faults it with the exception that ended the pass, a cancel included.
-long count = await Latest
-    .Using(connectionFactory)
+long count = await Latest.Using(connectionFactory)
     .ToTargetBlock(block, complete: true);
 
 // The block completes once every row has been received.

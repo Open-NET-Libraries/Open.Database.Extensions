@@ -22,8 +22,7 @@ public class DefinedPostQueries(
 	public ValueTask<List<Post>> ByAuthorAsync(
 		int author,
 		CancellationToken cancellationToken)
-		=> ByAuthor
-			.Using(connectionFactory)
+		=> ByAuthor.Using(connectionFactory)
 			.AddParam(author) // name and type inferred from the variable
 			.ToListAsync(cancellationToken);
 }
@@ -43,8 +42,7 @@ public static class DefinedOwnConnection
 		// A connection you own: the call opens it only if it is closed,
 		// closes only what it opened, and never disposes it.
 		await using var connection = new SqliteConnection(connectionString);
-		return await ByAuthor
-			.Using(connection)
+		return await ByAuthor.Using(connection)
 			.AddParam(author) // name and type inferred from the variable
 			.ToListAsync(cancellationToken);
 	}
@@ -65,8 +63,7 @@ public static class DefinedTransactions
 			{
 				// The definition runs on the transaction. Using takes a
 				// DbTransaction; the callback's is an IDbTransaction.
-				await InsertTemporary
-					.Using((DbTransaction)transaction)
+				await InsertTemporary.Using((DbTransaction)transaction)
 					.AddParam("id", 100)
 					.ExecuteNonQueryAsync(cancellationToken);
 			}, cancellationToken));
@@ -99,14 +96,12 @@ public static class DefinedTerminals
 		IDbConnectionFactory<SqliteConnection> connectionFactory,
 		CancellationToken cancellationToken)
 	{
-		Post? first = await Latest
-			.Using(connectionFactory)
+		Post? first = await Latest.Using(connectionFactory)
 			.FirstOrDefaultAsync(cancellationToken);
 
 		// SingleOrDefaultAsync returns null for no rows
 		// and throws if there is more than one row.
-		Post? single = await ById
-			.Using(connectionFactory)
+		Post? single = await ById.Using(connectionFactory)
 			.AddParam("id", 2)
 			.SingleOrDefaultAsync(cancellationToken);
 
@@ -120,8 +115,7 @@ public static class DefinedTerminals
 	public static ValueTask<long> AddDraftAsync(
 		IDbConnectionFactory<SqliteConnection> connectionFactory,
 		CancellationToken cancellationToken)
-		=> AddDraft
-			.Using(connectionFactory)
+		=> AddDraft.Using(connectionFactory)
 			.AddParam("author", 42)
 			.SingleAsync(cancellationToken);
 	#endregion
@@ -135,8 +129,7 @@ public static class DefinedTerminals
 		int skip,
 		int take,
 		CancellationToken cancellationToken)
-		=> Latest
-			.Using(connectionFactory)
+		=> Latest.Using(connectionFactory)
 			.Skip(skip)
 			.Take(take)
 			.ToArrayAsync(cancellationToken);
@@ -148,8 +141,7 @@ public static class DefinedTerminals
 		CancellationToken cancellationToken)
 		// A key selector and a value selector build the lookup in one pass:
 		// no Post is kept, only the text.
-		=> Latest
-			.Using(connectionFactory)
+		=> Latest.Using(connectionFactory)
 			.ToDictionaryAsync(
 				static post => post.Id,
 				static post
@@ -167,8 +159,7 @@ public static class DefinedTerminals
 		CancellationToken cancellationToken)
 	{
 		int stoppedAt = 0;
-		await foreach (Post post in Latest
-			.Using(connectionFactory)
+		await foreach (Post post in Latest.Using(connectionFactory)
 			.Stream(TimeSpan.FromSeconds(30), cancellationToken))
 		{
 			stoppedAt = post.Id;
@@ -194,8 +185,7 @@ public static class DefinedBuffers
 	public static PooledBuffer<Post> LatestPosts(
 		IDbConnectionFactory<SqliteConnection> connectionFactory,
 		CancellationToken cancellationToken)
-		=> Latest
-			.Using(connectionFactory)
+		=> Latest.Using(connectionFactory)
 			.ToPooledBuffer(cancellationToken);
 	#endregion
 
@@ -205,9 +195,9 @@ public static class DefinedBuffers
 		IDbConnectionFactory<SqliteConnection> connectionFactory,
 		CancellationToken cancellationToken)
 	{
-		await using PooledBuffer<Post> buffer = Latest
-			.Using(connectionFactory)
-			.Skip(1).Take(2)
+		await using PooledBuffer<Post> buffer = Latest.Using(connectionFactory)
+			.Skip(1)
+			.Take(2)
 			.ToPooledBuffer(cancellationToken);
 
 		PooledArray<Post> posts = await buffer.Items;
@@ -222,8 +212,7 @@ public static class DefinedBuffers
 	public static IAsyncEnumerable<Post> LatestStream(
 		IDbConnectionFactory<SqliteConnection> connectionFactory,
 		CancellationToken cancellationToken)
-		=> Latest
-			.Using(connectionFactory)
+		=> Latest.Using(connectionFactory)
 			.ToPooledStream(cancellationToken);
 	#endregion
 }
@@ -241,8 +230,7 @@ public static class DefinedAsyncReads
 	public static ValueTask<List<Post>> LatestAsync(
 		IDbConnectionFactory<SqliteConnection> connectionFactory,
 		CancellationToken cancellationToken)
-		=> Latest
-			.Using(connectionFactory)
+		=> Latest.Using(connectionFactory)
 			.ToListAsync(cancellationToken);
 	#endregion
 }
@@ -253,15 +241,14 @@ public static class DefinedShaping
 	// The shape is declared with the query: a RowMap that leaves
 	// City alone, kept in the same static field as the text.
 	static readonly MappedDbQuery<Author> Authors
-		= DbQuery
-			.Text("select handle, city, editor from authors order by handle")
+		= DbQuery.Text(
+				"select handle, city, editor from authors order by handle")
 			.Map(ShapingMaps.NoCityMap);
 
 	public static ValueTask<Author[]> AuthorsAsync(
 		IDbConnectionFactory<SqliteConnection> connectionFactory,
 		CancellationToken cancellationToken)
-		=> Authors
-			.Using(connectionFactory)
+		=> Authors.Using(connectionFactory)
 			.ToArrayAsync(cancellationToken);
 	#endregion
 }
@@ -288,17 +275,14 @@ public static class DefinedScalars
 			int author,
 			CancellationToken cancellationToken)
 	{
-		int posts = await PostCount
-			.Using(connectionFactory)
+		int posts = await PostCount.Using(connectionFactory)
 			.ExecuteScalarAsync(cancellationToken);
 
-		long byAuthor = await AuthorCount
-			.Using(connectionFactory)
+		long byAuthor = await AuthorCount.Using(connectionFactory)
 			.AddParam(author)
 			.ExecuteScalarAsync(cancellationToken);
 
-		int touched = await Touch
-			.Using(connectionFactory)
+		int touched = await Touch.Using(connectionFactory)
 			.AddParam(author)
 			.ExecuteNonQueryAsync(cancellationToken);
 

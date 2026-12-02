@@ -49,14 +49,13 @@ And with Open.Database.Extensions, the query declared once (immutable, with no c
 
 ```cs
 // A field of your data-access class: declared once, with no connection.
-static readonly MappedDbQuery<Post> ByAuthor = DbQuery
-    .Text("select * from posts where author = @author order by id")
-    .Map<Post>();
+static readonly MappedDbQuery<Post> ByAuthor
+    = DbQuery.Text("select * from posts where author = @author order by id")
+        .Map<Post>();
 
 int author = 42;
 
-Post[] posts = await ByAuthor
-    .Using(connectionFactory)
+Post[] posts = await ByAuthor.Using(connectionFactory)
     .AddParam(author) // name and type inferred from the variable
     .ToArrayAsync(cancellationToken);
 ```
