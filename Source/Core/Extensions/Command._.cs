@@ -103,6 +103,56 @@ public static partial class CommandExtensions
 	static ValueTask<DbDataReader> OpenAndExecuteReaderAsync(this DbCommand command, CommandBehavior behavior, CancellationToken cancellationToken)
 		=> OpenAndExecuteReaderAsync(command, behavior, static (c, b, ct) => c.ExecuteReaderAsync(b, ct), cancellationToken);
 
+	// Every handler and transform overload ends up in one of these two cores,
+	// which own opening the connection and disposing the reader.
+	// There are two because a ValueTask cannot wrap a ValueTask<T>
+	// without a second state machine.
+	// The overload passes its handler as the argument together with a static
+	// lambda that calls it, so there is no closure.
+	// The null checks are here, inside the async method,
+	// so a null is still reported through the returned task.
+	static async ValueTask ExecuteReaderCoreAsync<TArg>(
+		DbCommand command,
+		TArg arg,
+		string argName,
+		Func<DbDataReader, TArg, ValueTask> handle,
+		CommandBehavior behavior,
+		CancellationToken cancellationToken)
+	{
+		if (command is null) throw new ArgumentNullException(nameof(command));
+		if (arg is null) throw new ArgumentNullException(argName);
+		Contract.EndContractBlock();
+
+#if NETSTANDARD2_0
+		using DbDataReader reader = await command.OpenAndExecuteReaderAsync(behavior, cancellationToken).ConfigureAwait(false);
+#else
+		DbDataReader reader = await command.OpenAndExecuteReaderAsync(behavior, cancellationToken).ConfigureAwait(false);
+		await using var readerDisposal = reader.ConfigureAwait(false);
+#endif
+		await handle(reader, arg).ConfigureAwait(false);
+	}
+
+	static async ValueTask<TResult> ExecuteReaderCoreAsync<TArg, TResult>(
+		DbCommand command,
+		TArg arg,
+		string argName,
+		Func<DbDataReader, TArg, ValueTask<TResult>> handle,
+		CommandBehavior behavior,
+		CancellationToken cancellationToken)
+	{
+		if (command is null) throw new ArgumentNullException(nameof(command));
+		if (arg is null) throw new ArgumentNullException(argName);
+		Contract.EndContractBlock();
+
+#if NETSTANDARD2_0
+		using DbDataReader reader = await command.OpenAndExecuteReaderAsync(behavior, cancellationToken).ConfigureAwait(false);
+#else
+		DbDataReader reader = await command.OpenAndExecuteReaderAsync(behavior, cancellationToken).ConfigureAwait(false);
+		await using var readerDisposal = reader.ConfigureAwait(false);
+#endif
+		return await handle(reader, arg).ConfigureAwait(false);
+	}
+
 	#endregion
 
 	/// <inheritdoc cref="ExecuteReaderAsync(IDbCommand, CommandBehavior, CancellationToken)" path="/*[not(self::param[@name='behavior'])]"/>
@@ -157,23 +207,17 @@ public static partial class CommandExtensions
 	/// <include file="Readers.docs.xml" path="docs/members[@name='cancellationToken']/*" />
 	/// <returns>A task that represents the asynchronous operation.</returns>
 	/// <include file="Readers.docs.xml" path="docs/members[@name='null-command-handler']/*" />
-	public static async ValueTask ExecuteReaderAsync(this DbCommand command,
+	public static ValueTask ExecuteReaderAsync(this DbCommand command,
 		Action<DbDataReader> handler,
 		CommandBehavior behavior,
 		CancellationToken cancellationToken = default)
-	{
-		if (command is null) throw new ArgumentNullException(nameof(command));
-		if (handler is null) throw new ArgumentNullException(nameof(handler));
-		Contract.EndContractBlock();
-
-#if NETSTANDARD2_0
-		using DbDataReader reader = await command.OpenAndExecuteReaderAsync(behavior, cancellationToken).ConfigureAwait(false);
-#else
-		DbDataReader reader = await command.OpenAndExecuteReaderAsync(behavior, cancellationToken).ConfigureAwait(false);
-		await using var readerDisposal = reader.ConfigureAwait(false);
-#endif
-		handler(reader);
-	}
+		=> ExecuteReaderCoreAsync(command, handler, nameof(handler),
+			static (reader, h) =>
+			{
+				h(reader);
+				return default;
+			},
+			behavior, cancellationToken);
 
 	/// <inheritdoc cref="ExecuteReaderAsync(IDbCommand, Func{IDataReader, ValueTask}, CommandBehavior, CancellationToken)" path="/*[not(self::param[@name='behavior'])]"/>
 	public static ValueTask ExecuteReaderAsync(this IDbCommand command,
@@ -230,23 +274,13 @@ public static partial class CommandExtensions
 	/// <include file="Readers.docs.xml" path="docs/members[@name='cancellationToken']/*" />
 	/// <returns>A task that represents the asynchronous operation.</returns>
 	/// <include file="Readers.docs.xml" path="docs/members[@name='null-command-handler']/*" />
-	public static async ValueTask ExecuteReaderAsync(this DbCommand command,
+	public static ValueTask ExecuteReaderAsync(this DbCommand command,
 		Func<DbDataReader, ValueTask> handler,
 		CommandBehavior behavior,
 		CancellationToken cancellationToken = default)
-	{
-		if (command is null) throw new ArgumentNullException(nameof(command));
-		if (handler is null) throw new ArgumentNullException(nameof(handler));
-		Contract.EndContractBlock();
-
-#if NETSTANDARD2_0
-		using DbDataReader reader = await command.OpenAndExecuteReaderAsync(behavior, cancellationToken).ConfigureAwait(false);
-#else
-		DbDataReader reader = await command.OpenAndExecuteReaderAsync(behavior, cancellationToken).ConfigureAwait(false);
-		await using var readerDisposal = reader.ConfigureAwait(false);
-#endif
-		await handler(reader).ConfigureAwait(false);
-	}
+		=> ExecuteReaderCoreAsync(command, handler, nameof(handler),
+			static (reader, h) => h(reader),
+			behavior, cancellationToken);
 
 	/// <inheritdoc cref="ExecuteReaderAsync{T}(DbCommand, Func{DbDataReader, T}, CommandBehavior, CancellationToken)" path="/*[not(self::param[@name='behavior'])]"/>
 	public static ValueTask<T> ExecuteReaderAsync<T>(this DbCommand command,
@@ -270,23 +304,13 @@ public static partial class CommandExtensions
 	/// Its result is the result of the transform.
 	/// </returns>
 	/// <include file="Readers.docs.xml" path="docs/members[@name='null-command-transform']/*" />
-	public static async ValueTask<T> ExecuteReaderAsync<T>(this DbCommand command,
+	public static ValueTask<T> ExecuteReaderAsync<T>(this DbCommand command,
 		Func<DbDataReader, T> transform,
 		CommandBehavior behavior,
 		CancellationToken cancellationToken = default)
-	{
-		if (command is null) throw new ArgumentNullException(nameof(command));
-		if (transform is null) throw new ArgumentNullException(nameof(transform));
-		Contract.EndContractBlock();
-
-#if NETSTANDARD2_0
-		using DbDataReader reader = await command.OpenAndExecuteReaderAsync(behavior, cancellationToken).ConfigureAwait(false);
-#else
-		DbDataReader reader = await command.OpenAndExecuteReaderAsync(behavior, cancellationToken).ConfigureAwait(false);
-		await using var readerDisposal = reader.ConfigureAwait(false);
-#endif
-		return transform(reader);
-	}
+		=> ExecuteReaderCoreAsync(command, transform, nameof(transform),
+			static (reader, t) => new ValueTask<T>(t(reader)),
+			behavior, cancellationToken);
 
 	/// <inheritdoc cref="ExecuteReaderAsync{T}(IDbCommand, Func{IDataReader, ValueTask{T}}, CommandBehavior, CancellationToken)" path="/*[not(self::param[@name='behavior'])]"/>
 	public static ValueTask<T> ExecuteReaderAsync<T>(this IDbCommand command,
@@ -326,21 +350,11 @@ public static partial class CommandExtensions
 		=> ExecuteReaderAsync<T>(command, transform, CommandBehavior.Default, cancellationToken);
 
 	/// <inheritdoc cref="ExecuteReaderAsync{T}(DbCommand, Func{DbDataReader, T}, CommandBehavior, CancellationToken)"/>
-	public static async ValueTask<T> ExecuteReaderAsync<T>(this DbCommand command,
+	public static ValueTask<T> ExecuteReaderAsync<T>(this DbCommand command,
 		Func<DbDataReader, ValueTask<T>> transform,
 		CommandBehavior behavior,
 		CancellationToken cancellationToken = default)
-	{
-		if (command is null) throw new ArgumentNullException(nameof(command));
-		if (transform is null) throw new ArgumentNullException(nameof(transform));
-		Contract.EndContractBlock();
-
-#if NETSTANDARD2_0
-		using DbDataReader reader = await command.OpenAndExecuteReaderAsync(behavior, cancellationToken).ConfigureAwait(false);
-#else
-		DbDataReader reader = await command.OpenAndExecuteReaderAsync(behavior, cancellationToken).ConfigureAwait(false);
-		await using var readerDisposal = reader.ConfigureAwait(false);
-#endif
-		return await transform(reader).ConfigureAwait(false);
-	}
+		=> ExecuteReaderCoreAsync(command, transform, nameof(transform),
+			static (reader, t) => t(reader),
+			behavior, cancellationToken);
 }

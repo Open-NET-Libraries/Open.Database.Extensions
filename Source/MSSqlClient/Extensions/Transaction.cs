@@ -3,6 +3,7 @@
 // Keep it in sync with Source/Core/Extensions/Transaction.cs; only the type names and the TFM seams differ.
 // A copy of the TransactionExtensions methods for DbConnection with the types replaced by their Sql versions,
 // so that the SqlTransaction type flows through to the action rather than a plain transaction.
+// Restoring the connection afterwards is not copied: it takes a DbConnection, so TransactionExtensions.RestoreConnection serves both.
 
 /// <summary>
 /// Provides Microsoft.Data.SqlClient specific extension methods that run work in a database transaction on a <see cref="SqlConnection"/>.
@@ -74,7 +75,7 @@ public static partial class SqlTransactionExtensions
 		}
 		finally
 		{
-			await RestoreConnectionAsync(connection, priorState).ConfigureAwait(false);
+			await TransactionExtensions.RestoreConnectionAsync(connection, priorState).ConfigureAwait(false);
 		}
 	}
 
@@ -202,38 +203,6 @@ public static partial class SqlTransactionExtensions
 				isolationLevel, cancellationToken)
 			.ConfigureAwait(false);
 	}
-
-	#region Restoring the connection
-
-	// By the time this runs the transaction has already been disposed: that ordering matters because some providers
-	// (for example Microsoft.Data.Sqlite and MySqlConnector) only roll back an uncommitted transaction on dispose
-	// while the connection is still open.
-	// A failure to close is deliberately ignored. By then the transaction has already been committed or rolled back,
-	// so it must neither turn a completed operation into an error nor replace the exception of a failed one.
-	// Only a connection that was already Open belongs to the caller. One that was Closed, or Broken and therefore
-	// repaired by EnsureOpen, is a connection this operation opened, so it is closed again here.
-	/// <summary>
-	/// Closes (never disposes) a connection that this operation opened, so the caller's connection is left the way it was found.
-	/// </summary>
-	/// <param name="connection">The connection the operation ran on.</param>
-	/// <param name="priorState">The state the connection was in before the operation opened it.</param>
-	/// <remarks>A failure to close is ignored.</remarks>
-	internal static void RestoreConnection(SqlConnection connection, ConnectionState priorState)
-	{
-		if (ConnectionExtensions.NeedsOpen(priorState))
-			ConnectionExtensions.CloseQuietly(connection);
-	}
-
-	/// <summary>
-	/// Asynchronously closes the connection as <see cref="RestoreConnection(SqlConnection, ConnectionState)"/> does.
-	/// </summary>
-	/// <inheritdoc cref="RestoreConnection(SqlConnection, ConnectionState)"/>
-	static ValueTask RestoreConnectionAsync(SqlConnection connection, ConnectionState priorState)
-		=> ConnectionExtensions.NeedsOpen(priorState)
-			? ConnectionExtensions.CloseQuietlyAsync(connection)
-			: default;
-
-	#endregion
 
 	#region Cancellation token in place of the isolation level
 

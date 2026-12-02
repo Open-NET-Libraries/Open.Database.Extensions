@@ -279,7 +279,7 @@ public static partial class TransactionExtensions
 	/// Asynchronously closes the connection as <see cref="RestoreConnection(DbConnection, ConnectionState)"/> does.
 	/// </summary>
 	/// <inheritdoc cref="RestoreConnection(DbConnection, ConnectionState)"/>
-	static ValueTask RestoreConnectionAsync(DbConnection connection, ConnectionState priorState)
+	internal static ValueTask RestoreConnectionAsync(DbConnection connection, ConnectionState priorState)
 		=> ConnectionExtensions.NeedsOpen(priorState)
 			? ConnectionExtensions.CloseQuietlyAsync(connection)
 			: default;
