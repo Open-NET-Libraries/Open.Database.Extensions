@@ -87,9 +87,7 @@ public readonly struct DbQueryCall
 	/// <inheritdoc cref="DbQueryUsing.Map{T}()"/>
 	// The query holds this call as it is; the value is not boxed.
 	public MappedQuery<T> Map<T>()
-		=> FirstColumn<T>.Instance is { } firstColumn
-		? new(Views.QueryCore(Bound(), firstColumn))
-		: new(Views.QueryCore(Bound(), RowMap<T>.Default));
+		=> new(Views.QueryCore(Bound(), Views.DefaultSource<T>()));
 
 	/// <inheritdoc cref="DbQueryUsing.Map{T}(RowMap{T})"/>
 	// A bare null does not compile here (it also fits the selector overload):

@@ -49,11 +49,7 @@ public static partial class CoreExtensions
 		if (reader is null) throw new ArgumentNullException(nameof(reader));
 		Contract.EndContractBlock();
 
-		// A single value such as int is read from the first column;
-		// any other T maps by column name.
-		return FirstColumn<T>.Instance is { } firstColumn
-			? new MappedReader<T>(Views.ReaderCore(reader, firstColumn))
-			: Map(reader, RowMap<T>.Default);
+		return new MappedReader<T>(Views.ReaderCore(reader, Views.DefaultSource<T>()));
 	}
 
 	/// <summary>
@@ -132,11 +128,7 @@ public static partial class CoreExtensions
 		if (command is null) throw new ArgumentNullException(nameof(command));
 		Contract.EndContractBlock();
 
-		// A single value such as int is read from the first column;
-		// any other T maps by column name.
-		return FirstColumn<T>.Instance is { } firstColumn
-			? new MappedCommand<T>(Views.CommandCore(command, firstColumn))
-			: Map(command, RowMap<T>.Default);
+		return new MappedCommand<T>(Views.CommandCore(command, Views.DefaultSource<T>()));
 	}
 
 	/// <summary>
@@ -218,11 +210,7 @@ public static partial class CoreExtensions
 		if (table is null) throw new ArgumentNullException(nameof(table));
 		Contract.EndContractBlock();
 
-		// A single value such as int is read from the first column;
-		// any other T maps by column name.
-		return FirstColumn<T>.Instance is { } firstColumn
-			? new MappedTable<T>(Views.TableCore(table, firstColumn))
-			: Map(table, RowMap<T>.Default);
+		return new MappedTable<T>(Views.TableCore(table, Views.DefaultSource<T>()));
 	}
 
 	/// <summary>
@@ -268,6 +256,17 @@ public static partial class CoreExtensions
 // against the command itself with the core's singleResult flag set.
 static class Views
 {
+	/// <summary>
+	/// Gets the source of a plain <c>Map&lt;T&gt;()</c>: a single value such as <see cref="int"/> is read from the first column,
+	/// any other type maps by column name through the shared default map.
+	/// </summary>
+	/// <typeparam name="T">The type each row is mapped to.</typeparam>
+	/// <returns>The source that reads and maps one row.</returns>
+	internal static IRowSource<T> DefaultSource<T>()
+		=> FirstColumn<T>.Instance is { } firstColumn
+		? firstColumn
+		: RowMap<T>.Default;
+
 	internal static MappedQueryCore<T> QueryCore<T>(
 		IExecuteReader command,
 		IRowSource<T> source)
@@ -285,7 +284,21 @@ static class Views
 	internal static MappedQueryCore<T> QueryCore<T>(
 		DbQueryCall call,
 		IRowSource<T> source)
-		=> NewCore(null, call, source, false, false);
+		=> NewCore(null, call, source, default);
+
+	/// <summary>
+	/// Makes the query core of a call made from a <see cref="DbQuery"/> definition, with the options the definition holds.
+	/// </summary>
+	/// <typeparam name="T">The type each row is mapped to.</typeparam>
+	/// <param name="call">The call.</param>
+	/// <param name="source">Reads and maps one row.</param>
+	/// <param name="options">The switches of the definition.</param>
+	/// <returns>The new query core.</returns>
+	internal static MappedQueryCore<T> QueryCore<T>(
+		DbQueryCall call,
+		IRowSource<T> source,
+		QueryOptions options)
+		=> NewCore(null, call, source, options);
 
 	// A call made from a definition is held as it is, even when it reaches here as an IExecuteReader.
 	static MappedQueryCore<T> FromCommand<T>(
@@ -294,9 +307,9 @@ static class Views
 		bool singleResult)
 		=> command switch
 		{
-			DbQueryCall call => NewCore(null, call, source, singleResult, false),
-			DbQueryUsing bound => NewCore(null, bound.ToCall(), source, singleResult, false),
-			_ => NewCore(command, default, source, singleResult, AsyncReads(command)),
+			DbQueryCall call => NewCore(null, call, source, new(singleResult)),
+			DbQueryUsing bound => NewCore(null, bound.ToCall(), source, new(singleResult)),
+			_ => NewCore(command, default, source, new(singleResult, AsyncReads(command))),
 		};
 
 	/// <summary>
@@ -311,19 +324,19 @@ static class Views
 	internal static MappedQueryCore<T> ReaderCore<T>(
 		IDataReader reader,
 		IRowSource<T> source)
-		=> NewCore(new ReaderExecutor(reader), default, source, true, false);
+		=> NewCore(new ReaderExecutor(reader), default, source, new(true));
 
 	internal static MappedQueryCore<T> CommandCore<T>(
 		IDbCommand command,
 		IRowSource<T> source)
 		=> command is SingleResultDbCommand single
-			? NewCore(new CommandExecutor(single.Command), default, source, true, false)
-			: NewCore(new CommandExecutor(command), default, source, false, false);
+			? NewCore(new CommandExecutor(single.Command), default, source, new(true))
+			: NewCore(new CommandExecutor(command), default, source, default);
 
 	internal static MappedQueryCore<T> TableCore<T>(
 		DataTable table,
 		IRowSource<T> source)
-		=> NewCore(new TableExecutor(table), default, source, true, false);
+		=> NewCore(new TableExecutor(table), default, source, new(true));
 
 	/// <summary>
 	/// Makes a query core: the one door every query is made through.
@@ -332,8 +345,7 @@ static class Views
 	/// <param name="command">The command the rows are read from.</param>
 	/// <param name="call">The call, when the query is made from a <see cref="DbQuery"/> definition; then <paramref name="command"/> is <see langword="null"/>.</param>
 	/// <param name="source">Reads and maps one row.</param>
-	/// <param name="singleResult"><see langword="true"/> to stop after the first result set and not read through the later ones; otherwise, <see langword="false"/>.</param>
-	/// <param name="asyncReads"><see langword="true"/> to read the rows of an asynchronous terminal with <c>ReadAsync</c>; otherwise, <see langword="false"/>.</param>
+	/// <param name="options">The switches of the query (<c>SingleResult()</c> and the others), the ones a command or a definition chose before <c>Map</c>.</param>
 	/// <returns>The new query core, with the default configuration for <typeparamref name="T"/>.</returns>
 	// The one place a default pool configuration is chosen: when the query is made, before any terminal runs.
 	// Everything after this (a terminal, UsePool, a collector) uses the query's own configuration and never picks one.
@@ -341,18 +353,14 @@ static class Views
 		IExecuteReader? command,
 		DbQueryCall call,
 		IRowSource<T> source,
-		bool singleResult,
-		bool asyncReads)
+		QueryOptions options)
 		=> new(
 			command,
 			call,
 			source,
 			0,
 			-1,
-			singleResult,
-			asyncReads,
-			false,
-			false,
+			options,
 			Defaults<T>.Config);
 
 	/// <summary>

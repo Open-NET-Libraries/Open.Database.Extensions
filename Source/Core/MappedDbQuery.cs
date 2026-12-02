@@ -30,39 +30,30 @@ namespace Open.Database.Extensions;
 public sealed class MappedDbQuery<T>
 {
 	readonly IRowSource<T> _source;
-	readonly bool _singleResult;
-	readonly bool _asyncReads;
+	readonly QueryOptions _options;
 	readonly ArrayPool<T>? _pool;
 	readonly bool _clearOnReturn;
-	readonly bool _cancelOnEarlyStop;
-	readonly bool _sequentialAccess;
 
 	internal MappedDbQuery(DbQuery definition, IRowSource<T> source)
-		: this(definition, source, false, false, null, false, false, false)
+		: this(definition, source, default, null, false)
 	{
 	}
 
 	MappedDbQuery(
 		DbQuery definition,
 		IRowSource<T> source,
-		bool singleResult,
-		bool asyncReads,
+		QueryOptions options,
 		ArrayPool<T>? pool,
-		bool clearOnReturn,
-		bool cancelOnEarlyStop,
-		bool sequentialAccess)
+		bool clearOnReturn)
 	{
 		Debug.Assert(definition is not null);
 		Debug.Assert(source is not null);
 
 		Query = definition;
 		_source = source;
-		_singleResult = singleResult;
-		_asyncReads = asyncReads;
+		_options = options;
 		_pool = pool;
 		_clearOnReturn = clearOnReturn;
-		_cancelOnEarlyStop = cancelOnEarlyStop;
-		_sequentialAccess = sequentialAccess;
 	}
 
 	/// <summary>Gets the command definition under this mapped one.</summary>
@@ -75,7 +66,7 @@ public sealed class MappedDbQuery<T>
 	/// <returns>A definition that reads only the first result set.</returns>
 
 	public MappedDbQuery<T> SingleResult()
-		=> new(Query, _source, true, _asyncReads, _pool, _clearOnReturn, _cancelOnEarlyStop, _sequentialAccess);
+		=> new(Query, _source, _options.WithSingleResult(), _pool, _clearOnReturn);
 
 	/// <summary>
 	/// Cancels the command when a terminal stops before the last row, in every query made from this definition
@@ -83,7 +74,7 @@ public sealed class MappedDbQuery<T>
 	/// </summary>
 	/// <returns>A definition whose queries cancel their command on an early stop.</returns>
 	public MappedDbQuery<T> CancelOnEarlyStop()
-		=> new(Query, _source, _singleResult, _asyncReads, _pool, _clearOnReturn, true, _sequentialAccess);
+		=> new(Query, _source, _options.WithCancelOnEarlyStop(), _pool, _clearOnReturn);
 
 	/// <summary>
 	/// Reads the rows with the asynchronous read of the provider, in every query made from this definition
@@ -91,7 +82,7 @@ public sealed class MappedDbQuery<T>
 	/// </summary>
 	/// <returns>A definition that reads asynchronously.</returns>
 	public MappedDbQuery<T> AsyncReads()
-		=> new(Query, _source, _singleResult, true, _pool, _clearOnReturn, _cancelOnEarlyStop, _sequentialAccess);
+		=> new(Query, _source, _options.WithAsyncReads(), _pool, _clearOnReturn);
 
 	/// <summary>
 	/// Asks the reader for sequential access, in every query made from this definition
@@ -99,7 +90,7 @@ public sealed class MappedDbQuery<T>
 	/// </summary>
 	/// <returns>A definition whose queries read with sequential access.</returns>
 	public MappedDbQuery<T> SequentialAccess()
-		=> new(Query, _source, _singleResult, _asyncReads, _pool, _clearOnReturn, _cancelOnEarlyStop, true);
+		=> new(Query, _source, _options.WithSequentialAccess(), _pool, _clearOnReturn);
 
 	/// <summary>
 	/// Takes the arrays that hold the rows from <paramref name="pool"/>, in every query made from this definition
@@ -114,7 +105,7 @@ public sealed class MappedDbQuery<T>
 		if (pool is null) throw new ArgumentNullException(nameof(pool));
 		Contract.EndContractBlock();
 
-		return new(Query, _source, _singleResult, _asyncReads, pool, clearOnReturn, _cancelOnEarlyStop, _sequentialAccess);
+		return new(Query, _source, _options, pool, clearOnReturn);
 	}
 
 	/// <inheritdoc cref="DbQuery.Params{TParams}"/>
@@ -201,13 +192,8 @@ public sealed class MappedDbQuery<T>
 	/// <summary>Makes the view over a command made from this definition, with the options of this definition.</summary>
 	internal MappedQuery<T> View(DbQueryCall call)
 	{
-		MappedQuery<T> view = new(Views.QueryCore(call, _source));
-		if (_singleResult) view = view.SingleResult();
-		if (_cancelOnEarlyStop) view = view.CancelOnEarlyStop();
-		if (_asyncReads) view = view.AsyncReads();
-		if (_sequentialAccess) view = view.SequentialAccess();
-		if (_pool is not null) view = view.UsePool(_pool, _clearOnReturn);
-		return view;
+		MappedQuery<T> view = new(Views.QueryCore(call, _source, _options));
+		return _pool is null ? view : view.UsePool(_pool, _clearOnReturn);
 	}
 }
 
