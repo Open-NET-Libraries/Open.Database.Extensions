@@ -31,22 +31,20 @@ public static class OutputParameters
 		string title,
 		CancellationToken cancellationToken)
 	{
-		var connectionFactory = new SqlConnectionFactory(@"Server=(localdb)\MSSQLLocalDB;Database=Blog;Integrated Security=true");
-
 		#region sql_server_output_named
 		// One output parameter, read by its name.
-		int id = await connectionFactory
+		int id = await Blog
 			.StoredProcedure("[dbo].[AddPost]")
 			.AddParam(title)
 			.ExecuteOutputAsync<int>("id", cancellationToken);
 
 		// One decimal output needs its precision and scale.
-		decimal total = await connectionFactory
+		decimal total = await Blog
 			.StoredProcedure("[dbo].[CountPosts]")
 			.ExecuteOutputAsync<decimal>("total", 19, 4, cancellationToken);
 
 		// The same, returning null when the procedure sets the output to NULL.
-		decimal? maybe = await connectionFactory
+		decimal? maybe = await Blog
 			.StoredProcedure("[dbo].[CountPosts]")
 			.ExecuteOutputDecimalAsync("total", 19, 4, cancellationToken);
 		#endregion
@@ -78,13 +76,11 @@ public static class OutputParameters
 		string title,
 		CancellationToken cancellationToken)
 	{
-		var connectionFactory = new SqlConnectionFactory(@"Server=(localdb)\MSSQLLocalDB;Database=Blog;Integrated Security=true");
-
 		#region sql_server_output_raw
 		// To set a direction yourself, work on the raw command.
 		int id = 0;
 		int returned = 0;
-		await connectionFactory
+		await Blog
 			.StoredProcedure("[dbo].[AddPost]")
 			.ExecuteAsync(async command =>
 			{
