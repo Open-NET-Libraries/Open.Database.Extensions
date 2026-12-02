@@ -39,6 +39,11 @@ public partial class GeneratedSourceTests
 	static List<string> Stores(string binder, string member)
 		=> [.. binder.Split('\n').Where(line => line.Contains($"item.{member} = ", StringComparison.Ordinal))];
 
+	// The generated text does not depend on the platform that built or runs the generator: one line ending throughout.
+	[Fact]
+	public void The_generated_file_uses_one_line_ending()
+		=> Assert.DoesNotContain("\r", GeneratedSource(), StringComparison.Ordinal);
+
 	[Fact]
 	public void The_generator_writes_no_NULL_check_helper_for_a_non_nullable_member()
 	{

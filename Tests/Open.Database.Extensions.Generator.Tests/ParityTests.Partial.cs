@@ -54,6 +54,17 @@ internal sealed partial class TrustedPartialPost
 	public string? Name { get; set; }
 }
 
+// Nothing settable: built through its constructor alone, so the list of settable names the built type is checked against is empty.
+internal sealed partial class PartialConstructorPost(int id)
+{
+	public int Id { get; } = id;
+}
+
+// No member to map: a model with no slot at all.
+internal sealed class MemberlessPost
+{
+}
+
 public partial class ParityTests
 {
 	static TableQuery Named() => new([Col.Of<int>("Id"), Col.Of<string>("Name")], [1, "one"]);
@@ -85,6 +96,19 @@ public partial class ParityTests
 
 		start = Counts.Now();
 		Assert.Equal("one", Named().Map<TrustedPartialPost>().Single().Name);
+		Served(Counts.Now().Since(start));
+
+		start = Counts.Now();
+		Assert.Equal(1, Named().Map<PartialConstructorPost>().Single().Id);
+		Served(Counts.Now().Since(start));
+	}
+
+	[Fact]
+	public void A_model_with_no_member_to_map_is_read_as_the_runtime_map_reads_it()
+	{
+		var start = Counts.Now();
+
+		Assert.NotNull(Named().Map<MemberlessPost>().Single());
 		Served(Counts.Now().Since(start));
 	}
 }

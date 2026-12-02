@@ -121,15 +121,14 @@ static class ModelReader
 				if (declared.NotMapped || declared.Invalid) return null; // [NotMapped] on a member a constructor parameter sets, or a declaration that is not valid: a type error at run time.
 
 				// A required property the constructor also sets would have to be set again in an object initializer; the runtime sets it once. Not described here.
-				bool required = property?.IsRequired == true && !setsRequired;
-				if (required) return null;
+				if (property?.IsRequired == true && !setsRequired) return null;
 
 				string? fallback = Fallback(parameter);
 				if (fallback is null) return null;
 
 				if (!CanName(parameter.Type, compilation)) return null;
 
-				SlotSpec? slot = Slot(name, parameter.Name, i, parameter.Type, IsNonNullableReference(parameter), false, false, declared, fallback, dbNull);
+				SlotSpec? slot = Slot(name, i, parameter.Type, IsNonNullableReference(parameter), false, false, declared, fallback, dbNull);
 				if (slot is null) return null;
 				slots.Add(slot);
 			}
@@ -146,7 +145,7 @@ static class ModelReader
 			// What generated code names: the member (its setter included) and its type.
 			if (!declared.NotMapped && (IsRetired(p) || IsRetired(setter) || !SyntaxFacts.IsValidIdentifier(p.Name) || !CanName(p.Type, compilation))) return null;
 
-			SlotSpec? slot = Slot(p.Name, null, -1, p.Type, IsNonNullableReference(p), setter.IsInitOnly || required, required, declared, null, dbNull);
+			SlotSpec? slot = Slot(p.Name, -1, p.Type, IsNonNullableReference(p), setter.IsInitOnly || required, required, declared, null, dbNull);
 			if (slot is null) return null;
 			slots.Add(slot);
 		}
@@ -244,7 +243,7 @@ static class ModelReader
 		return list;
 	}
 
-	static SlotSpec? Slot(string name, string? parameter, int position, ITypeSymbol type, bool nonNullableReference, bool initBound, bool required, Decoration declared, string? fallback, INamedTypeSymbol? dbNull)
+	static SlotSpec? Slot(string name, int position, ITypeSymbol type, bool nonNullableReference, bool initBound, bool required, Decoration declared, string? fallback, INamedTypeSymbol? dbNull)
 	{
 		bool nullableValue = type.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T;
 		ITypeSymbol underlying = nullableValue ? ((INamedTypeSymbol)type).TypeArguments[0] : type;
@@ -262,7 +261,7 @@ static class ModelReader
 		if (underlying.SpecialType == SpecialType.System_Char || underlying.TypeKind == TypeKind.TypeParameter) return null;
 
 		return new SlotSpec(
-			name, parameter, position,
+			name, position,
 			type.ToDisplayString(Fq), nullableValue,
 			nonNullable, CastRejectsNull(type, dbNull), initBound, required,
 			declared.Column, declared.Order, declared.NotMapped,
