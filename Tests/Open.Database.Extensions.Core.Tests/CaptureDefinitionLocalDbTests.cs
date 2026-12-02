@@ -1,5 +1,6 @@
 using Microsoft.Data.SqlClient;
 using System.ComponentModel.DataAnnotations.Schema;
+using System.Threading.Tasks.Dataflow;
 
 #nullable enable
 
@@ -468,5 +469,100 @@ public static class CaptureDefinitionLocalDbTests
 		}
 
 		Assert.Empty(unobserved);
+	}
+
+	[Fact]
+	public static async Task ACaptureBeforeOrAfterAddParam_OnABoundCall_IsTheSameCall()
+	{
+		LocalDbFixture.SkipUnlessAvailable();
+		using LocalDbFixture.Scratch procedure = Procedure(
+			"@id int, @doubled int output",
+			"set @doubled = @id * 2;");
+		await using SqlConnection connection = await OpenAsync();
+		DbNonQuery write = DbNonQuery.Procedure("dbo." + procedure.Name);
+
+		BoundCall<NonQueryKind> before = write
+			.Using(connection)
+			.CaptureOutput(out DbCapture<int> first, "doubled")
+			.AddParam("id", 2);
+		BoundCall<NonQueryKind> after = write
+			.Using(connection)
+			.AddParam("id", 3)
+			.CaptureOutput(out DbCapture<int> second, "doubled");
+
+		await before.ExecuteNonQueryAsync(Token);
+		await after.ExecuteNonQueryAsync(Token);
+
+		Assert.Equal(4, await first);
+		Assert.Equal(6, await second);
+	}
+
+	public static TheoryData<string> ChannelAndBlockEntries
+		=> new(
+			"ToChannelReader",
+			"ToBoundedChannelReader",
+			"AsSourceBlock",
+			"ToTargetBlock");
+
+	// The Channel and Dataflow terminals of a query from a definition fill a
+	// capture when their pass ends, as those of a command do.
+	[Theory]
+	[MemberData(nameof(ChannelAndBlockEntries))]
+	public static async Task AChannelOrABlock_FromADefinition_FillsTheCapture(
+		string entry)
+	{
+		LocalDbFixture.SkipUnlessAvailable();
+		using LocalDbFixture.Scratch procedure = PageProcedure();
+		await using SqlConnection connection = await OpenAsync();
+		MappedQuery<Row> query = Rows(procedure)
+			.Using(connection)
+			.CaptureOutput(out DbCapture<Page> page);
+
+		var ids = new List<int>();
+		switch (entry)
+		{
+			case "ToChannelReader":
+				await foreach (Row row in query
+					.ToChannelReader(Token)
+					.ReadAllAsync(Token))
+				{
+					ids.Add(row.Id);
+				}
+
+				break;
+			case "ToBoundedChannelReader":
+				await foreach (Row row in query
+					.ToBoundedChannelReader(1, Token)
+					.ReadAllAsync(Token))
+				{
+					ids.Add(row.Id);
+				}
+
+				break;
+			case "AsSourceBlock":
+				IReceivableSourceBlock<Row> source = query.AsSourceBlock(Token);
+				while (await source.OutputAvailableAsync(Token))
+				{
+					while (source.TryReceive(out Row? row))
+					{
+						ids.Add(row.Id);
+					}
+				}
+
+				await source.Completion;
+				break;
+			default:
+				var target = new BufferBlock<Row>();
+				Assert.Equal(3, await query.ToTargetBlock(target, Token));
+				if (target.TryReceiveAll(out IList<Row>? received))
+				{
+					ids.AddRange(received.Select(static row => row.Id));
+				}
+
+				break;
+		}
+
+		Assert.Equal([1, 2, 3], ids);
+		Assert.Equal(new Page(31, 3), await page);
 	}
 }

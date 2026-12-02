@@ -453,6 +453,23 @@ public static class OutputDefinitionTests
 	}
 
 	[Fact]
+	public static async Task ReturnValue_InTheNamedForm_NamesADeclaredParameter_NotTheReturnCode()
+	{
+		LocalDbFixture.SkipUnlessAvailable();
+		using LocalDbFixture.Scratch procedure = Procedure(
+			"@ReturnValue int output",
+			"set @ReturnValue = 3; return 9;");
+		await using SqlConnection connection = await OpenAsync();
+
+		int value = await Proc(procedure)
+			.Output<int>("ReturnValue")
+			.Using(connection)
+			.ExecuteOutputAsync(Token);
+
+		Assert.Equal(3, value);
+	}
+
+	[Fact]
 	public static async Task AFailedOutputMatch_ForgetsTheNames_SoTheNextCallReadsThemAgain()
 	{
 		LocalDbFixture.SkipUnlessAvailable();
