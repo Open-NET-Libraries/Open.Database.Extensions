@@ -372,10 +372,10 @@ public static class OutputParameterLocalDbTests
 		Assert.Equal(1234.56m, await connection.StoredProcedure(name).ExecuteOutputAsync<decimal>("total", 10, 2, Token));
 		Assert.Equal(0.5m, await connection.StoredProcedure(name).ExecuteOutputDecimalAsync("total_n", 10, 2, Token));
 
-		var ex = Assert.Throws<InvalidOperationException>(() => connection.StoredProcedure(name).ExecuteOutputAsync<decimal>("total", Token));
+		var ex = Assert.Throws<InvalidOperationException>(() => { _ = connection.StoredProcedure(name).ExecuteOutputAsync<decimal>("total", Token).AsTask(); });
 		Assert.Contains("The output parameter 'total' is read as Decimal", ex.Message);
 		Assert.Contains("A decimal output needs its precision and scale, or the server rounds it to a whole number. Use ExecuteOutputAsync<decimal>(\"total\", 19, 4) or ExecuteOutputDecimalAsync(\"total\", 19, 4)", ex.Message);
-		Assert.Throws<InvalidOperationException>(() => connection.StoredProcedure(name).ExecuteOutputAsync<decimal?>("total_n", Token));
+		Assert.Throws<InvalidOperationException>(() => { _ = connection.StoredProcedure(name).ExecuteOutputAsync<decimal?>("total_n", Token).AsTask(); });
 	}
 
 	// (5) NULL outputs: each nullable member and named value is null; each non-nullable value type throws ValueMappingException.
@@ -474,8 +474,8 @@ public static class OutputParameterLocalDbTests
 
 		using var before = new CancellationTokenSource();
 		before.Cancel();
-		Assert.Throws<OperationCanceledException>(() => connection.StoredProcedure(name).ExecuteOutputAsync<PostViews>(before.Token));
-		Assert.Throws<OperationCanceledException>(() => connection.StoredProcedure(name).ExecuteOutputAsync<int?>("views", before.Token));
+		Assert.Throws<OperationCanceledException>(() => { _ = connection.StoredProcedure(name).ExecuteOutputAsync<PostViews>(before.Token).AsTask(); });
+		Assert.Throws<OperationCanceledException>(() => { _ = connection.StoredProcedure(name).ExecuteOutputAsync<int?>("views", before.Token).AsTask(); });
 
 		using var during = CancellationTokenSource.CreateLinkedTokenSource(Token);
 		during.CancelAfter(300);
@@ -485,7 +485,9 @@ public static class OutputParameterLocalDbTests
 
 		// SqlClient reports a command canceled while it runs with its own error ("A severe error occurred on the current command"), not an
 		// OperationCanceledException; the call stops either way, and nothing is read.
-		Assert.True(ex is OperationCanceledException or SqlException, $"Expected a cancellation, got: {ex}");
+		SqlException cut = Assert.IsType<SqlException>(ex);
+		Assert.Equal(0, cut.Number);
+		Assert.Contains("A severe error occurred on the current command", cut.Message);
 	}
 
 	// The decimal forms (owner Q9): ExecuteOutputAsync<T>(name, precision, scale) and ExecuteOutputDecimalAsync keep 4 places of a
@@ -514,16 +516,16 @@ public static class OutputParameterLocalDbTests
 		Assert.Equal(3.0000m, await connection.StoredProcedure(name).AddParam("total", 1.5m).ExecuteOutputAsync<decimal>("@total", 19, 4, Token));
 		Assert.Equal(3.0000m, await connection.StoredProcedure(name).AddParam("total", 1.5m).ExecuteOutputDecimalAsync("@total", 19, 4, Token));
 
-		var range = Assert.Throws<ArgumentOutOfRangeException>(() => connection.StoredProcedure(name).ExecuteOutputDecimalAsync("total", 4, 19, Token));
+		var range = Assert.Throws<ArgumentOutOfRangeException>(() => { _ = connection.StoredProcedure(name).ExecuteOutputDecimalAsync("total", 4, 19, Token).AsTask(); });
 		Assert.Contains("The scale of the decimal output parameter 'total' is 19, more than its precision of 4", range.Message);
-		Assert.Throws<ArgumentOutOfRangeException>(() => connection.StoredProcedure(name).ExecuteOutputAsync<decimal>("total", 0, 0, Token));
-		var other = Assert.Throws<InvalidOperationException>(() => connection.StoredProcedure(name).ExecuteOutputAsync<int>("total", 19, 4, Token));
+		Assert.Throws<ArgumentOutOfRangeException>(() => { _ = connection.StoredProcedure(name).ExecuteOutputAsync<decimal>("total", 0, 0, Token).AsTask(); });
+		var other = Assert.Throws<InvalidOperationException>(() => { _ = connection.StoredProcedure(name).ExecuteOutputAsync<int>("total", 19, 4, Token).AsTask(); });
 		Assert.Contains("Only a decimal output takes a precision and scale; Int32 needs none", other.Message);
-		Assert.Throws<InvalidOperationException>(() => connection.StoredProcedure(name).ExecuteOutputAsync<DateTime>("total", 19, 4, Token));
+		Assert.Throws<InvalidOperationException>(() => { _ = connection.StoredProcedure(name).ExecuteOutputAsync<DateTime>("total", 19, 4, Token).AsTask(); });
 
 		const string fix = "Use ExecuteOutputAsync<decimal>(\"total\", 19, 4) or ExecuteOutputDecimalAsync(\"total\", 19, 4) with the column's precision and scale.";
-		Assert.Contains(fix, Assert.Throws<InvalidOperationException>(() => connection.StoredProcedure(name).ExecuteOutputAsync<decimal>("total", Token)).Message);
-		Assert.Contains(fix, Assert.Throws<InvalidOperationException>(() => connection.StoredProcedure(name).ExecuteOutputAsync<decimal?>("total", Token)).Message);
+		Assert.Contains(fix, Assert.Throws<InvalidOperationException>(() => { _ = connection.StoredProcedure(name).ExecuteOutputAsync<decimal>("total", Token).AsTask(); }).Message);
+		Assert.Contains(fix, Assert.Throws<InvalidOperationException>(() => { _ = connection.StoredProcedure(name).ExecuteOutputAsync<decimal?>("total", Token).AsTask(); }).Message);
 	}
 
 	public sealed record PostClock(TimeSpan Span, DateTimeOffset At, DateTime Stamp);
@@ -571,6 +573,35 @@ public static class OutputParameterLocalDbTests
 		Assert.True(await connection.StoredProcedure(name).ExecuteOutputAsync<bool>("published", Token));
 		Assert.Equal(0.1, await connection.StoredProcedure(name).ExecuteOutputAsync<double>("rating", Token));
 		Assert.Equal("ab   ", await connection.StoredProcedure(name).ExecuteOutputAsync<string>("code", Token));
+	}
+
+	public sealed record PostGrade(char Grade);
+
+	// A char member, and ExecuteOutputAsync<char>(name), over a char(1) output.
+	[Fact]
+	public static async Task ACharOutput_ReadsAsAChar_AsAModelMember_AndByName()
+	{
+		LocalDbFixture.SkipUnlessAvailable();
+		using LocalDbFixture.Scratch procedure = Procedure("@grade char(1) = null output", "set @grade = 'B';");
+		await using SqlConnection connection = await OpenAsync();
+		string name = "dbo." + procedure.Name;
+
+		Assert.Equal(new PostGrade('B'), await connection.StoredProcedure(name).ExecuteOutputAsync<PostGrade>(Token));
+		Assert.Equal('B', await connection.StoredProcedure(name).ExecuteOutputAsync<char>("grade", Token));
+	}
+
+	// A char is one character: from a char(3) holding XYZ a char member and ExecuteOutputAsync<char> read the first, X, with no error; a string reads all three.
+	[Fact]
+	public static async Task ACharOutput_FromAWiderColumn_IsTheFirstCharacter()
+	{
+		LocalDbFixture.SkipUnlessAvailable();
+		using LocalDbFixture.Scratch procedure = Procedure("@grade char(3) = null output", "set @grade = 'XYZ';");
+		await using SqlConnection connection = await OpenAsync();
+		string name = "dbo." + procedure.Name;
+
+		Assert.Equal(new PostGrade('X'), await connection.StoredProcedure(name).ExecuteOutputAsync<PostGrade>(Token));
+		Assert.Equal('X', await connection.StoredProcedure(name).ExecuteOutputAsync<char>("grade", Token));
+		Assert.Equal("XYZ", await connection.StoredProcedure(name).ExecuteOutputAsync<string>("grade", Token));
 	}
 
 	public sealed record PostLegacyTimes(DateTime Minute);

@@ -179,7 +179,7 @@ To get the id an insert generated, select it in the same command and read it wit
 
 [!code-csharp[](../samples/SqlServer.cs#sql_server_return)]
 
-A result set and the return value are readable on the chain; output parameters are read with `ExecuteOutputAsync` (below). `AddParam` adds inputs only. To set a direction yourself, use `ExecuteAsync(command => ...)` with the raw `AddParameter`, `AddParameterType` and `AddReturnParameter` extensions on the command.
+A result set and the return value are readable on the chain; output parameters are read with `ExecuteOutputAsync` (below). To set a direction yourself, use `ExecuteAsync(command => ...)` with the raw `AddParameter`, `AddParameterType` and `AddReturnParameter` extensions on the command.
 
 ### Output parameters
 
@@ -205,6 +205,7 @@ There is no blocking form. Known limits:
 - An Output parameter sends NULL in, so the procedure's default for it is not used.
 - The declared scale of a `decimal` also rounds a value sent in (`1.239` sent as `decimal(10,2)` arrives as `1.24`).
 - An InputOutput parameter whose outputs never arrive keeps the value sent: that case cannot be told from a real answer.
+- A parameter added with a null value (`AddParam(name, (int?)null, type)`) that is also an output member is sent as InputOutput too, so a lost output cannot be told from a NULL. For a pure output, add no value; add one only when the procedure reads it.
 - A member on a parameter the procedure does not declare `OUTPUT` is the provider's error (SQL Server: 8162), and SQLite refuses every output direction with its own `ArgumentException`.
 - SqlClient reports an error after the outputs are set, and a cancel while the command runs, with its own `SqlException`.
 - **A legacy `datetime` output can differ from a row in the last digits.** Outputs are sent as `datetime2`, so a `datetime` that stores `.997` (ticks of 1/300 second) reads back into a `DateTime` as `.9966667`, where a row read of the same value gives `.997`. `smalldatetime` and `datetime2` arrive exactly. To get what a row read gives, pass the value through `new SqlDateTime(value).Value` (from `System.Data.SqlTypes`), or have the procedure declare the output as `datetime2(3)`. Feeding such a value back in as an input lands on the same stored tick.

@@ -14,7 +14,7 @@ namespace Open.Database.Extensions;
 /// A last member that carries a field prefix (<c>m_author</c>, <c>s_author</c>, <c>_author</c>) also offers its name without the prefix, right after the name as written.
 /// </remarks>
 // A wrong name that silently binds is worse than an error that says to pass the name, so only plain member chains are derived.
-// A candidate is matched to the real parameter names in four tiers, each candidate in its turn (see MatchBare).
+// A candidate is matched to the real parameter names in four tiers, each candidate in its turn (see MatchBareAs): exact, ignoring case, ignoring case and underscores, then those after one common parameter prefix such as p_ is removed from the real name.
 static class ParameterNames
 {
 	/// <summary>
@@ -295,29 +295,19 @@ static class ParameterNames
 	/// (<c>p_</c>, <c>in_</c>, <c>i_</c>, <c>prm_</c>, <c>par_</c> or <c>v_</c> in any case, or a lone lower-case <c>p</c> before an upper-case letter):
 	/// <c>author</c> finds <c>@p_author</c> and <c>@pAuthor</c>, but <c>ages</c> never finds <c>@pages</c>.
 	/// </remarks>
-	/// <param name="candidates">The candidates from <see cref="Candidates"/>.</param>
-	/// <param name="parameterNames">The real names as the provider reports them (a leading <c>@</c> is allowed).</param>
-	/// <param name="bareNames">The same names without a leading <c>@</c>.</param>
-	/// <param name="expression">The text of the argument, for the message of an ambiguity.</param>
-	/// <param name="procedure">The procedure's name, for the message of an ambiguity.</param>
 	/// <returns>The real name as the provider reported it, or <see langword="null"/> when no candidate matches any parameter.</returns>
 	/// <exception cref="InvalidOperationException">One candidate matches more than one parameter at the same tier.</exception>
-	internal static string? MatchBare(ImmutableArray<string> candidates, ImmutableArray<string> parameterNames, ImmutableArray<string> bareNames, string expression, string procedure)
-		=> MatchBareAs(candidates, parameterNames, bareNames, expression, procedure, null, null);
-
-	/// <inheritdoc cref="MatchBare"/>
 	/// <param name="candidates">The candidates from <see cref="Candidates"/>.</param>
 	/// <param name="parameterNames">The real names as the provider reports them (a leading <c>@</c> is allowed).</param>
 	/// <param name="bareNames">The same names without a leading <c>@</c>.</param>
 	/// <param name="expression">The text of the argument, for the message of an ambiguity.</param>
 	/// <param name="procedure">The procedure's name, for the message of an ambiguity.</param>
 	/// <param name="subject">What matches, for the message of an ambiguity; <see langword="null"/> names the argument.</param>
-	/// <param name="fix">The fix, for the message of an ambiguity; <see langword="null"/> for <c>AddParam("name", value)</c>.</param>
-	internal static string? MatchBareAs(ImmutableArray<string> candidates, ImmutableArray<string> parameterNames, ImmutableArray<string> bareNames, string expression, string procedure, string? subject, string? fix)
+	internal static string? MatchBareAs(ImmutableArray<string> candidates, ImmutableArray<string> parameterNames, ImmutableArray<string> bareNames, string expression, string procedure, string? subject)
 	{
 		foreach (string candidate in candidates)
 		{
-			if (Find(expression, procedure, candidate, parameterNames, bareNames, subject, fix) is { } found) return found;
+			if (Find(expression, procedure, candidate, parameterNames, bareNames, subject) is { } found) return found;
 		}
 
 		return null;
@@ -337,7 +327,7 @@ static class ParameterNames
 		_ => "ignoring case and underscores once one parameter prefix (p_, in_, i_, prm_, par_, v_ or a lone p) is removed from the real name",
 	};
 
-	static string? Find(string expression, string procedure, string candidate, ImmutableArray<string> parameterNames, ImmutableArray<string> bareNames, string? subject, string? fix)
+	static string? Find(string expression, string procedure, string candidate, ImmutableArray<string> parameterNames, ImmutableArray<string> bareNames, string? subject)
 	{
 		// Tier 1: exact. Tier 2: ignoring case. Tier 3: ignoring case and underscores. Tier 4: the same without one common parameter prefix.
 		for (int tier = 1; tier <= 4; tier++)
@@ -352,7 +342,7 @@ static class ParameterNames
 					throw new InvalidOperationException(
 						$"{subject ?? $"The argument '{expression}'"} matches both '{found}' and '{real}' of '{procedure}'. "
 						+ $"Its candidate name '{candidate}' fits each of them {TierText(tier)}. "
-						+ $"The procedure declares: {string.Join(", ", parameterNames)}. {fix ?? "Name the parameter explicitly: AddParam(\"name\", value)."}");
+						+ $"The procedure declares: {string.Join(", ", parameterNames)}. {(subject is null ? "Name the parameter explicitly: AddParam(\"name\", value)." : $"Name its parameter exactly with [Column(\"name\")] on {subject}.")}");
 				}
 
 				found = real;
@@ -472,7 +462,7 @@ static class ParameterNames
 	/// <param name="candidates">The candidates from <see cref="Candidates"/>.</param>
 	/// <param name="real">The marker as the text spells it, with its <c>@</c>, when <see cref="ScanResult.Found"/>.</param>
 	/// <returns>How the scan ended.</returns>
-	// The same answer as MatchBare over the tokens of SqlTextParameters.Parse (the same candidates in the same order,
+	// The same answer as MatchBareAs over the tokens of SqlTextParameters.Parse (the same candidates in the same order,
 	// the same four tiers, a marker repeated in another case being one name, as first written), and allocates nothing.
 	internal static ScanResult Scan(string text, ImmutableArray<string> candidates, out ReadOnlySpan<char> real)
 	{

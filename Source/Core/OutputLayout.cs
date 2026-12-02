@@ -186,12 +186,12 @@ sealed class OutputWire(DbType type, int size, byte precision, byte scale)
 
 		string text = typeName.Trim();
 		int open = text.IndexOf('(');
-		if (open < 0 || text[text.Length - 1] != ')') return null;
+		if (open < 0 || text[^1] != ')') return null;
 
-		string kind = text.Substring(0, open).Trim();
+		string kind = text[..open].Trim();
 		if (!kind.Equals("decimal", StringComparison.OrdinalIgnoreCase) && !kind.Equals("numeric", StringComparison.OrdinalIgnoreCase)) return null;
 
-		string[] parts = text.Substring(open + 1, text.Length - open - 2).Split(',');
+		string[] parts = text[(open + 1)..^1].Split(',');
 		return parts.Length == 2
 			&& byte.TryParse(parts[0].Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out byte precision)
 			&& byte.TryParse(parts[1].Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out byte scale)
@@ -426,8 +426,8 @@ enum OutputValueRefusal
 	/// <summary>The type is a model, not a single value.</summary>
 	NotScalar,
 
-	/// <summary>A decimal, whose precision and scale the named form cannot declare.</summary>
-	Decimal,
+	/// <summary>A decimal: the named form without a precision and scale refuses it, and the form that takes them accepts only this.</summary>
+	DecimalNeedsShape,
 
 	/// <summary>The type has no database type.</summary>
 	NoDbType,
@@ -463,7 +463,7 @@ static class OutputValue<T>
 	/// <exception cref="InvalidOperationException"><typeparamref name="T"/> is not a <see cref="decimal"/>.</exception>
 	public static void ThrowUnlessDecimal(string name)
 	{
-		if (Reason == OutputValueRefusal.Decimal) return;
+		if (Reason == OutputValueRefusal.DecimalNeedsShape) return;
 
 		string shown = Shape.TypeName(typeof(T));
 		string fix = Reason switch
@@ -477,7 +477,7 @@ static class OutputValue<T>
 		};
 
 		throw new InvalidOperationException(
-			$"Only a decimal output takes a precision and scale; {shown} needs none (date and time outputs keep full precision). {fix}");
+			$"Only a decimal output takes a precision and scale; {shown} needs none. {fix}");
 	}
 
 	/// <summary>
@@ -489,7 +489,7 @@ static class OutputValue<T>
 	/// <returns>The layout; <typeparamref name="T"/> is checked by the caller, which has called <see cref="ThrowUnlessDecimal"/>.</returns>
 	public static OutputLayout Shaped(string name, byte precision, byte scale)
 	{
-		Debug.Assert(Reason == OutputValueRefusal.Decimal);
+		Debug.Assert(Reason == OutputValueRefusal.DecimalNeedsShape);
 		string display = $"The output parameter '{name}'";
 		return new(new OutputMember(name, exact: true, name, new OutputWire(DbType.Decimal, 0, precision, scale), display));
 	}
@@ -502,7 +502,7 @@ static class OutputValue<T>
 			OutputValueRefusal.NotScalar
 				=> $"ExecuteOutputAsync<{shown}>(\"{name}\") reads one value, but {shown} is a model, not a single value. "
 				+ $"Call ExecuteOutputAsync<{shown}>() without a name to read its members, or read '{name}' as a single-value type {OutputWire.SupportedTypes}.",
-			OutputValueRefusal.Decimal
+			OutputValueRefusal.DecimalNeedsShape
 				=> $"{display} is read as {shown}. A decimal output needs its precision and scale, or the server rounds it to a whole number. "
 				+ $"Use ExecuteOutputAsync<decimal>(\"{name}\", 19, 4) or ExecuteOutputDecimalAsync(\"{name}\", 19, 4) with the column's precision and scale.",
 			_
@@ -522,7 +522,7 @@ static class OutputValue<T>
 
 		if ((Nullable.GetUnderlyingType(type) ?? type) == typeof(decimal))
 		{
-			reason = OutputValueRefusal.Decimal;
+			reason = OutputValueRefusal.DecimalNeedsShape;
 			return null;
 		}
 

@@ -18,6 +18,9 @@ public static class OutputParameterTests
 
 	public sealed record NewPost(int Id, DateTime CreatedUtc);
 
+	// The member that fails to convert comes first in declaration and parameter order, the undelivered one second.
+	public sealed record CreatedThenId(DateTime CreatedUtc, int Id);
+
 	public sealed record PostTexts(string Title, byte[] Thumbnail, char Grade);
 
 	public sealed record OrderTotal([property: Column(TypeName = "decimal(10,2)")] decimal Total);
@@ -53,7 +56,7 @@ public static class OutputParameterTests
 
 	public sealed class NoMembers
 	{
-		public int Id => 1;
+		public static int Id => 1;
 	}
 
 	public sealed class NotMappedOnly
@@ -342,11 +345,12 @@ public static class OutputParameterTests
 	[Fact]
 	public static async Task NotDelivered_WinsOverAConversionFailure()
 	{
-		// CreatedUtc arrives as something a DateTime cannot read; Id never arrives (CLR null).
+		// CreatedUtc, first in order, arrives as something a DateTime cannot read; Id, second, never arrives (CLR null).
+		// Had the conversion run in member order, it would have thrown first.
 		var c = new OutputConnection(Fill(("CreatedUtc", "not a date")));
 
-		var ex = await Assert.ThrowsAsync<InvalidOperationException>(async () => await c.StoredProcedure("dbo.AddPost").ExecuteOutputAsync<NewPost>(Token));
-		Assert.Contains("NewPost.Id has no value after dbo.AddPost ran: the output parameter 'Id' was not delivered", ex.Message);
+		var ex = await Assert.ThrowsAsync<InvalidOperationException>(async () => await c.StoredProcedure("dbo.AddPost").ExecuteOutputAsync<CreatedThenId>(Token));
+		Assert.Contains("CreatedThenId.Id has no value after dbo.AddPost ran: the output parameter 'Id' was not delivered", ex.Message);
 	}
 
 	// DateOnly goes as Date and TimeOnly as Time, nullable forms too, and is read back by RowMap's conversion.
@@ -392,11 +396,11 @@ public static class OutputParameterTests
 	public static void APrecisionOnAModelType_PointsToTheModelForm_NotToTheNamedForm()
 	{
 		ThrowsAtTheCall<InvalidOperationException>(
-			c => c.StoredProcedure("p").ExecuteOutputAsync<NewPost>("id", 19, 4, Token),
+			c => c.StoredProcedure("p").ExecuteOutputAsync<NewPost>("id", 19, 4, Token).AsTask(),
 			"Only a decimal output takes a precision and scale; NewPost needs none",
 			"NewPost is a model; call ExecuteOutputAsync<NewPost>() without a name");
 		ThrowsAtTheCall<InvalidOperationException>(
-			c => c.StoredProcedure("p").ExecuteOutputAsync<nint>("code", 19, 4, Token),
+			c => c.StoredProcedure("p").ExecuteOutputAsync<nint>("code", 19, 4, Token).AsTask(),
 			"IntPtr has no database type for an output");
 	}
 	[Fact]
@@ -412,11 +416,11 @@ public static class OutputParameterTests
 	// ---- what throws before anything runs ----------------------------------------------
 
 	// Each message names the member, parameter or type, says what is wrong, and gives the fix: the phrases are asserted.
-	static void ThrowsAtTheCall<TException>(Func<OutputConnection, object> call, params string[] phrases)
+	static void ThrowsAtTheCall<TException>(Func<OutputConnection, Task> call, params string[] phrases)
 		where TException : Exception
 	{
 		var c = new OutputConnection();
-		var ex = Assert.Throws<TException>(() => call(c));
+		var ex = Assert.Throws<TException>(() => { _ = call(c); });
 		foreach (string phrase in phrases) Assert.Contains(phrase, ex.Message);
 		Assert.Null(c.Last);
 	}
@@ -425,36 +429,36 @@ public static class OutputParameterTests
 	public static void AModelThatCannotBeRead_ThrowsAtTheCall()
 	{
 		ThrowsAtTheCall<InvalidOperationException>(
-			c => c.StoredProcedure("p").ExecuteOutputAsync<NoScale>(Token),
+			c => c.StoredProcedure("p").ExecuteOutputAsync<NoScale>(Token).AsTask(),
 			"NoScale.Total is a decimal output without a declared precision and scale",
 			"round its value to a whole number",
 			"Add [Column(TypeName = \"decimal(p,s)\")] to NoScale.Total");
 		ThrowsAtTheCall<InvalidOperationException>(
-			c => c.StoredProcedure("p").ExecuteOutputAsync<BadScale>(Token),
+			c => c.StoredProcedure("p").ExecuteOutputAsync<BadScale>(Token).AsTask(),
 			"BadScale.Total declares [Column(TypeName = \"decimal(10,12)\")], which is not decimal(p,s)",
 			"Change it to the parameter's declared type");
 		ThrowsAtTheCall<InvalidOperationException>(
-			c => c.StoredProcedure("p").ExecuteOutputAsync<int>(Token),
+			c => c.StoredProcedure("p").ExecuteOutputAsync<int>(Token).AsTask(),
 			"ExecuteOutputAsync<Int32>() reads a model of output parameters, but Int32 is a single value",
 			"Call ExecuteOutputAsync<Int32>(name)");
 		ThrowsAtTheCall<InvalidOperationException>(
-			c => c.StoredProcedure("p").ExecuteOutputAsync<string>(Token),
+			c => c.StoredProcedure("p").ExecuteOutputAsync<string>(Token).AsTask(),
 			"String is a single value",
 			"Call ExecuteOutputAsync<String>(name)");
 		ThrowsAtTheCall<InvalidOperationException>(
-			c => c.StoredProcedure("p").ExecuteOutputAsync<NoMembers>(Token),
+			c => c.StoredProcedure("p").ExecuteOutputAsync<NoMembers>(Token).AsTask(),
 			"NoMembers has no member to read an output parameter into",
 			"Give it a public settable property or a constructor parameter");
 		ThrowsAtTheCall<InvalidOperationException>(
-			c => c.StoredProcedure("p").ExecuteOutputAsync<WithChars>(Token),
+			c => c.StoredProcedure("p").ExecuteOutputAsync<WithChars>(Token).AsTask(),
 			"WithChars.Code is Char[], which has no database type");
 		ThrowsAtTheCall<InvalidOperationException>(
-			c => c.StoredProcedure("p").ExecuteOutputAsync<TwoReturns>(Token),
+			c => c.StoredProcedure("p").ExecuteOutputAsync<TwoReturns>(Token).AsTask(),
 			"TwoReturns.ReturnValue and TwoReturns.RETURNVALUE both read the return code",
 			"Remove one, or give it [Column(\"name\")]");
 
 		// The error is kept: a second call throws the same.
-		ThrowsAtTheCall<InvalidOperationException>(c => c.StoredProcedure("p").ExecuteOutputAsync<NoScale>(Token), "NoScale.Total is a decimal");
+		ThrowsAtTheCall<InvalidOperationException>(c => c.StoredProcedure("p").ExecuteOutputAsync<NoScale>(Token).AsTask(), "NoScale.Total is a decimal");
 	}
 
 	[Fact]
@@ -468,32 +472,30 @@ public static class OutputParameterTests
 
 	[Fact]
 	public static void AReturnValueMember_OnATextCommand_ThrowsAtTheCall()
-	{
-		ThrowsAtTheCall<InvalidOperationException>(
-			c => c.Command("exec dbo.Touch @Count output").ExecuteOutputAsync<Touched>(Token),
+		=> ThrowsAtTheCall<InvalidOperationException>(
+			c => c.Command("exec dbo.Touch @Count output").ExecuteOutputAsync<Touched>(Token).AsTask(),
 			"Touched.ReturnValue reads a stored procedure's return code, but the command is not a stored procedure (it is Text)",
-			"Call the procedure as CommandType.StoredProcedure");
-	}
+			"Set CommandType.StoredProcedure to call a procedure");
 
 	[Fact]
 	public static void TheNamedForm_TakesOneValueOfAType_ThatNeedsNoDeclaration()
 	{
 		ThrowsAtTheCall<InvalidOperationException>(
-			c => c.StoredProcedure("p").ExecuteOutputAsync<NewPost>("id", Token),
+			c => c.StoredProcedure("p").ExecuteOutputAsync<NewPost>("id", Token).AsTask(),
 			"ExecuteOutputAsync<NewPost>(\"id\") reads one value, but NewPost is a model",
 			"Call ExecuteOutputAsync<NewPost>() without a name");
 
 		// A decimal needs its precision and scale: without them, the call throws and gives the two forms that take them.
 		ThrowsAtTheCall<InvalidOperationException>(
-			c => c.StoredProcedure("p").ExecuteOutputAsync<decimal>("total", Token),
+			c => c.StoredProcedure("p").ExecuteOutputAsync<decimal>("total", Token).AsTask(),
 			"The output parameter 'total' is read as Decimal",
 			"A decimal output needs its precision and scale, or the server rounds it to a whole number. Use ExecuteOutputAsync<decimal>(\"total\", 19, 4) or ExecuteOutputDecimalAsync(\"total\", 19, 4) with the column's precision and scale.");
 		ThrowsAtTheCall<InvalidOperationException>(
-			c => c.StoredProcedure("p").ExecuteOutputAsync<decimal?>("total", Token),
+			c => c.StoredProcedure("p").ExecuteOutputAsync<decimal?>("total", Token).AsTask(),
 			"The output parameter 'total' is read as Decimal",
 			"ExecuteOutputDecimalAsync(\"total\", 19, 4)");
 		ThrowsAtTheCall<InvalidOperationException>(
-			c => c.StoredProcedure("p").ExecuteOutputAsync<nint>("code", Token),
+			c => c.StoredProcedure("p").ExecuteOutputAsync<nint>("code", Token).AsTask(),
 			"The output parameter 'code' is read as IntPtr, which has no database type",
 			"Read it as a type that has one");
 	}
@@ -503,12 +505,12 @@ public static class OutputParameterTests
 	public static void TheNamedForms_RequireAName_First()
 	{
 		const string required = "A parameter name is required, for example ExecuteOutputAsync<int>(\"total\").";
-		ThrowsAtTheCall<ArgumentNullException>(c => c.StoredProcedure("p").ExecuteOutputAsync<int>(null!, Token), required);
-		ThrowsAtTheCall<ArgumentNullException>(c => c.StoredProcedure("p").ExecuteOutputAsync<NewPost>(null!, Token), required);
-		ThrowsAtTheCall<ArgumentException>(c => c.StoredProcedure("p").ExecuteOutputAsync<int>(" ", Token), required);
-		ThrowsAtTheCall<ArgumentException>(c => c.StoredProcedure("p").ExecuteOutputAsync<int>("@", Token), required);
-		ThrowsAtTheCall<ArgumentNullException>(c => c.StoredProcedure("p").ExecuteOutputAsync<decimal>(null!, 19, 4, Token), required);
-		ThrowsAtTheCall<ArgumentException>(c => c.StoredProcedure("p").ExecuteOutputDecimalAsync("@", 19, 4, Token), required);
+		ThrowsAtTheCall<ArgumentNullException>(c => c.StoredProcedure("p").ExecuteOutputAsync<int>(null!, Token).AsTask(), required);
+		ThrowsAtTheCall<ArgumentNullException>(c => c.StoredProcedure("p").ExecuteOutputAsync<NewPost>(null!, Token).AsTask(), required);
+		ThrowsAtTheCall<ArgumentException>(c => c.StoredProcedure("p").ExecuteOutputAsync<int>(" ", Token).AsTask(), required);
+		ThrowsAtTheCall<ArgumentException>(c => c.StoredProcedure("p").ExecuteOutputAsync<int>("@", Token).AsTask(), required);
+		ThrowsAtTheCall<ArgumentNullException>(c => c.StoredProcedure("p").ExecuteOutputAsync<decimal>(null!, 19, 4, Token).AsTask(), required);
+		ThrowsAtTheCall<ArgumentException>(c => c.StoredProcedure("p").ExecuteOutputDecimalAsync("@", 19, 4, Token).AsTask(), required);
 	}
 
 	// A model cannot hold the return code: ExecuteReturnAsync<T> and a ReturnValue member of a model type throw at the call.
@@ -516,10 +518,10 @@ public static class OutputParameterTests
 	public static void TheReturnCode_IsOneInteger()
 	{
 		ThrowsAtTheCall<InvalidOperationException>(
-			c => c.StoredProcedure("p").ExecuteReturnAsync<NewPost>(Token),
+			c => c.StoredProcedure("p").ExecuteReturnAsync<NewPost>(Token).AsTask(),
 			"The return code is one integer, so NewPost cannot hold it. Use int (or int?, long, an enum), or a ReturnValue member on the output model.");
 		ThrowsAtTheCall<InvalidOperationException>(
-			c => c.StoredProcedure("p").ExecuteOutputAsync<ModelReturn>(Token),
+			c => c.StoredProcedure("p").ExecuteOutputAsync<ModelReturn>(Token).AsTask(),
 			"ModelReturn.ReturnValue reads the return code, which is one integer, so NewPost cannot hold it. Change ModelReturn.ReturnValue to int");
 	}
 
@@ -528,8 +530,8 @@ public static class OutputParameterTests
 	{
 		using var canceled = new CancellationTokenSource();
 		canceled.Cancel();
-		ThrowsAtTheCall<OperationCanceledException>(c => c.StoredProcedure("p").ExecuteOutputAsync<NewPost>(canceled.Token));
-		ThrowsAtTheCall<OperationCanceledException>(c => c.StoredProcedure("p").UseCancellationToken(canceled.Token).ExecuteOutputAsync<int>("id"));
+		ThrowsAtTheCall<OperationCanceledException>(c => c.StoredProcedure("p").ExecuteOutputAsync<NewPost>(canceled.Token).AsTask());
+		ThrowsAtTheCall<OperationCanceledException>(c => c.StoredProcedure("p").UseCancellationToken(canceled.Token).ExecuteOutputAsync<int>("id").AsTask());
 	}
 
 	[Fact]
@@ -578,21 +580,21 @@ public static class OutputParameterTests
 	public static void TheDecimalForms_RefuseAPrecisionOrScaleOutOfRange_OrAnotherType_AtTheCall()
 	{
 		ThrowsAtTheCall<ArgumentOutOfRangeException>(
-			c => c.StoredProcedure("p").ExecuteOutputAsync<decimal>("total", 0, 0, Token),
+			c => c.StoredProcedure("p").ExecuteOutputAsync<decimal>("total", 0, 0, Token).AsTask(),
 			"The precision of the decimal output parameter 'total' is 0, but it must be from 1 to 38",
 			"For decimal(19,4), pass ExecuteOutputAsync<decimal>(\"total\", 19, 4)");
 		ThrowsAtTheCall<ArgumentOutOfRangeException>(
-			c => c.StoredProcedure("p").ExecuteOutputDecimalAsync("total", 39, 2, Token),
+			c => c.StoredProcedure("p").ExecuteOutputDecimalAsync("total", 39, 2, Token).AsTask(),
 			"is 39, but it must be from 1 to 38");
 		ThrowsAtTheCall<ArgumentOutOfRangeException>(
-			c => c.StoredProcedure("p").ExecuteOutputDecimalAsync("total", 10, 12, Token),
+			c => c.StoredProcedure("p").ExecuteOutputDecimalAsync("total", 10, 12, Token).AsTask(),
 			"The scale of the decimal output parameter 'total' is 12, more than its precision of 10",
 			"For decimal(19,4), pass ExecuteOutputAsync<decimal>(\"total\", 19, 4)");
 		ThrowsAtTheCall<InvalidOperationException>(
-			c => c.StoredProcedure("p").ExecuteOutputAsync<int>("count", 19, 4, Token),
-			"Only a decimal output takes a precision and scale; Int32 needs none (date and time outputs keep full precision). Use ExecuteOutputAsync<Int32>(\"count\").");
+			c => c.StoredProcedure("p").ExecuteOutputAsync<int>("count", 19, 4, Token).AsTask(),
+			"Only a decimal output takes a precision and scale; Int32 needs none. Use ExecuteOutputAsync<Int32>(\"count\").");
 		ThrowsAtTheCall<InvalidOperationException>(
-			c => c.StoredProcedure("p").ExecuteOutputAsync<DateTime>("created", 19, 4, Token),
+			c => c.StoredProcedure("p").ExecuteOutputAsync<DateTime>("created", 19, 4, Token).AsTask(),
 			"Only a decimal output takes a precision and scale; DateTime needs none");
 	}
 

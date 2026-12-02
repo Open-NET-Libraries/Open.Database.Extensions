@@ -51,7 +51,5 @@ public static class SqlServerParameterTypeTests
 
 	[Fact]
 	public static void ASqlDbTypeIsStillASqlDbType()
-	{
-		Assert.Equal("@x=5 Int", Sent(Legacy().AddParam("@x", 5, SqlDbType.Int)));
-	}
+		=> Assert.Equal("@x=5 Int", Sent(Legacy().AddParam("@x", 5, SqlDbType.Int)));
 }

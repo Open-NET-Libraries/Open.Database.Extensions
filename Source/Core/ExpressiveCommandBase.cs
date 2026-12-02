@@ -947,7 +947,6 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	{
 		// Taken out of the spare slot, so a hook that sets up another
 		// command on this thread builds its own list.
-		// A call that only reads output parameters added none.
 		List<Param> send = _spareList ?? new(_params?.Count ?? 0);
 		_spareList = null;
 		object? outerCommand = _preparing;

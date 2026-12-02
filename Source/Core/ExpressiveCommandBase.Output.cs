@@ -5,7 +5,7 @@ namespace Open.Database.Extensions;
 // A call that reads output parameters passes its OutputRun as the state of the run, and the run recognizes it by its type:
 // the build step resolves the run's members with the names and PrepareCommand adds their parameters. A call without
 // outputs pays one compare of its state's type (typeof, never 'state is', which boxes a value-type state in unoptimized
-// code: ToListArrayAllocationProbe saw it). The run is never kept on the command.
+// code). The run is never kept on the command.
 public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TReader, TDbType, TThis>
 		where TConnection : class, IDbConnection
 		where TCommand : class, IDbCommand
@@ -23,19 +23,20 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// Each member <c>Map&lt;TOut&gt;()</c> would read is an output parameter, built by the same rules (constructors, records,
 	/// <c>required</c>, conversion, <c>[NullPolicy]</c>, <c>[NullValue]</c>, <c>[NotMapped]</c>).
 	/// A member is matched to the parameter the way <c>AddParam(value)</c> is: when the names are known (a procedure's, or the
-	/// <c>@name</c> markers of a text) by the same four tiers, and a member that matches none throws; otherwise it is sent under its own name.
+	/// <c>@name</c> markers of a text) by the same tiers (exact, ignoring case, ignoring case and underscores, then after a common prefix such as <c>p_</c> is removed from the parameter's name), and a member that matches none throws; otherwise it is sent under its own name.
 	/// <c>[Column("name")]</c> names the parameter exactly.
 	/// </para>
 	/// <para>
 	/// A member whose parameter was given a value (<c>AddParam</c>, <c>AddParams</c>) is sent as
 	/// <see cref="ParameterDirection.InputOutput"/>, any other as <see cref="ParameterDirection.Output"/>, which sends NULL:
 	/// a procedure's default for that parameter is not used.
-	/// A member named <c>ReturnValue</c> reads a stored procedure's return code.
+	/// A parameter added with a null value is sent as InputOutput too, so a lost output cannot be told from a NULL: add no value for a pure output, only when the procedure reads it.
+	/// A member named <c>ReturnValue</c> reads a stored procedure's return code. (In the named forms, <c>"ReturnValue"</c> names a declared parameter: the return code is <see cref="ExecuteReturnAsync{T}(CancellationToken)"/>.)
 	/// </para>
 	/// <para>
 	/// A <see cref="DateTime"/> is sent as <see cref="DbType.DateTime2"/>; a <see cref="string"/> or <see cref="byte"/> array with size -1 (the whole value);
-	/// a <see cref="decimal"/> needs <c>[Column(TypeName = "decimal(p,s)")]</c>, whose scale also rounds a value sent in.
-	/// A member of a <see cref="DateTime"/> read from a legacy <c>datetime</c> can differ from a row's in the last digit (see the article on expressive commands).
+	/// a <see cref="decimal"/> needs <c>[Column(TypeName = "decimal(p,s)")]</c>; the declared scale also rounds a value sent in.
+	/// A member of a <see cref="DateTime"/> read from a legacy <c>datetime</c> can differ from a row's in the last digits of its fraction (<c>.997</c> reads back as <c>.9966667</c>; see the article on expressive commands).
 	/// </para>
 	/// <para>
 	/// To read one value instead of a model, name it: <see cref="ExecuteOutputAsync{T}(string, CancellationToken)"/>.
@@ -54,9 +55,9 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// Before the command executes: a member matches no parameter, two match one, or the procedure declares a parameter a <c>ReturnValue</c> member would also match.
 	/// After: the output parameters were not delivered (the response did not complete).
 	/// </exception>
-	/// <exception cref="ValueMappingException">A value does not convert to its member, or is NULL and the member does not take it.</exception>
+	/// <exception cref="ValueMappingException">After the command has run, so its effects have happened: a value does not convert to its member, or is NULL and the member does not take it.</exception>
 	/// <exception cref="OperationCanceledException">
-	/// The command's token or <paramref name="cancellationToken"/> is canceled.
+	/// The command's token or <paramref name="cancellationToken"/> is canceled; one already canceled throws before a task is returned.
 	/// </exception>
 	public ValueTask<TOut> ExecuteOutputAsync<TOut>(
 		CancellationToken cancellationToken = default)
@@ -91,7 +92,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// <para>
 	/// <paramref name="name"/> names the parameter exactly, with or without its <c>@</c> and in any case; <c>"ReturnValue"</c> names a declared parameter,
 	/// not the return code (that is <see cref="ExecuteReturnAsync{T}(CancellationToken)"/>).
-	/// A value added under the same name makes it <see cref="ParameterDirection.InputOutput"/>.
+	/// A value added under the same name makes it <see cref="ParameterDirection.InputOutput"/> (a null value too: then a lost output cannot be told from a NULL, so add no value for a pure output, only when the procedure reads it).
 	/// </para>
 	/// <para>
 	/// The value converts as <c>Map&lt;T&gt;()</c> converts a single column; NULL is <see langword="null"/> only when <typeparamref name="T"/> takes it.
@@ -112,9 +113,9 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// Before the command executes: the names are known and none is <paramref name="name"/>.
 	/// After: the output parameter was not delivered (the response did not complete).
 	/// </exception>
-	/// <exception cref="ValueMappingException">The value does not convert to <typeparamref name="T"/>, or is NULL and <typeparamref name="T"/> is a non-nullable value type.</exception>
+	/// <exception cref="ValueMappingException">After the command has run, so its effects have happened: the value does not convert to <typeparamref name="T"/>, or is NULL and <typeparamref name="T"/> is a non-nullable value type.</exception>
 	/// <exception cref="OperationCanceledException">
-	/// The command's token or <paramref name="cancellationToken"/> is canceled.
+	/// The command's token or <paramref name="cancellationToken"/> is canceled; one already canceled throws before a task is returned.
 	/// </exception>
 	public ValueTask<T> ExecuteOutputAsync<T>(
 		string name,
@@ -139,7 +140,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// </para>
 	/// <para>
 	/// Otherwise as <see cref="ExecuteOutputAsync{T}(string, CancellationToken)"/>: <paramref name="name"/> names the parameter exactly,
-	/// and a value added under the same name makes it <see cref="ParameterDirection.InputOutput"/>.
+	/// and a value added under the same name makes it <see cref="ParameterDirection.InputOutput"/> (a null value too: then a lost output cannot be told from a NULL, so add no value for a pure output, only when the procedure reads it). <c>"ReturnValue"</c> names a declared parameter, not the return code (that is <see cref="ExecuteReturnAsync{T}(CancellationToken)"/>).
 	/// NULL is <see langword="null"/> in a <see cref="Nullable{T}"/> of <see cref="decimal"/> and an error in a <see cref="decimal"/>.
 	/// </para>
 	/// <para>
@@ -175,9 +176,9 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// Before the command executes: the names are known and none is <paramref name="name"/>.
 	/// After: the output parameter was not delivered (the response did not complete).
 	/// </exception>
-	/// <exception cref="ValueMappingException">The value does not convert to <typeparamref name="T"/>, or is NULL and <typeparamref name="T"/> is <see cref="decimal"/>.</exception>
+	/// <exception cref="ValueMappingException">After the command has run, so its effects have happened: the value does not convert to <typeparamref name="T"/>, or is NULL and <typeparamref name="T"/> is <see cref="decimal"/>.</exception>
 	/// <exception cref="OperationCanceledException">
-	/// The command's token or <paramref name="cancellationToken"/> is canceled.
+	/// The command's token or <paramref name="cancellationToken"/> is canceled; one already canceled throws before a task is returned.
 	/// </exception>
 	public ValueTask<T> ExecuteOutputAsync<T>(
 		string name,
@@ -192,11 +193,31 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 
 		// T is decimal? or decimal, and the arguments are checked: the run is the one ExecuteOutputDecimalAsync makes after its own guard.
 		// Each cast goes through object to the same type, which the JIT removes in optimized code.
-		ValueTask<decimal?> value = RunNamedAsync<decimal?>(OutputValue<decimal?>.Shaped(name, precision, scale), cancellationToken);
-		return typeof(T) == typeof(decimal?)
-			? (ValueTask<T>)(object)value
-			: (ValueTask<T>)(object)NotNullAsync(name, value);
+		if (typeof(T) == typeof(decimal?))
+		{
+			return Same<T>(RunNamedAsync<decimal?>(OutputValue<decimal?>.Shaped(name, precision, scale), cancellationToken));
+		}
+
+		return Same<T>(NotNullAsync(name, RunNamedAsync<decimal?>(OutputValue<decimal?>.Shaped(name, precision, scale), cancellationToken)));
 	}
+
+	/// <summary>
+	/// Casts a task of a <see cref="Nullable{T}"/> of <see cref="decimal"/> to a task of <typeparamref name="T"/>, which the caller has checked is that type.
+	/// </summary>
+	/// <typeparam name="T">The type: a <see cref="Nullable{T}"/> of <see cref="decimal"/>.</typeparam>
+	/// <param name="value">The task.</param>
+	/// <returns>The same task.</returns>
+	static ValueTask<T> Same<T>(ValueTask<decimal?> value)
+		=> (ValueTask<T>)(object)value;
+
+	/// <summary>
+	/// Casts a task of a <see cref="decimal"/> to a task of <typeparamref name="T"/>, which the caller has checked is that type.
+	/// </summary>
+	/// <typeparam name="T">The type: <see cref="decimal"/>.</typeparam>
+	/// <param name="value">The task.</param>
+	/// <returns>The same task.</returns>
+	static ValueTask<T> Same<T>(ValueTask<decimal> value)
+		=> (ValueTask<T>)(object)value;
 
 	/// <summary>
 	/// Awaits a decimal output parameter that a <see cref="decimal"/> reads: NULL is an error.
@@ -254,9 +275,9 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// Before the command executes: the names are known and none is <paramref name="name"/>.
 	/// After: the output parameter was not delivered (the response did not complete).
 	/// </exception>
-	/// <exception cref="ValueMappingException">The value does not convert to a <see cref="decimal"/>.</exception>
+	/// <exception cref="ValueMappingException">After the command has run, so its effects have happened: the value does not convert to a <see cref="decimal"/>.</exception>
 	/// <exception cref="OperationCanceledException">
-	/// The command's token or <paramref name="cancellationToken"/> is canceled.
+	/// The command's token or <paramref name="cancellationToken"/> is canceled; one already canceled throws before a task is returned.
 	/// </exception>
 	public ValueTask<decimal?> ExecuteOutputDecimalAsync(
 		string name,
@@ -370,8 +391,8 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		}
 
 		throw new InvalidOperationException(
-			$"{display} reads a stored procedure's return code, but the command is not a stored procedure (it is {Type}), and a text batch's return code is always 0. "
-			+ "Call the procedure as CommandType.StoredProcedure, or read an output parameter (@name OUTPUT) into a member of another name.");
+			$"{display} reads a stored procedure's return code, but the command is not a stored procedure (it is {Type}), and a command of another type has no return code to read: the provider reports 0. "
+			+ "Set CommandType.StoredProcedure to call a procedure, or read an output parameter (declared @name OUTPUT in the text) into a member of another name.");
 	}
 
 	/// <summary>
@@ -409,11 +430,10 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		for (int i = 0; i < resolved.Length; i++)
 		{
 			OutputMember member = layout.Members[i];
-			string fix = $"Name its parameter exactly with [Column(\"name\")] on {member.Display}.";
 			if (member.IsReturnValue)
 			{
 				// Only a stored procedure gets here (checked at the call): no declared parameter may also answer to the name.
-				if (known && real!.Match(OutputLayout.ReturnValue, Command, member.Display, fix) is { } declared)
+				if (known && real!.Match(OutputLayout.ReturnValue, Command, member.Display) is { } declared)
 				{
 					throw new InvalidOperationException(
 						$"{member.Display} reads the return code, but {where} also declares the parameter '{declared}', which the name {OutputLayout.ReturnValue} matches, so it is unclear which one to read. "
@@ -429,7 +449,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 				continue;
 			}
 
-			resolved[i] = (member.Exact ? real!.Find(member.Name)?.Real : real!.Match(member.Name, Command, member.Display, fix))
+			resolved[i] = (member.Exact ? real!.Find(member.Name)?.Real : real!.Match(member.Name, Command, member.Display))
 				?? throw NoOutputMatch(member, layout, real.Names, where);
 		}
 
@@ -455,9 +475,14 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		string declared = string.Join(", ", real);
 		if (layout.IsNamed)
 		{
+			// A decimal reaches here through the form that takes a precision and scale; any other type through the plain named form.
+			string call = member.Wire!.Type == DbType.Decimal
+				? "Pass one of those names to ExecuteOutputAsync<decimal>(name, precision, scale) or ExecuteOutputDecimalAsync(name, precision, scale)"
+				: "Pass one of those names to ExecuteOutputAsync<T>(name)";
+
 			return new(
 				$"{member.Display} is not a parameter of {where}, which declares: {declared}. "
-				+ "Pass one of those names to ExecuteOutputAsync<T>(name), or add the parameter to the procedure (or its @name marker to the text).");
+				+ call + ", or add the parameter to the procedure (or its @name marker to the text).");
 		}
 
 		if (member.Exact)
