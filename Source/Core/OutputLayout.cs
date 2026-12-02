@@ -116,6 +116,26 @@ sealed class OutputMember
 
 	/// <summary>How the parameter is sent; <see langword="null"/> for the return code, which is the provider's own.</summary>
 	public readonly OutputWire? Wire;
+
+	/// <summary>
+	/// Gets whether two members read the same output the same way.
+	/// </summary>
+	/// <param name="a">A member.</param>
+	/// <param name="b">A member.</param>
+	/// <returns><see langword="true"/> when every part that shapes the read is equal.</returns>
+	public static bool Same(OutputMember a, OutputMember b)
+		=> ReferenceEquals(a, b)
+		|| a.Form == b.Form
+			&& a.Named == b.Named
+			&& a.Exact == b.Exact
+			&& a.IsReturnValue == b.IsReturnValue
+			&& string.Equals(a.Name, b.Name, StringComparison.Ordinal)
+			&& string.Equals(a.Label, b.Label, StringComparison.Ordinal)
+			&& string.Equals(a.Display, b.Display, StringComparison.Ordinal)
+			&& a.Candidates.IsDefault == b.Candidates.IsDefault
+			&& (a.Candidates.IsDefault
+				|| a.Candidates.SequenceEqual(b.Candidates, StringComparer.Ordinal))
+			&& OutputWire.Same(a.Wire, b.Wire);
 }
 
 /// <summary>
@@ -181,6 +201,21 @@ sealed class OutputWire(DbType type, int size, byte precision, byte scale)
 
 	/// <summary>Whether precision and scale are set.</summary>
 	public bool HasPrecision => Precision != 0;
+
+	/// <summary>
+	/// Gets whether two wires send the parameter the same way.
+	/// </summary>
+	/// <param name="a">A wire, or <see langword="null"/>.</param>
+	/// <param name="b">A wire, or <see langword="null"/>.</param>
+	/// <returns><see langword="true"/> when both are <see langword="null"/>, or their type, size, precision and scale are equal.</returns>
+	public static bool Same(OutputWire? a, OutputWire? b)
+		=> ReferenceEquals(a, b)
+		|| a is not null
+			&& b is not null
+			&& a.Type == b.Type
+			&& a.Size == b.Size
+			&& a.Precision == b.Precision
+			&& a.Scale == b.Scale;
 
 	/// <summary>
 	/// Sets the size, precision and scale on a parameter (not its type).
@@ -333,6 +368,47 @@ sealed class OutputLayout
 
 	/// <summary>Whether a member reads a parameter (not only the return code).</summary>
 	public readonly bool HasOutputParameter;
+
+	/// <summary>
+	/// Gets whether two layouts read the same outputs the same way.
+	/// </summary>
+	/// <remarks>
+	/// By value: a model's layout is built once, but a named output builds
+	/// its layout per declaration.
+	/// </remarks>
+	/// <param name="a">A layout, or <see langword="null"/>.</param>
+	/// <param name="b">A layout, or <see langword="null"/>.</param>
+	/// <returns><see langword="true"/> when both are <see langword="null"/>, or both read the same members.</returns>
+	public static bool Same(OutputLayout? a, OutputLayout? b)
+	{
+		if (ReferenceEquals(a, b)) return true;
+		if (a is null
+			|| b is null
+			|| a.Members.Length != b.Members.Length
+			|| !string.Equals(a.Model, b.Model, StringComparison.Ordinal))
+		{
+			return false;
+		}
+
+		for (int i = 0; i < a.Members.Length; i++)
+		{
+			if (!OutputMember.Same(a.Members[i], b.Members[i])) return false;
+		}
+
+		return true;
+	}
+
+	/// <summary>
+	/// Gets a hash code that agrees with <see cref="Same"/>.
+	/// </summary>
+	/// <param name="layout">The layout, or <see langword="null"/>.</param>
+	/// <returns>The hash code; 0 for <see langword="null"/>.</returns>
+	public static int Hash(OutputLayout? layout)
+		=> layout is null
+			? 0
+			: unchecked(
+				StringComparer.Ordinal.GetHashCode(layout.Model) * 31
+				+ layout.Members.Length);
 }
 
 /// <summary>

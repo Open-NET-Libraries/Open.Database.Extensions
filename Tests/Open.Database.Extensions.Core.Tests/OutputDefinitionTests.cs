@@ -44,6 +44,27 @@ public static class OutputDefinitionTests
 
 	// ---- declaration: no server ----
 
+	// Two definitions of one procedure that read different outputs are two
+	// calls; the same outputs declared twice are one, with one hash code.
+	[Fact]
+	public static void TheOutputs_ArePartOfTheEquality()
+	{
+		var connection = new SqlConnection("Server=nowhere");
+		OutputDbNonQuery<int> a = DbNonQuery.Procedure("dbo.P").Output<int>("a");
+		OutputDbNonQuery<int> sameAsA = DbNonQuery.Procedure("dbo.P").Output<int>("a");
+		OutputDbNonQuery<int> b = DbNonQuery.Procedure("dbo.P").Output<int>("b");
+		OutputDbNonQuery<decimal> scale2 = DbNonQuery.Procedure("dbo.P").Output<decimal>("a", 10, 2);
+		OutputDbNonQuery<decimal> scale4 = DbNonQuery.Procedure("dbo.P").Output<decimal>("a", 10, 4);
+		OutputDbNonQuery<Created> model = DbNonQuery.Procedure("dbo.P").Output<Created>();
+		OutputDbNonQuery<Created> sameModel = DbNonQuery.Procedure("dbo.P").Output<Created>();
+
+		Assert.Equal(a.Using(connection), sameAsA.Using(connection));
+		Assert.Equal(a.Using(connection).GetHashCode(), sameAsA.Using(connection).GetHashCode());
+		Assert.NotEqual(a.Using(connection), b.Using(connection));
+		Assert.NotEqual(scale2.Using(connection), scale4.Using(connection));
+		Assert.Equal(model.Using(connection), sameModel.Using(connection));
+	}
+
 	[Fact]
 	public static void AModel_IsCheckedWhenDeclared_NamingTheDefinitionAndTheModel()
 	{

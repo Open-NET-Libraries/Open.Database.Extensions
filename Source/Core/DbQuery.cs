@@ -375,7 +375,8 @@ public sealed class DbQuery : IEquatable<DbQuery>
 				&& string.Equals(
 					CommandText,
 					other.CommandText,
-					StringComparison.Ordinal));
+					StringComparison.Ordinal)
+				&& OutputLayout.Same(Output, other.Output));
 
 	/// <inheritdoc />
 	public override bool Equals(object? obj)
@@ -388,7 +389,12 @@ public sealed class DbQuery : IEquatable<DbQuery>
 		{
 			int h = StringComparer.Ordinal.GetHashCode(CommandText);
 			h = h * 31 + (int)Kind;
-			return h * 31 + Timeout;
+			h = h * 31 + Timeout;
+
+			// A definition without outputs hashes as before.
+			return Output is null
+				? h
+				: h * 31 + OutputLayout.Hash(Output);
 		}
 	}
 }
