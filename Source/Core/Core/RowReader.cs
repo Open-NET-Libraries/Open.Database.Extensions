@@ -134,23 +134,31 @@ internal static class RowReader
 	/// <param name="reader">The reader positioned on a result set.</param>
 	/// <param name="skip">The number of rows to skip.</param>
 	/// <param name="take">The number of rows to read; 0 reads none.</param>
+	/// <param name="config">The pool and the clearing rule of the chain.</param>
 	/// <param name="abandon">Cancels the command at an early stop, or <see langword="null"/>.</param>
 	/// <param name="token">The token that cancels the read; only a reader that is not a <see cref="DbDataReader"/> observes it.</param>
-	/// <returns>The rows, in a new list.</returns>
+	/// <returns>The rows, in a new list of exactly their number.</returns>
 	// The two hottest terminals (this one and ToArray) keep their own loops:
 	// the sink indirection of Fill is measurable with a tiny projection
-	// (benchmarked), so the list and the array are written out directly.
-	public static List<T> ToList<T>(IRowSource<T> source, IDataReader reader, int skip, int take, ReaderAbandon? abandon = null, CancellationToken token = default)
+	// (benchmarked), so the rows are written out directly, into the chain of pooled arrays
+	// (as ToListAsync does) and copied once into the list.
+	// A bare IDataReader has no DbDataReader fast path: Fill reads it through Stream into the same chain.
+	public static List<T> ToList<T>(IRowSource<T> source, IDataReader reader, int skip, int take, ChunkConfig<T> config, ReaderAbandon? abandon = null, CancellationToken token = default)
 	{
 		if (reader is not DbDataReader db)
-			return [.. Stream(source, reader, skip, take, false, abandon, token)];
+		{
+			using var viaStream = ChunkChain<T>.Rent(config);
+			var sink = new ChainSink<T>(viaStream);
+			Fill(source, reader, skip, take, ref sink, abandon, token);
+			return viaStream.ToList();
+		}
 
-		var list = new List<T>();
-		if (TakesNone(take, abandon, db)) return list;
+		if (TakesNone(take, abandon, db)) return [];
 
-		if (!SkipRows(db, skip) || !db.Read()) return list;
+		if (!SkipRows(db, skip) || !db.Read()) return [];
 
 		Func<DbDataReader, T> map = source.Mapper(db);
+		using var chain = ChunkChain<T>.Rent(config);
 		int n = 0;
 		do
 		{
@@ -161,11 +169,11 @@ internal static class RowReader
 			}
 			catch (Exception ex) when (RowErrors.IsRowFailure(source, ex))
 			{
-				// The list's count, not n (see Fill).
-				throw RowErrors.Report<T>(ex, skip + list.Count);
+				// The chain's count, not n (see Fill).
+				throw RowErrors.Report<T>(ex, skip + chain.Count);
 			}
 
-			list.Add(item);
+			chain.Add(item);
 			if (++n == take)
 			{
 				abandon?.CancelIfMore(db);
@@ -174,7 +182,7 @@ internal static class RowReader
 		}
 		while (db.Read());
 
-		return list;
+		return chain.ToList();
 	}
 
 	/// <summary>
@@ -921,7 +929,7 @@ internal readonly struct DictionaryValueBuild<T, TKey, TValue>(
 // The arrays come from the pool of the ChunkConfig (the shared array pool by default)
 // and are as long as the pool makes them: the sink uses all of the array it holds and
 // grows by renting one twice as long. A row is one array store.
-// ChunkConfig.ClearOnReturn is what PoolClearing decided: the rows that were written
+// ChunkConfig.CopyOutClearOnReturn is what PoolClearing decided for a collector: the rows that were written
 // are cleared before an array goes back, and nothing else (an array it outgrew is
 // released the same way, since the rows were copied out of it).
 internal struct ArraySink<T>(ChunkConfig<T> config) : IRowSink<T>
@@ -968,7 +976,7 @@ internal struct ArraySink<T>(ChunkConfig<T> config) : IRowSink<T>
 		// The rows were copied: the old array goes back, its rows cleared
 		// first when the rule says so (they are alive in the new one, so the
 		// old must not keep them).
-		if (old is not null) config.Seal(old, rows).Release();
+		if (old is not null) config.SealCopyOut(old, rows).Release();
 	}
 
 	public readonly T[] ToArray()
@@ -986,6 +994,6 @@ internal struct ArraySink<T>(ChunkConfig<T> config) : IRowSink<T>
 		if (items is null) return;
 
 		_items = null;
-		config.Seal(items, Count).Release();
+		config.SealCopyOut(items, Count).Release();
 	}
 }

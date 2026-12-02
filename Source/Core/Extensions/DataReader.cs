@@ -640,17 +640,67 @@ public static class DataReaderExtensions
 	/// <exception cref="ArgumentNullException">
 	/// <paramref name="reader"/> or <paramref name="transform"/> is <see langword="null"/>.
 	/// </exception>
-	public static async ValueTask<List<T>> ToListAsync<T>(this DbDataReader reader,
+	public static ValueTask<List<T>> ToListAsync<T>(this DbDataReader reader,
 		Func<IDataRecord, ValueTask<T>> transform, CancellationToken cancellationToken = default)
+		=> CollectAsync<T, ListBuild<T>, List<T>>(reader, transform, cancellationToken);
+
+	/// <summary>
+	/// Asynchronously iterates the remaining records of the current result set and returns the results of an asynchronous transform as an array.
+	/// </summary>
+	/// <include file="Readers.docs.xml" path="docs/members[@name='transform-T']/*" />
+	/// <param name="reader">The <see cref="DbDataReader"/> to read from.</param>
+	/// <param name="transform">
+	/// The asynchronous function to transform each <see cref="IDataRecord"/> into a result.
+	/// </param>
+	/// <include file="Readers.docs.xml" path="docs/members[@name='cancellationToken']/*" />
+	/// <returns>
+	/// A task that represents the asynchronous operation.
+	/// Its result is an array of exactly the transformed results.
+	/// </returns>
+	/// <exception cref="ArgumentNullException">
+	/// <paramref name="reader"/> or <paramref name="transform"/> is <see langword="null"/>.
+	/// </exception>
+	public static ValueTask<T[]> ToArrayAsync<T>(this DbDataReader reader,
+		Func<IDataRecord, ValueTask<T>> transform, CancellationToken cancellationToken = default)
+		=> CollectAsync<T, ArrayBuild<T>, T[]>(reader, transform, cancellationToken);
+
+	/// <summary>
+	/// Asynchronously iterates the remaining records of the current result set and returns the results of an asynchronous transform as an immutable array.
+	/// </summary>
+	/// <remarks>
+	/// On .NET 8 and later the immutable array wraps the array of the results, which is not copied again;
+	/// on .NET Standard it is a copy of it, as there is no way to wrap an array there.
+	/// </remarks>
+	/// <include file="Readers.docs.xml" path="docs/members[@name='transform-T']/*" />
+	/// <param name="reader">The <see cref="DbDataReader"/> to read from.</param>
+	/// <param name="transform">
+	/// The asynchronous function to transform each <see cref="IDataRecord"/> into a result.
+	/// </param>
+	/// <include file="Readers.docs.xml" path="docs/members[@name='cancellationToken']/*" />
+	/// <returns>
+	/// A task that represents the asynchronous operation.
+	/// Its result is an immutable array of the transformed results.
+	/// </returns>
+	/// <exception cref="ArgumentNullException">
+	/// <paramref name="reader"/> or <paramref name="transform"/> is <see langword="null"/>.
+	/// </exception>
+	public static ValueTask<ImmutableArray<T>> ToImmutableArrayAsync<T>(this DbDataReader reader,
+		Func<IDataRecord, ValueTask<T>> transform, CancellationToken cancellationToken = default)
+		=> CollectAsync<T, ImmutableArrayBuild<T>, ImmutableArray<T>>(reader, transform, cancellationToken);
+
+	// The rows go into pooled chunks and are copied once into a result of exactly their number, as the mapped terminals do.
+	// The build is a struct type argument, so each result has its own code and none has a closure.
+	static async ValueTask<TResult> CollectAsync<T, TBuild, TResult>(DbDataReader reader,
+		Func<IDataRecord, ValueTask<T>> transform, CancellationToken cancellationToken)
+		where TBuild : struct, IChainBuild<T, TResult>
 	{
 		if (reader is null) throw new ArgumentNullException(nameof(reader));
 		if (transform is null) throw new ArgumentNullException(nameof(transform));
 		Contract.EndContractBlock();
 
-		// The rows go into pooled chunks and are copied once into a list of exactly their number, as the mapped terminals do.
 		using var chain = ChunkChain<T>.Rent(Views.Defaults<T>.Config);
 		while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false)) chain.Add(await transform(reader).ConfigureAwait(false));
-		return chain.ToList();
+		return default(TBuild).Build(chain);
 	}
 
 	/// <summary>

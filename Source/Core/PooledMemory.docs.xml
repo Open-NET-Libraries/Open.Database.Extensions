@@ -24,7 +24,15 @@
       Clearing: rows that hold references (a class, a string, a struct that
       contains either) are always cleared before their array goes back, so a
       pooled array never keeps a row alive; nothing turns that off.
-      Rows with no references (an <c>int</c>, a plain struct) go back as they
+      Rows with no references (an <c>int</c>, a plain struct) depend on the
+      terminal.
+      The collecting terminals (<c>ToList</c>, <c>ToArray</c>, <c>ToImmutableArray</c>,
+      <c>ToHashSet</c> and the dictionaries, on a view or a reader) copy their rows out
+      and hide their pooling from the caller: when the query offers no pool
+      they always clear, whatever the app-wide setting says, and with
+      <c>UsePool</c> they follow it
+      (<c>clearOnReturn: true</c> clears, <c>clearOnReturn: false</c> keeps the rows as they are).
+      The buffers and the streams hand their arrays to the caller, so there the rows go back as they
       are, unless asked:
       <c>UsePool(pool, clearOnReturn: true)</c> clears them,
       <c>clearOnReturn: false</c> keeps them as they are whatever the app-wide setting

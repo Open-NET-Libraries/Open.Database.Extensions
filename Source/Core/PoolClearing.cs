@@ -6,8 +6,8 @@ namespace Open.Database.Extensions.Core;
 /// </summary>
 /// <remarks>
 /// <para>
-/// One rule for every pooled array ODX rents (the collectors' chunk chain,
-/// the buffers and the streams):
+/// One rule for every pooled array ODX rents that the caller can hold (the
+/// buffers and the streams):
 /// </para>
 /// <list type="number">
 /// <item>
@@ -32,6 +32,13 @@ namespace Open.Database.Extensions.Core;
 /// </list>
 /// <para>
 /// The switch is the AppContext setting named by <see cref="SwitchName"/>.
+/// </para>
+/// <para>
+/// The collecting terminals (<c>ToList</c>, <c>ToArray</c>, <c>ToImmutableArray</c>,
+/// <c>ToHashSet</c> and the dictionaries, on a view or a reader) copy their rows out
+/// and hide their pooling from the caller, so they have a rule of their own
+/// (<see cref="ResolveCopyOut{T}(bool?)"/>): with no pool offered they always clear,
+/// whatever the switch says; with <c>UsePool</c> they follow <c>clearOnReturn</c>.
 /// </para>
 /// </remarks>
 internal static class PoolClearing
@@ -88,6 +95,26 @@ internal static class PoolClearing
 	/// </returns>
 	public static bool Resolve<T>(bool? clear, bool all)
 		=> (clear ?? all) || Holds<T>.References;
+
+	/// <summary>
+	/// Determines whether the used rows of a chunk that a collecting terminal
+	/// rented must be cleared: the terminal copies its rows out, so its chunks
+	/// are not the caller's to see.
+	/// </summary>
+	/// <remarks>
+	/// What <c>UsePool</c> said wins; with no pool offered the rows are
+	/// cleared. The app-wide switch plays no part, so it cannot turn this off.
+	/// </remarks>
+	/// <include file="Internals.docs.xml" path="docs/members[@name='row']/*" />
+	/// <param name="clear">
+	/// What the query said: <see langword="null"/> when it offered no pool.
+	/// </param>
+	/// <returns>
+	/// <see langword="true"/> if the rows must be cleared; otherwise,
+	/// <see langword="false"/>.
+	/// </returns>
+	public static bool ResolveCopyOut<T>(bool? clear)
+		=> Resolve<T>(clear, all: true);
 
 	/// <summary>
 	/// The floor: whether a row type is, or contains, a reference.

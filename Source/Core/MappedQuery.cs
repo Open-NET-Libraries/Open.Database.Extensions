@@ -583,8 +583,8 @@ readonly struct MappedQueryCore<T>(
 	public List<T> ToList()
 	{
 		ReaderAbandon? abandon = NewAbandon();
-		return Run((_source, _skip, _take, abandon), static (reader, s)
-			=> RowReader.ToList(s._source, reader, s._skip, s._take, s.abandon), Behavior, abandon);
+		return Run((_source, _skip, _take, Config, abandon), static (reader, s)
+			=> RowReader.ToList(s._source, reader, s._skip, s._take, s.Config, s.abandon), Behavior, abandon);
 	}
 
 	public T[] ToArray()
@@ -1233,6 +1233,8 @@ public readonly record struct MappedQuery<T>
 	/// An explicit <c>clearOnReturn: false</c> wins over the app-wide switch for this
 	/// query, and an explicit <c>clearOnReturn: true</c> clears whatever the switch
 	/// says.
+	/// A query that does not call <c>UsePool</c> has no say, and its collecting terminals
+	/// (the ones that copy the rows out) clear the value rows too, whatever the switch says.
 	/// </para>
 	/// <para>
 	/// It applies to every terminal of this query that rents pooled arrays,
