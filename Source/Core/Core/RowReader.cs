@@ -846,13 +846,6 @@ internal static class RowReader
 	#endregion
 }
 
-internal readonly struct ListSink<T>(List<T> list) : IRowSink<T>
-{
-	public List<T> List { get; } = list;
-	public void Add(T item) => List.Add(item);
-	public int Count => List.Count;
-}
-
 /// <summary>
 /// Makes the result of a collecting terminal from the rows in a chain.
 /// </summary>

@@ -6,26 +6,6 @@
 public static partial class CoreExtensions
 {
 
-	internal static ValueTask<bool> CancelledAsFalse(this ValueTask<bool> task)
-	{
-		if (task.IsCompletedSuccessfully)
-			return task;
-
-		return CancelledAsFalseCore(task);
-
-		static async ValueTask<bool> CancelledAsFalseCore(ValueTask<bool> task)
-		{
-			try
-			{
-				return await task.ConfigureAwait(false);
-			}
-			catch (OperationCanceledException)
-			{
-				return false;
-			}
-		}
-	}
-
 	internal static async ValueTask<bool> CancelledAsFalse(this Task<bool> task)
 	{
 		try

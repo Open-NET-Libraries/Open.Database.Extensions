@@ -6,7 +6,7 @@
 /// <remarks>
 /// These methods read the record's current row and result-set metadata; they never advance the reader. Methods that return a lazy <see cref="IEnumerable{T}"/> read from the record while they are enumerated, so enumerate them before the reader advances or is disposed. Methods that return an array, <see cref="ImmutableArray{T}"/>, or dictionary read everything before they return. Null database values are represented as <see cref="DBNull"/>, except where noted.
 /// </remarks>
-public static partial class DataRecordExtensions
+public static class DataRecordExtensions
 {
 	/// <summary>
 	/// Lazily enumerates the column names of the current result set in ordinal order.

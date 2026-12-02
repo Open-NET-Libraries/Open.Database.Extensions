@@ -308,8 +308,6 @@ public static class DataReaderExtensions
 
 	static async IAsyncEnumerable<object[]> AsAsyncEnumerableCore(DbDataReader reader, [EnumeratorCancellation] CancellationToken cancellationToken)
 	{
-		Contract.EndContractBlock();
-
 		if (cancellationToken.IsCancellationRequested
 		|| !await reader.ReadAsync(cancellationToken).CancelledAsFalse().ConfigureAwait(false))
 		{
@@ -329,8 +327,11 @@ public static class DataReaderExtensions
 
 	static async IAsyncEnumerable<object[]> AsAsyncEnumerableCore(DbDataReader reader, ArrayPool<object> arrayPool, [EnumeratorCancellation] CancellationToken cancellationToken)
 	{
-		if (cancellationToken.IsCancellationRequested || !await reader.ReadAsync().ConfigureAwait(false))
+		if (cancellationToken.IsCancellationRequested
+		|| !await reader.ReadAsync(cancellationToken).CancelledAsFalse().ConfigureAwait(false))
+		{
 			yield break;
+		}
 
 		int fieldCount = reader.FieldCount;
 		do
@@ -339,7 +340,8 @@ public static class DataReaderExtensions
 			reader.GetValues(row);
 			yield return row;
 		}
-		while (!cancellationToken.IsCancellationRequested && await reader.ReadAsync().ConfigureAwait(false));
+		while (!cancellationToken.IsCancellationRequested
+			&& await reader.ReadAsync(cancellationToken).CancelledAsFalse().ConfigureAwait(false));
 	}
 
 	/// <include file="Readers.docs.xml" path="docs/members[@name='reader-enumerate']/*" />
@@ -385,20 +387,19 @@ public static class DataReaderExtensions
 	}
 
 	static IAsyncEnumerable<object[]> AsAsyncEnumerableInternal(
-		this DbDataReader reader,
+		DbDataReader reader,
 		IEnumerable<int> ordinals,
-		bool readStarted,
 		CancellationToken cancellationToken)
 	{
 		return reader is null
 			? throw new ArgumentNullException(nameof(reader))
 			: ordinals is null
 			? throw new ArgumentNullException(nameof(ordinals))
-			: AsAsyncEnumerableInternalCore(reader, ordinals, readStarted, cancellationToken);
+			: AsAsyncEnumerableInternalCore(reader, ordinals, cancellationToken);
 
-		static async IAsyncEnumerable<object[]> AsAsyncEnumerableInternalCore(DbDataReader reader, IEnumerable<int> ordinals, bool readStarted, [EnumeratorCancellation] CancellationToken cancellationToken)
+		static async IAsyncEnumerable<object[]> AsAsyncEnumerableInternalCore(DbDataReader reader, IEnumerable<int> ordinals, [EnumeratorCancellation] CancellationToken cancellationToken)
 		{
-			if (!readStarted && (cancellationToken.IsCancellationRequested || !await reader.ReadAsync(cancellationToken).CancelledAsFalse().ConfigureAwait(false)))
+			if (cancellationToken.IsCancellationRequested || !await reader.ReadAsync(cancellationToken).CancelledAsFalse().ConfigureAwait(false))
 				yield break;
 
 			IList<int> o = ordinals as IList<int> ?? ordinals.ToArray();
@@ -428,9 +429,8 @@ public static class DataReaderExtensions
 	}
 
 	static IAsyncEnumerable<object[]> AsAsyncEnumerableInternal(
-		this DbDataReader reader,
+		DbDataReader reader,
 		IEnumerable<int> ordinals,
-		bool readStarted,
 		ArrayPool<object> arrayPool,
 		CancellationToken cancellationToken)
 	{
@@ -439,17 +439,16 @@ public static class DataReaderExtensions
 		Debug.Assert(arrayPool is not null);
 		Contract.EndContractBlock();
 
-		return AsAsyncEnumerableInternalCore(reader, ordinals, readStarted, arrayPool, cancellationToken);
+		return AsAsyncEnumerableInternalCore(reader, ordinals, arrayPool, cancellationToken);
 
 		static async IAsyncEnumerable<object[]> AsAsyncEnumerableInternalCore(
 			DbDataReader reader,
 			IEnumerable<int> ordinals,
-			bool readStarted,
 			ArrayPool<object> arrayPool,
 			[EnumeratorCancellation] CancellationToken cancellationToken)
 		{
-			if (!readStarted && (cancellationToken.IsCancellationRequested
-			|| !await reader.ReadAsync(cancellationToken).CancelledAsFalse().ConfigureAwait(false)))
+			if (cancellationToken.IsCancellationRequested
+			|| !await reader.ReadAsync(cancellationToken).CancelledAsFalse().ConfigureAwait(false))
 			{
 				yield break;
 			}
@@ -484,7 +483,7 @@ public static class DataReaderExtensions
 	/// <include file="Readers.docs.xml" path="docs/members[@name='ordinals-limited']/*" />
 	/// <include file="Readers.docs.xml" path="docs/members[@name='cancellationToken']/*" />
 	public static IAsyncEnumerable<object[]> AsAsyncEnumerable(this DbDataReader reader, IEnumerable<int> ordinals, CancellationToken cancellationToken = default)
-		=> AsAsyncEnumerableInternal(reader, ordinals, false, cancellationToken);
+		=> AsAsyncEnumerableInternal(reader, ordinals, cancellationToken);
 
 	/// <summary>
 	/// Asynchronously enumerates the remaining records of the current result set of a <see cref="DbDataReader"/> as arrays of values;
@@ -515,8 +514,8 @@ public static class DataReaderExtensions
 	/// </exception>
 	public static IAsyncEnumerable<object[]> AsAsyncEnumerable(this DbDataReader reader, IEnumerable<int> ordinals, ArrayPool<object>? arrayPool, CancellationToken cancellationToken = default)
 		=> arrayPool is null
-		? AsAsyncEnumerableInternal(reader, ordinals, false, cancellationToken)
-		: AsAsyncEnumerableInternal(reader, ordinals, false, arrayPool, cancellationToken);
+		? AsAsyncEnumerableInternal(reader, ordinals, cancellationToken)
+		: AsAsyncEnumerableInternal(reader, ordinals, arrayPool, cancellationToken);
 
 	/// <summary>
 	/// Asynchronously and lazily transforms each remaining record of a <see cref="DbDataReader"/> through a function.

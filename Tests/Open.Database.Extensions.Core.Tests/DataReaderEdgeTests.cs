@@ -690,6 +690,40 @@ public static class DataReaderEdgeTests
 		Assert.InRange(rows.Count, cancelAtRead, 9);
 	}
 
+	/// <summary>A reader whose provider cancels the read it is in, as one does when the command is cancelled.</summary>
+	sealed class CancellingReader(int rows, int cancelAtRead)
+		: TypedReader([("Id", typeof(int))], [.. Enumerable.Range(1, rows).Select(i => (object?[])[i])])
+	{
+		public List<CancellationToken> Tokens { get; } = [];
+
+		public override Task<bool> ReadAsync(CancellationToken cancellationToken)
+		{
+			Tokens.Add(cancellationToken);
+			if (Tokens.Count == cancelAtRead)
+				return Task.FromException<bool>(new OperationCanceledException(cancellationToken));
+
+			return Task.FromResult(base.Read());
+		}
+	}
+
+	// A read the provider cancels ends the enumeration quietly, whether or not the rows are pooled, and the token reaches every read.
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public static async Task AsAsyncEnumerable_AllColumns_AReadTheProviderCancels_EndsQuietlyWithTheRowsReadSoFar(bool usePool)
+	{
+		using var cts = new CancellationTokenSource();
+		var reader = new CancellingReader(5, cancelAtRead: 3);
+
+		List<object[]> rows = await Collect(usePool
+			? reader.AsAsyncEnumerable(new SizedPool(), cts.Token)
+			: reader.AsAsyncEnumerable(cts.Token));
+
+		Assert.Equal<object>([1, 2], [.. rows.Select(r => r[0])]);
+		Assert.Equal(3, reader.Tokens.Count);
+		Assert.All(reader.Tokens, t => Assert.Equal(cts.Token, t));
+	}
+
 	// ---- IterateWhile ----
 
 	[Theory]
