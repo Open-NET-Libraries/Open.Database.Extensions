@@ -1,10 +1,12 @@
 namespace Open.Database.Extensions;
 
-// The captures of a mapped query (see Capture.cs). A query holds its own
-// captures in MappedQueryCore, appended to its command's; a query without its
-// own runs on its command, which fills the command's. Every builder carries
-// them, and they are part of the equality by reference. The async run hands
-// them to the command (ICaptureRunner); a synchronous run refuses them.
+// The captures of a mapped query (see Capture.cs). A query keeps only its own
+// captures in MappedQueryCore; a run combines them with the command's current
+// ones, the command's first. A query without its own runs on its command,
+// which fills the command's; a query from a definition has no command and
+// fills only its own. Every builder carries them, and they are part of the
+// equality by reference. The async run hands them to the command
+// (ICaptureRunner); a synchronous run refuses them.
 readonly partial struct MappedQueryCore<T>
 {
 	/// <summary>

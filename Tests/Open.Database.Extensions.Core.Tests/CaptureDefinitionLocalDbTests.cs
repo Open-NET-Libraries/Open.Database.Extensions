@@ -430,14 +430,27 @@ public static class CaptureDefinitionLocalDbTests
 	{
 		LocalDbFixture.SkipUnlessAvailable();
 		await using SqlConnection connection = await OpenAsync();
+		// The fault names this procedure: an unobserved exception of any
+		// other test is not counted.
+		string missing = $"ode_cd_missing_{Guid.NewGuid():N}";
 		var unobserved = new List<Exception>();
 		void Handler(object? sender, UnobservedTaskExceptionEventArgs e)
-			=> unobserved.Add(e.Exception);
+		{
+			if (!e.Exception.ToString().Contains(missing, StringComparison.Ordinal))
+			{
+				return;
+			}
+
+			lock (unobserved)
+			{
+				unobserved.Add(e.Exception);
+			}
+		}
 		TaskScheduler.UnobservedTaskException += Handler;
 		try
 		{
 			MappedQuery<Row> query = DbQuery
-				.Procedure("dbo.ode_cd_missing")
+				.Procedure("dbo." + missing)
 				.Map<Row>()
 				.Using(connection)
 				.CaptureOutput(out DbCapture<Page> page);

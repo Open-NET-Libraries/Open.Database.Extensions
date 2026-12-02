@@ -5,10 +5,11 @@ namespace Open.Database.Extensions;
 //
 // A capture call makes one source (a TaskCompletionSource the run completes)
 // and attaches it to the chain as a new, immutable CaptureSet: the sources so
-// far plus the new one, appended. The command holds its set in one field; a
-// mapped query holds its own in MappedQueryCore, and a query without one runs
-// on its command, which uses the command's set: Map<T>() shares the command's
-// capture, and the first run by either route takes it.
+// far plus the new one. The command holds its set in one field; a mapped
+// query keeps only its own in MappedQueryCore, and a run combines them with
+// the command's current set, the command's first. A query without its own runs
+// on its command's set: Map<T>() shares the command's capture, and the first
+// run by either route takes it. A query from a definition has no command.
 //
 // The claim (the arm) is a compare-exchange on the set's first source. A set
 // only ever grows at its end, so two chain values that share a capture share
