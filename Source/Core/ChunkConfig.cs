@@ -12,9 +12,11 @@ namespace Open.Database.Extensions.Core;
 /// <typeparam name="T">The type of each row.</typeparam>
 /// <param name="pool">The pool the arrays come from and go back to.</param>
 /// <param name="clearOnReturn">
-/// What was asked: <see langword="null"/> for the app-wide default,
-/// <see langword="true"/> or <see langword="false"/> for the caller's choice
-/// (see <see cref="ClearOnReturn"/>).
+/// What was asked: <see langword="null"/> when no pool was offered,
+/// <see langword="true"/> or <see langword="false"/> for the caller's choice.
+/// A buffer or a stream resolves it by <see cref="ClearOnReturn"/> (<see langword="null"/>
+/// is the app-wide default); a collecting terminal by <see cref="CopyOutClearOnReturn"/>
+/// (<see langword="null"/> always clears).
 /// </param>
 /// <param name="sizes">The chunk sizes of the collectors, buffers and streams.</param>
 /// <param name="bin">The recycle bin that clears deferred chunks.</param>
@@ -65,16 +67,29 @@ internal sealed class ChunkConfig<T>(
 	/// <summary>Gets the pool the arrays come from and go back to.</summary>
 	public ArrayPool<T> Pool { get; } = pool;
 
-	/// <summary>Gets whether the rows are cleared before an array goes back.</summary>
+	/// <summary>Gets whether the rows of a buffer or a stream are cleared before an array goes back.</summary>
 	/// <remarks>
 	/// A row type that holds references is always cleared, whatever was asked
 	/// (see <see cref="PoolClearing"/>).
+	/// The collecting terminals use <see cref="CopyOutClearOnReturn"/> instead.
 	/// </remarks>
 	// Resolved once, here, from what was asked (the constructor takes the raw
 	// intent: null is the app-wide default, true and false are what the caller
 	// chose), and the floor is enforced here too, not trusted to the caller:
 	// such rows are never given ClearMode.None.
 	public bool ClearOnReturn { get; } = PoolClearing.Resolve<T>(clearOnReturn);
+
+	/// <summary>
+	/// Gets whether the rows of a chunk that a collecting terminal rented are
+	/// cleared before it goes back.
+	/// </summary>
+	/// <remarks>
+	/// A collector copies its rows out, so its chunks are never seen by the
+	/// caller: with no pool offered it always clears, and with
+	/// <c>UsePool</c> it follows <c>clearOnReturn</c>
+	/// (see <see cref="PoolClearing.ResolveCopyOut{T}(bool?)"/>).
+	/// </remarks>
+	public bool CopyOutClearOnReturn { get; } = PoolClearing.ResolveCopyOut<T>(clearOnReturn);
 
 	/// <summary>Gets the chunk sizes of the collectors, buffers and streams.</summary>
 	public ChunkSizes Sizes { get; } = sizes;
@@ -118,23 +133,35 @@ internal sealed class ChunkConfig<T>(
 	/// <include file="Internals.docs.xml" path="docs/members[@name='used']/*" />
 	/// <returns>The lease, to be released once.</returns>
 	public ArrayLease<T> Seal(T[] array, int used)
-		=> new(array, used, this, ModeFor(used));
+		=> new(array, used, this, ModeFor(used, ClearOnReturn));
+
+	/// <summary>
+	/// Makes the lease of a chunk of a collecting terminal that holds
+	/// <paramref name="used"/> rows: the same as <see cref="Seal"/>, but it
+	/// clears by <see cref="CopyOutClearOnReturn"/>.
+	/// </summary>
+	/// <param name="array">The array, rented from <see cref="Pool"/>.</param>
+	/// <include file="Internals.docs.xml" path="docs/members[@name='used']/*" />
+	/// <returns>The lease, to be released once.</returns>
+	public ArrayLease<T> SealCopyOut(T[] array, int used)
+		=> new(array, used, this, ModeFor(used, CopyOutClearOnReturn));
 
 	/// <summary>The size of a row in the array (a reference is a pointer).</summary>
 	static readonly int RowBytes = Unsafe.SizeOf<T>();
 
 	/// <summary>Chooses what happens to the rows of a chunk on release.</summary>
 	/// <remarks>
-	/// <see cref="ClearMode.None"/>: only when nothing is to be cleared (no
-	/// clearing asked and no references to keep alive, see the constructor), or
-	/// no rows were written.
+	/// <see cref="ClearMode.None"/>: only when <paramref name="clear"/> is
+	/// <see langword="false"/> (the caller, <see cref="Seal"/> or <see cref="SealCopyOut"/>,
+	/// resolved no clearing and no references to keep alive), or no rows were written.
 	/// <see cref="ClearMode.Deferred"/>: a chunk of at least
 	/// <see cref="DeferFromClearedBytes"/> bytes of rows, of any kind of row;
 	/// everything else that clears does it right away.
 	/// </remarks>
+	/// <param name="clear">Whether the rows are to be cleared (what the caller of the seal resolved).</param>
 	/// <include file="Internals.docs.xml" path="docs/members[@name='used']/*" />
-	ClearMode ModeFor(int used)
-		=> !ClearOnReturn || used == 0
+	ClearMode ModeFor(int used, bool clear)
+		=> !clear || used == 0
 			? ClearMode.None
 			: (long)used * RowBytes >= DeferFromClearedBytes
 				? ClearMode.Deferred
