@@ -76,14 +76,19 @@ public static class CaptureStreamTests
 		IAsyncEnumerable<Row> rows = Query(c, out DbCapture<int> total)
 			.StreamBuffered(TimeSpan.FromMilliseconds(50), bufferSize, Token);
 
-		await Assert.ThrowsAsync<TimeoutException>(async () =>
+		var thrown = await Assert.ThrowsAsync<TimeoutException>(async () =>
 		{
 			await foreach (Row _ in rows)
 			{
 				await Task.Delay(400, Token);
 			}
 		});
-		await Assert.ThrowsAsync<TimeoutException>(async () => await total);
+
+		// The capture faults with the loop's own exception: same type and
+		// message.
+		var captured = await Assert.ThrowsAsync<TimeoutException>(
+			async () => await total);
+		Assert.Equal(thrown.Message, captured.Message);
 	}
 
 	[Theory]

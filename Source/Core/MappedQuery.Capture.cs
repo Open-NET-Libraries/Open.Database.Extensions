@@ -16,7 +16,18 @@ readonly partial struct MappedQueryCore<T>
 	// CancelOnEarlyStop(). Without a capture it costs a type check of the
 	// command and a field read.
 	CaptureHolder? Captured()
-		=> _captures ?? (_command as ICaptureRunner)?.Captures;
+	{
+		if (_captures is not CaptureSet own)
+		{
+			return _captures ?? (_command as ICaptureRunner)?.Captures;
+		}
+
+		// The command's captures as they are now, then the query's own: a
+		// capture added to the command after the query was made is filled too.
+		return _command is ICaptureRunner { Captures: { } command }
+			? own.CombinedWith(command)
+			: own;
+	}
 
 	/// <summary>
 	/// Gets the run a stream or a buffer claimed, or <see langword="null"/>.
@@ -57,10 +68,18 @@ readonly partial struct MappedQueryCore<T>
 					_command!.GetType()));
 		}
 
-		// Appended to the command's, so the query and the command share the
-		// first capture, and one run claims them.
+		// The query keeps only its own. A run takes the command's captures as
+		// they are then, first, so the query and the command share the first
+		// capture and one run claims them. A conflict with what the command
+		// has now is refused here, without storing it.
+		if (runner.Captures is { } current)
+		{
+			foreach (ICaptureSource other in current.Sources)
+				CaptureSet.ThrowIfSameOwner(other, source, "query");
+		}
+
 		CaptureSet captures = CaptureSet.With(
-			_captures as CaptureSet ?? runner.Captures,
+			_captures as CaptureSet,
 			source, onQuery: true, runner.IsProcedure);
 		return new(
 			_command, _call, _source,

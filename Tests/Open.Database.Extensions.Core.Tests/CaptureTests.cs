@@ -991,4 +991,83 @@ public static class CaptureTests
 			"the query never ran");
 		Assert.Equal(0, c.Executed);
 	}
+
+	// ---- a capture added to the command after the query was made ----------
+
+	[Theory]
+	[InlineData(false, false)]
+	[InlineData(false, true)]
+	[InlineData(true, false)]
+	[InlineData(true, true)]
+	public static async Task ACommandCapture_AddedAfterMap_IsFilledToo(
+		bool commandFirst,
+		bool stream)
+	{
+		var c = new CaptureConnection(("total", 9), ("count", 4));
+		var command = c.StoredProcedure("p");
+		DbCapture<int> total;
+		DbCapture<int> count;
+		MappedQuery<Row> query;
+		if (commandFirst)
+		{
+			command.CaptureOutput<int>("count", out count);
+			query = command.Map<Row>()
+				.CaptureOutput<int>("total", out total);
+		}
+		else
+		{
+			query = command.Map<Row>()
+				.CaptureOutput<int>("total", out total);
+			command.CaptureOutput<int>("count", out count);
+		}
+
+		if (stream)
+		{
+			await foreach (Row _ in query.ToPooledStream(Token)) { }
+		}
+		else
+		{
+			await query.ToListAsync(Token);
+		}
+
+		Assert.Equal(9, await total);
+		Assert.Equal(4, await count);
+		Assert.Equal(1, c.Executed);
+
+		// One run: a second is refused.
+		await Assert.ThrowsAsync<InvalidOperationException>(
+			async () => await query.ToListAsync(Token));
+	}
+
+	[Fact]
+	public static async Task ALateCommandCapture_ThatConflicts_ThrowsAtTheTerminal()
+	{
+		var c = new CaptureConnection(("total", 9));
+		var command = c.StoredProcedure("p");
+		MappedQuery<Row> query = command.Map<Row>()
+			.CaptureOutput<int>("total", out DbCapture<int> _);
+		command.CaptureOutput<int>("total", out DbCapture<int> _);
+
+		Contains(
+			await Assert.ThrowsAsync<InvalidOperationException>(
+				async () => await query.ToListAsync(Token)),
+			"reads output parameter @total twice");
+		Assert.Equal(0, c.Executed);
+	}
+
+	[Fact]
+	public static void ALateCommandCapture_ThatConflicts_ThrowsAtAStreamCall()
+	{
+		var c = new CaptureConnection(("total", 9));
+		var command = c.StoredProcedure("p");
+		MappedQuery<Row> query = command.Map<Row>()
+			.CaptureOutput<int>("total", out DbCapture<int> _);
+		command.CaptureOutput<int>("total", out DbCapture<int> _);
+
+		Contains(
+			Assert.Throws<InvalidOperationException>(
+				() => query.ToPooledStream(Token)),
+			"reads output parameter @total twice");
+		Assert.Equal(0, c.Executed);
+	}
 }

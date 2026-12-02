@@ -158,7 +158,7 @@
       (a single value, or a type with no member to set);
       or a <c>ReturnValue</c> member reads the return code of a command that is not a stored procedure;
       or another capture reads the same outputs (a model reads them all: use one model capture, or named captures only)
-      or the return code (remove one).
+      or the return code (remove one) (for a capture added to the command after the query was made, when the terminal or stream is called).
     </exception>
   </members>
 
@@ -170,7 +170,7 @@
     <exception cref="InvalidOperationException">
       At the call: <typeparamref name="TValue"/> is not a single value, or is a <see cref="decimal"/>,
       which needs its precision and scale (use the form that takes them);
-      or another capture reads the same parameter.
+      or another capture reads the same parameter (for a capture added to the command after the query was made, when the terminal or stream is called).
     </exception>
   </members>
 
@@ -186,7 +186,7 @@
     </exception>
     <exception cref="InvalidOperationException">
       At the call: <typeparamref name="TValue"/> is not <see cref="decimal"/> or a <see cref="Nullable{T}"/> of it;
-      or another capture reads the same parameter.
+      or another capture reads the same parameter (for a capture added to the command after the query was made, when the terminal or stream is called).
     </exception>
   </members>
 
@@ -199,7 +199,7 @@
     <exception cref="ArgumentOutOfRangeException">
       <paramref name="precision"/> is 0 or more than 38, or <paramref name="scale"/> is more than <paramref name="precision"/>.
     </exception>
-    <exception cref="InvalidOperationException">At the call: another capture reads the same parameter.</exception>
+    <exception cref="InvalidOperationException">At the call: another capture reads the same parameter (for a capture added to the command after the query was made, when the terminal or stream is called).</exception>
   </members>
 
   <members name="capture-return">
@@ -207,7 +207,7 @@
     <param name="returnCode">The capture: await it after the terminal.</param>
     <exception cref="InvalidOperationException">
       At the call: <typeparamref name="TValue"/> is a model; or the command is not a stored procedure, which has no return code;
-      or another capture reads the return code.
+      or another capture reads the return code (for a capture added to the command after the query was made, when the terminal or stream is called).
     </exception>
   </members>
 
@@ -233,7 +233,9 @@
     <returns>A copy of the query that carries the capture; its async terminal fills it.</returns>
     <remarks>
       <para>
-        The capture belongs to the copy, which also shares any capture on its command, and is complete when the terminal's task is.
+        The capture belongs to the copy, which also fills every capture its command has when the run starts, including one added to the command after this call; the first run fills them.
+        A stream or a buffer takes the command's captures when it is made: a capture added to the command after that is not part of its run.
+        The capture is complete when the terminal's task is.
         A stream's capture completes when its enumerator is disposed: await it after the loop.
         A loop that stops early (a <see langword="break"/>) still fills it, since the read is closed, not canceled.
         That stop waits for the server to finish sending the response, which closing the reader reads through;

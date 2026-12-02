@@ -435,9 +435,67 @@ sealed class CaptureSet : CaptureHolder
 		return new([.. set.Sources, source], onQuery || set.OnQuery);
 	}
 
+	/// <summary>
+	/// Returns what a run of a query fills when the query has captures of its
+	/// own and its command has some too: the command's, then the query's.
+	/// </summary>
+	/// <param name="command">The command's captures.</param>
+	/// <param name="own">The query's own captures.</param>
+	/// <returns>A set of the command's sources, then the query's own.</returns>
+	/// <exception cref="InvalidOperationException">A capture of the command
+	/// and one of the query read the same output or the return code: the
+	/// command got its capture after the query was made.</exception>
+	public static CaptureSet Combine(CaptureSet command, CaptureSet own)
+	{
+		foreach (ICaptureSource first in command.Sources)
+		{
+			foreach (ICaptureSource second in own.Sources)
+				ThrowIfSameOwner(first, second, "query");
+		}
+
+		return new([.. command.Sources, .. own.Sources], onQuery: true);
+	}
+
+	/// <summary>
+	/// The last set made by <see cref="CombinedWith"/>, with the command's set
+	/// it was made for.
+	/// </summary>
+	sealed class Combination(CaptureSet command, CaptureSet result)
+	{
+		public readonly CaptureSet Command = command;
+
+		public readonly CaptureSet Result = result;
+	}
+
+	Combination? _combined;
+
+	/// <summary>
+	/// Gets what a run fills: the command's captures as they are now, then
+	/// these, the query's own.
+	/// </summary>
+	/// <remarks>
+	/// The last answer is kept for the command's set it was made for, so the
+	/// calls of one run (a stream and its reader, say) get the same set.
+	/// </remarks>
+	/// <param name="command">The command's captures now.</param>
+	/// <returns>The set the run claims.</returns>
+	/// <exception cref="InvalidOperationException">See
+	/// <see cref="Combine"/>.</exception>
+	public CaptureSet CombinedWith(CaptureSet command)
+	{
+		Combination? last = Volatile.Read(ref _combined);
+		if (last is not null && ReferenceEquals(last.Command, command))
+			return last.Result;
+
+		// Two threads may both combine: the sets are the same.
+		var made = new Combination(command, Combine(command, this));
+		Volatile.Write(ref _combined, made);
+		return made.Result;
+	}
+
 	// One owner per output and per return code: a model reads every output, so
 	// it shares them with no other capture.
-	static void ThrowIfSameOwner(
+	public static void ThrowIfSameOwner(
 		ICaptureSource first,
 		ICaptureSource second,
 		string noun)
