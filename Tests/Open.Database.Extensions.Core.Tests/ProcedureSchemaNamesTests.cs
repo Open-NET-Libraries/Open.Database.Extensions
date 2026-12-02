@@ -43,7 +43,7 @@ public static class ProcedureSchemaNamesTests
 			return table ?? throw new NotSupportedException();
 		}
 
-		// The base implementation calls GetSchema, so SchemaCalls counts both.
+		// The default GetSchemaAsync may call GetSchema, so SchemaCalls can count both.
 		public override Task<DataTable> GetSchemaAsync(
 			string collectionName,
 			string?[] restrictionValues,

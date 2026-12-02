@@ -129,12 +129,20 @@ public class ExpressiveCommand : ExpressiveCommandBase<IDbConnection, IDbCommand
 	/// Asynchronously gets the parameter names a stored procedure declares
 	/// through the ADO.NET schema collection <c>ProcedureParameters</c> when the
 	/// connection is a <see cref="DbConnection"/>. The lookup is asynchronous
-	/// on net10.0 and later (<c>GetSchemaAsync</c>) and synchronous on the
-	/// netstandard targets, which have no such method.
+	/// on net10.0 and later (<c>GetSchemaAsync</c>). The netstandard targets have
+	/// no such method: there the lookup blocks the calling thread and returns a
+	/// task that is already complete.
 	/// </summary>
 	/// <param name="connection">An open connection to run the lookup on.</param>
 	/// <param name="procedure">The procedure name as given to the command.</param>
-	/// <param name="cancellationToken">A token that can cancel the lookup.</param>
+	/// <param name="cancellationToken">
+	/// On net10.0 and later the token is passed to <c>GetSchemaAsync</c> and can
+	/// cancel the lookup; on the netstandard targets it is only checked before
+	/// the lookup starts.
+	/// </param>
+	/// <exception cref="OperationCanceledException">
+	/// <paramref name="cancellationToken"/> is canceled.
+	/// </exception>
 	/// <inheritdoc
 	///     cref="GetProcedureParameterNames(IDbConnection, string)"
 	///     path="/*[not(self::param) and not(self::summary)]"/>
