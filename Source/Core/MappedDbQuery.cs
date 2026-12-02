@@ -67,9 +67,7 @@ public sealed class MappedDbQuery<T>
 	/// <seealso cref="WithOptions(QueryOptions)"/>
 
 	public MappedDbQuery<T> SingleResult()
-		=> new(
-			Query, _source, _options | QueryOptions.SingleResult,
-			_pool, _clearOnReturn);
+		=> With(_options | QueryOptions.SingleResult);
 
 	/// <summary>
 	/// Cancels the command when a terminal stops before the last row, in every query made from this definition
@@ -78,9 +76,7 @@ public sealed class MappedDbQuery<T>
 	/// <returns>A definition whose queries cancel their command on an early stop.</returns>
 	/// <seealso cref="WithOptions(QueryOptions)"/>
 	public MappedDbQuery<T> CancelOnEarlyStop()
-		=> new(
-			Query, _source, _options | QueryOptions.CancelOnEarlyStop,
-			_pool, _clearOnReturn);
+		=> With(_options | QueryOptions.CancelOnEarlyStop);
 
 	/// <summary>
 	/// Reads the rows with the asynchronous read of the provider, in every query made from this definition
@@ -89,9 +85,7 @@ public sealed class MappedDbQuery<T>
 	/// <returns>A definition that reads asynchronously.</returns>
 	/// <seealso cref="WithOptions(QueryOptions)"/>
 	public MappedDbQuery<T> AsyncReads()
-		=> new(
-			Query, _source, _options | QueryOptions.AsyncReads,
-			_pool, _clearOnReturn);
+		=> With(_options | QueryOptions.AsyncReads);
 
 	/// <summary>
 	/// Asks the reader for sequential access, in every query made from this definition
@@ -100,9 +94,7 @@ public sealed class MappedDbQuery<T>
 	/// <returns>A definition whose queries read with sequential access.</returns>
 	/// <seealso cref="WithOptions(QueryOptions)"/>
 	public MappedDbQuery<T> SequentialAccess()
-		=> new(
-			Query, _source, _options | QueryOptions.SequentialAccess,
-			_pool, _clearOnReturn);
+		=> With(_options | QueryOptions.SequentialAccess);
 
 	/// <summary>
 	/// Returns a definition whose switches, in every query made from it, are
@@ -111,9 +103,11 @@ public sealed class MappedDbQuery<T>
 	/// <include file="Mapped.docs.xml" path="docs/members[@name='options']/*" />
 	/// <returns>A definition with exactly these switches.</returns>
 	public MappedDbQuery<T> WithOptions(QueryOptions options)
-		=> new(
-			Query, _source, Views.CheckedOptions(options),
-			_pool, _clearOnReturn);
+		=> With(Views.CheckedOptions(options));
+
+	// The same definition with other switches.
+	MappedDbQuery<T> With(QueryOptions options)
+		=> new(Query, _source, options, _pool, _clearOnReturn);
 
 	/// <summary>
 	/// Takes the arrays that hold the rows from <paramref name="pool"/>, in every query made from this definition

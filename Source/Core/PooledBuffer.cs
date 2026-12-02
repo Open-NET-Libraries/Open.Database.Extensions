@@ -208,16 +208,9 @@ public sealed class PooledBuffer<T>
 	/// <returns>The finished buffer.</returns>
 	/// <exception cref="ArgumentOutOfRangeException">There are more than 2^30 rows.</exception>
 	public static PooledBuffer<T> From(ReadOnlySpan<T> rows)
-	{
-		if (rows.Length > MaxFromRows) throw TooManyRows(rows.Length);
-		Contract.EndContractBlock();
-
 		// A test can use this to fake the code that returns a buffer. An array of 128 KB or more of rows that must be cleared goes back through the recycle bin, so it reaches the pool shortly after.
 		// This entry picks the pool and the clearing: the shared pool, and the app-wide default.
-		return Create(
-			rows,
-			new(ArrayPool<T>.Shared, null, ChunkSizes.Default, RecycleBin.Default, ChunkConfig<T>.DefaultDeferFromClearedBytes));
-	}
+		=> FromPool(rows, ArrayPool<T>.Shared, null);
 
 	/// <summary>Makes a finished buffer from rows you already have, with an array from a pool you choose.</summary>
 	/// <remarks>
@@ -235,12 +228,25 @@ public sealed class PooledBuffer<T>
 	public static PooledBuffer<T> From(ReadOnlySpan<T> rows, ArrayPool<T> pool, bool clearOnReturn)
 	{
 		if (pool is null) throw new ArgumentNullException(nameof(pool));
-		if (rows.Length > MaxFromRows) throw TooManyRows(rows.Length);
 		Contract.EndContractBlock();
+
+		return FromPool(rows, pool, clearOnReturn);
+	}
+
+	// A null clearOnReturn leaves the clearing to the app-wide default (see PoolClearing).
+	static PooledBuffer<T> FromPool(
+		ReadOnlySpan<T> rows,
+		ArrayPool<T> pool,
+		bool? clearOnReturn)
+	{
+		if (rows.Length > MaxFromRows) throw TooManyRows(rows.Length);
 
 		return Create(
 			rows,
-			new(pool, clearOnReturn, ChunkSizes.Default, RecycleBin.Default, ChunkConfig<T>.DefaultDeferFromClearedBytes));
+			new(
+				pool, clearOnReturn,
+				ChunkSizes.Default, RecycleBin.Default,
+				ChunkConfig<T>.DefaultDeferFromClearedBytes));
 	}
 
 	/// <summary>The most rows <c>From</c> takes: its one array is a first chunk, which a buffer holds as a power of two.</summary>

@@ -15,7 +15,7 @@ static class ProcedureSchemaNames
 	/// <summary>
 	/// The name of the ADO.NET schema collection.
 	/// </summary>
-	const string Collection = "ProcedureParameters";
+	public const string Collection = "ProcedureParameters";
 
 	/// <summary>
 	/// Gets the names of the parameters a stored procedure declares.
@@ -34,7 +34,8 @@ static class ProcedureSchemaNames
 
 		try
 		{
-			return Names(connection.GetSchema(Collection, restrictions), schemaGiven: restrictions[1] is not null);
+			using DataTable table = connection.GetSchema(Collection, restrictions);
+			return Names(table, schemaGiven: restrictions[1] is not null);
 		}
 		catch (Exception ex) when (ex is NotSupportedException or NotImplementedException or ArgumentException)
 		{
@@ -77,7 +78,7 @@ static class ProcedureSchemaNames
 
 		try
 		{
-			DataTable table = await connection.GetSchemaAsync(Collection, restrictions, cancellationToken).ConfigureAwait(false);
+			using DataTable table = await connection.GetSchemaAsync(Collection, restrictions, cancellationToken).ConfigureAwait(false);
 			return Names(table, schemaGiven: restrictions[1] is not null);
 		}
 		catch (Exception ex) when (ex is NotSupportedException or NotImplementedException or ArgumentException)
@@ -175,18 +176,11 @@ static class ProcedureSchemaNames
 		DataColumnCollection columns = table.Columns;
 		if (!columns.Contains("PARAMETER_NAME") || !columns.Contains("ORDINAL_POSITION")) return default;
 
-		bool checkSchema = !schemaGiven && columns.Contains("SPECIFIC_SCHEMA");
-		string? schema = null;
+		if (!schemaGiven && SpansSchemas(table)) return default;
+
 		List<KeyValuePair<int, string>> found = [];
 		foreach (DataRow row in table.Rows)
 		{
-			if (checkSchema)
-			{
-				string current = row["SPECIFIC_SCHEMA"] as string ?? "";
-				schema ??= current;
-				if (!string.Equals(schema, current, StringComparison.OrdinalIgnoreCase)) return default;
-			}
-
 			if (row["PARAMETER_NAME"] is not string { Length: > 0 } name || row["ORDINAL_POSITION"] is DBNull) continue;
 
 			int ordinal = Convert.ToInt32(row["ORDINAL_POSITION"], CultureInfo.InvariantCulture);
@@ -199,5 +193,22 @@ static class ProcedureSchemaNames
 		ImmutableArray<string>.Builder names = ImmutableArray.CreateBuilder<string>(found.Count);
 		foreach (KeyValuePair<int, string> pair in found) names.Add(pair.Value);
 		return names.MoveToImmutable();
+	}
+
+	// Rows from more than one schema make a name given without a schema
+	// ambiguous.
+	public static bool SpansSchemas(DataTable table)
+	{
+		if (!table.Columns.Contains("SPECIFIC_SCHEMA")) return false;
+
+		string? schema = null;
+		foreach (DataRow row in table.Rows)
+		{
+			string current = row["SPECIFIC_SCHEMA"] as string ?? "";
+			schema ??= current;
+			if (!string.Equals(schema, current, StringComparison.OrdinalIgnoreCase)) return true;
+		}
+
+		return false;
 	}
 }

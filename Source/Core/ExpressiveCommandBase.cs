@@ -992,18 +992,18 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		return names;
 	}
 
-	NameSet? WrittenNames()
-	{
-		if (_params is not { Count: > 0 } || Type != CommandType.Text || Command is not { Length: > 0 } text) return null;
+	// The @names the text declares, when it declares any.
+	NameSet? TextNames()
+		=> Type == CommandType.Text && Command is { Length: > 0 } text && TextNameCache.Get(text) is { Names.Length: > 0 } names
+			? names
+			: null;
 
-		return TextNameCache.Get(text) is { Names.Length: > 0 } names ? names : null;
-	}
+	NameSet? WrittenNames()
+		=> _params is { Count: > 0 } ? TextNames() : null;
 
 	// The count of @names the text declares (one slot each), else the default growth.
 	int ScannedCount()
-		=> Type == CommandType.Text && Command is { Length: > 0 } text && TextNameCache.Get(text) is { Names.Length: > 0 } names
-			? names.Names.Length
-			: 0;
+		=> TextNames()?.Names.Length ?? 0;
 
 	TCommand PrepareWritten(TConnection connection)
 		=> WrittenNames() is { } text
@@ -1230,7 +1230,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 			+ " Name one of them explicitly: AddParam(\"name\", value).");
 
 	InvalidOperationException NoMatch(string expression, ImmutableArray<string> real)
-		=> new($"The argument '{expression}' matches none of the parameters of '{Command}' (tried {string.Join(", ", ParameterNames.Candidates(expression))}). The procedure declares: {string.Join(", ", real)}. Name the parameter explicitly: AddParam(\"name\", value).");
+		=> DbQueryBinding.NoMatch(expression, Command, "The procedure declares", real);
 
 	#endregion
 
@@ -1537,6 +1537,11 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		return ExecuteCore(transform, static (cmd, _, f) => f(cmd));
 	}
 
+	// The refusal of an ExecuteAsync that has captures: they are completed with it.
+	static Exception AsyncRefused(CaptureSet captures)
+		=> captures.Refuse(new InvalidOperationException(
+			CaptureMessages.ExecuteAsync(captures)));
+
 	/// <inheritdoc />
 	public virtual ValueTask ExecuteAsync(Func<TCommand, ValueTask> handler)
 	{
@@ -1545,11 +1550,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 
 		// Your code runs the command, so nothing can fill a capture: refused,
 		// and the capture completed with the refusal.
-		if (_captures is { } captures)
-		{
-			throw captures.Refuse(new InvalidOperationException(
-				CaptureMessages.ExecuteAsync(captures)));
-		}
+		if (_captures is { } captures) throw AsyncRefused(captures);
 
 		CancellationToken.ThrowIfCancellationRequested(); // Thrown synchronously, not through the returned task.
 
@@ -1568,11 +1569,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		Contract.EndContractBlock();
 
 		// As above.
-		if (_captures is { } captures)
-		{
-			throw captures.Refuse(new InvalidOperationException(
-				CaptureMessages.ExecuteAsync(captures)));
-		}
+		if (_captures is { } captures) throw AsyncRefused(captures);
 
 		CancellationToken.ThrowIfCancellationRequested(); // Thrown synchronously, not through the returned task.
 

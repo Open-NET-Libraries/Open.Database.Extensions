@@ -52,6 +52,7 @@ internal readonly struct ArrayLease<T>(
 	int used,
 	ChunkConfig<T> config,
 	ClearMode mode)
+	: IDisposable
 {
 	/// <summary>The pooled array.</summary>
 	public T[] Array { get; } = array;
@@ -104,6 +105,13 @@ internal readonly struct ArrayLease<T>(
 				break;
 		}
 	}
+
+	/// <summary>
+	/// Releases the lease, as <see cref="Release"/> does, so that a
+	/// <c>using</c> gives the array back.
+	/// </summary>
+	public void Dispose()
+		=> Release();
 }
 
 /// <summary>The one runner of each row type.</summary>

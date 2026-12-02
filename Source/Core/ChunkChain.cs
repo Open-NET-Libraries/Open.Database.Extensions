@@ -298,14 +298,12 @@ internal sealed class ChunkChain<T> : IDisposable
 		T[][] chunks = _chunks;
 		ChunkConfig<T> config = _config!;
 		int count = _chunkCount;
-		int lastUsed = _index;
 		Exception? first = null;
 		for (int i = 0; i < count; ++i)
 		{
 			try
 			{
-				int used = i == count - 1 ? lastUsed : chunks[i].Length;
-				config.SealCopyOut(chunks[i], used).Release();
+				config.SealCopyOut(chunks[i], Used(i)).Release();
 			}
 			catch (Exception ex)
 			{

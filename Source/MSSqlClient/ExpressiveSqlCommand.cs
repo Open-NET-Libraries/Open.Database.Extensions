@@ -179,6 +179,10 @@ public class ExpressiveSqlCommand : ExpressiveDbCommandBase<SqlConnection, SqlCo
 		}
 	}
 
+	// Three bracket-quoted parts of 258 characters (128 doubled, plus the
+	// brackets) and two dots: the longest procedure name the lookup takes.
+	const int ProcedureNameLength = 776;
+
 	/// <summary>
 	/// Creates the command that looks up a procedure's parameter names, in the command's own transaction when it has one.
 	/// </summary>
@@ -190,7 +194,7 @@ public class ExpressiveSqlCommand : ExpressiveDbCommandBase<SqlConnection, SqlCo
 		SqlCommand command = connection.CreateCommand();
 		command.CommandText = "select name from sys.all_parameters where object_id = object_id(@procedure) and parsename(@procedure, 3) is null and parameter_id > 0 order by parameter_id";
 		command.CommandTimeout = Timeout; // the command's own timeout (SetTimeout), not the provider's default
-		command.Parameters.Add("@procedure", SqlDbType.NVarChar, 776).Value = procedure;
+		command.Parameters.Add("@procedure", SqlDbType.NVarChar, ProcedureNameLength).Value = procedure;
 		if (Transaction is SqlTransaction transaction) command.Transaction = transaction;
 		return command;
 	}
