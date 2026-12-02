@@ -32,7 +32,10 @@ namespace Open.Database.Extensions.LegacyCompiler.Tests
 			var connection = new NoConnection();
 			DbNonQuery write = DbNonQuery.Procedure("dbo.P");
 			ScalarDbQuery<int> scalar = DbQuery.Procedure("dbo.P").Scalar<int>();
+			// An existing local is the case under test, so it is not inlined.
+#pragma warning disable IDE0018
 			DbCapture<int> existing;
+#pragma warning restore IDE0018
 
 			BoundCall<NonQueryKind> a = write.Using(connection)
 				.CaptureOutput(out DbCapture<int> total)
@@ -42,6 +45,11 @@ namespace Open.Database.Extensions.LegacyCompiler.Tests
 				.CaptureOutput(out DbCapture<int> scalarTotal)
 				.CaptureReturn(out DbCapture<int> scalarCode);
 
+			Typed<DbCapture<int>>(total);
+			Typed<DbCapture<int>>(existing);
+			Typed<DbCapture<int>>(code);
+			Typed<DbCapture<int>>(scalarTotal);
+			Typed<DbCapture<int>>(scalarCode);
 			Assert.NotEqual(write.Using(connection), a);
 			Assert.NotEqual(scalar.Using(connection), b);
 		}
@@ -60,10 +68,10 @@ namespace Open.Database.Extensions.LegacyCompiler.Tests
 				.CaptureOutput(out var scalarAmount, 18, 2)
 				.CaptureOutputDecimal(out var scalarFee, 18, 2);
 
-			DbCapture<decimal> shaped = amount;
-			DbCapture<decimal?> nullable = fee;
-			DbCapture<decimal> scalarShaped = scalarAmount;
-			DbCapture<decimal?> scalarNullable = scalarFee;
+			Typed<DbCapture<decimal>>(amount);
+			Typed<DbCapture<decimal?>>(fee);
+			Typed<DbCapture<decimal>>(scalarAmount);
+			Typed<DbCapture<decimal?>>(scalarFee);
 			Assert.NotEqual(write.Using(connection), a);
 			Assert.NotEqual(scalar.Using(connection), b);
 		}
@@ -78,6 +86,8 @@ namespace Open.Database.Extensions.LegacyCompiler.Tests
 				.CaptureOutput(out DbCapture<int> whatever, "total")
 				.CaptureOutput(out DbCapture<decimal> amount, 18, 2, "amount");
 
+			Typed<DbCapture<int>>(whatever);
+			Typed<DbCapture<decimal>>(amount);
 			Assert.NotEqual(write.Using(connection), a);
 		}
 
@@ -91,8 +101,13 @@ namespace Open.Database.Extensions.LegacyCompiler.Tests
 				.CaptureOutput<int>(out var total, "total")
 				.CaptureReturn<int>(out var code);
 
-			DbCapture<int> check = total;
+			Typed<DbCapture<int>>(total);
+			Typed<DbCapture<int>>(code);
 			Assert.NotEqual(write.Using(connection), a);
 		}
+
+		// Compiles only when the value is a T: pins the type that a capture's
+		// out declaration gets.
+		static void Typed<T>(T value) => _ = value;
 	}
 }
