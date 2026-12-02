@@ -47,7 +47,7 @@ public static class OutputParameterTests
 
 	public sealed record Twice(int Total, [property: Column("total")] int Sum);
 
-	public sealed record WithDateOnly(DateOnly Day);
+	public sealed record DateAndTime(DateOnly Day, TimeOnly Clock, DateOnly? MaybeDay, TimeOnly? MaybeClock);
 
 	public sealed record WithChars(char[] Code);
 
@@ -338,6 +338,67 @@ public static class OutputParameterTests
 		Assert.Contains("NotMappedOnly.Count has no value after the command text ran", ex.Message);
 	}
 
+	// "Not delivered" is decided before any value is converted: the model is never half built from what did arrive.
+	[Fact]
+	public static async Task NotDelivered_WinsOverAConversionFailure()
+	{
+		// CreatedUtc arrives as something a DateTime cannot read; Id never arrives (CLR null).
+		var c = new OutputConnection(Fill(("CreatedUtc", "not a date")));
+
+		var ex = await Assert.ThrowsAsync<InvalidOperationException>(async () => await c.StoredProcedure("dbo.AddPost").ExecuteOutputAsync<NewPost>(Token));
+		Assert.Contains("NewPost.Id has no value after dbo.AddPost ran: the output parameter 'Id' was not delivered", ex.Message);
+	}
+
+	// DateOnly goes as Date and TimeOnly as Time, nullable forms too, and is read back by RowMap's conversion.
+	[Fact]
+	public static async Task DateOnlyAndTimeOnly_AreSentAsDateAndTime_AndReadByTheRowConversion()
+	{
+		var c = new OutputConnection(Fill(("Day", new DateTime(2026, 12, 1)), ("Clock", new TimeSpan(12, 34, 56).Add(TimeSpan.FromTicks(1234567))), ("MaybeDay", DBNull.Value), ("MaybeClock", DBNull.Value)));
+
+		DateAndTime model = await c.StoredProcedure("p").ExecuteOutputAsync<DateAndTime>(Token);
+
+		Assert.Equal(new DateAndTime(new DateOnly(2026, 12, 1), new TimeOnly(12, 34, 56).Add(TimeSpan.FromTicks(1234567)), null, null), model);
+		OutputCommand command = c.Last!;
+		Assert.Equal(DbType.Date, command.Named("Day").DbType);
+		Assert.Equal(DbType.Time, command.Named("Clock").DbType);
+		Assert.Equal(DbType.Date, command.Named("MaybeDay").DbType);
+		Assert.Equal(DbType.Time, command.Named("MaybeClock").DbType);
+
+		c = new OutputConnection(Fill(("day", new DateTime(2026, 12, 1))));
+		Assert.Equal(new DateOnly(2026, 12, 1), await c.StoredProcedure("p").ExecuteOutputAsync<DateOnly>("day", Token));
+		Assert.Equal(DbType.Date, c.Last!.Named("day").DbType);
+		c = new OutputConnection(Fill(("clock", new TimeSpan(1, 2, 3))));
+		Assert.Equal(new TimeOnly(1, 2, 3), await c.StoredProcedure("p").ExecuteOutputAsync<TimeOnly?>("clock", Token));
+		Assert.Equal(DbType.Time, c.Last!.Named("clock").DbType);
+	}
+
+	// The documented remedy for a legacy datetime: through SqlDateTime, the value of datetime2 an output gives (.0033333, .0066667)
+	// is the value a row read gives (.003, .007).
+	[Theory]
+	[InlineData(0, 0)]
+	[InlineData(33333, 3)]
+	[InlineData(66667, 7)]
+	[InlineData(9966667, 997)]
+	public static void ASqlDateTime_GivesTheValueARowReadGives(int fractionTicks, int rowMilliseconds)
+	{
+		var output = new DateTime(2026, 12, 1, 12, 34, 56).AddTicks(fractionTicks);
+		var row = new DateTime(2026, 12, 1, 12, 34, 56).AddMilliseconds(rowMilliseconds);
+
+		Assert.Equal(row, new System.Data.SqlTypes.SqlDateTime(output).Value);
+	}
+
+	// The hint names a call that works for the type that reached it.
+	[Fact]
+	public static void APrecisionOnAModelType_PointsToTheModelForm_NotToTheNamedForm()
+	{
+		ThrowsAtTheCall<InvalidOperationException>(
+			c => c.StoredProcedure("p").ExecuteOutputAsync<NewPost>("id", 19, 4, Token),
+			"Only a decimal output takes a precision and scale; NewPost needs none",
+			"NewPost is a model; call ExecuteOutputAsync<NewPost>() without a name");
+		ThrowsAtTheCall<InvalidOperationException>(
+			c => c.StoredProcedure("p").ExecuteOutputAsync<nint>("code", 19, 4, Token),
+			"IntPtr has no database type for an output");
+	}
 	[Fact]
 	public static async Task NullIsNull_InANullableMember_AndAnErrorInANonNullableOne()
 	{
@@ -384,10 +445,6 @@ public static class OutputParameterTests
 			c => c.StoredProcedure("p").ExecuteOutputAsync<NoMembers>(Token),
 			"NoMembers has no member to read an output parameter into",
 			"Give it a public settable property or a constructor parameter");
-		ThrowsAtTheCall<InvalidOperationException>(
-			c => c.StoredProcedure("p").ExecuteOutputAsync<WithDateOnly>(Token),
-			"WithDateOnly.Day is DateOnly, which has no database type",
-			"Change WithDateOnly.Day to a type that has one");
 		ThrowsAtTheCall<InvalidOperationException>(
 			c => c.StoredProcedure("p").ExecuteOutputAsync<WithChars>(Token),
 			"WithChars.Code is Char[], which has no database type");
@@ -436,8 +493,8 @@ public static class OutputParameterTests
 			"The output parameter 'total' is read as Decimal",
 			"ExecuteOutputDecimalAsync(\"total\", 19, 4)");
 		ThrowsAtTheCall<InvalidOperationException>(
-			c => c.StoredProcedure("p").ExecuteOutputAsync<DateOnly>("day", Token),
-			"The output parameter 'day' is read as DateOnly, which has no database type",
+			c => c.StoredProcedure("p").ExecuteOutputAsync<nint>("code", Token),
+			"The output parameter 'code' is read as IntPtr, which has no database type",
 			"Read it as a type that has one");
 	}
 

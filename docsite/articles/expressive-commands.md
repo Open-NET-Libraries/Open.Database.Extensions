@@ -196,7 +196,7 @@ NewPost created = await db.StoredProcedure("dbo.AddPost")
 - **Names.** A member finds its parameter as `AddParam(value)` does: through the four tiers when the names are known (a procedure's, or a text's `@name` markers, so `exec dbo.AddPost @id output` works too), else under its own name. `[Column("name")]` names the parameter exactly. A member that matches no parameter, or two members on one parameter, throw `InvalidOperationException` before the command runs.
 - **Direction.** A member whose parameter got a value (`AddParam`, `AddParams`) is sent as InputOutput; any other as Output.
 - **Return code.** A member named `ReturnValue` reads a stored procedure's return code. On a text command it throws, and so does a procedure that declares a parameter that name would also match: name that member with `[Column]`.
-- **Types.** A `DateTime` is sent as `datetime2`; a `string` or `byte[]` with size -1, so the whole value comes back. A `decimal` needs `[Column(TypeName = "decimal(10,2)")]` (positional records: `[property: Column(...)]`); without it the call throws before it runs.
+- **Types.** A `DateTime` is sent as `datetime2`, a `DateOnly` as `date` and a `TimeOnly` as `time` (nullable forms too; a `TimeOnly` keeps all seven fraction digits); a `string` or `byte[]` with size -1, so the whole value comes back. A `decimal` needs `[Column(TypeName = "decimal(10,2)")]` (positional records: `[property: Column(...)]`); without it the call throws before it runs.
 - **One value.** `ExecuteOutputAsync<T>("name")` reads one parameter, named exactly (with or without `@`, any case); `"ReturnValue"` there names a declared parameter, not the return code. A `decimal` needs its precision and scale: `ExecuteOutputAsync<decimal>("total", 19, 4)` for a `decimal(19,4)` (`decimal?` for NULL), or `ExecuteOutputDecimalAsync("total", 19, 4)`, which returns a `decimal?`. Without them `ExecuteOutputAsync<decimal>(name)` throws before it runs, and only a `decimal` takes them.
 - **Not delivered.** An Output parameter still empty after the call means the response never completed: the call throws `InvalidOperationException`, never a NULL.
 
@@ -207,7 +207,7 @@ There is no blocking form. Known limits:
 - An InputOutput parameter whose outputs never arrive keeps the value sent: that case cannot be told from a real answer.
 - A member on a parameter the procedure does not declare `OUTPUT` is the provider's error (SQL Server: 8162), and SQLite refuses every output direction with its own `ArgumentException`.
 - SqlClient reports an error after the outputs are set, and a cancel while the command runs, with its own `SqlException`.
-- A `DateTime` output is read through `datetime2`, so a legacy `datetime` arrives as its exact stored value (`.997` as `.9966667`). A `DateOnly` or `TimeOnly` member has no database type for an output and throws before the call runs.
+- **A legacy `datetime` output can differ from a row in the last digits.** Outputs are sent as `datetime2`, so a `datetime` that stores `.997` (ticks of 1/300 second) reads back into a `DateTime` as `.9966667`, where a row read of the same value gives `.997`. `smalldatetime` and `datetime2` arrive exactly. To get what a row read gives, pass the value through `new SqlDateTime(value).Value` (from `System.Data.SqlTypes`), or have the procedure declare the output as `datetime2(3)`. Feeding such a value back in as an input lands on the same stored tick.
 - Output models use the runtime map, not a generated reader.
 
 ## Terminals

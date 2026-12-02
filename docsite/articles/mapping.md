@@ -239,7 +239,7 @@ To switch the generator off for a project (the setting applies to the project it
 
 The [generator's README](https://github.com/Open-NET-Libraries/Open.Database.Extensions/blob/master/Source/Generator/README.md) lists what is left to the runtime map.
 
-Output parameters read into a model (`ExecuteOutputAsync<TOut>()`, see [Output parameters](expressive-commands.md#output-parameters)) follow the rules of this page: each member is matched to a parameter and the model is built as from a row, always by the runtime map, never a generated reader. Two things apply only there: a `decimal` member needs `[Column(TypeName = "decimal(p,s)")]` for the precision and scale it is sent with, and a `DateTime` member is sent as `DbType.DateTime2`.
+Output parameters read into a model (`ExecuteOutputAsync<TOut>()`, see [Output parameters](expressive-commands.md#output-parameters)) follow the rules of this page: each member is matched to a parameter and the model is built as from a row, always by the runtime map, never a generated reader. Two things apply only there: a `decimal` member needs `[Column(TypeName = "decimal(p,s)")]` for the precision and scale it is sent with, a `DateTime` member is sent as `DbType.DateTime2`, a `DateOnly` as `DbType.Date` and a `TimeOnly` as `DbType.Time`.
 
 ## Types and NULL
 

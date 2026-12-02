@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 
 namespace Open.Database.Extensions;
@@ -135,6 +136,11 @@ sealed class OutputWire(DbType type, int size, byte precision, byte scale)
 		error = OutputWireError.None;
 		Type underlying = Nullable.GetUnderlyingType(type) ?? type;
 		if (underlying == typeof(DateTime)) return DateTime2;
+#if NET10_0_OR_GREATER
+		// Not in ClrDbTypes (an input's type): read back by RowMap's own conversion, as a row's DateOnly and TimeOnly are.
+		if (underlying == typeof(DateOnly)) return new(DbType.Date, 0, 0, 0);
+		if (underlying == typeof(TimeOnly)) return new(DbType.Time, 0, 0, 0);
+#endif
 
 		if (ClrDbTypes.From(type) is not { } dbType)
 		{
@@ -460,9 +466,18 @@ static class OutputValue<T>
 		if (Reason == OutputValueRefusal.Decimal) return;
 
 		string shown = Shape.TypeName(typeof(T));
+		string fix = Reason switch
+		{
+			// A model has no single value to read: the named form refuses it too.
+			OutputValueRefusal.NotScalar
+				=> $"{shown} is a model; call ExecuteOutputAsync<{shown}>() without a name to read its members, giving each decimal member [Column(TypeName = \"decimal(p,s)\")].",
+			OutputValueRefusal.NoDbType
+				=> $"{shown} has no database type for an output; read it as a type that has one, {OutputWire.SupportedTypes}.",
+			_ => $"Use ExecuteOutputAsync<{shown}>(\"{name}\").",
+		};
+
 		throw new InvalidOperationException(
-			$"Only a decimal output takes a precision and scale; {shown} needs none (date and time outputs keep full precision). "
-			+ $"Use ExecuteOutputAsync<{shown}>(\"{name}\").");
+			$"Only a decimal output takes a precision and scale; {shown} needs none (date and time outputs keep full precision). {fix}");
 	}
 
 	/// <summary>
@@ -471,11 +486,10 @@ static class OutputValue<T>
 	/// <param name="name">The parameter's name.</param>
 	/// <param name="precision">The precision, checked by the caller.</param>
 	/// <param name="scale">The scale, checked by the caller.</param>
-	/// <returns>The layout.</returns>
-	/// <exception cref="InvalidOperationException"><typeparamref name="T"/> is not a <see cref="decimal"/>.</exception>
+	/// <returns>The layout; <typeparamref name="T"/> is checked by the caller, which has called <see cref="ThrowUnlessDecimal"/>.</returns>
 	public static OutputLayout Shaped(string name, byte precision, byte scale)
 	{
-		ThrowUnlessDecimal(name);
+		Debug.Assert(Reason == OutputValueRefusal.Decimal);
 		string display = $"The output parameter '{name}'";
 		return new(new OutputMember(name, exact: true, name, new OutputWire(DbType.Decimal, 0, precision, scale), display));
 	}

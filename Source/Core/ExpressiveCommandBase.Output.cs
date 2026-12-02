@@ -35,11 +35,19 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// <para>
 	/// A <see cref="DateTime"/> is sent as <see cref="DbType.DateTime2"/>; a <see cref="string"/> or <see cref="byte"/> array with size -1 (the whole value);
 	/// a <see cref="decimal"/> needs <c>[Column(TypeName = "decimal(p,s)")]</c>, whose scale also rounds a value sent in.
+	/// A member of a <see cref="DateTime"/> read from a legacy <c>datetime</c> can differ from a row's in the last digit (see the article on expressive commands).
+	/// </para>
+	/// <para>
+	/// To read one value instead of a model, name it: <see cref="ExecuteOutputAsync{T}(string, CancellationToken)"/>.
+	/// A <see cref="decimal"/> of a given precision and scale is read with <see cref="ExecuteOutputAsync{T}(string, byte, byte, CancellationToken)"/>
+	/// or <see cref="ExecuteOutputDecimalAsync(string, byte, byte, CancellationToken)"/>.
 	/// </para>
 	/// </remarks>
 	/// <typeparam name="TOut">The model the output parameters are read into.</typeparam>
 	/// <include file="Commands.docs.xml" path="docs/members[@name='token']/*" />
-	/// <returns>A task that represents the asynchronous operation; its result is the model.</returns>
+	/// <returns>
+	/// A task that completes when the command has executed and its output parameters have arrived; its result is the model.
+	/// </returns>
 	/// <exception cref="InvalidOperationException">
 	/// Before anything runs: <typeparamref name="TOut"/> has no member to read, is a single value, has a <see cref="decimal"/> member without its type name or a member of a type
 	/// that has no database type, or reads the return code of a command that is not a stored procedure.
@@ -179,10 +187,12 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	{
 		ThrowIfNoName(name);
 		OutputValue<T>.ThrowUnlessDecimal(name);
+		ThrowIfBadShape(name, precision, scale);
 		Contract.EndContractBlock();
 
-		// T is decimal? or decimal. Each cast goes through object to the same type, which the JIT removes in optimized code.
-		ValueTask<decimal?> value = ExecuteOutputDecimalAsync(name, precision, scale, cancellationToken);
+		// T is decimal? or decimal, and the arguments are checked: the run is the one ExecuteOutputDecimalAsync makes after its own guard.
+		// Each cast goes through object to the same type, which the JIT removes in optimized code.
+		ValueTask<decimal?> value = RunNamedAsync<decimal?>(OutputValue<decimal?>.Shaped(name, precision, scale), cancellationToken);
 		return typeof(T) == typeof(decimal?)
 			? (ValueTask<T>)(object)value
 			: (ValueTask<T>)(object)NotNullAsync(name, value);

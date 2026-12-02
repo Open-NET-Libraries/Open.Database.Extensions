@@ -528,17 +528,14 @@ public static class OutputParameterLocalDbTests
 
 	public sealed record PostClock(TimeSpan Span, DateTimeOffset At, DateTime Stamp);
 
-	public sealed record PostDay(DateOnly Day);
-
 	// Time types with no shape set read back exactly, with all 7 fraction digits, as model members and as named values.
-	// DateOnly has no database type for an output (ClrDbTypes gives none), so it is refused before the run (reported, not worked around).
 	[Fact]
 	public static async Task TimeTypes_WithNoShapeSet_ReadBackExactly()
 	{
 		LocalDbFixture.SkipUnlessAvailable();
 		using LocalDbFixture.Scratch procedure = Procedure(
-			"@span time(7) = null output, @at datetimeoffset(7) = null output, @day date = null output, @stamp datetime2(7) = null output",
-			"set @span = '12:34:56.1234567'; set @at = '2026-12-01T12:34:56.1234567+02:00'; set @day = '2026-12-01'; set @stamp = '2026-12-01T12:34:56.1234567';");
+			"@span time(7) = null output, @at datetimeoffset(7) = null output, @stamp datetime2(7) = null output",
+			"set @span = '12:34:56.1234567'; set @at = '2026-12-01T12:34:56.1234567+02:00'; set @stamp = '2026-12-01T12:34:56.1234567';");
 		await using SqlConnection connection = await OpenAsync();
 		string name = "dbo." + procedure.Name;
 		TimeSpan span = new TimeSpan(0, 12, 34, 56).Add(TimeSpan.FromTicks(1234567));
@@ -554,11 +551,6 @@ public static class OutputParameterLocalDbTests
 		DateTimeOffset named = await connection.StoredProcedure(name).ExecuteOutputAsync<DateTimeOffset>("at", Token);
 		Assert.Equal((at, at.Offset), (named, named.Offset));
 		Assert.Equal(stamp, await connection.StoredProcedure(name).ExecuteOutputAsync<DateTime>("stamp", Token));
-
-		var model = Assert.Throws<InvalidOperationException>(() => connection.StoredProcedure(name).ExecuteOutputAsync<PostDay>(Token));
-		Assert.Contains("PostDay.Day is DateOnly, which has no database type", model.Message);
-		var single = Assert.Throws<InvalidOperationException>(() => connection.StoredProcedure(name).ExecuteOutputAsync<DateOnly>("day", Token));
-		Assert.Contains("The output parameter 'day' is read as DateOnly, which has no database type", single.Message);
 	}
 
 	public sealed record PostMisc(long Views, bool Published, double Rating, string Code);
@@ -583,8 +575,7 @@ public static class OutputParameterLocalDbTests
 
 	public sealed record PostLegacyTimes(DateTime Minute);
 
-	// Legacy smalldatetime into DateTime, which is sent as datetime2: exact. A legacy datetime is not asserted: .997 reads back as
-	// .9966667 through datetime2 (reported to the owner, not worked around).
+	// Legacy smalldatetime into DateTime, which is sent as datetime2: exact.
 	[Fact]
 	public static async Task ALegacySmallDateTime_ReadsBackExactly()
 	{
@@ -598,5 +589,79 @@ public static class OutputParameterLocalDbTests
 
 		Assert.Equal(minute, await connection.StoredProcedure(name).ExecuteOutputAsync<DateTime>("minute", Token));
 		Assert.Equal(new PostLegacyTimes(minute), await connection.StoredProcedure(name).ExecuteOutputAsync<PostLegacyTimes>(Token));
+	}
+
+	// A documented limit, not a goal: outputs are sent as datetime2, so a legacy datetime that stores .997 reads back as .9966667,
+	// where a row read of the same stored value gives .997 (docsite: expressive-commands.md). It is revisited if an opt-in is chosen.
+	[Fact]
+	public static async Task ALegacyDateTime_ReadsBackAsItsDateTime2Value_ADocumentedLimit()
+	{
+		LocalDbFixture.SkipUnlessAvailable();
+		using LocalDbFixture.Scratch procedure = Procedure(
+			"@moment datetime = null output",
+			"set @moment = '2026-12-01T12:34:56.997';");
+		await using SqlConnection connection = await OpenAsync();
+		string name = "dbo." + procedure.Name;
+		var second = new DateTime(2026, 12, 1, 12, 34, 56);
+
+		Assert.Equal(second.AddTicks(9966667), await connection.StoredProcedure(name).ExecuteOutputAsync<DateTime>("moment", Token));
+		DateTime row = await connection
+			.Command("select cast('2026-12-01T12:34:56.997' as datetime)")
+			.ExecuteScalarAsync<DateTime>(Token);
+		Assert.Equal(second.AddMilliseconds(997), row);
+
+		// The remedy: through SqlDateTime, the output is the row's value.
+		DateTime output = await connection.StoredProcedure(name).ExecuteOutputAsync<DateTime>("moment", Token);
+		Assert.Equal(row, new System.Data.SqlTypes.SqlDateTime(output).Value);
+	}
+
+	// What a datetime output reads can be sent back in: an input of type datetime rounds it to the same stored tick.
+	[Fact]
+	public static async Task ALegacyDateTimeOutput_FedBackAsAnInput_LandsOnTheSameStoredTick()
+	{
+		LocalDbFixture.SkipUnlessAvailable();
+		using LocalDbFixture.Scratch read = Procedure(
+			"@moment datetime = null output",
+			"set @moment = '2026-12-01T12:34:56.997';");
+		using LocalDbFixture.Scratch compare = Procedure(
+			"@moment datetime, @same bit = null output",
+			"set @same = case when @moment = '2026-12-01T12:34:56.997' then 1 else 0 end;");
+		await using SqlConnection connection = await OpenAsync();
+
+		DateTime output = await connection.StoredProcedure("dbo." + read.Name).ExecuteOutputAsync<DateTime>("moment", Token);
+		bool same = await connection
+			.StoredProcedure("dbo." + compare.Name)
+			.AddParam("moment", output)
+			.ExecuteOutputAsync<bool>("same", Token);
+
+		Assert.True(same);
+	}
+
+	public sealed record PostDates(DateOnly Day, TimeOnly Clock3, TimeOnly Clock7, DateOnly? NoDay, TimeOnly? NoClock);
+
+	// DateOnly from date, TimeOnly from time(3) and time(7) (seven fraction digits: TimeOnly holds ticks, so exact), NULL into the
+	// nullable forms, each as a model member and as a named value.
+	[Fact]
+	public static async Task DateOnlyAndTimeOnly_ReadBackExactly()
+	{
+		LocalDbFixture.SkipUnlessAvailable();
+		using LocalDbFixture.Scratch procedure = Procedure(
+			"@day date = null output, @clock3 time(3) = null output, @clock7 time(7) = null output, @no_day date = null output, @no_clock time(7) = null output",
+			"set @day = '2026-12-01'; set @clock3 = '12:34:56.789'; set @clock7 = '12:34:56.1234567'; set @no_day = null; set @no_clock = null;");
+		await using SqlConnection connection = await OpenAsync();
+		string name = "dbo." + procedure.Name;
+		var day = new DateOnly(2026, 12, 1);
+		TimeOnly clock3 = new TimeOnly(12, 34, 56).Add(TimeSpan.FromMilliseconds(789));
+		TimeOnly clock7 = new TimeOnly(12, 34, 56).Add(TimeSpan.FromTicks(1234567));
+
+		PostDates model = await connection.StoredProcedure(name).ExecuteOutputAsync<PostDates>(Token);
+		Assert.Equal(new PostDates(day, clock3, clock7, null, null), model);
+		Assert.Equal(1234567, model.Clock7.Ticks % TimeSpan.TicksPerSecond);
+
+		Assert.Equal(day, await connection.StoredProcedure(name).ExecuteOutputAsync<DateOnly>("day", Token));
+		Assert.Equal(clock3, await connection.StoredProcedure(name).ExecuteOutputAsync<TimeOnly>("clock3", Token));
+		Assert.Equal(clock7, await connection.StoredProcedure(name).ExecuteOutputAsync<TimeOnly>("clock7", Token));
+		Assert.Null(await connection.StoredProcedure(name).ExecuteOutputAsync<DateOnly?>("no_day", Token));
+		Assert.Null(await connection.StoredProcedure(name).ExecuteOutputAsync<TimeOnly?>("no_clock", Token));
 	}
 }
