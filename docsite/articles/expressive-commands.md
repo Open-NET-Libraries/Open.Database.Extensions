@@ -157,7 +157,7 @@ An argument that is not a plain member chain (a call, an index, an operator, a l
 
 #### Parameter names are read once
 
-The first call to a stored procedure asks the database for the procedure's parameter names. Later calls reuse them. The names are kept with the object your connections come from: the connection factory, the pool, or the connection itself when you start from one. They go when that object goes. **Keep one factory for the application (static or a singleton):** a factory or a connection you create for each scope or call asks the database every time.
+The first call to a stored procedure asks the database for the procedure's parameter names. Later calls reuse them. The names are kept with the object your connections come from: the connection factory, the pool, or the connection itself when you start from one. They go when that object goes, so a factory kept for the life of the application keeps them for that long. Every command made from the same factory or pool shares them, whether you give it the object or a method of it; a function stands for the object its method belongs to, so a lambda that captures a variable and is built again for each call is a new source every time. **Keep one factory for the application (static or a singleton):** a factory or a connection you create for each scope or call asks the database every time.
 
 Names are kept per server, database and procedure name. One factory keeps the names of up to 1024 procedures; past that it starts over.
 

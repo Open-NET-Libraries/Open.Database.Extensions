@@ -71,7 +71,7 @@ public static class ConnectionPoolExtensions
 	/// </summary>
 	/// <param name="source">The pool to forward to.</param>
 	/// <exception cref="ArgumentNullException"><paramref name="source"/> is <see langword="null"/>.</exception>
-	class GenericPool(IDbConnectionPool source) : IDbConnectionPool<IDbConnection>
+	class GenericPool(IDbConnectionPool source) : IDbConnectionPool<IDbConnection>, IConnectionIdentity
 	{
 		private readonly IDbConnectionPool _source
 			= source ?? throw new ArgumentNullException(nameof(source));
@@ -83,6 +83,10 @@ public static class ConnectionPoolExtensions
 		/// <inheritdoc />
 		public void Give(IDbConnection connection)
 			=> _source.Give(connection);
+
+		// What remembered names belong to is the pool this one forwards to (or what that one stands for), not this wrapper, which is made again for each command.
+		object IConnectionIdentity.Identity
+			=> _source is IConnectionIdentity identity ? identity.Identity : _source;
 	}
 
 	/// <summary>

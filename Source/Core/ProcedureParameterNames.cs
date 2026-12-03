@@ -92,9 +92,17 @@ static class ProcedureParameterNames
 	/// <param name="key">The server, database and procedure.</param>
 	/// <returns>The set, or <see langword="null"/> when none is kept.</returns>
 	public static NameSet? Find(object source, ProcedureKey key)
-		=> Sources.TryGetValue(source, out Entries? entries) && entries.ByProcedure.TryGetValue(key, out NameSet? names)
+		=> Sources.TryGetValue(OwnerOf(source), out Entries? entries) && entries.ByProcedure.TryGetValue(key, out NameSet? names)
 			? names
 			: null;
+
+	/// <summary>Gets what the names of a source belong to: the factory a pool made from it stands for, else the source itself.</summary>
+	/// <param name="source">The object commands take their connections from.</param>
+	/// <returns>The owner of the remembered names.</returns>
+	// A pool made around a factory or a function (AsPool, AsGeneric) is made again for each command; its identity is what it stands for, so every
+	// command of one factory shares one set. One type check on each lookup.
+	static object OwnerOf(object source)
+		=> source is IConnectionIdentity identity ? identity.Identity : source;
 
 	/// <summary>Keeps what the lookup answered.</summary>
 	/// <param name="source">The object commands take their connections from.</param>
@@ -103,7 +111,7 @@ static class ProcedureParameterNames
 	/// <returns>The set kept for the procedure: this one, or the one another call kept first.</returns>
 	public static NameSet Remember(object source, ProcedureKey key, ImmutableArray<string> names)
 	{
-		Entries entries = Sources.GetValue(source, static _ => new Entries());
+		Entries entries = Sources.GetValue(OwnerOf(source), static _ => new Entries());
 		// Only here, where a lookup was just paid for, is the bound checked.
 		if (entries.ByProcedure.Count >= MaxProcedures && !entries.ByProcedure.ContainsKey(key)) entries.ByProcedure.Clear();
 		return entries.ByProcedure.GetOrAdd(key, new NameSet(names.IsDefault ? [] : names, entries.Weak, key));

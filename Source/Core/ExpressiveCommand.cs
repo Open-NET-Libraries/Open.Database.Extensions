@@ -56,9 +56,14 @@ public class ExpressiveCommand : ExpressiveCommandBase<IDbConnection, IDbCommand
 		CommandType type,
 		string command,
 		IEnumerable<Param>? @params = null)
-		: base(connFactory.AsGeneric(), type, command, @params)
+		: base(CreateOf(connFactory), type, command, @params)
 	{
 	}
+
+	// The function is the factory's Create method, so what the factory has remembered (the names of its procedures) is shared by every command
+	// made from it. Guarding here keeps the parameter name the public constructor has always reported.
+	static Func<IDbConnection> CreateOf(IDbConnectionFactory connectionFactory)
+		=> (connectionFactory ?? throw new ArgumentNullException(nameof(connectionFactory))).Create;
 
 	/// <summary>
 	/// Initializes a new instance that invokes a function to create a new connection for each execution.

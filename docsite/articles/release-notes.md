@@ -4,6 +4,10 @@ Version 11 is `11.0.0-rc.17`. For moving a 10.x codebase, read [Coming from earl
 
 ## Version 11 release candidates
 
+### Changes since rc.17
+
+- **Fixed: a command made from a factory, a pool or a function reads a procedure's parameter names once per source, not once per command.** A command made from a factory or pool that implements only the non-generic interface, or from a `Func<IDbConnection>` (or a function of the SQL Server packages' connection type) through `Command` or `StoredProcedure`, took a new owner of the remembered names for each command, so the first run of every command asked the database for the names. Commands made from one factory, pool or function now share what it has remembered. Commands made from different factories, pools or functions still do not share: a lambda that captures a variable and is built again for each call is a new function each time, so keep one factory for the application. See [Parameter names are read once](expressive-commands.md#parameter-names-are-read-once).
+
 ### Changes since rc.16
 
 - **Generated row readers for `DbQuery` too.** A plain `Map<T>()` on a `DbQuery`, a `DbQuery<TParams>` or a query bound with `Using` now gets its row reader written at build time, as on a command or a reader; before, it used the runtime map. The runtime map's conversions are therefore no longer applied there: see [Generated readers](mapping.md#generated-readers) for the differences and the switch.

@@ -131,7 +131,13 @@ public static class DbConnectionFactoryExtensions
 		/// (the target of its <c>Create</c> method), which is what remembered procedure names belong to.
 		/// </summary>
 		/// <remarks>
-		/// A function with no target (a <see langword="static"/> lambda) has no such identity, and its own delegate is returned.
+		/// <para>
+		/// A lambda that captures nothing is an instance method of a class the compiler makes, shared by every such lambda of the enclosing class: that object is the target, so those lambdas are one source. A lambda that captures something has a closure of its own for each time it is made, so a function made again for each command is a new source each time.
+		/// A function with no target at all (a method group of a <see langword="static"/> method) has no such identity, and its own delegate is returned (the compiler reuses one delegate for a static method, so converting it again gives the same source).
+		/// </para>
+		/// <para>
+		/// What is remembered for this identity lives as long as the object does (a singleton factory: the life of the process), at most 1024 procedures.
+		/// </para>
 		/// </remarks>
 		public object Identity => _factory.Target ?? _factory;
 
