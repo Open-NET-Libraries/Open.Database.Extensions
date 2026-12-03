@@ -394,9 +394,8 @@ public static class BoundCallExtensions
 		CaptureSource<TValue> source,
 		out DbCapture<TValue> capture)
 	{
-		BoundCall<TKind> captured = WithCapture(call, source);
 		capture = new(source);
-		return captured;
+		return WithCapture(call, source);
 	}
 
 	/// <summary>
