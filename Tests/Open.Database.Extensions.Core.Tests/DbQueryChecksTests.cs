@@ -11,11 +11,11 @@ namespace Open.Database.Extensions.Tests;
 [ExcludeFromCodeCoverage]
 public static class DbQueryChecksTests
 {
-	const string BlankName =
-		"Parameter names cannot be empty or white space. "
+	const string BlankName
+		= "Parameter names cannot be empty or white space. "
 		+ "Pass the name of a parameter of the command.";
-	const string BlankCommand =
-		"The command cannot be empty or white space. "
+	const string BlankCommand
+		= "The command cannot be empty or white space. "
 		+ "Pass the SQL text or the name of the stored procedure.";
 
 	static CancellationToken Token => TestContext.Current.CancellationToken;
