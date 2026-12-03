@@ -78,7 +78,7 @@ internal static class ChannelFixtures
 	}
 
 	/// <summary>
-	/// A source that is not ours: the feeds work on any implementation of
+	/// A source that is not ours: the pump sources work on any implementation of
 	/// the interface.
 	/// </summary>
 	public sealed class FakeSource(

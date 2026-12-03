@@ -5,14 +5,14 @@ namespace Open.Database.Extensions;
 
 // One frame for every member of the package: the guards run at the
 // call (the members are not async), then this frame waits for room,
-// runs the feed, counts and completes.
-// A feed is the only part that differs: where the rows come from.
+// runs the source, counts and completes.
+// A source is the only part that differs: where the rows come from.
 internal static class ChannelPump
 {
 	/// <summary>
-	/// Writes the rows of a feed to a channel.
+	/// Writes the rows of a source to a channel.
 	/// </summary>
-	/// <param name="feed">Where the rows come from.</param>
+	/// <param name="source">Where the rows come from.</param>
 	/// <param name="writer">Where the rows are written.</param>
 	/// <param name="complete">
 	/// <see langword="true"/> to complete the writer when the pass ends,
@@ -20,12 +20,12 @@ internal static class ChannelPump
 	/// </param>
 	/// <include file="../Core/Mapped.docs.xml" path="docs/members[@name='token-pass']/*" />
 	/// <returns>The number of rows handed to the writer.</returns>
-	public static async ValueTask<long> Run<T, TFeed>(
-		TFeed feed,
+	public static async ValueTask<long> Run<T, TSource>(
+		TSource source,
 		ChannelWriter<T> writer,
 		bool complete,
 		CancellationToken cancellationToken)
-		where TFeed : struct, IFeed<T>
+		where TSource : struct, IPumpSource<T>
 	{
 		Debug.Assert(writer is not null);
 
@@ -34,9 +34,9 @@ internal static class ChannelPump
 		Exception? error = null;
 		try
 		{
-			// Reached at the call: the feed takes the stream's enumerator
+			// Reached at the call: the source takes the stream's enumerator
 			// before its first await, then waits for room (ChannelPump.Open).
-			return await feed
+			return await source
 				.WriteAsync(writer, cancellationToken)
 				.ConfigureAwait(false);
 		}
@@ -53,7 +53,7 @@ internal static class ChannelPump
 	}
 
 	/// <summary>
-	/// Takes the enumerator of a feed's stream, then waits for room.
+	/// Takes the enumerator of a source's stream, then waits for room.
 	/// </summary>
 	/// <remarks>
 	/// The enumerator is taken first, synchronously, so a stream that fills
@@ -144,7 +144,7 @@ internal static class ChannelPump
 /// <summary>
 /// Where the rows of one pass come from.
 /// </summary>
-internal interface IFeed<T>
+internal interface IPumpSource<T>
 {
 	/// <summary>
 	/// Writes every row to the writer.
@@ -156,16 +156,16 @@ internal interface IFeed<T>
 }
 
 /// <summary>
-/// The buffered feed: Core's chunk stream, read at full speed.
+/// The buffered source: Core's chunk stream, read at full speed.
 /// </summary>
 /// <remarks>
 /// The connection is closed when the read ends, however slowly the
 /// writer takes the rows. A full target stalls only this loop:
 /// the rows wait in the stream's queue.
 /// </remarks>
-internal readonly struct ChunkFeed<T>(
+internal readonly struct ChunkSource<T>(
 	IAsyncEnumerable<ReadOnlyMemory<T>> chunks)
-	: IFeed<T>
+	: IPumpSource<T>
 {
 	public async ValueTask<long> WriteAsync(
 		ChannelWriter<T> writer,
@@ -209,16 +209,16 @@ internal readonly struct ChunkFeed<T>(
 }
 
 /// <summary>
-/// The streaming feed: Core's <c>StreamBuffered</c> with a channel of one row.
+/// The streaming source: Core's <c>StreamBuffered</c> with a channel of one row.
 /// </summary>
 /// <remarks>
 /// The next row is pulled only after the current one was written, so a
 /// full target holds the reader and the connection open.
 /// </remarks>
-internal readonly struct RowFeed<T>(IAsyncEnumerable<T> rows)
-	: IFeed<T>
+internal readonly struct RowSource<T>(IAsyncEnumerable<T> rows)
+	: IPumpSource<T>
 {
-	// The stall timeout is Core's: this feed only learns of an expiry
+	// The stall timeout is Core's: this source only learns of an expiry
 	// while it waits for room, because a loop that is not pulling cannot
 	// see it in MoveNextAsync.
 	public async ValueTask<long> WriteAsync(

@@ -411,7 +411,7 @@ public static class CaptureStreamTests
 		Assert.Equal(9, await total);
 	}
 
-	// A cancel while the feed waits for room: nothing ran, and the capture
+	// A cancel while the source waits for room: nothing ran, and the capture
 	// is canceled with the call.
 	[Fact]
 	public static async Task AFullChannel_CanceledWhileItWaits_CancelsIt()
@@ -490,7 +490,7 @@ public static class CaptureStreamTests
 			=> throw new NotSupportedException();
 	}
 
-	// A target that closes after the first row: the feed stops and disposes
+	// A target that closes after the first row: the source stops and disposes
 	// the stream, and the captured run stops at its next chunk and delivers.
 	[Theory]
 	[InlineData(true)]

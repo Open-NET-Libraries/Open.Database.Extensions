@@ -227,7 +227,7 @@ public static partial class ChannelDbExtensions
 		// fault is read so that a caller who drops the count never has it
 		// reported as unobserved. A caller who awaits it still sees it.
 		readCount = ChannelPump
-			.Run<T, ChunkFeed<T>>(
+			.Run<T, ChunkSource<T>>(
 				new(chunks),
 				channel.Writer,
 				complete: true,
