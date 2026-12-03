@@ -304,30 +304,19 @@ static class Views
 			: FromCommand(command, source, false);
 
 	/// <summary>
-	/// Makes the query core of a call made from a <see cref="DbQuery"/> definition, which the query holds as it is.
-	/// </summary>
-	/// <typeparam name="T">The type each row is mapped to.</typeparam>
-	/// <param name="call">The call.</param>
-	/// <param name="source">Reads and maps one row.</param>
-	/// <returns>The new query core.</returns>
-	public static MappedQueryCore<T> QueryCore<T>(
-		DbQueryCall call,
-		IRowSource<T> source)
-		=> NewCore(null, call, source, QueryOptions.None);
-
-	/// <summary>
 	/// Makes the query core of a call made from a <see cref="DbQuery"/>
-	/// definition, with the options the definition holds.
+	/// definition, which the query holds as it is, with the options the
+	/// definition holds.
 	/// </summary>
 	/// <typeparam name="T">The type each row is mapped to.</typeparam>
 	/// <param name="call">The call.</param>
 	/// <param name="source">Reads and maps one row.</param>
-	/// <param name="options">The switches of the definition.</param>
+	/// <param name="options">The switches of the definition; none by default.</param>
 	/// <returns>The new query core.</returns>
 	public static MappedQueryCore<T> QueryCore<T>(
 		DbQueryCall call,
 		IRowSource<T> source,
-		QueryOptions options)
+		QueryOptions options = QueryOptions.None)
 		=> NewCore(null, call, source, options);
 
 	static QueryOptions Single(bool singleResult)
