@@ -85,8 +85,6 @@ internal sealed class ChunkSizes
 		LastStreamDoubling = ChunkSizing.Log2(StreamMaxRows / FirstRows);
 	}
 
-	// The value when it is a power of two no larger than the maximum;
-	// otherwise the default.
 	static int Fit(int value, int max, int fallback)
 		=> ChunkSizing.IsPowerOfTwo(value) && value <= max
 			? value

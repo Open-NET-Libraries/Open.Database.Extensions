@@ -163,7 +163,6 @@ internal sealed class ChunkStream<T>(
 					!cancellationToken.IsCancellationRequested
 					&& reader.TryRead(out ArrayLease<T> chunk))
 				{
-					// The array goes back at the next step.
 					using (chunk)
 						yield return chunk.Memory;
 				}

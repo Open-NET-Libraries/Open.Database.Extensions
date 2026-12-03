@@ -994,7 +994,9 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 
 	// The @names the text declares, when it declares any.
 	NameSet? TextNames()
-		=> Type == CommandType.Text && Command is { Length: > 0 } text && TextNameCache.Get(text) is { Names.Length: > 0 } names
+		=> Type == CommandType.Text
+			&& Command is { Length: > 0 } text
+			&& TextNameCache.Get(text) is { Names.Length: > 0 } names
 			? names
 			: null;
 
@@ -1230,7 +1232,8 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 			+ " Name one of them explicitly: AddParam(\"name\", value).");
 
 	InvalidOperationException NoMatch(string expression, ImmutableArray<string> real)
-		=> DbQueryBinding.NoMatch(expression, Command, "The procedure declares", real);
+		=> DbQueryBinding.NoMatch(
+			expression, Command, "The procedure declares", real);
 
 	#endregion
 

@@ -1,5 +1,3 @@
-using static Open.Database.Extensions.SqlTransactionExtensions;
-
 namespace Open.Database.Extensions.Synchronous;
 
 /// <summary>

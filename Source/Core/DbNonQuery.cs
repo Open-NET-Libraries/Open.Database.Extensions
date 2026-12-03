@@ -134,13 +134,12 @@ public sealed class DbNonQuery : IEquatable<DbNonQuery>
 	/// <inheritdoc cref="DbQuery.Using(DbConnection)"/>
 	/// <returns>The write, bound.</returns>
 	public BoundCall<NonQueryKind> Using(DbConnection connection)
-		// DbQuery.Using throws ArgumentNullException for a null source.
+		// Every Using overload of this type: DbQuery.Using throws ArgumentNullException for a null source.
 		=> new(_definition.Using(connection).ToCall());
 
 	/// <inheritdoc cref="DbQuery.Using(DbTransaction)"/>
 	/// <returns>The write, bound.</returns>
 	public BoundCall<NonQueryKind> Using(DbTransaction transaction)
-		// DbQuery.Using throws ArgumentNullException for a null source.
 		=> new(_definition.Using(transaction).ToCall());
 
 	/// <inheritdoc cref="DbQuery.Using{TConnection}(IDbConnectionPool{TConnection})"/>
@@ -148,7 +147,6 @@ public sealed class DbNonQuery : IEquatable<DbNonQuery>
 	public BoundCall<NonQueryKind> Using<TConnection>(
 		IDbConnectionPool<TConnection> pool)
 		where TConnection : DbConnection
-		// DbQuery.Using throws ArgumentNullException for a null source.
 		=> new(_definition.Using(pool).ToCall());
 
 	/// <inheritdoc cref="DbQuery.Using{TConnection}(IDbConnectionFactory{TConnection})"/>
@@ -156,7 +154,6 @@ public sealed class DbNonQuery : IEquatable<DbNonQuery>
 	public BoundCall<NonQueryKind> Using<TConnection>(
 		IDbConnectionFactory<TConnection> factory)
 		where TConnection : DbConnection
-		// DbQuery.Using throws ArgumentNullException for a null source.
 		=> new(_definition.Using(factory).ToCall());
 
 	/// <inheritdoc cref="DbQueryUsing.AddParam{T}(string, T)"/>
@@ -219,13 +216,12 @@ public sealed class DbNonQuery<TParams>
 	/// <inheritdoc cref="DbQuery.Using(DbConnection)"/>
 	/// <returns>The write, bound.</returns>
 	public BoundParams<NonQueryKind, TParams> Using(DbConnection connection)
-		// DbQuery.Using throws ArgumentNullException for a null source.
+		// Every Using overload of this type: DbQuery.Using throws ArgumentNullException for a null source.
 		=> new(_definition.Using(connection));
 
 	/// <inheritdoc cref="DbQuery.Using(DbTransaction)"/>
 	/// <returns>The write, bound.</returns>
 	public BoundParams<NonQueryKind, TParams> Using(DbTransaction transaction)
-		// DbQuery.Using throws ArgumentNullException for a null source.
 		=> new(_definition.Using(transaction));
 
 	/// <inheritdoc cref="DbQuery.Using{TConnection}(IDbConnectionPool{TConnection})"/>
@@ -233,7 +229,6 @@ public sealed class DbNonQuery<TParams>
 	public BoundParams<NonQueryKind, TParams> Using<TConnection>(
 		IDbConnectionPool<TConnection> pool)
 		where TConnection : DbConnection
-		// DbQuery.Using throws ArgumentNullException for a null source.
 		=> new(_definition.Using(pool));
 
 	/// <inheritdoc cref="DbQuery.Using{TConnection}(IDbConnectionFactory{TConnection})"/>
@@ -241,7 +236,6 @@ public sealed class DbNonQuery<TParams>
 	public BoundParams<NonQueryKind, TParams> Using<TConnection>(
 		IDbConnectionFactory<TConnection> factory)
 		where TConnection : DbConnection
-		// DbQuery.Using throws ArgumentNullException for a null source.
 		=> new(_definition.Using(factory));
 
 	/// <summary>

@@ -7,16 +7,6 @@ namespace Open.Database.Extensions;
 public static partial class CommandExtensions
 {
 
-	#region Connection.EnsureOpen Shortcuts.
-	// A command with no connection is refused by the connection extension: ArgumentNullException named "connection".
-	[MethodImpl(MethodImplOptions.AggressiveInlining)]
-	private static ConnectionState EnsureOpen(this IDbCommand command)
-		=> command.Connection!.EnsureOpen();
-
-	[MethodImpl(MethodImplOptions.AggressiveInlining)]
-	private static ValueTask<ConnectionState> EnsureOpenAsync(this IDbCommand command, CancellationToken cancellationToken)
-		=> command.Connection!.EnsureOpenAsync(cancellationToken);
-
 	/// <summary>
 	/// Gets the scope of the command's own connection:
 	/// it is opened if needed, and closed again if the scope opened it.
@@ -60,7 +50,8 @@ public static partial class CommandExtensions
 	internal static TReader OpenAndExecuteReader<TCommand, TReader>(TCommand command, CommandBehavior behavior, Func<TCommand, CommandBehavior, TReader> execute)
 		where TCommand : IDbCommand
 	{
-		if (!ConnectionExtensions.NeedsOpen(command.EnsureOpen()))
+		// A command with no connection is refused by the connection extension: ArgumentNullException named "connection".
+		if (!ConnectionExtensions.NeedsOpen(command.Connection!.EnsureOpen()))
 			return execute(command, behavior);
 
 		// The connection this call opened is the one it closes if the execute fails.
@@ -80,7 +71,7 @@ public static partial class CommandExtensions
 	internal static async ValueTask<TReader> OpenAndExecuteReaderAsync<TCommand, TReader>(TCommand command, CommandBehavior behavior, Func<TCommand, CommandBehavior, CancellationToken, Task<TReader>> execute, CancellationToken cancellationToken)
 		where TCommand : IDbCommand
 	{
-		ConnectionState prior = await command.EnsureOpenAsync(cancellationToken).ConfigureAwait(false);
+		ConnectionState prior = await command.Connection!.EnsureOpenAsync(cancellationToken).ConfigureAwait(false);
 		if (!ConnectionExtensions.NeedsOpen(prior))
 			return await execute(command, behavior, cancellationToken).ConfigureAwait(false);
 
@@ -152,8 +143,6 @@ public static partial class CommandExtensions
 #endif
 		return await handle(reader, arg).ConfigureAwait(false);
 	}
-
-	#endregion
 
 	/// <inheritdoc cref="ExecuteReaderAsync(IDbCommand, CommandBehavior, CancellationToken)" path="/*[not(self::param[@name='behavior'])]"/>
 	public static ValueTask<IDataReader> ExecuteReaderAsync(this IDbCommand command,

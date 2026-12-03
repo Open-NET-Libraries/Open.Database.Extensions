@@ -217,10 +217,6 @@ static class Emitter
 			//    reads like a hand-written selector.
 			public int Mode;
 
-			// The column of each slot, -1 for none (in slot order);
-			// null when the runtime serves the layout.
-			public int[] Ordinals;
-
 			// The fed slots in column order:
 			// the order a guarded read takes, as the runtime reads and sets
 			// (and a SequentialAccess reader needs).
@@ -561,7 +557,6 @@ static class Emitter
 		// Every slot fed in ascending column order: constant ordinals when each sits at its declaration position (4, the identity: read in slot order,
 		// which is column order), else the layout's (1). Anything else is guarded (2), read in column order.
 		sb.AppendLine("""
-					l.Ordinals = o;
 					l.Mode = !full || !ascending ? 2 : literal ? 4 : 1;
 					if (l.Mode == 2) l.Sequence = OdxMatch.Sequence(o, Slots);
 					// The row reader of the mode, chosen here once:

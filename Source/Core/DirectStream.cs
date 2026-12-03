@@ -92,7 +92,7 @@ internal sealed class DirectStream<T>
 	}
 
 	// Whether the watchdog timer exists: it does not before the first row, nor after the stream is over.
-	internal bool HasTimer => Volatile.Read(ref _timer) is not null;
+	public bool HasTimer => Volatile.Read(ref _timer) is not null;
 
 	TimeoutException ToException()
 		=> StallStream.TimeoutFor(_stall);

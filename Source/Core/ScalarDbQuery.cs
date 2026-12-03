@@ -41,26 +41,23 @@ public sealed class ScalarDbQuery<T>
 
 	/// <inheritdoc cref="DbQuery.Using(DbConnection)"/>
 	public BoundCall<ScalarKind<T>> Using(DbConnection connection)
-		// DbQuery.Using throws ArgumentNullException for a null source.
+		// Every Using overload of this type: DbQuery.Using throws ArgumentNullException for a null source.
 		=> new(_definition.Using(connection).ToCall());
 
 	/// <inheritdoc cref="DbQuery.Using(DbTransaction)"/>
 	public BoundCall<ScalarKind<T>> Using(DbTransaction transaction)
-		// DbQuery.Using throws ArgumentNullException for a null source.
 		=> new(_definition.Using(transaction).ToCall());
 
 	/// <inheritdoc cref="DbQuery.Using{TConnection}(IDbConnectionPool{TConnection})"/>
 	public BoundCall<ScalarKind<T>> Using<TConnection>(
 		IDbConnectionPool<TConnection> pool)
 		where TConnection : DbConnection
-		// DbQuery.Using throws ArgumentNullException for a null source.
 		=> new(_definition.Using(pool).ToCall());
 
 	/// <inheritdoc cref="DbQuery.Using{TConnection}(IDbConnectionFactory{TConnection})"/>
 	public BoundCall<ScalarKind<T>> Using<TConnection>(
 		IDbConnectionFactory<TConnection> factory)
 		where TConnection : DbConnection
-		// DbQuery.Using throws ArgumentNullException for a null source.
 		=> new(_definition.Using(factory).ToCall());
 
 	/// <inheritdoc cref="DbQueryUsing.AddParam{T}(string, T)"/>
@@ -109,25 +106,22 @@ public sealed class ScalarDbQuery<TParams, T>
 
 	/// <inheritdoc cref="DbQuery.Using(DbConnection)"/>
 	public BoundParams<ScalarKind<T>, TParams> Using(DbConnection connection)
-		// DbQuery.Using throws ArgumentNullException for a null source.
+		// Every Using overload of this type: DbQuery.Using throws ArgumentNullException for a null source.
 		=> new(_definition.Using(connection));
 
 	/// <inheritdoc cref="DbQuery.Using(DbTransaction)"/>
 	public BoundParams<ScalarKind<T>, TParams> Using(DbTransaction transaction)
-		// DbQuery.Using throws ArgumentNullException for a null source.
 		=> new(_definition.Using(transaction));
 
 	/// <inheritdoc cref="DbQuery.Using{TConnection}(IDbConnectionPool{TConnection})"/>
 	public BoundParams<ScalarKind<T>, TParams> Using<TConnection>(
 		IDbConnectionPool<TConnection> pool)
 		where TConnection : DbConnection
-		// DbQuery.Using throws ArgumentNullException for a null source.
 		=> new(_definition.Using(pool));
 
 	/// <inheritdoc cref="DbQuery.Using{TConnection}(IDbConnectionFactory{TConnection})"/>
 	public BoundParams<ScalarKind<T>, TParams> Using<TConnection>(
 		IDbConnectionFactory<TConnection> factory)
 		where TConnection : DbConnection
-		// DbQuery.Using throws ArgumentNullException for a null source.
 		=> new(_definition.Using(factory));
 }

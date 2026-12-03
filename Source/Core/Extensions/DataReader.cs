@@ -929,10 +929,6 @@ public static class DataReaderExtensions
 
 	static async ValueTask IterateWhileAsyncInternal(IDataReader reader, Func<IDataRecord, ValueTask<bool>> predicate, CancellationToken cancellationToken)
 	{
-		if (reader is null) throw new ArgumentNullException(nameof(reader));
-		if (predicate is null) throw new ArgumentNullException(nameof(predicate));
-		Contract.EndContractBlock();
-
 		while (ReadNext(reader, cancellationToken))
 		{
 			if (!await predicate(reader).ConfigureAwait(false)) break;

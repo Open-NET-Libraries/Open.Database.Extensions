@@ -265,7 +265,6 @@ static partial class DbQueryRunner
 	{
 		// Cancelled awaited tasks throw, so this does too.
 		cancellationToken.ThrowIfCancellationRequested();
-		output.Token = cancellationToken;
 
 		TValue value;
 		// The run is a block of its own, so everything is released at its end.
@@ -348,10 +347,7 @@ static partial class DbQueryRunner
 		{
 			// Cancelled awaited tasks throw, so this does too.
 			cancellationToken.ThrowIfCancellationRequested();
-			var output = new OutputRun(run.Set.Layout)
-			{
-				Token = cancellationToken,
-			};
+			var output = new OutputRun(run.Set.Layout);
 
 			TResult result;
 			{

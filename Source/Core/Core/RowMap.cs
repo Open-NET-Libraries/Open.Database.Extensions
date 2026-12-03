@@ -456,8 +456,6 @@ public sealed class RowMap<T> : IEnumerable<KeyValuePair<string, string?>>, IRow
 	/// <summary>The number of layouts a map keeps readers for before its cache is cleared.</summary>
 	const int MaxLayouts = 128;
 
-	// The statics below are one immutable copy per model type: see TypeShape.
-
 	// Never throws: an unmappable T holds its error, so no static initializer here can fail with it.
 	// The per-model-type statics (TypeShape, MappedSlots, ModelSlotIndex, Default) are one immutable copy per T, built once.
 	// Any cache of compiled readers keyed by model type lives as long and costs a lookup per call; a static on the generic type is the cheapest place for it.
@@ -1277,7 +1275,7 @@ public sealed class RowMap<T> : IEnumerable<KeyValuePair<string, string?>>, IRow
 		}
 	}
 
-	#region Array rows (the route generated mappers and the Channel and Dataflow pipelines use)
+	#region Array rows (the route the output and capture reads use)
 
 	/// <summary>The layout of the <c>object[]</c> rows most recently used.</summary>
 	/// <remarks>
@@ -1303,7 +1301,7 @@ public sealed class RowMap<T> : IEnumerable<KeyValuePair<string, string?>>, IRow
 	}
 
 	/// <summary>Returns the mapper from <c>object[]</c> rows whose columns are, in order, <paramref name="names"/>.</summary>
-	/// <remarks>For generated code.</remarks>
+	/// <remarks>For the output and capture reads, whose caller owns the loop.</remarks>
 	/// <param name="names">The names of the columns, in order.</param>
 	/// <returns>The delegate that maps a row to a <typeparamref name="T"/>.</returns>
 	/// <exception cref="ValueMappingException">A required property has no column among <paramref name="names"/>.</exception>
