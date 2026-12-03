@@ -11,8 +11,8 @@ overload `Map(RowMap<T>?)`, with one map per model type made by Core's hidden en
 only; not for direct use). `TParams` may be a private type or a type parameter of the caller; `T` may not be.
 
 - **Binding.** Core's read loop calls `Bind` once per result set, after the first row is read and before it is mapped (not for a result set with no row to map). Except for a trusted model (below), `Bind` matches the reader's column count and names against a small
-  cache of layouts (or resolves a new one) and returns that layout's row reader, or `null` for a layout it does not serve: the runtime map then serves
-  that result set exactly as the default map would. A next result set is bound again, at its own ordinals. `Bind` is thread-safe. The match costs
+  cache of layouts (or resolves a new one) and returns that layout's row reader. A null answer means the runtime map reads that result set.
+  A next result set is bound again, at its own ordinals. `Bind` is thread-safe. The match costs
   about a nanosecond per column, once per result set; a trusted model skips it.
 - **Each member is read by its own type**, as a hand-written reader reads it: a typed getter (`GetInt32`, `GetString` and so on), an enum its
   underlying type's getter, `byte[]`, `object`, interfaces and `dynamic` a cast of `GetValue`, and any other type (`DateOnly`, `TimeSpan`, `uint`
@@ -48,19 +48,17 @@ only; not for direct use). `TParams` may be a private type or a type parameter o
 - **A model that declares every column's ordinal is trusted.** When every mapped member has `[Column(Order = n)]`, the generated reader reads those
   positions and looks at nothing else in the result: no name or count, as a hand-written reader reads. Where another column the getter accepts sits
   at a position (a swapped or inserted column), it gives that value with no error; a missing column fails the read. The runtime map checks the
-  declarations. A reader that is not a `DbDataReader`, `object[]` rows and a converted map use the runtime map, which checks. Pinned by tests.
+  declarations. Pinned by tests.
 - **A NULL into a non-nullable member** reports the exception of the getter or the cast that read it, where the runtime map may report
   `SqlNullValueException` with its NULL message: for `byte[]` and an interface `DBNull` does not implement, the generated reader's plain cast, as a
   hand-written reader casts, reports `InvalidCastException`; a class reads with `GetFieldValue<T>`, which reports the provider's own error, and a
   provider type with a null value of its own (`SqlInt32` and so on) takes it. Same row, same model. Agreeing would cost the generated hot path a NULL
   check, or cost the runtime map its clear NULL message. Pinned by tests.
-- **NULL policies are not generated.** A model with `NullPolicy` or `NullValue` is declined to the runtime map (below).
 
 ## Use
 
 A project that references Core, directly or through another Open.Database.Extensions package, has it; there is nothing to add.
-`<OdxGenerateMaps>false</OdxGenerateMaps>` switches it off for the project it is set in. It needs C# 12 or later and a compiler of Roslyn 4.14 or
-later (.NET SDK 9.0.300, Visual Studio 17.14); an older compiler does not load it.
+What it needs, and how to switch it off, is in [Generated readers](https://open-net-libraries.github.io/Open.Database.Extensions/articles/mapping.html#generated-readers).
 
 In this repository, a project uses it as an analyzer:
 
@@ -72,23 +70,7 @@ In this repository, a project uses it as an analyzer:
 
 ## Declines to the runtime
 
-Not intercepted (the call runs the runtime map): scalars, tuples, anonymous, abstract, open generic or inaccessible types, a model with more than one public constructor
-and no parameterless one, overridden or hidden properties, a required member fed by a constructor parameter, a required field or a required property without a public setter (unless the constructor sets the required members),
-a `ref struct` property that can be set or a `ref struct` constructor parameter, a constructor, setter, property or type marked `[Obsolete(…, true)]`,
-a file-local or extern-alias type, a constructor with an `OverloadResolutionPriority`, a `DataTable` receiver, a call written `x?.Map<T>()`, and a call inside a generic method (`Map<T>()` with an open `T`).
-A `dynamic` member is read as an `object` member. A model with a `char` member is not intercepted. A model that declares a NULL policy is not intercepted either, so the policy is never silently ignored: `NullPolicy` on the type or a base type, `NullPolicy`
-or `NullValue` on a property or on a constructor or positional record parameter.
-Only `Map<T>()` call sites are intercepted, so the output model of `ExecuteOutputAsync<TOut>()` (output parameters read into a model, one record per call) always uses the runtime map.
-
-A partial model (it or a base type declared `partial`) is checked once, when first read, against the built type: if another source generator added
-constructors or settable properties that this one could not see, the runtime map reads that model. The check uses reflection on the built type,
-with no trim or native AOT annotations. It runs in the built program, so it cannot
-help the build: where another generator gives a constructor to a partial model that declares none, or adds a `required` property, the generated file
-does not compile (CS1729, CS7036 or CS9035). Declare the constructor in your part of the model, or switch the generator off. Attributes another
-generator puts on a partial member are not seen either.
-
-Per result set, handed to the runtime map (never for a trusted model, above): declared columns that do not match (the runtime then throws its own exception),
-and a layout that leaves an init-only or required member without a column. Such a result set reports a failed row as the runtime map does, with its row.
+Every case the runtime map reads instead of a generated reader, and what to change to get one, is listed in [Generated readers](https://open-net-libraries.github.io/Open.Database.Extensions/articles/mapping.html#generated-readers).
 
 ## Tests
 
