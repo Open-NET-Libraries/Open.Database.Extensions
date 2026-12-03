@@ -204,35 +204,35 @@ public static class SyncMappedViewExtensions
 
 	#region MappedQueryWithSkip
 
-	/// <inheritdoc cref="Synchronous.SyncMappedViewExtensions.ToList{T}(MappedQuery{T})"/>
+	/// <inheritdoc cref="ToList{T}(MappedQuery{T})"/>
 	public static List<T> ToList<T>(this MappedQueryWithSkip<T> query)
 		=> query.ToList();
 
-	/// <inheritdoc cref="Synchronous.SyncMappedViewExtensions.ToArray{T}(MappedQuery{T})"/>
+	/// <inheritdoc cref="ToArray{T}(MappedQuery{T})"/>
 	public static T[] ToArray<T>(this MappedQueryWithSkip<T> query)
 		=> query.ToArray();
 
-	/// <inheritdoc cref="Synchronous.SyncMappedViewExtensions.FirstOrDefault{T}(MappedQuery{T})"/>
+	/// <inheritdoc cref="FirstOrDefault{T}(MappedQuery{T})"/>
 	public static T? FirstOrDefault<T>(this MappedQueryWithSkip<T> query)
 		=> query.FirstOrDefault();
 
-	/// <inheritdoc cref="Synchronous.SyncMappedViewExtensions.SingleOrDefault{T}(MappedQuery{T})"/>
+	/// <inheritdoc cref="SingleOrDefault{T}(MappedQuery{T})"/>
 	public static T? SingleOrDefault<T>(this MappedQueryWithSkip<T> query)
 		=> query.SingleOrDefault();
 
-	/// <inheritdoc cref="Synchronous.SyncMappedViewExtensions.First{T}(MappedQuery{T})"/>
+	/// <inheritdoc cref="First{T}(MappedQuery{T})"/>
 	public static T First<T>(this MappedQueryWithSkip<T> query)
 		=> query.First();
 
-	/// <inheritdoc cref="Synchronous.SyncMappedViewExtensions.Single{T}(MappedQuery{T})"/>
+	/// <inheritdoc cref="Single{T}(MappedQuery{T})"/>
 	public static T Single<T>(this MappedQueryWithSkip<T> query)
 		=> query.Single();
 
-	/// <inheritdoc cref="Synchronous.SyncMappedViewExtensions.ToImmutableArray{T}(MappedQuery{T})"/>
+	/// <inheritdoc cref="ToImmutableArray{T}(MappedQuery{T})"/>
 	public static ImmutableArray<T> ToImmutableArray<T>(this MappedQueryWithSkip<T> query)
 		=> query.ToImmutableArray();
 
-	/// <inheritdoc cref="Synchronous.SyncMappedViewExtensions.ToDictionary{T, TKey}(MappedQuery{T}, Func{T, TKey}, IEqualityComparer{TKey})"/>
+	/// <inheritdoc cref="ToDictionary{T, TKey}(MappedQuery{T}, Func{T, TKey}, IEqualityComparer{TKey})"/>
 	public static Dictionary<TKey, T> ToDictionary<T, TKey>(
 		this MappedQueryWithSkip<T> query,
 		Func<T, TKey> keySelector,
@@ -240,7 +240,7 @@ public static class SyncMappedViewExtensions
 		where TKey : notnull
 		=> query.ToDictionary(keySelector, comparer);
 
-	/// <inheritdoc cref="Synchronous.SyncMappedViewExtensions.ToDictionary{T, TKey, TValue}(MappedQuery{T}, Func{T, TKey}, Func{T, TValue}, IEqualityComparer{TKey})"/>
+	/// <inheritdoc cref="ToDictionary{T, TKey, TValue}(MappedQuery{T}, Func{T, TKey}, Func{T, TValue}, IEqualityComparer{TKey})"/>
 	public static Dictionary<TKey, TValue> ToDictionary<T, TKey, TValue>(
 		this MappedQueryWithSkip<T> query,
 		Func<T, TKey> keySelector,
@@ -249,7 +249,7 @@ public static class SyncMappedViewExtensions
 		where TKey : notnull
 		=> query.ToDictionary(keySelector, valueSelector, comparer);
 
-	/// <inheritdoc cref="Synchronous.SyncMappedViewExtensions.ToHashSet{T}(MappedQuery{T}, IEqualityComparer{T})"/>
+	/// <inheritdoc cref="ToHashSet{T}(MappedQuery{T}, IEqualityComparer{T})"/>
 	public static HashSet<T> ToHashSet<T>(this MappedQueryWithSkip<T> query, IEqualityComparer<T>? comparer = null)
 		=> query.ToHashSet(comparer);
 
@@ -257,35 +257,35 @@ public static class SyncMappedViewExtensions
 
 	#region MappedQueryWithTake
 
-	/// <inheritdoc cref="Synchronous.SyncMappedViewExtensions.ToList{T}(MappedQuery{T})"/>
+	/// <inheritdoc cref="ToList{T}(MappedQuery{T})"/>
 	public static List<T> ToList<T>(this MappedQueryWithTake<T> query)
 		=> query.ToList();
 
-	/// <inheritdoc cref="Synchronous.SyncMappedViewExtensions.ToArray{T}(MappedQuery{T})"/>
+	/// <inheritdoc cref="ToArray{T}(MappedQuery{T})"/>
 	public static T[] ToArray<T>(this MappedQueryWithTake<T> query)
 		=> query.ToArray();
 
-	/// <inheritdoc cref="Synchronous.SyncMappedViewExtensions.FirstOrDefault{T}(MappedQuery{T})"/>
+	/// <inheritdoc cref="FirstOrDefault{T}(MappedQuery{T})"/>
 	public static T? FirstOrDefault<T>(this MappedQueryWithTake<T> query)
 		=> query.FirstOrDefault();
 
-	/// <inheritdoc cref="Synchronous.SyncMappedViewExtensions.SingleOrDefault{T}(MappedQuery{T})"/>
+	/// <inheritdoc cref="SingleOrDefault{T}(MappedQuery{T})"/>
 	public static T? SingleOrDefault<T>(this MappedQueryWithTake<T> query)
 		=> query.SingleOrDefault();
 
-	/// <inheritdoc cref="Synchronous.SyncMappedViewExtensions.First{T}(MappedQuery{T})"/>
+	/// <inheritdoc cref="First{T}(MappedQuery{T})"/>
 	public static T First<T>(this MappedQueryWithTake<T> query)
 		=> query.First();
 
-	/// <inheritdoc cref="Synchronous.SyncMappedViewExtensions.Single{T}(MappedQuery{T})"/>
+	/// <inheritdoc cref="Single{T}(MappedQuery{T})"/>
 	public static T Single<T>(this MappedQueryWithTake<T> query)
 		=> query.Single();
 
-	/// <inheritdoc cref="Synchronous.SyncMappedViewExtensions.ToImmutableArray{T}(MappedQuery{T})"/>
+	/// <inheritdoc cref="ToImmutableArray{T}(MappedQuery{T})"/>
 	public static ImmutableArray<T> ToImmutableArray<T>(this MappedQueryWithTake<T> query)
 		=> query.ToImmutableArray();
 
-	/// <inheritdoc cref="Synchronous.SyncMappedViewExtensions.ToDictionary{T, TKey}(MappedQuery{T}, Func{T, TKey}, IEqualityComparer{TKey})"/>
+	/// <inheritdoc cref="ToDictionary{T, TKey}(MappedQuery{T}, Func{T, TKey}, IEqualityComparer{TKey})"/>
 	public static Dictionary<TKey, T> ToDictionary<T, TKey>(
 		this MappedQueryWithTake<T> query,
 		Func<T, TKey> keySelector,
@@ -293,7 +293,7 @@ public static class SyncMappedViewExtensions
 		where TKey : notnull
 		=> query.ToDictionary(keySelector, comparer);
 
-	/// <inheritdoc cref="Synchronous.SyncMappedViewExtensions.ToDictionary{T, TKey, TValue}(MappedQuery{T}, Func{T, TKey}, Func{T, TValue}, IEqualityComparer{TKey})"/>
+	/// <inheritdoc cref="ToDictionary{T, TKey, TValue}(MappedQuery{T}, Func{T, TKey}, Func{T, TValue}, IEqualityComparer{TKey})"/>
 	public static Dictionary<TKey, TValue> ToDictionary<T, TKey, TValue>(
 		this MappedQueryWithTake<T> query,
 		Func<T, TKey> keySelector,
@@ -302,7 +302,7 @@ public static class SyncMappedViewExtensions
 		where TKey : notnull
 		=> query.ToDictionary(keySelector, valueSelector, comparer);
 
-	/// <inheritdoc cref="Synchronous.SyncMappedViewExtensions.ToHashSet{T}(MappedQuery{T}, IEqualityComparer{T})"/>
+	/// <inheritdoc cref="ToHashSet{T}(MappedQuery{T}, IEqualityComparer{T})"/>
 	public static HashSet<T> ToHashSet<T>(this MappedQueryWithTake<T> query, IEqualityComparer<T>? comparer = null)
 		=> query.ToHashSet(comparer);
 
@@ -310,35 +310,35 @@ public static class SyncMappedViewExtensions
 
 	#region MappedCommand
 
-	/// <inheritdoc cref="Synchronous.SyncMappedViewExtensions.ToList{T}(MappedQuery{T})"/>
+	/// <inheritdoc cref="ToList{T}(MappedQuery{T})"/>
 	public static List<T> ToList<T>(this MappedCommand<T> query)
 		=> query.ToList();
 
-	/// <inheritdoc cref="Synchronous.SyncMappedViewExtensions.ToArray{T}(MappedQuery{T})"/>
+	/// <inheritdoc cref="ToArray{T}(MappedQuery{T})"/>
 	public static T[] ToArray<T>(this MappedCommand<T> query)
 		=> query.ToArray();
 
-	/// <inheritdoc cref="Synchronous.SyncMappedViewExtensions.FirstOrDefault{T}(MappedQuery{T})"/>
+	/// <inheritdoc cref="FirstOrDefault{T}(MappedQuery{T})"/>
 	public static T? FirstOrDefault<T>(this MappedCommand<T> query)
 		=> query.FirstOrDefault();
 
-	/// <inheritdoc cref="Synchronous.SyncMappedViewExtensions.SingleOrDefault{T}(MappedQuery{T})"/>
+	/// <inheritdoc cref="SingleOrDefault{T}(MappedQuery{T})"/>
 	public static T? SingleOrDefault<T>(this MappedCommand<T> query)
 		=> query.SingleOrDefault();
 
-	/// <inheritdoc cref="Synchronous.SyncMappedViewExtensions.First{T}(MappedQuery{T})"/>
+	/// <inheritdoc cref="First{T}(MappedQuery{T})"/>
 	public static T First<T>(this MappedCommand<T> query)
 		=> query.First();
 
-	/// <inheritdoc cref="Synchronous.SyncMappedViewExtensions.Single{T}(MappedQuery{T})"/>
+	/// <inheritdoc cref="Single{T}(MappedQuery{T})"/>
 	public static T Single<T>(this MappedCommand<T> query)
 		=> query.Single();
 
-	/// <inheritdoc cref="Synchronous.SyncMappedViewExtensions.ToImmutableArray{T}(MappedQuery{T})"/>
+	/// <inheritdoc cref="ToImmutableArray{T}(MappedQuery{T})"/>
 	public static ImmutableArray<T> ToImmutableArray<T>(this MappedCommand<T> query)
 		=> query.ToImmutableArray();
 
-	/// <inheritdoc cref="Synchronous.SyncMappedViewExtensions.ToDictionary{T, TKey}(MappedQuery{T}, Func{T, TKey}, IEqualityComparer{TKey})"/>
+	/// <inheritdoc cref="ToDictionary{T, TKey}(MappedQuery{T}, Func{T, TKey}, IEqualityComparer{TKey})"/>
 	public static Dictionary<TKey, T> ToDictionary<T, TKey>(
 		this MappedCommand<T> query,
 		Func<T, TKey> keySelector,
@@ -346,7 +346,7 @@ public static class SyncMappedViewExtensions
 		where TKey : notnull
 		=> query.ToDictionary(keySelector, comparer);
 
-	/// <inheritdoc cref="Synchronous.SyncMappedViewExtensions.ToDictionary{T, TKey, TValue}(MappedQuery{T}, Func{T, TKey}, Func{T, TValue}, IEqualityComparer{TKey})"/>
+	/// <inheritdoc cref="ToDictionary{T, TKey, TValue}(MappedQuery{T}, Func{T, TKey}, Func{T, TValue}, IEqualityComparer{TKey})"/>
 	public static Dictionary<TKey, TValue> ToDictionary<T, TKey, TValue>(
 		this MappedCommand<T> query,
 		Func<T, TKey> keySelector,
@@ -355,7 +355,7 @@ public static class SyncMappedViewExtensions
 		where TKey : notnull
 		=> query.ToDictionary(keySelector, valueSelector, comparer);
 
-	/// <inheritdoc cref="Synchronous.SyncMappedViewExtensions.ToHashSet{T}(MappedQuery{T}, IEqualityComparer{T})"/>
+	/// <inheritdoc cref="ToHashSet{T}(MappedQuery{T}, IEqualityComparer{T})"/>
 	public static HashSet<T> ToHashSet<T>(this MappedCommand<T> query, IEqualityComparer<T>? comparer = null)
 		=> query.ToHashSet(comparer);
 

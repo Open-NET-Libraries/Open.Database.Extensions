@@ -261,7 +261,7 @@ public static class SyntheticCatalog
 	[
 		Columns[0],
 		Columns[2],
-		C<DateTimeOffset>("When", static i => new DateTimeOffset(Start.AddSeconds(i * 37L)).ToOffset(TimeSpan.FromHours(2))),
+		C("When", static i => new DateTimeOffset(Start.AddSeconds(i * 37L)).ToOffset(TimeSpan.FromHours(2))),
 	];
 
 	public static readonly ColumnSpec[] DateTimeColumns =

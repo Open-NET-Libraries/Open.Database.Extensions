@@ -112,7 +112,7 @@ public static class DerivedNamesEveryRunTests
 		// What Params held inside the hook.
 		public string[]? Seen { get; private set; }
 		public bool SawTheCallersList { get; private set; }
-		public List<ExpressiveDbCommand.Param>? Callers { get; set; }
+		public List<Param>? Callers { get; set; }
 
 		// Run before the hook reads Params (a second command to execute,
 		// or a failure).

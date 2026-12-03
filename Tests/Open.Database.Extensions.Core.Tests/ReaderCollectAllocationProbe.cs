@@ -44,7 +44,7 @@ public sealed class ReaderCollectAllocationProbe(ITestOutputHelper output)
 	[InlineData(100_000)]
 	public async Task ToImmutableArrayAsync_AllocatesLessThanABuilderOfUnknownCapacity(int rows)
 	{
-		Int32Column column = Int32Column.Of(rows);
+		var column = Int32Column.Of(rows);
 
 		long chain = await Measure(column, async r
 			=> GC.KeepAlive(await r.ToImmutableArrayAsync(Id, TestContext.Current.CancellationToken)));
@@ -65,7 +65,7 @@ public sealed class ReaderCollectAllocationProbe(ITestOutputHelper output)
 		output.WriteLine("rows | read alone | ToImmutableArrayAsync | builder + ToImmutable | ToArrayAsync | List + ToArray | (bytes; net of the read alone in the next line)");
 		foreach (int rows in new[] { 0, 1, 1000, 100_000 })
 		{
-			Int32Column column = Int32Column.Of(rows);
+			var column = Int32Column.Of(rows);
 
 			long read = await Measure(column, async r =>
 			{

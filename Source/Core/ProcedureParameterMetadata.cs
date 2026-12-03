@@ -103,14 +103,14 @@ static class ProcedureParameterMetadata
 #endif
 			bool schemaGiven = restrictions[1] is not null;
 			metadata = table is null
-				|| (!schemaGiven && ProcedureSchemaNames.SpansSchemas(table))
+				|| !schemaGiven && ProcedureSchemaNames.SpansSchemas(table)
 				? ParameterMetadata.Unknown
 				: ReadRows(table, names);
 		}
 		catch (Exception ex) when (
-			(ex is NotSupportedException
+			ex is NotSupportedException
 				or NotImplementedException
-				or ArgumentException)
+				or ArgumentException
 			&& !cancellationToken.IsCancellationRequested)
 		{
 			// Not while the call is canceled: a cancellation surfaced as one of

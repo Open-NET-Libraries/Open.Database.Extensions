@@ -83,7 +83,7 @@ public static class OptionsSetterTests
 	public static void AMappedQuery_WithOptions_IsTheChainedCalls(int mask)
 	{
 		var options = (QueryOptions)mask;
-		DbQuery definition = DbQuery.Text("select 1");
+		var definition = DbQuery.Text("select 1");
 		using FakeDbConnection connection = new();
 		MappedQuery<int> plain = definition.Map<int>().Using(connection);
 
@@ -99,7 +99,7 @@ public static class OptionsSetterTests
 		int mask)
 	{
 		var options = (QueryOptions)mask;
-		DbQuery definition = DbQuery.Text("select 1");
+		var definition = DbQuery.Text("select 1");
 		using FakeDbConnection connection = new();
 		MappedQuery<int> plain = definition.Map<int>().Using(connection);
 
@@ -143,7 +143,7 @@ public static class OptionsSetterTests
 		int mask)
 	{
 		var options = (QueryOptions)mask;
-		DbQuery query = DbQuery.Text("select 1");
+		var query = DbQuery.Text("select 1");
 		using FakeDbConnection connection = new();
 
 		MappedDbQuery<int> plain = query.Map<int>();
@@ -218,7 +218,7 @@ public static class OptionsSetterTests
 	[Fact]
 	public static void WithOptions_KeepsSkipAndTake()
 	{
-		DbQuery definition = DbQuery.Text("select 1");
+		var definition = DbQuery.Text("select 1");
 		using FakeDbConnection connection = new();
 		MappedQuery<int> plain = definition.Map<int>().Using(connection);
 
@@ -248,7 +248,7 @@ public static class OptionsSetterTests
 		int value)
 	{
 		var options = (QueryOptions)value;
-		DbQuery definition = DbQuery.Text("select 1");
+		var definition = DbQuery.Text("select 1");
 		using FakeDbConnection connection = new();
 		MappedQuery<int> query = definition.Map<int>().Using(connection);
 

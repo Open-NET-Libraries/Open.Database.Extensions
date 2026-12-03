@@ -139,7 +139,7 @@ public static class CaptureNameLocalDbTests
 			"@id int, @p_id int output",
 			"set @p_id = @id + 1;");
 		await using SqlConnection connection = await OpenAsync();
-		int id = 5;
+		const int id = 5;
 
 		// The procedure's metadata reports @id as mode IN: refused before the run.
 		var ex = await Assert.ThrowsAsync<InvalidOperationException>(

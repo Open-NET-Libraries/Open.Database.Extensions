@@ -39,7 +39,7 @@ public static class AnyCountTests
 		"Expressive" => tally.Factory.Command("select").AnyAsync(Ct),
 		"DbQueryUsing" => DbQuery.Text("select").Using(tally.Factory).AnyAsync(Ct),
 		"DbQueryCall" => DbQuery.Text("select @authorId").Using(tally.Factory).AddParam("authorId", 7).AnyAsync(Ct),
-		_ => tally.Factory.Command("select").Map<Row>(NeverMapped).AnyAsync(Ct),
+		_ => tally.Factory.Command("select").Map(NeverMapped).AnyAsync(Ct),
 	};
 
 	static ValueTask<int> Count(DbTally tally, string path) => path switch
@@ -47,7 +47,7 @@ public static class AnyCountTests
 		"Expressive" => tally.Factory.Command("select").CountAsync(Ct),
 		"DbQueryUsing" => DbQuery.Text("select").Using(tally.Factory).CountAsync(Ct),
 		"DbQueryCall" => DbQuery.Text("select @authorId").Using(tally.Factory).AddParam("authorId", 7).CountAsync(Ct),
-		_ => tally.Factory.Command("select").Map<Row>(NeverMapped).CountAsync(Ct),
+		_ => tally.Factory.Command("select").Map(NeverMapped).CountAsync(Ct),
 	};
 
 	[Theory]
@@ -101,7 +101,7 @@ public static class AnyCountTests
 	public static async Task Count_HonorsSkipAndTake(int skip, int take, int expected, int reads)
 	{
 		DbTally tally = Tally(5);
-		MappedQuery<Row> query = tally.Factory.Command("select").Map<Row>(NeverMapped);
+		MappedQuery<Row> query = tally.Factory.Command("select").Map(NeverMapped);
 
 		int count = skip < 0
 			? await query.Take(take).CountAsync(Ct)
@@ -125,7 +125,7 @@ public static class AnyCountTests
 	public static async Task Any_HonorsSkipAndTake(int skip, int take, bool expected, int reads)
 	{
 		DbTally tally = Tally(5);
-		MappedQuery<Row> query = tally.Factory.Command("select").Map<Row>(NeverMapped);
+		MappedQuery<Row> query = tally.Factory.Command("select").Map(NeverMapped);
 
 		bool any = skip < 0
 			? await query.Take(take).AnyAsync(Ct)
@@ -159,8 +159,8 @@ public static class AnyCountTests
 		await using DbCommand command = tally.NewOpenConnection().CreateCommand();
 		command.CommandText = "select";
 
-		await Assert.ThrowsAsync<LaterSetFailure>(async () => await command.Map<Row>(NeverMapped).AnyAsync(Ct));
-		await Assert.ThrowsAsync<LaterSetFailure>(async () => await command.Map<Row>(NeverMapped).CountAsync(Ct));
+		await Assert.ThrowsAsync<LaterSetFailure>(async () => await command.Map(NeverMapped).AnyAsync(Ct));
+		await Assert.ThrowsAsync<LaterSetFailure>(async () => await command.Map(NeverMapped).CountAsync(Ct));
 	}
 
 	[Fact]
@@ -183,7 +183,7 @@ public static class AnyCountTests
 
 		// With rows to skip, a single row is not what Any needs.
 		DbTally skipped = Tally(3);
-		Assert.True(await skipped.Factory.Command("select").SingleResult().Map<Row>(NeverMapped).Skip(1).AnyAsync(Ct));
+		Assert.True(await skipped.Factory.Command("select").SingleResult().Map(NeverMapped).Skip(1).AnyAsync(Ct));
 		Assert.False(Assert.Single(skipped.Readers).Behavior.HasFlag(CommandBehavior.SingleRow));
 	}
 
@@ -192,9 +192,9 @@ public static class AnyCountTests
 	{
 		await using var reader = new MultiSetReader(Script(3).Rows, laterSets: 1, failAtCall: 1);
 
-		Assert.True(await reader.Map<Row>(NeverMapped).AnyAsync(Ct));
+		Assert.True(await reader.Map(NeverMapped).AnyAsync(Ct));
 		Assert.Equal(1, reader.RowsRead);
-		Assert.Equal(2, await reader.Map<Row>(NeverMapped).CountAsync(Ct));
+		Assert.Equal(2, await reader.Map(NeverMapped).CountAsync(Ct));
 		Assert.Equal(0, reader.NextResultCalls);
 	}
 
@@ -204,8 +204,8 @@ public static class AnyCountTests
 		IDataReader reader = Substitute.For<IDataReader>();
 		reader.Read().Returns(true, true, true, false);
 
-		Assert.True(await reader.Map<Row>(NeverMapped).AnyAsync(Ct));
-		Assert.Equal(2, await reader.Map<Row>(NeverMapped).CountAsync(Ct));
+		Assert.True(await reader.Map(NeverMapped).AnyAsync(Ct));
+		Assert.Equal(2, await reader.Map(NeverMapped).CountAsync(Ct));
 
 		reader.DidNotReceive().GetValue(Arg.Any<int>());
 		reader.DidNotReceive().NextResult();
@@ -229,8 +229,8 @@ public static class AnyCountTests
 		// A negative delay: each ReadAsync yields once, so the read really completes later.
 		var tally = new DbTally(Script(3, asyncReadDelayMs: -1));
 
-		Assert.Equal(3, await tally.Factory.Command("select").Map<Row>(NeverMapped).AsyncReads().CountAsync(Ct));
-		Assert.True(await tally.Factory.Command("select").Map<Row>(NeverMapped).AsyncReads().AnyAsync(Ct));
+		Assert.Equal(3, await tally.Factory.Command("select").Map(NeverMapped).AsyncReads().CountAsync(Ct));
+		Assert.True(await tally.Factory.Command("select").Map(NeverMapped).AsyncReads().AnyAsync(Ct));
 
 		// Every row was asked for with ReadAsync: three rows and the end, then one row.
 		Assert.Equal([4, 1], tally.Readers.Select(static r => r.AsyncReadCalls));
@@ -250,7 +250,7 @@ public static class AnyCountTests
 			"Expressive" => async () => await tally.Factory.Command("select").CountAsync(cts.Token),
 			"DbQueryUsing" => async () => await DbQuery.Text("select").Using(tally.Factory).CountAsync(cts.Token),
 			"DbQueryCall" => async () => await DbQuery.Text("select @authorId").Using(tally.Factory).AddParam("authorId", 7).CountAsync(cts.Token),
-			_ => async () => await tally.Factory.Command("select").Map<Row>(NeverMapped).CountAsync(cts.Token),
+			_ => async () => await tally.Factory.Command("select").Map(NeverMapped).CountAsync(cts.Token),
 		};
 
 		await Assert.ThrowsAnyAsync<OperationCanceledException>(count);

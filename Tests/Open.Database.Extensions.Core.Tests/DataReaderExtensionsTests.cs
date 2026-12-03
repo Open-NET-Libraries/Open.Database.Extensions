@@ -129,7 +129,7 @@ public static class DataReaderExtensionsTests
 	sealed record CancelRow(int Id);
 
 	static object? ParkedChain<T>()
-		=> typeof(Open.Database.Extensions.Core.ChunkChain<T>)
+		=> typeof(Core.ChunkChain<T>)
 			.GetField("_spare", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!
 			.GetValue(null);
 

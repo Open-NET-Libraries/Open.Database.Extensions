@@ -207,7 +207,7 @@ public static class OutputMetadataTests
 		}
 
 		var ex = await Assert.ThrowsAsync<InvalidOperationException>(async () => await command.ExecuteOutputAsync<Scaled>(Token));
-		Assert.Contains($"Scaled.Total has the scale 2, but '@total' of ", ex.Message);
+		Assert.Contains("Scaled.Total has the scale 2, but '@total' of ", ex.Message);
 		Assert.Contains($"has the scale {procedureScale}, so the value would be rounded to 2 decimal places", ex.Message);
 		Assert.Contains($"Declare the member as [Column(TypeName = \"decimal(10,{procedureScale})\")] or higher, or declare the parameter in the procedure with the scale 2.", ex.Message);
 		Assert.Equal(0, connection.Executed);

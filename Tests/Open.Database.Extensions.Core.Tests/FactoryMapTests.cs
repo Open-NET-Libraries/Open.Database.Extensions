@@ -186,7 +186,7 @@ public static class FactoryMapTests
 		ImmutableArray<ColumnDef> columns = [("weighed_at", typeof(DateTime)), ("vehicle_weight_type_id", typeof(string)), ("weight_value", typeof(decimal))];
 		List<WeightEntry> rows = ReadRows(route, columns, [[Stamp, "T", 10m], [Stamp, "G", 20m], [Stamp, "X", 30m]], FromHistory);
 
-		Assert.Equal<(DateTime, decimal?, decimal?)>(
+		Assert.Equal(
 			new (DateTime, decimal?, decimal?)[] { (Stamp, 10m, null), (Stamp, null, 20m), (Stamp, null, null) },
 			rows.Select(r => (r.WeighedAt, r.TareWeight, r.GrossWeight)));
 

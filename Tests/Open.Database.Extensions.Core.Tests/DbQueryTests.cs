@@ -108,7 +108,7 @@ public static class DbQueryTests
 			return connection;
 		}
 
-		System.Data.IDbConnection IDbConnectionFactory.Create() => Create();
+		IDbConnection IDbConnectionFactory.Create() => Create();
 	}
 
 	sealed class Pool(Db db) : IDbConnectionPool<Tracked>
@@ -124,9 +124,9 @@ public static class DbQueryTests
 			return connection;
 		}
 
-		System.Data.IDbConnection IDbConnectionPool.Take() => Take();
+		IDbConnection IDbConnectionPool.Take() => Take();
 
-		public void Give(System.Data.IDbConnection connection)
+		public void Give(IDbConnection connection)
 			=> Given.Add((Tracked)connection);
 	}
 
@@ -794,9 +794,9 @@ public static class DbQueryTests
 	{
 		public SqliteConnection Take() => null!;
 
-		System.Data.IDbConnection IDbConnectionPool.Take() => null!;
+		IDbConnection IDbConnectionPool.Take() => null!;
 
-		public void Give(System.Data.IDbConnection connection) { }
+		public void Give(IDbConnection connection) { }
 	}
 
 	[Fact]

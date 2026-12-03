@@ -217,7 +217,6 @@ namespace Open.Database.Extensions.LegacyCompiler.Tests
 		[Fact]
 		public static void ExecuteReaderAsync_OnADbCommand_BindsEachRung()
 		{
-#pragma warning disable CS4014 // Because this call is not awaited, execution of the current method continues before the call is completed
 			BehaviorLadder<DbCommand>(
 				Ext + "(DbCommand,Action<DbDataReader>,CancellationToken)", Ext + "(DbCommand,Action<DbDataReader>,CommandBehavior,CancellationToken)",
 				c => c.ExecuteReaderAsync(DbHandler), c => c.ExecuteReaderAsync(DbHandler, Token), c => c.ExecuteReaderAsync(DbHandler, default),
@@ -234,7 +233,6 @@ namespace Open.Database.Extensions.LegacyCompiler.Tests
 				Ext + "(DbCommand,Func<DbDataReader,ValueTask<Int32>>,CancellationToken)", Ext + "(DbCommand,Func<DbDataReader,ValueTask<Int32>>,CommandBehavior,CancellationToken)",
 				c => c.ExecuteReaderAsync(DbAsyncTransform), c => c.ExecuteReaderAsync(DbAsyncTransform, Token), c => c.ExecuteReaderAsync(DbAsyncTransform, default),
 				c => c.ExecuteReaderAsync(DbAsyncTransform, CommandBehavior.SequentialAccess), c => c.ExecuteReaderAsync(DbAsyncTransform, CommandBehavior.SequentialAccess, Token));
-#pragma warning restore CS4014 // Because this call is not awaited, execution of the current method continues before the call is completed
 		}
 
 		[Fact]

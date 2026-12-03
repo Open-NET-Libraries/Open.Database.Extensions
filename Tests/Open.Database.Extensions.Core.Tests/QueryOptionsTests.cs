@@ -99,7 +99,7 @@ public static class QueryOptionsTests
 	[Fact]
 	public static void ADefinitionsSwitches_ReachTheQueryMadeFromIt()
 	{
-		DbQuery definition = DbQuery.Text("select 1");
+		var definition = DbQuery.Text("select 1");
 		using FakeDbConnection connection = new();
 
 		MappedQuery<int> fromDefinition = definition.Map<int>()
@@ -118,7 +118,7 @@ public static class QueryOptionsTests
 	[Fact]
 	public static void ADefinitionsSwitches_AreEachOne_NotAllOrNone()
 	{
-		DbQuery definition = DbQuery.Text("select 1");
+		var definition = DbQuery.Text("select 1");
 		using FakeDbConnection connection = new();
 
 		var definitions = new (
@@ -157,9 +157,9 @@ public static class QueryOptionsTests
 	[Fact]
 	public static void ADefinitionsPool_ReachesTheQueryMadeFromIt()
 	{
-		DbQuery definition = DbQuery.Text("select 1");
+		var definition = DbQuery.Text("select 1");
 		using FakeDbConnection connection = new();
-		ArrayPool<int> pool = ArrayPool<int>.Create();
+		var pool = ArrayPool<int>.Create();
 
 		MappedQuery<int> plain = definition.Map<int>().Using(connection);
 		MappedQuery<int> pooled = definition.Map<int>()

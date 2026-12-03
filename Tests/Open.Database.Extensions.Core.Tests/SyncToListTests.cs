@@ -36,7 +36,7 @@ public static class SyncToListTests
 	[Theory, MemberData(nameof(Sizes))]
 	public static void ToList_ReturnsEveryRowInOrder_ExactlySized(int n)
 	{
-		List<CopyOutRow> rows = Rows(n).ToList();
+		var rows = Rows(n).ToList();
 
 		Assert.Equal(n, rows.Count);
 		Assert.Equal(n, rows.Capacity);
@@ -46,7 +46,7 @@ public static class SyncToListTests
 	[Fact]
 	public static void WithSkipAndTake_OnlyThoseRowsArrive()
 	{
-		List<CopyOutRow> list = Rows(100).Skip(10).Take(30).ToList();
+		var list = Rows(100).Skip(10).Take(30).ToList();
 
 		Assert.Equal(30, list.Count);
 		Assert.Equal(11, list[0].Id);
@@ -103,7 +103,7 @@ public static class SyncToListTests
 	{
 		IDataReader reader = FakeReader.Create(["Id"], [.. Enumerable.Range(1, n).Select(static i => (object?[])[i])]);
 
-		List<int> list = reader.Map<int>().ToList();
+		var list = reader.Map<int>().ToList();
 
 		Assert.Equal(Enumerable.Range(1, n), list);
 		Assert.Equal(n, list.Capacity);
@@ -120,7 +120,7 @@ public static class SyncToListTests
 	static InvalidOperationException ThirdRowFails(IDataReader reader)
 	{
 		int seen = 0;
-		MappedReader<FailRow> view = reader.Map<FailRow>(r
+		MappedReader<FailRow> view = reader.Map(r
 			=> ++seen == 3
 				? throw new InvalidOperationException("mapper failed")
 				: new FailRow((int)r.GetValue(0)));

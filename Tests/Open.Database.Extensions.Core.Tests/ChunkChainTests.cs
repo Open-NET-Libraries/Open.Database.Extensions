@@ -360,7 +360,7 @@ public static class ChunkChainTests
 	{
 		CountingPool<PoolRow> pool = NewPool();
 		var chain = ChunkChain<PoolRow>.Rent(
-			TestConfig.Of<PoolRow>(pool, false));
+			TestConfig.Of(pool, false));
 		for (int i = 0; i < 100; ++i) chain.Add(new PoolRow(i + 1));
 
 		chain.Dispose();

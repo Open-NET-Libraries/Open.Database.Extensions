@@ -152,7 +152,7 @@ public static class MappedDbQueryTests
 
 		Assert.Equal(
 			[1, 2, 3, 4],
-			Ids(DbQuery.Text(AllPostsSql).Map<Post>((RowMap<Post>?)null).Using(c).ToList()));
+			Ids(DbQuery.Text(AllPostsSql).Map((RowMap<Post>?)null).Using(c).ToList()));
 	}
 
 	[Fact]
@@ -182,7 +182,7 @@ public static class MappedDbQueryTests
 		=> Assert.Equal(
 			"selector",
 			Assert.Throws<ArgumentNullException>(
-				() => DbQuery.Text(AllPostsSql).Map<Post>((Func<IDataRecord, Post>)null!)).ParamName);
+				() => DbQuery.Text(AllPostsSql).Map((Func<IDataRecord, Post>)null!)).ParamName);
 
 	// ---- every source ----
 

@@ -31,8 +31,7 @@ interface IInputLookup
 static class OutputBinding
 {
 	/// <summary>
-	/// Names the command for the messages: a procedure's name, or <c>the
-	/// command text</c>.
+	/// Names the command for the messages: a procedure's name, or <c>the command text</c>.
 	/// </summary>
 	/// <param name="type">The command's type.</param>
 	/// <param name="commandText">The procedure's name or the text.</param>

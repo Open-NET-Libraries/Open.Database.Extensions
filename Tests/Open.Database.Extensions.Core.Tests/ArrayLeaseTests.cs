@@ -50,7 +50,7 @@ public static class ArrayLeaseTests
 			IsDirty = static a => a.Any(v => v > 0),
 		};
 		var bin = new TestBin();
-		var config = TestConfig.Of<int>(pool, false, bin);
+		var config = TestConfig.Of(pool, false, bin);
 		int[] array = pool.Rent(16);
 		for (int i = 0; i < 5; ++i) array[i] = i + 1;
 
@@ -67,7 +67,7 @@ public static class ArrayLeaseTests
 	{
 		var pool = Pool();
 		var bin = new TestBin();
-		var config = TestConfig.Of<ChannelRow>(pool, false, bin);
+		var config = TestConfig.Of(pool, false, bin);
 		ChannelRow[] array = Written(pool, 16, 5);
 
 		config.Seal(array, 5).Release();
@@ -81,7 +81,7 @@ public static class ArrayLeaseTests
 	{
 		var pool = Pool();
 		var bin = new TestBin();
-		var config = TestConfig.Of<ChannelRow>(pool, true, bin, 1);
+		var config = TestConfig.Of(pool, true, bin, 1);
 		ChannelRow[] array = Written(pool, 16, 0);
 
 		config.Seal(array, 0).Release();
@@ -98,7 +98,7 @@ public static class ArrayLeaseTests
 	public static void WhenTheWholeArrayWasUsed_ThePoolIsAskedToClearIt()
 	{
 		var pool = Pool(exact: true);
-		var config = TestConfig.Of<ChannelRow>(pool, true);
+		var config = TestConfig.Of(pool, true);
 		ChannelRow[] array = Written(pool, 16, 16);
 
 		config.Seal(array, 16).Release();
@@ -112,7 +112,7 @@ public static class ArrayLeaseTests
 	public static void WhenPartOfTheArrayWasUsed_OnlyThoseRowsAreCleared_AndNoFlagIsUsed()
 	{
 		var pool = Pool();
-		var config = TestConfig.Of<ChannelRow>(pool, true);
+		var config = TestConfig.Of(pool, true);
 		ChannelRow[] array = Written(pool, 16, 5);
 		Assert.True(array.Length > 5);
 
@@ -137,7 +137,7 @@ public static class ArrayLeaseTests
 		var bin = new TestBin();
 
 		// A threshold of 8 bytes: ten references are far over it.
-		var config = TestConfig.Of<ChannelRow>(pool, true, bin, 8);
+		var config = TestConfig.Of(pool, true, bin, 8);
 		ChannelRow[] array = Written(pool, 16, 10);
 
 		config.Seal(array, 10).Release();
@@ -164,7 +164,7 @@ public static class ArrayLeaseTests
 		var bin = new TestBin { Mode = "Full" };
 
 		// Eight references are exactly the threshold, whatever the size of a pointer.
-		var config = TestConfig.Of<ChannelRow>(pool, true, bin, 8 * Unsafe.SizeOf<ChannelRow>());
+		var config = TestConfig.Of(pool, true, bin, 8 * Unsafe.SizeOf<ChannelRow>());
 		ChannelRow[] array = Written(pool, 16, 8);
 
 		config.Seal(array, 8).Release();
@@ -177,7 +177,7 @@ public static class ArrayLeaseTests
 	{
 		var pool = Pool();
 		var bin = new TestBin();
-		var config = TestConfig.Of<ChannelRow>(pool, true, bin, 8 * Unsafe.SizeOf<ChannelRow>());
+		var config = TestConfig.Of(pool, true, bin, 8 * Unsafe.SizeOf<ChannelRow>());
 		ChannelRow[] array = Written(pool, 16, 7);
 
 		config.Seal(array, 7).Release();
@@ -199,7 +199,7 @@ public static class ArrayLeaseTests
 			IsDirty = static a => a.Any(v => v > 0),
 		};
 		var bin = new TestBin();
-		var config = TestConfig.Of<int>(pool, true, bin);
+		var config = TestConfig.Of(pool, true, bin);
 		int[] array = pool.Rent(rows);
 		for (int i = 0; i < rows; ++i) array[i] = i + 1;
 
@@ -215,7 +215,7 @@ public static class ArrayLeaseTests
 	{
 		var pool = Pool();
 		var bin = new TestBin();
-		var config = TestConfig.Of<ChannelRow>(pool, true, bin);
+		var config = TestConfig.Of(pool, true, bin);
 		int atRows = ChunkConfig<ChannelRow>.DefaultDeferFromClearedBytes / Unsafe.SizeOf<ChannelRow>();
 		int rows = atThreshold ? atRows : atRows - 1;
 		ChannelRow[] array = Written(pool, rows, rows);
@@ -242,7 +242,7 @@ public static class ArrayLeaseTests
 		var bin = new TestBin();
 
 		// Clearing is asked off; the reference makes it happen anyway.
-		var config = TestConfig.Of<RefAndLong>(pool, false, bin, 4 * Unsafe.SizeOf<RefAndLong>());
+		var config = TestConfig.Of(pool, false, bin, 4 * Unsafe.SizeOf<RefAndLong>());
 		RefAndLong[] array = pool.Rent(8);
 		for (int i = 0; i < rows; ++i) array[i] = new RefAndLong("row", i + 1);
 
@@ -258,7 +258,7 @@ public static class ArrayLeaseTests
 		var pool = Pool();
 		var bin = new TestBin();
 		// 7 references are 56 bytes on a 64-bit runtime, under the 64-byte threshold.
-		var config = TestConfig.Of<ChannelRow>(pool, true, bin, 64);
+		var config = TestConfig.Of(pool, true, bin, 64);
 		ChannelRow[] array = Written(pool, 16, 7);
 
 		config.Seal(array, 7).Release();
@@ -273,7 +273,7 @@ public static class ArrayLeaseTests
 	{
 		var pool = Pool();
 		var bin = new TestBin { Mode = "Full" };
-		var config = TestConfig.Of<ChannelRow>(pool, true, bin, 1);
+		var config = TestConfig.Of(pool, true, bin, 1);
 		ChannelRow[] array = Written(pool, 16, 5);
 
 		config.Seal(array, 5).Release();
@@ -297,7 +297,7 @@ public static class ArrayLeaseTests
 			IsDirty = static a => a.Any(v => v > 0),
 		};
 		var bin = new TestBin();
-		var config = TestConfig.Of<int>(pool, true, bin, 64);
+		var config = TestConfig.Of(pool, true, bin, 64);
 
 		// 8 ints are 32 bytes: cleared where they are released.
 		int[] small = pool.Rent(16);

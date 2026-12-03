@@ -39,7 +39,7 @@ public sealed class SyncToListAllocationProbe(ITestOutputHelper output)
 	[InlineData(100_000)]
 	public void ToList_AllocatesLessThanAListThatGrows(int rows)
 	{
-		Int32Column column = Int32Column.Of(rows);
+		var column = Int32Column.Of(rows);
 
 		long chain = Measure(() => GC.KeepAlive(new Int32ColumnReader(column).Map<int>().ToList()));
 		long grows = Measure(() =>
@@ -60,7 +60,7 @@ public sealed class SyncToListAllocationProbe(ITestOutputHelper output)
 		output.WriteLine("rows | view.ToList() | List that grows (by hand) | view.ToArray()  (bytes per call)");
 		foreach (int rows in new[] { 0, 1, 1000, 100_000 })
 		{
-			Int32Column column = Int32Column.Of(rows);
+			var column = Int32Column.Of(rows);
 
 			long list = Measure(() => GC.KeepAlive(new Int32ColumnReader(column).Map<int>().ToList()));
 			long grows = Measure(() =>

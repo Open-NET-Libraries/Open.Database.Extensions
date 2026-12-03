@@ -57,7 +57,7 @@ public partial class ParityTests
 	public void DbQuery_definition_is_served()
 	{
 		using SqliteConnection connection = Memory();
-		DbQuery query = DbQuery.Text(QueryRows);
+		var query = DbQuery.Text(QueryRows);
 
 		QueryParity(
 			() => query.Map(RowMap<QueryRow>.Default).Using(connection).ToList(),
@@ -114,7 +114,7 @@ public partial class ParityTests
 	public void DbQueryUsing_is_served_from_a_value_a_variable_and_an_in_parameter()
 	{
 		using SqliteConnection connection = Memory();
-		DbQuery query = DbQuery.Text(QueryRows);
+		var query = DbQuery.Text(QueryRows);
 		DbQueryUsing bound = query.Using(connection);
 		List<QueryRow> Runtime() => query.Using(connection).Map(RowMap<QueryRow>.Default).ToList();
 
@@ -129,7 +129,7 @@ public partial class ParityTests
 	public void DbQueryCall_is_served_from_a_value_and_a_variable()
 	{
 		using SqliteConnection connection = Memory();
-		DbQuery query = DbQuery.Text(OneQueryRow);
+		var query = DbQuery.Text(OneQueryRow);
 		DbQueryCall call = query.Using(connection).AddParam("id", 5);
 		List<QueryRow> Runtime() => query.Using(connection).AddParam("id", 5).Map(RowMap<QueryRow>.Default).ToList();
 

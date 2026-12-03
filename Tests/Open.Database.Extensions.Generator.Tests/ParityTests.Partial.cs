@@ -61,9 +61,7 @@ internal sealed partial class PartialConstructorPost(int id)
 }
 
 // No member to map: a model with no slot at all.
-internal sealed class MemberlessPost
-{
-}
+internal sealed class MemberlessPost;
 
 public partial class ParityTests
 {

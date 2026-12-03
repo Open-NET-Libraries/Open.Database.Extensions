@@ -1,8 +1,7 @@
+using Open.Database.Extensions.Generator.Models;
 using System.ComponentModel.DataAnnotations.Schema;
 using System.Data;
 using System.Data.SqlTypes;
-using Open.Database.Extensions.Generator.Models;
-using Open.Database.Extensions.Synchronous;
 
 namespace Open.Database.Extensions.Generator.Tests;
 
@@ -198,7 +197,7 @@ public partial class ParityTests
 		var q = Misnamed4([1, "one", 3, (int)PostState.Active], [2, "two", null, (int)PostState.Draft]);
 
 		var start = Counts.Now();
-		List<DecoratedRecord> rows = q.Map<DecoratedRecord>().ToList();
+		var rows = q.Map<DecoratedRecord>().ToList();
 		Assert.Equal(1, Counts.Now().Since(start).Literal);
 
 		Assert.Equal([(1, "one", 3, PostState.Active, "kept"), (2, "two", null, PostState.Draft, "kept")], rows.Select(p => (p.Id, p.Title, p.Qty, p.State, p.Note)));
@@ -220,7 +219,7 @@ public partial class ParityTests
 		var q = new TableQuery([Col.Of<int>("State"), Col.Of<Guid>("Key")], [(int)PostState.Archived, key], [null, null]);
 
 		var start = Counts.Now();
-		List<TrustedNullables> rows = q.Map<TrustedNullables>().ToList();
+		var rows = q.Map<TrustedNullables>().ToList();
 		Assert.Equal(1, Counts.Now().Since(start).Literal);
 
 		Assert.Equal([(PostState.Archived, key), (null, null)], rows.Select(p => (p.State, p.Key)));

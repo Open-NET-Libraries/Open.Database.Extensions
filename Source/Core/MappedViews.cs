@@ -836,7 +836,7 @@ public readonly record struct MappedReader<T>
 		Func<T, TKey> keySelector,
 		CancellationToken cancellationToken = default)
 		where TKey : notnull
-		=> ToDictionaryAsync<TKey>(keySelector, null, cancellationToken);
+		=> ToDictionaryAsync(keySelector, null, cancellationToken);
 
 	/// <inheritdoc cref="MappedQuery{T}.ToDictionaryAsync{TKey}(Func{T, TKey}, IEqualityComparer{TKey}, CancellationToken)"/>
 	public ValueTask<Dictionary<TKey, T>> ToDictionaryAsync<TKey>(
@@ -860,7 +860,7 @@ public readonly record struct MappedReader<T>
 		Func<T, TValue> valueSelector,
 		CancellationToken cancellationToken = default)
 		where TKey : notnull
-		=> ToDictionaryAsync<TKey, TValue>(keySelector, valueSelector, null, cancellationToken);
+		=> ToDictionaryAsync(keySelector, valueSelector, null, cancellationToken);
 
 	/// <inheritdoc cref="MappedQuery{T}.ToDictionaryAsync{TKey, TValue}(Func{T, TKey}, Func{T, TValue}, IEqualityComparer{TKey}, CancellationToken)"/>
 	public ValueTask<Dictionary<TKey, TValue>> ToDictionaryAsync<TKey, TValue>(
@@ -1040,7 +1040,7 @@ public readonly record struct MappedCommand<T>
 		Func<T, TKey> keySelector,
 		CancellationToken cancellationToken = default)
 		where TKey : notnull
-		=> ToDictionaryAsync<TKey>(keySelector, null, cancellationToken);
+		=> ToDictionaryAsync(keySelector, null, cancellationToken);
 
 	/// <inheritdoc cref="MappedQuery{T}.ToDictionaryAsync{TKey}(Func{T, TKey}, IEqualityComparer{TKey}, CancellationToken)"/>
 	public ValueTask<Dictionary<TKey, T>> ToDictionaryAsync<TKey>(
@@ -1063,7 +1063,7 @@ public readonly record struct MappedCommand<T>
 		Func<T, TValue> valueSelector,
 		CancellationToken cancellationToken = default)
 		where TKey : notnull
-		=> ToDictionaryAsync<TKey, TValue>(keySelector, valueSelector, null, cancellationToken);
+		=> ToDictionaryAsync(keySelector, valueSelector, null, cancellationToken);
 
 	/// <inheritdoc cref="MappedQuery{T}.ToDictionaryAsync{TKey, TValue}(Func{T, TKey}, Func{T, TValue}, IEqualityComparer{TKey}, CancellationToken)"/>
 	public ValueTask<Dictionary<TKey, TValue>> ToDictionaryAsync<TKey, TValue>(
@@ -1282,7 +1282,7 @@ public readonly record struct MappedTable<T>
 		Func<T, TKey> keySelector,
 		CancellationToken cancellationToken = default)
 		where TKey : notnull
-		=> ToDictionaryAsync<TKey>(keySelector, null, cancellationToken);
+		=> ToDictionaryAsync(keySelector, null, cancellationToken);
 
 	/// <inheritdoc cref="MappedQuery{T}.ToDictionaryAsync{TKey}(Func{T, TKey}, IEqualityComparer{TKey}, CancellationToken)"/>
 	public ValueTask<Dictionary<TKey, T>> ToDictionaryAsync<TKey>(
@@ -1306,7 +1306,7 @@ public readonly record struct MappedTable<T>
 		Func<T, TValue> valueSelector,
 		CancellationToken cancellationToken = default)
 		where TKey : notnull
-		=> ToDictionaryAsync<TKey, TValue>(keySelector, valueSelector, null, cancellationToken);
+		=> ToDictionaryAsync(keySelector, valueSelector, null, cancellationToken);
 
 	/// <inheritdoc cref="MappedQuery{T}.ToDictionaryAsync{TKey, TValue}(Func{T, TKey}, Func{T, TValue}, IEqualityComparer{TKey}, CancellationToken)"/>
 	public ValueTask<Dictionary<TKey, TValue>> ToDictionaryAsync<TKey, TValue>(

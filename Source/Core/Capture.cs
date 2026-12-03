@@ -31,8 +31,7 @@ namespace Open.Database.Extensions;
 /// </summary>
 enum CaptureKind : byte
 {
-	/// <summary>An output model: <c>CaptureOutput(out
-	/// DbCapture&lt;TOut&gt;)</c>.</summary>
+	/// <summary>An output model: <c>CaptureOutput(out DbCapture&lt;TOut&gt;)</c>.</summary>
 	Model,
 
 	/// <summary>One output parameter by name:
@@ -270,6 +269,7 @@ sealed class ModelCapture<TOut>(OutputLayout layout, string? receivedName)
 		{
 			row[layout.Cells[i]] = call.Value(start + i);
 		}
+
 		return RowMap<TOut>.Default.ArrayMapper(layout.Labels)(row);
 	}
 }
@@ -433,7 +433,7 @@ sealed class CaptureSet : CaptureHolder
 		CaptureSet? set,
 		ICaptureSource source)
 	{
-		Debug.Assert(set is null || !set.OnQuery);
+		Debug.Assert(set?.OnQuery != true);
 		return set?.Added(source) ?? new([source], onQuery: false);
 	}
 
@@ -451,7 +451,7 @@ sealed class CaptureSet : CaptureHolder
 		CaptureSet? set,
 		ICaptureSource source)
 	{
-		Debug.Assert(set is null || set.OnQuery);
+		Debug.Assert(set?.OnQuery != false);
 		return set?.Added(source) ?? new([source], onQuery: true);
 	}
 
@@ -1063,6 +1063,7 @@ static class CaptureMessages
 			+ "to run it again.";
 	}
 
+	[SuppressMessage("Roslynator", "RCS1047:Non-asynchronous method name should not end with 'Async'")]
 	public static string ExecuteAsync(CaptureSet set)
 		=> $"{set.Displays} cannot be filled by ExecuteAsync(command => ...), "
 		+ "because your code runs the command. "

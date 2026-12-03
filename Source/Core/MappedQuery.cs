@@ -1432,7 +1432,7 @@ public readonly partial record struct MappedQuery<T>
 	/// </para>
 	/// <para>
 	/// It applies to every terminal of this query that rents pooled arrays,
-	/// the synchronous ones of <see cref="Synchronous.SyncMappedViewExtensions"/> included:
+	/// the synchronous ones of <see cref="SyncMappedViewExtensions"/> included:
 	/// </para>
 	/// <list type="bullet">
 	/// <item><description><see cref="ToArrayAsync(CancellationToken)"/></description></item>
@@ -1482,7 +1482,7 @@ public readonly partial record struct MappedQuery<T>
 	/// <include file="Mapped.docs.xml" path="docs/members[@name='buffered']/*" />
 	/// <include file="PooledMemory.docs.xml" path="docs/members[@name='pooled']/*" />
 	/// </remarks>
-	/// <seealso cref="Synchronous.SyncMappedViewExtensions.ToList{T}(MappedQuery{T})"/>
+	/// <seealso cref="SyncMappedViewExtensions.ToList{T}(MappedQuery{T})"/>
 	/// <seealso cref="MappedQuery{T}.ToArrayAsync(CancellationToken)"/>
 	public ValueTask<List<T>> ToListAsync(CancellationToken cancellationToken = default) => _core.ToListAsync(cancellationToken);
 	internal T[] ToArray() => _core.ToArray();
@@ -1500,7 +1500,7 @@ public readonly partial record struct MappedQuery<T>
 	/// </para>
 	/// <include file="PooledMemory.docs.xml" path="docs/members[@name='pooled']/*" />
 	/// </remarks>
-	/// <seealso cref="Synchronous.SyncMappedViewExtensions.ToArray{T}(MappedQuery{T})"/>
+	/// <seealso cref="SyncMappedViewExtensions.ToArray{T}(MappedQuery{T})"/>
 	/// <seealso cref="MappedQuery{T}.ToListAsync(CancellationToken)"/>
 	public ValueTask<T[]> ToArrayAsync(CancellationToken cancellationToken = default) => _core.ToArrayAsync(cancellationToken);
 	internal T? FirstOrDefault() => _core.FirstOrDefault();
@@ -1514,7 +1514,7 @@ public readonly partial record struct MappedQuery<T>
 	/// Rows after the first are not mapped. Add an <c>ORDER BY</c> to the SQL when "first" must be deterministic.
 	/// </para>
 	/// </remarks>
-	/// <seealso cref="Synchronous.SyncMappedViewExtensions.FirstOrDefault{T}(MappedQuery{T})"/>
+	/// <seealso cref="SyncMappedViewExtensions.FirstOrDefault{T}(MappedQuery{T})"/>
 	/// <seealso cref="MappedQuery{T}.SingleOrDefaultAsync(CancellationToken)"/>
 	public ValueTask<T?> FirstOrDefaultAsync(CancellationToken cancellationToken = default) => _core.FirstOrDefaultAsync(cancellationToken);
 	internal T? SingleOrDefault() => _core.SingleOrDefault();
@@ -1524,7 +1524,7 @@ public readonly partial record struct MappedQuery<T>
 	/// <include file="Mapped.docs.xml" path="docs/members[@name='token']/*" />
 	/// <returns>A task that produces the single row, or <see langword="default"/> if the query returns no rows.</returns>
 	/// <exception cref="InvalidOperationException">The query returns more than one row.</exception>
-	/// <seealso cref="Synchronous.SyncMappedViewExtensions.SingleOrDefault{T}(MappedQuery{T})"/>
+	/// <seealso cref="SyncMappedViewExtensions.SingleOrDefault{T}(MappedQuery{T})"/>
 	/// <seealso cref="MappedQuery{T}.FirstOrDefaultAsync(CancellationToken)"/>
 	public ValueTask<T?> SingleOrDefaultAsync(CancellationToken cancellationToken = default) => _core.SingleOrDefaultAsync(cancellationToken);
 	internal T First()
@@ -1542,7 +1542,7 @@ public readonly partial record struct MappedQuery<T>
 	/// <include file="Mapped.docs.xml" path="docs/members[@name='null-row']/*" />
 	/// <include file="Mapped.docs.xml" path="docs/members[@name='no-rows']/*" />
 	/// </remarks>
-	/// <seealso cref="Synchronous.SyncMappedViewExtensions.First{T}(MappedQuery{T})"/>
+	/// <seealso cref="SyncMappedViewExtensions.First{T}(MappedQuery{T})"/>
 	/// <seealso cref="MappedQuery{T}.FirstOrDefaultAsync(CancellationToken)"/>
 	/// <seealso cref="MappedQuery{T}.SingleAsync(CancellationToken)"/>
 	public ValueTask<T> FirstAsync(
@@ -1563,7 +1563,7 @@ public readonly partial record struct MappedQuery<T>
 	/// The more-than-one error is thrown at the second row, before the later result sets are read, so it is never replaced by a later failure.
 	/// </para>
 	/// </remarks>
-	/// <seealso cref="Synchronous.SyncMappedViewExtensions.Single{T}(MappedQuery{T})"/>
+	/// <seealso cref="SyncMappedViewExtensions.Single{T}(MappedQuery{T})"/>
 	/// <seealso cref="MappedQuery{T}.SingleOrDefaultAsync(CancellationToken)"/>
 	/// <seealso cref="MappedQuery{T}.FirstAsync(CancellationToken)"/>
 	// The provider is not asked for a single row, because it could then hide the second one.
@@ -1608,14 +1608,14 @@ public readonly partial record struct MappedQuery<T>
 	/// <include file="Mapped.docs.xml" path="docs/members[@name='buffered']/*" />
 	/// <include file="PooledMemory.docs.xml" path="docs/members[@name='pooled']/*" />
 	/// </remarks>
-	/// <seealso cref="Synchronous.SyncMappedViewExtensions.ToImmutableArray{T}(MappedQuery{T})"/>
+	/// <seealso cref="SyncMappedViewExtensions.ToImmutableArray{T}(MappedQuery{T})"/>
 	/// <seealso cref="MappedQuery{T}.ToArrayAsync(CancellationToken)"/>
 	// ToImmutableArrayAsync wraps the array without copying it on .NET 8 and later (the netstandard builds copy it once).
 	public ValueTask<ImmutableArray<T>> ToImmutableArrayAsync(CancellationToken cancellationToken = default) => _core.ToImmutableArrayAsync(cancellationToken);
 	internal Dictionary<TKey, T> ToDictionary<TKey>(Func<T, TKey> keySelector, IEqualityComparer<TKey>? comparer = null) where TKey : notnull => _core.ToDictionary(keySelector, comparer);
 	/// <inheritdoc cref="ToDictionaryAsync{TKey}(Func{T, TKey}, IEqualityComparer{TKey}, CancellationToken)" path="/*[not(self::param[@name='comparer'])]"/>
 	public ValueTask<Dictionary<TKey, T>> ToDictionaryAsync<TKey>(Func<T, TKey> keySelector, CancellationToken cancellationToken = default) where TKey : notnull
-		=> ToDictionaryAsync<TKey>(keySelector, null, cancellationToken);
+		=> ToDictionaryAsync(keySelector, null, cancellationToken);
 
 	/// <summary>
 	/// Asynchronously reads every mapped row into a new <see cref="Dictionary{TKey, TValue}"/>, keyed by <paramref name="keySelector"/>.
@@ -1634,7 +1634,7 @@ public readonly partial record struct MappedQuery<T>
 	/// </para>
 	/// <include file="PooledMemory.docs.xml" path="docs/members[@name='pooled']/*" />
 	/// </remarks>
-	/// <seealso cref="Synchronous.SyncMappedViewExtensions.ToDictionary{T, TKey}(MappedQuery{T}, Func{T, TKey}, IEqualityComparer{TKey})"/>
+	/// <seealso cref="SyncMappedViewExtensions.ToDictionary{T, TKey}(MappedQuery{T}, Func{T, TKey}, IEqualityComparer{TKey})"/>
 	/// <seealso cref="MappedQuery{T}.ToListAsync(CancellationToken)"/>
 	public ValueTask<Dictionary<TKey, T>> ToDictionaryAsync<TKey>(Func<T, TKey> keySelector, IEqualityComparer<TKey>? comparer, CancellationToken cancellationToken = default) where TKey : notnull => _core.ToDictionaryAsync(keySelector, comparer, cancellationToken);
 	internal Dictionary<TKey, TValue> ToDictionary<TKey, TValue>(
@@ -1649,7 +1649,7 @@ public readonly partial record struct MappedQuery<T>
 		Func<T, TValue> valueSelector,
 		CancellationToken cancellationToken = default)
 		where TKey : notnull
-		=> ToDictionaryAsync<TKey, TValue>(keySelector, valueSelector, null, cancellationToken);
+		=> ToDictionaryAsync(keySelector, valueSelector, null, cancellationToken);
 
 	/// <summary>
 	/// Asynchronously reads every mapped row into a new <see cref="Dictionary{TKey, TValue}"/>,
@@ -1672,7 +1672,7 @@ public readonly partial record struct MappedQuery<T>
 	/// </para>
 	/// <include file="PooledMemory.docs.xml" path="docs/members[@name='pooled']/*" />
 	/// </remarks>
-	/// <seealso cref="Synchronous.SyncMappedViewExtensions.ToDictionary{T, TKey, TValue}(MappedQuery{T}, Func{T, TKey}, Func{T, TValue}, IEqualityComparer{TKey})"/>
+	/// <seealso cref="SyncMappedViewExtensions.ToDictionary{T, TKey, TValue}(MappedQuery{T}, Func{T, TKey}, Func{T, TValue}, IEqualityComparer{TKey})"/>
 	/// <seealso cref="MappedQuery{T}.ToListAsync(CancellationToken)"/>
 	public ValueTask<Dictionary<TKey, TValue>> ToDictionaryAsync<TKey, TValue>(
 		Func<T, TKey> keySelector,
@@ -1697,7 +1697,7 @@ public readonly partial record struct MappedQuery<T>
 	/// <include file="Mapped.docs.xml" path="docs/members[@name='buffered']/*" />
 	/// <include file="PooledMemory.docs.xml" path="docs/members[@name='pooled']/*" />
 	/// </remarks>
-	/// <seealso cref="Synchronous.SyncMappedViewExtensions.ToHashSet{T}(MappedQuery{T}, IEqualityComparer{T})"/>
+	/// <seealso cref="SyncMappedViewExtensions.ToHashSet{T}(MappedQuery{T}, IEqualityComparer{T})"/>
 	/// <seealso cref="MappedQuery{T}.ToListAsync(CancellationToken)"/>
 	public ValueTask<HashSet<T>> ToHashSetAsync(IEqualityComparer<T>? comparer, CancellationToken cancellationToken = default) => _core.ToHashSetAsync(comparer, cancellationToken);
 
@@ -2010,7 +2010,7 @@ public readonly partial record struct MappedQueryWithSkip<T>
 	internal Dictionary<TKey, T> ToDictionary<TKey>(Func<T, TKey> keySelector, IEqualityComparer<TKey>? comparer = null) where TKey : notnull => _core.ToDictionary(keySelector, comparer);
 	/// <inheritdoc cref="ToDictionaryAsync{TKey}(Func{T, TKey}, IEqualityComparer{TKey}, CancellationToken)" path="/*[not(self::param[@name='comparer'])]"/>
 	public ValueTask<Dictionary<TKey, T>> ToDictionaryAsync<TKey>(Func<T, TKey> keySelector, CancellationToken cancellationToken = default) where TKey : notnull
-		=> ToDictionaryAsync<TKey>(keySelector, null, cancellationToken);
+		=> ToDictionaryAsync(keySelector, null, cancellationToken);
 
 	/// <inheritdoc cref="MappedQuery{T}.ToDictionaryAsync{TKey}(Func{T, TKey}, IEqualityComparer{TKey}, CancellationToken)"/>
 	public ValueTask<Dictionary<TKey, T>> ToDictionaryAsync<TKey>(Func<T, TKey> keySelector, IEqualityComparer<TKey>? comparer, CancellationToken cancellationToken = default) where TKey : notnull => _core.ToDictionaryAsync(keySelector, comparer, cancellationToken);
@@ -2026,7 +2026,7 @@ public readonly partial record struct MappedQueryWithSkip<T>
 		Func<T, TValue> valueSelector,
 		CancellationToken cancellationToken = default)
 		where TKey : notnull
-		=> ToDictionaryAsync<TKey, TValue>(keySelector, valueSelector, null, cancellationToken);
+		=> ToDictionaryAsync(keySelector, valueSelector, null, cancellationToken);
 
 	/// <inheritdoc cref="MappedQuery{T}.ToDictionaryAsync{TKey, TValue}(Func{T, TKey}, Func{T, TValue}, IEqualityComparer{TKey}, CancellationToken)"/>
 	public ValueTask<Dictionary<TKey, TValue>> ToDictionaryAsync<TKey, TValue>(
@@ -2157,7 +2157,7 @@ public readonly partial record struct MappedQueryWithTake<T>
 	internal Dictionary<TKey, T> ToDictionary<TKey>(Func<T, TKey> keySelector, IEqualityComparer<TKey>? comparer = null) where TKey : notnull => _core.ToDictionary(keySelector, comparer);
 	/// <inheritdoc cref="ToDictionaryAsync{TKey}(Func{T, TKey}, IEqualityComparer{TKey}, CancellationToken)" path="/*[not(self::param[@name='comparer'])]"/>
 	public ValueTask<Dictionary<TKey, T>> ToDictionaryAsync<TKey>(Func<T, TKey> keySelector, CancellationToken cancellationToken = default) where TKey : notnull
-		=> ToDictionaryAsync<TKey>(keySelector, null, cancellationToken);
+		=> ToDictionaryAsync(keySelector, null, cancellationToken);
 
 	/// <inheritdoc cref="MappedQuery{T}.ToDictionaryAsync{TKey}(Func{T, TKey}, IEqualityComparer{TKey}, CancellationToken)"/>
 	public ValueTask<Dictionary<TKey, T>> ToDictionaryAsync<TKey>(Func<T, TKey> keySelector, IEqualityComparer<TKey>? comparer, CancellationToken cancellationToken = default) where TKey : notnull => _core.ToDictionaryAsync(keySelector, comparer, cancellationToken);
@@ -2173,7 +2173,7 @@ public readonly partial record struct MappedQueryWithTake<T>
 		Func<T, TValue> valueSelector,
 		CancellationToken cancellationToken = default)
 		where TKey : notnull
-		=> ToDictionaryAsync<TKey, TValue>(keySelector, valueSelector, null, cancellationToken);
+		=> ToDictionaryAsync(keySelector, valueSelector, null, cancellationToken);
 
 	/// <inheritdoc cref="MappedQuery{T}.ToDictionaryAsync{TKey, TValue}(Func{T, TKey}, Func{T, TValue}, IEqualityComparer{TKey}, CancellationToken)"/>
 	public ValueTask<Dictionary<TKey, TValue>> ToDictionaryAsync<TKey, TValue>(

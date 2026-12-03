@@ -23,7 +23,6 @@ public static class OutputDefinitionTests
 
 	public sealed record NoMembers;
 
-
 	public readonly record struct IdOnly(int Id);
 
 	static LocalDbFixture.Scratch Procedure(string parameters, string body)
@@ -126,7 +125,7 @@ public static class OutputDefinitionTests
 		byte precision,
 		byte scale)
 	{
-		DbNonQuery definition = DbNonQuery.Procedure("dbo.Total");
+		var definition = DbNonQuery.Procedure("dbo.Total");
 
 		Assert.Throws<ArgumentOutOfRangeException>(
 			() => definition.Output<decimal>("total", precision, scale));
@@ -211,7 +210,7 @@ public static class OutputDefinitionTests
 	[Fact]
 	public static void ADefinition_IsImmutable_AndTheNonOutputDefinitionIsUnchanged()
 	{
-		DbNonQuery plain = DbNonQuery.Procedure("dbo.AddPost");
+		var plain = DbNonQuery.Procedure("dbo.AddPost");
 		_ = plain.Output<Created>();
 
 		Assert.Equal(DbNonQuery.Procedure("dbo.AddPost"), plain);

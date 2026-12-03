@@ -107,6 +107,7 @@ internal sealed class CaptureCommand(CaptureConnection connection) : DbCommand
 		{
 			await gate.Task.WaitAsync(cancellationToken);
 		}
+
 		return ExecuteDbDataReader(behavior);
 	}
 
@@ -117,6 +118,7 @@ internal sealed class CaptureCommand(CaptureConnection connection) : DbCommand
 		{
 			await gate.Task.WaitAsync(cancellationToken);
 		}
+
 		return ExecuteNonQuery();
 	}
 

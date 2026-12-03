@@ -408,7 +408,7 @@ public static class CaptureTests
 
 		Assert.Throws<ArgumentException>(() => c
 			.StoredProcedure("p")
-			.CaptureOutput(out DbCapture<int> _, null!));
+			.CaptureOutput(out DbCapture<int> _, null));
 		Assert.Throws<ArgumentException>(() => c
 			.StoredProcedure("p")
 			.CaptureOutput(out DbCapture<int> _, "@"));
@@ -803,6 +803,7 @@ public static class CaptureTests
 			{
 				Interlocked.Increment(ref unobserved);
 			}
+
 			if (text.Contains(control, StringComparison.Ordinal))
 			{
 				Interlocked.Increment(ref controls);
@@ -909,7 +910,7 @@ public static class CaptureTests
 			.Map<Row>()
 			.CaptureOutput(out DbCapture<int> total, "total");
 
-		using (PooledBuffer<Row> buffer = query.ToPooledBuffer(Token))
+		await using (var buffer = query.ToPooledBuffer(Token))
 		{
 			Assert.Equal(100, (await buffer.Items).Count);
 		}
@@ -1111,7 +1112,7 @@ public static class CaptureTests
 
 		if (buffer)
 		{
-			using PooledBuffer<Row> made = query.ToPooledBuffer(Token);
+			await using var made = query.ToPooledBuffer(Token);
 			command.CaptureOutput(out DbCapture<int> late, "count");
 			_ = await made.Items;
 			AssertNotFilled(c, late);
@@ -1121,6 +1122,7 @@ public static class CaptureTests
 			IAsyncEnumerable<Row> rows = query.ToPooledStream(Token);
 			command.CaptureOutput(out DbCapture<int> late, "count");
 			await foreach (Row _ in rows) { }
+
 			AssertNotFilled(c, late);
 		}
 

@@ -143,11 +143,11 @@ public static class PoolClearingTests
 
 		Assert.Equal(
 			PoolClearing.Resolve<PoolValue>(clear),
-			TestConfig.Of<PoolValue>(ArrayPool<PoolValue>.Shared, clear).ClearOnReturn);
+			TestConfig.Of(ArrayPool<PoolValue>.Shared, clear).ClearOnReturn);
 		Assert.Equal(
 			PoolClearing.Resolve<int>(clear),
-			TestConfig.Of<int>(pool, clear).ClearOnReturn);
-		Assert.True(TestConfig.Of<PoolRow>(ArrayPool<PoolRow>.Shared, clear).ClearOnReturn);
+			TestConfig.Of(pool, clear).ClearOnReturn);
+		Assert.True(TestConfig.Of(ArrayPool<PoolRow>.Shared, clear).ClearOnReturn);
 	}
 
 	// ---- a caller's own pool -------------------------------------------------

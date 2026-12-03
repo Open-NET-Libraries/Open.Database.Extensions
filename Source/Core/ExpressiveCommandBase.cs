@@ -1629,7 +1629,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		TState state,
 		Func<IDataReader, TState, ValueTask<TResult>> transform,
 		CancellationToken cancellationToken = default)
-		=> ExecuteReaderAsync<TState, TResult>(state, transform, CommandBehavior.Default, cancellationToken);
+		=> ExecuteReaderAsync(state, transform, CommandBehavior.Default, cancellationToken);
 
 	/// <summary>
 	/// Executes a reader on the command,

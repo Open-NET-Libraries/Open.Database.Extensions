@@ -166,7 +166,7 @@ public static class CaptureStreamTests
 		MappedQuery<Row> query = Query(c, out DbCapture<int> total);
 
 		// Disposed once the first chunk has arrived: the read has started.
-		PooledBuffer<Row> buffer = query.ToPooledBuffer(Token);
+		var buffer = query.ToPooledBuffer(Token);
 		await using (IAsyncEnumerator<Row> e = buffer.AsAsyncEnumerable(Token)
 			.GetAsyncEnumerator(Token))
 		{
@@ -225,7 +225,7 @@ public static class CaptureStreamTests
 		await canceled.CancelAsync();
 		MappedQuery<Row> query = Query(c, out DbCapture<int> total);
 
-		using (PooledBuffer<Row> buffer = query.ToPooledBuffer(canceled.Token))
+		await using (var buffer = query.ToPooledBuffer(canceled.Token))
 		{
 			await Assert.ThrowsAnyAsync<OperationCanceledException>(
 				async () => await buffer.Items);
@@ -290,55 +290,55 @@ public static class CaptureStreamTests
 			case "ToBoundedChannel":
 				return Drain(query.ToBoundedChannel(1, Token).Reader);
 			case "ToChannel(target)":
-			{
-				var channel = Channel.CreateUnbounded<Row>();
-				ValueTask<long> pass = query.ToChannel(channel, true, Token);
-				return async () =>
 				{
-					long count = await pass;
-					await Drain(channel.Reader)();
-					return count;
-				};
-			}
-			case "ToChannelHoldingConnection":
-			{
-				var channel = Channel.CreateUnbounded<Row>();
-				ValueTask<long> pass = query.ToChannelHoldingConnection(
-					channel,
-					forever,
-					Token);
-				return async () => await pass;
-			}
-			case "AsSourceBlock":
-			{
-				IReceivableSourceBlock<Row> block = query.AsSourceBlock(Token);
-				return async () =>
-				{
-					long count = 0;
-					while (await block.OutputAvailableAsync(Token))
+					var channel = Channel.CreateUnbounded<Row>();
+					ValueTask<long> pass = query.ToChannel(channel, true, Token);
+					return async () =>
 					{
-						while (block.TryReceive(out _)) ++count;
-					}
+						long count = await pass;
+						await Drain(channel.Reader)();
+						return count;
+					};
+				}
+			case "ToChannelHoldingConnection":
+				{
+					var channel = Channel.CreateUnbounded<Row>();
+					ValueTask<long> pass = query.ToChannelHoldingConnection(
+						channel,
+						forever,
+						Token);
+					return async () => await pass;
+				}
+			case "AsSourceBlock":
+				{
+					IReceivableSourceBlock<Row> block = query.AsSourceBlock(Token);
+					return async () =>
+					{
+						long count = 0;
+						while (await block.OutputAvailableAsync(Token))
+						{
+							while (block.TryReceive(out _)) ++count;
+						}
 
-					await block.Completion;
-					return count;
-				};
-			}
+						await block.Completion;
+						return count;
+					};
+				}
 			case "ToTargetBlock":
-			{
-				var block = new BufferBlock<Row>();
-				ValueTask<long> pass = query.ToTargetBlock(block, Token);
-				return async () => await pass;
-			}
+				{
+					var block = new BufferBlock<Row>();
+					ValueTask<long> pass = query.ToTargetBlock(block, Token);
+					return async () => await pass;
+				}
 			default:
-			{
-				var block = new BufferBlock<Row>();
-				ValueTask<long> pass = query.ToTargetBlockHoldingConnection(
-					block,
-					forever,
-					Token);
-				return async () => await pass;
-			}
+				{
+					var block = new BufferBlock<Row>();
+					ValueTask<long> pass = query.ToTargetBlockHoldingConnection(
+						block,
+						forever,
+						Token);
+					return async () => await pass;
+				}
 		}
 
 		static Func<Task<long>> Drain(ChannelReader<Row> reader)
@@ -662,75 +662,75 @@ public static class CaptureStreamTests
 		switch (terminal)
 		{
 			case "ToListAsync":
-			{
-				MappedQuery<Row> query = OnCommand(command, out total);
-				run = async () => await query.ToListAsync(Token);
-				break;
-			}
+				{
+					MappedQuery<Row> query = OnCommand(command, out total);
+					run = async () => await query.ToListAsync(Token);
+					break;
+				}
 			case "Stream":
-			{
-				MappedQuery<Row> query = OnCommand(command, out total);
-				run = async () =>
 				{
-					await foreach (Row _ in query.Stream(forever, Token)) { }
-				};
-				break;
-			}
+					MappedQuery<Row> query = OnCommand(command, out total);
+					run = async () =>
+					{
+						await foreach (Row _ in query.Stream(forever, Token)) { }
+					};
+					break;
+				}
 			case "ToPooledBuffer":
-			{
-				MappedQuery<Row> query = OnCommand(command, out total);
-				run = async () =>
 				{
-					using PooledBuffer<Row> buffer = query.ToPooledBuffer(Token);
-					await foreach (Row _ in buffer.AsAsyncEnumerable(Token)) { }
-				};
-				break;
-			}
+					MappedQuery<Row> query = OnCommand(command, out total);
+					run = async () =>
+					{
+						await using var buffer = query.ToPooledBuffer(Token);
+						await foreach (Row _ in buffer.AsAsyncEnumerable(Token)) { }
+					};
+					break;
+				}
 			case "ToChannelReader":
-			{
-				MappedQuery<Row> query = OnCommand(command, out total);
-				ChannelReader<Row> reader = query.ToChannelReader(Token);
-				run = async () =>
 				{
-					await foreach (Row _ in reader.ReadAllAsync(Token)) { }
-				};
-				break;
-			}
+					MappedQuery<Row> query = OnCommand(command, out total);
+					var reader = query.ToChannelReader(Token);
+					run = async () =>
+					{
+						await foreach (Row _ in reader.ReadAllAsync(Token)) { }
+					};
+					break;
+				}
 			case "AsSourceBlock":
-			{
-				MappedQuery<Row> query = OnCommand(command, out total);
-				IReceivableSourceBlock<Row> block = query.AsSourceBlock(Token);
-				run = async () => await block.Completion;
-				break;
-			}
+				{
+					MappedQuery<Row> query = OnCommand(command, out total);
+					IReceivableSourceBlock<Row> block = query.AsSourceBlock(Token);
+					run = async () => await block.Completion;
+					break;
+				}
 			case "ToTargetBlock":
-			{
-				MappedQuery<Row> query = OnCommand(command, out total);
-				var block = new BufferBlock<Row>();
-				run = async () => await query.ToTargetBlock(block, Token);
-				break;
-			}
+				{
+					MappedQuery<Row> query = OnCommand(command, out total);
+					var block = new BufferBlock<Row>();
+					run = async () => await query.ToTargetBlock(block, Token);
+					break;
+				}
 			case "AnyAsync":
-			{
-				MappedQuery<Row> query = OnCommand(command, out total);
-				run = async () => await query.AnyAsync(Token);
-				break;
-			}
+				{
+					MappedQuery<Row> query = OnCommand(command, out total);
+					run = async () => await query.AnyAsync(Token);
+					break;
+				}
 			case "AsObjectArrays":
-			{
-				command.CaptureOutput(out total, "total");
-				run = async () =>
-					await command.AsObjectArrays().ToListAsync(Token);
-				break;
-			}
+				{
+					command.CaptureOutput(out total, "total");
+					run = async () =>
+						await command.AsObjectArrays().ToListAsync(Token);
+					break;
+				}
 			default:
-			{
-				command.CaptureOutput(out total, "total");
-				run = async () => await command.SingleResult()
-					.Map<Row>()
-					.ToListAsync(Token);
-				break;
-			}
+				{
+					command.CaptureOutput(out total, "total");
+					run = async () => await command.SingleResult()
+						.Map<Row>()
+						.ToListAsync(Token);
+					break;
+				}
 		}
 
 		var ex = await Assert.ThrowsAsync<InvalidOperationException>(run);

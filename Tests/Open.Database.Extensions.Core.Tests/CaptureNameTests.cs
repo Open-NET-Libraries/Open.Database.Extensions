@@ -1,6 +1,3 @@
-using System.ComponentModel.DataAnnotations.Schema;
-using System.Data.Common;
-
 #nullable enable
 
 namespace Open.Database.Extensions.Tests;
@@ -204,6 +201,7 @@ public static class CaptureNameTests
 	}
 
 	[Fact]
+	[SuppressMessage("Roslynator", "RCS1205:Order named arguments according to the order of parameters")]
 	public static async Task NamedArguments_AreAcceptedInAnyOrder()
 	{
 		var c = new CaptureConnection(("a", 1m), ("b", 2m));

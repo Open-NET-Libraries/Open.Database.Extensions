@@ -238,7 +238,7 @@ public abstract partial class ExpressiveCommandBase<
 				throw run.Set.NotProcedure();
 			}
 
-			return await ExecutePlainAsync<OutputRun, TResult>(
+			return await ExecutePlainAsync(
 					new CapturedCall<TState, TResult>(run, state, func),
 					CapturedCall<TState, TResult>.Invoke,
 					cancellationToken)

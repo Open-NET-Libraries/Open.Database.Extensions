@@ -719,7 +719,7 @@ public static class DataReaderEdgeTests
 			? reader.AsAsyncEnumerable(new SizedPool(), cts.Token)
 			: reader.AsAsyncEnumerable(cts.Token));
 
-		Assert.Equal<object>([1, 2], [.. rows.Select(r => r[0])]);
+		Assert.Equal([1, 2], [.. rows.Select(r => r[0])]);
 		Assert.Equal(3, reader.Tokens.Count);
 		Assert.All(reader.Tokens, t => Assert.Equal(cts.Token, t));
 	}

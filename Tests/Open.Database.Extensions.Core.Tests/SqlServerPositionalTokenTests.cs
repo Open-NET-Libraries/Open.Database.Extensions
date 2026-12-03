@@ -18,8 +18,8 @@ public static class SqlServerPositionalTokenTests
 	{
 		Func<SqlCommand, Action<SqlDataReader>, CancellationToken, ValueTask> action = SqlCmd.ExecuteReaderAsync;
 		Func<SqlCommand, Func<SqlDataReader, ValueTask>, CancellationToken, ValueTask> asyncAction = SqlCmd.ExecuteReaderAsync;
-		Func<SqlCommand, Func<SqlDataReader, int>, CancellationToken, ValueTask<int>> transform = SqlCmd.ExecuteReaderAsync<int>;
-		Func<SqlCommand, Func<SqlDataReader, ValueTask<int>>, CancellationToken, ValueTask<int>> asyncTransform = SqlCmd.ExecuteReaderAsync<int>;
+		Func<SqlCommand, Func<SqlDataReader, int>, CancellationToken, ValueTask<int>> transform = SqlCmd.ExecuteReaderAsync;
+		Func<SqlCommand, Func<SqlDataReader, ValueTask<int>>, CancellationToken, ValueTask<int>> asyncTransform = SqlCmd.ExecuteReaderAsync;
 
 		Assert.NotNull(action);
 		Assert.NotNull(asyncAction);
@@ -42,8 +42,8 @@ public static class SqlServerPositionalTokenTests
 	[Fact]
 	public static void TheBehaviorRung_StillTakesTheBehaviorBeforeTheToken()
 	{
-		Func<SqlCommand, Action<SqlDataReader>, System.Data.CommandBehavior, CancellationToken, ValueTask> action = SqlCmd.ExecuteReaderAsync;
-		Func<SqlCommand, Func<SqlDataReader, int>, System.Data.CommandBehavior, CancellationToken, ValueTask<int>> transform = SqlCmd.ExecuteReaderAsync<int>;
+		Func<SqlCommand, Action<SqlDataReader>, CommandBehavior, CancellationToken, ValueTask> action = SqlCmd.ExecuteReaderAsync;
+		Func<SqlCommand, Func<SqlDataReader, int>, CommandBehavior, CancellationToken, ValueTask<int>> transform = SqlCmd.ExecuteReaderAsync;
 
 		Assert.NotNull(action);
 		Assert.NotNull(transform);

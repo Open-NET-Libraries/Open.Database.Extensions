@@ -53,7 +53,7 @@ public static class CaptureLocalDbTests
 
 		List<Row> rows = await connection.StoredProcedure(name)
 			.CaptureOutput(out DbCapture<int> total, "total")
-			.CaptureReturn<int>(out DbCapture<int> code)
+			.CaptureReturn(out DbCapture<int> code)
 			.Map<Row>()
 			.ToListAsync(Token);
 

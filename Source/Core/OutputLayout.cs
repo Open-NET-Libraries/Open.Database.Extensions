@@ -18,10 +18,10 @@ sealed class OutputMember
 	/// <param name="display">The member for the messages: <c>Model.Member</c>, or <c>The output parameter 'name'</c>.</param>
 	/// <param name="named"><see langword="true"/> for the one value of a named
 	/// form, which the caller named.</param>
-	/// <param name="candidates">The names a non-exact named output is matched by,
-	/// most specific first; the default value means <paramref name="name"/>.</param>
 	/// <param name="form">The members the call comes from, for the fixes the
 	/// messages give.</param>
+	/// <param name="candidates">The names a non-exact named output is matched by,
+	/// most specific first; the default value means <paramref name="name"/>.</param>
 	public OutputMember(
 		string name,
 		bool exact,
@@ -541,7 +541,7 @@ static class OutputLayout<TOut>
 		}
 
 		string? typeName = TypeName(slot);
-		OutputWire? wire = OutputWire.Of(slot.Type, typeName, out OutputWireError reason);
+		var wire = OutputWire.Of(slot.Type, typeName, out OutputWireError reason);
 		if (wire is not null)
 			return new OutputMember(label, exact: slot.ColumnName is not null, label, wire, display);
 
@@ -757,7 +757,7 @@ static class OutputValue<T>
 			return null;
 		}
 
-		OutputWire? wire = OutputWire.Of(type, null, out OutputWireError error);
+		var wire = OutputWire.Of(type, null, out OutputWireError error);
 		reason = error == OutputWireError.None ? OutputValueRefusal.None : OutputValueRefusal.NoDbType;
 		return wire;
 	}
@@ -1034,6 +1034,7 @@ static class OutputArguments
 		{
 			throw new ArgumentNullException(nameof(name), NameRequired(form));
 		}
+
 		if (string.IsNullOrWhiteSpace(name) || name.Trim() == "@")
 		{
 			throw new ArgumentException(NameRequired(form), nameof(name));

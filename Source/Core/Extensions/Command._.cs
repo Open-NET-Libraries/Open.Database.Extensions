@@ -279,7 +279,7 @@ public static partial class CommandExtensions
 	public static ValueTask<T> ExecuteReaderAsync<T>(this DbCommand command,
 		Func<DbDataReader, T> transform,
 		CancellationToken cancellationToken = default)
-		=> ExecuteReaderAsync<T>(command, transform, CommandBehavior.Default, cancellationToken);
+		=> ExecuteReaderAsync(command, transform, CommandBehavior.Default, cancellationToken);
 
 	/// <summary>
 	/// Asynchronously executes a reader and returns the result of a transform function applied to it.
@@ -309,7 +309,7 @@ public static partial class CommandExtensions
 	public static ValueTask<T> ExecuteReaderAsync<T>(this IDbCommand command,
 		Func<IDataReader, ValueTask<T>> transform,
 		CancellationToken cancellationToken = default)
-		=> ExecuteReaderAsync<T>(command, transform, CommandBehavior.Default, cancellationToken);
+		=> ExecuteReaderAsync(command, transform, CommandBehavior.Default, cancellationToken);
 
 	/// <include file="Readers.docs.xml" path="docs/members[@name='command']/*" />
 	/// <include file="Readers.docs.xml" path="docs/members[@name='reader-transform']/*" />
@@ -344,7 +344,7 @@ public static partial class CommandExtensions
 	public static ValueTask<T> ExecuteReaderAsync<T>(this DbCommand command,
 		Func<DbDataReader, ValueTask<T>> transform,
 		CancellationToken cancellationToken = default)
-		=> ExecuteReaderAsync<T>(command, transform, CommandBehavior.Default, cancellationToken);
+		=> ExecuteReaderAsync(command, transform, CommandBehavior.Default, cancellationToken);
 
 	/// <inheritdoc cref="ExecuteReaderAsync{T}(DbCommand, Func{DbDataReader, T}, CommandBehavior, CancellationToken)"/>
 	public static ValueTask<T> ExecuteReaderAsync<T>(this DbCommand command,

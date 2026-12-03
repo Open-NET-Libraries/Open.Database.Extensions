@@ -37,7 +37,7 @@ internal sealed class HookBinder
 	public Func<Exception>? Fault { get; init; }
 
 	/// <summary>The map, one per binder, as the generator keeps one per model.</summary>
-	public RowMap<HookRow> Map => field ??= GeneratedRowMap.Create<HookRow>(Bind);
+	public RowMap<HookRow> Map => field ??= GeneratedRowMap.Create(Bind);
 
 	Func<DbDataReader, HookRow>? Bind(DbDataReader r)
 	{
@@ -317,8 +317,8 @@ public class GeneratedRowMapTests
 		SameError(Catch(() => q.Map(RowMap<HookRow>.Default).Skip(3).First()), Catch(() => q.Map(binder.Map).Skip(3).First()));
 		// The sync iterator (it catches around the row reader's call, as a try cannot hold a yield).
 		SameError(
-			Catch(() => _ = Core.RowReader.Stream<HookRow>(RowMap<HookRow>.Default, new HookReader(Columns, rows), 1, -1, token: Ct).ToList()),
-			Catch(() => _ = Core.RowReader.Stream<HookRow>(binder.Map, new HookReader(Columns, rows), 1, -1, token: Ct).ToList()));
+			Catch(() => _ = Core.RowReader.Stream(RowMap<HookRow>.Default, new HookReader(Columns, rows), 1, -1, token: Ct).ToList()),
+			Catch(() => _ = Core.RowReader.Stream(binder.Map, new HookReader(Columns, rows), 1, -1, token: Ct).ToList()));
 	}
 
 	// A reader the JIT may inline: the report does not depend on the reader having a frame of its own.
@@ -480,8 +480,8 @@ public class GeneratedRowMapTests
 		SameError(runtime, Catch(() => q.Map(binder.Map).Skip(1).Single()));
 		SameError(runtime, await CatchAsync(async () => await q.Map(binder.Map).Skip(1).FirstAsync(Ct)));
 		SameError(
-			Catch(() => _ = Core.RowReader.Stream<HookRow>(RowMap<HookRow>.Default, new HookReader(Columns, Rows(5), failReadAt: 3), 0, -1, token: Ct).ToList()),
-			Catch(() => _ = Core.RowReader.Stream<HookRow>(binder.Map, new HookReader(Columns, Rows(5), failReadAt: 3), 0, -1, token: Ct).ToList()));
+			Catch(() => _ = Core.RowReader.Stream(RowMap<HookRow>.Default, new HookReader(Columns, Rows(5), failReadAt: 3), 0, -1, token: Ct).ToList()),
+			Catch(() => _ = Core.RowReader.Stream(binder.Map, new HookReader(Columns, Rows(5), failReadAt: 3), 0, -1, token: Ct).ToList()));
 	}
 
 	// Rents once, then refuses: the failure of a loop's Add, not of its row reader.
@@ -569,7 +569,7 @@ public class GeneratedRowMapTests
 		FakeExecuteReader q = Query(6);
 		var runtime = q.Map(RowMap<HookRow>.Default).ToList();
 
-		SameRows(runtime, Core.RowReader.Stream<HookRow>(binder.Map, new HookReader(Columns, Rows(6)), 0, -1, token: Ct).ToList());
+		SameRows(runtime, Core.RowReader.Stream(binder.Map, new HookReader(Columns, Rows(6)), 0, -1, token: Ct).ToList());
 		List<HookRow> streamed = [];
 		await foreach (HookRow row in q.Map(binder.Map).Stream(Timeout.InfiniteTimeSpan, Ct)) streamed.Add(row);
 		SameRows(runtime, streamed);

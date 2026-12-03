@@ -30,7 +30,7 @@ namespace Open.Database.Extensions.LegacyCompiler.Tests
 		public static void ATypedOutDeclaration_OnAWriteAndOnAScalar_Compiles()
 		{
 			var connection = new NoConnection();
-			DbNonQuery write = DbNonQuery.Procedure("dbo.P");
+			var write = DbNonQuery.Procedure("dbo.P");
 			ScalarDbQuery<int> scalar = DbQuery.Procedure("dbo.P").Scalar<int>();
 			// An existing local is the case under test, so it is not inlined.
 #pragma warning disable IDE0018
@@ -45,11 +45,11 @@ namespace Open.Database.Extensions.LegacyCompiler.Tests
 				.CaptureOutput(out DbCapture<int> scalarTotal)
 				.CaptureReturn(out DbCapture<int> scalarCode);
 
-			Typed<DbCapture<int>>(total);
-			Typed<DbCapture<int>>(existing);
-			Typed<DbCapture<int>>(code);
-			Typed<DbCapture<int>>(scalarTotal);
-			Typed<DbCapture<int>>(scalarCode);
+			Typed(total);
+			Typed(existing);
+			Typed(code);
+			Typed(scalarTotal);
+			Typed(scalarCode);
 			Assert.NotEqual(write.Using(connection), a);
 			Assert.NotEqual(scalar.Using(connection), b);
 		}
@@ -58,7 +58,7 @@ namespace Open.Database.Extensions.LegacyCompiler.Tests
 		public static void TheDecimalForms_OnAWriteAndOnAScalar_TakeOutVar()
 		{
 			var connection = new NoConnection();
-			DbNonQuery write = DbNonQuery.Procedure("dbo.P");
+			var write = DbNonQuery.Procedure("dbo.P");
 			ScalarDbQuery<int> scalar = DbQuery.Procedure("dbo.P").Scalar<int>();
 
 			BoundCall<NonQueryKind> a = write.Using(connection)
@@ -68,10 +68,10 @@ namespace Open.Database.Extensions.LegacyCompiler.Tests
 				.CaptureOutput(out var scalarAmount, 18, 2)
 				.CaptureOutputDecimal(out var scalarFee, 18, 2);
 
-			Typed<DbCapture<decimal>>(amount);
-			Typed<DbCapture<decimal?>>(fee);
-			Typed<DbCapture<decimal>>(scalarAmount);
-			Typed<DbCapture<decimal?>>(scalarFee);
+			Typed(amount);
+			Typed(fee);
+			Typed(scalarAmount);
+			Typed(scalarFee);
 			Assert.NotEqual(write.Using(connection), a);
 			Assert.NotEqual(scalar.Using(connection), b);
 		}
@@ -80,14 +80,14 @@ namespace Open.Database.Extensions.LegacyCompiler.Tests
 		public static void TheNamePassedLast_IsAccepted_OnEveryVersion()
 		{
 			var connection = new NoConnection();
-			DbNonQuery write = DbNonQuery.Procedure("dbo.P");
+			var write = DbNonQuery.Procedure("dbo.P");
 
 			BoundCall<NonQueryKind> a = write.Using(connection)
 				.CaptureOutput(out DbCapture<int> whatever, "total")
 				.CaptureOutput(out DbCapture<decimal> amount, 18, 2, "amount");
 
-			Typed<DbCapture<int>>(whatever);
-			Typed<DbCapture<decimal>>(amount);
+			Typed(whatever);
+			Typed(amount);
 			Assert.NotEqual(write.Using(connection), a);
 		}
 
@@ -95,14 +95,14 @@ namespace Open.Database.Extensions.LegacyCompiler.Tests
 		public static void ADeclaredCaptureOnAWriteWithTheTypeArgument_Compiles()
 		{
 			var connection = new NoConnection();
-			DbNonQuery write = DbNonQuery.Procedure("dbo.P");
+			var write = DbNonQuery.Procedure("dbo.P");
 
 			BoundCall<NonQueryKind> a = write.Using(connection)
 				.CaptureOutput<int>(out var total, "total")
 				.CaptureReturn<int>(out var code);
 
-			Typed<DbCapture<int>>(total);
-			Typed<DbCapture<int>>(code);
+			Typed(total);
+			Typed(code);
 			Assert.NotEqual(write.Using(connection), a);
 		}
 

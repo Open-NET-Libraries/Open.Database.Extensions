@@ -1,5 +1,4 @@
 using Microsoft.Data.SqlClient;
-using System.ComponentModel.DataAnnotations.Schema;
 using System.Threading.Tasks.Dataflow;
 
 #nullable enable
@@ -160,7 +159,7 @@ public static class CaptureDefinitionLocalDbTests
 		using LocalDbFixture.Scratch procedure = PageProcedure();
 		await using SqlConnection connection = await OpenAsync();
 
-		using PooledBuffer<Row> buffer = Rows(procedure)
+		await using var buffer = Rows(procedure)
 			.Using(connection)
 			.CaptureOutput(out DbCapture<Page> page)
 			.ToPooledBuffer(Token);
@@ -251,7 +250,7 @@ public static class CaptureDefinitionLocalDbTests
 			"@id int, @doubled int output",
 			"set @doubled = @id * 2; return 5;");
 		await using SqlConnection connection = await OpenAsync();
-		DbNonQuery write = DbNonQuery.Procedure("dbo." + procedure.Name);
+		var write = DbNonQuery.Procedure("dbo." + procedure.Name);
 
 		int rows = await write
 			.Using(connection)
@@ -345,7 +344,7 @@ public static class CaptureDefinitionLocalDbTests
 			"@total int output",
 			"set @total = 8; return 3;");
 		await using SqlConnection connection = await OpenAsync();
-		DbNonQuery write = DbNonQuery.Procedure("dbo." + procedure.Name);
+		var write = DbNonQuery.Procedure("dbo." + procedure.Name);
 
 		BoundCall<NonQueryKind> withCode = write
 			.Using(connection)
@@ -426,7 +425,7 @@ public static class CaptureDefinitionLocalDbTests
 	public static void TheCaptureSet_IsPartOfTheEquality_ByReference_AndNoCaptureEqualityIsUnchanged()
 	{
 		var connection = new SqlConnection("Server=nowhere");
-		DbNonQuery write = DbNonQuery.Procedure("dbo.P");
+		var write = DbNonQuery.Procedure("dbo.P");
 
 		BoundCall<NonQueryKind> a = write.Using(connection).AddParam("x", 1);
 		BoundCall<NonQueryKind> b = write.Using(connection).AddParam("x", 1);
@@ -465,6 +464,7 @@ public static class CaptureDefinitionLocalDbTests
 				unobserved.Add(e.Exception);
 			}
 		}
+
 		TaskScheduler.UnobservedTaskException += Handler;
 		try
 		{
@@ -497,7 +497,7 @@ public static class CaptureDefinitionLocalDbTests
 			"@id int, @doubled int output",
 			"set @doubled = @id * 2;");
 		await using SqlConnection connection = await OpenAsync();
-		DbNonQuery write = DbNonQuery.Procedure("dbo." + procedure.Name);
+		var write = DbNonQuery.Procedure("dbo." + procedure.Name);
 
 		BoundCall<NonQueryKind> before = write
 			.Using(connection)

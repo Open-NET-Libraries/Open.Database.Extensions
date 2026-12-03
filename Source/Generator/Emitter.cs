@@ -72,7 +72,7 @@ static class Emitter
 		if (options.Counters) EmitCounters(sb);
 
 		// One class per model type, in a stable order.
-		List<ModelSpec> models = sites
+		var models = sites
 			.Select(static s => s.Model)
 			.Distinct()
 			.OrderBy(static m => m.Type, StringComparer.Ordinal)
@@ -660,7 +660,7 @@ static class Emitter
 					{
 			""");
 			sb.Append(Unseen(m, options));
-			sb.AppendLine($$"""
+			sb.AppendLine("""
 						global::System.Threading.Interlocked.Increment(ref OdxGeneratedCounters.Served);
 						global::System.Threading.Interlocked.Increment(ref OdxGeneratedCounters.Modes[3]);
 						return ReadLiteral;

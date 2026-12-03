@@ -252,9 +252,7 @@ internal sealed class ExperimentalTypePost
 }
 #pragma warning restore ODXEXP001
 
-file sealed class HiddenArgument
-{
-}
+file sealed class HiddenArgument;
 
 file static class HiddenOuter
 {

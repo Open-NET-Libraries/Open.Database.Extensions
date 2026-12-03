@@ -137,7 +137,7 @@ public abstract partial class ExpressiveDbCommandBase<TConnection, TCommand, TRe
 
 	/// <summary>
 	/// Asynchronously executes the command with
-	/// <see cref="DbCommand.ExecuteNonQueryAsync(System.Threading.CancellationToken)"/>.
+	/// <see cref="DbCommand.ExecuteNonQueryAsync(CancellationToken)"/>.
 	/// </summary>
 	/// <include file="Commands.docs.xml" path="docs/members[@name='token']/*" />
 	/// <returns>
@@ -153,7 +153,7 @@ public abstract partial class ExpressiveDbCommandBase<TConnection, TCommand, TRe
 
 	/// <summary>
 	/// Asynchronously executes the command with
-	/// <see cref="DbCommand.ExecuteScalarAsync(System.Threading.CancellationToken)"/>.
+	/// <see cref="DbCommand.ExecuteScalarAsync(CancellationToken)"/>.
 	/// </summary>
 	/// <inheritdoc cref="Synchronous.SyncExpressiveExtensions.ExecuteScalar(IExecuteCommand)"/>
 	/// <include file="Commands.docs.xml" path="docs/members[@name='token']/*" />
@@ -166,7 +166,7 @@ public abstract partial class ExpressiveDbCommandBase<TConnection, TCommand, TRe
 
 	/// <summary>
 	/// Asynchronously executes the command with
-	/// <see cref="DbCommand.ExecuteScalarAsync(System.Threading.CancellationToken)"/>
+	/// <see cref="DbCommand.ExecuteScalarAsync(CancellationToken)"/>
 	/// and passes the value to a transform.
 	/// </summary>
 	/// <typeparam name="T">The type expected.</typeparam>
@@ -186,6 +186,7 @@ public abstract partial class ExpressiveDbCommandBase<TConnection, TCommand, TRe
 		{
 			throw new ArgumentNullException(nameof(transform));
 		}
+
 		Contract.EndContractBlock();
 
 		return transform(
@@ -196,7 +197,7 @@ public abstract partial class ExpressiveDbCommandBase<TConnection, TCommand, TRe
 
 	/// <summary>
 	/// Asynchronously executes the command with
-	/// <see cref="DbCommand.ExecuteScalarAsync(System.Threading.CancellationToken)"/>
+	/// <see cref="DbCommand.ExecuteScalarAsync(CancellationToken)"/>
 	/// and converts the value to the expected type, as <c>Map&lt;T&gt;()</c> converts a column.
 	/// </summary>
 	/// <inheritdoc cref="Synchronous.SyncExpressiveExtensions.ExecuteScalar{T}(IExecuteCommand)"/>
@@ -212,7 +213,7 @@ public abstract partial class ExpressiveDbCommandBase<TConnection, TCommand, TRe
 
 	/// <summary>
 	/// Asynchronously executes the command with
-	/// <see cref="DbCommand.ExecuteScalarAsync(System.Threading.CancellationToken)"/>
+	/// <see cref="DbCommand.ExecuteScalarAsync(CancellationToken)"/>
 	/// and passes the value to an asynchronous transform.
 	/// </summary>
 	/// <typeparam name="T">The type expected.</typeparam>
@@ -232,6 +233,7 @@ public abstract partial class ExpressiveDbCommandBase<TConnection, TCommand, TRe
 		{
 			throw new ArgumentNullException(nameof(transform));
 		}
+
 		Contract.EndContractBlock();
 
 		return await transform(

@@ -54,6 +54,7 @@ public static class PooledBufferAsAsyncEnumerableTests
 	}
 
 	// Starts the call on a thread that has the context: its first await that waits is made there.
+	[SuppressMessage("Roslynator", "RCS1229:Use async/await when necessary")]
 	static Task Under(SynchronizationContext context, Func<Task> call)
 	{
 		SynchronizationContext? prior = SynchronizationContext.Current;

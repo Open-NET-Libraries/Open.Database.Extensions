@@ -122,7 +122,7 @@ public static partial class SqlCommandExtensions
 	public static ValueTask<T> ExecuteReaderAsync<T>(this SqlCommand command,
 		Func<SqlDataReader, T> transform,
 		CancellationToken cancellationToken = default)
-		=> ExecuteReaderAsync<T>(command, transform, CommandBehavior.Default, cancellationToken);
+		=> ExecuteReaderAsync(command, transform, CommandBehavior.Default, cancellationToken);
 
 	/// <summary>
 	/// Asynchronously executes the command and passes the <see cref="SqlDataReader"/> to the transform function, returning its result.
@@ -148,7 +148,7 @@ public static partial class SqlCommandExtensions
 	public static ValueTask<T> ExecuteReaderAsync<T>(this SqlCommand command,
 		Func<SqlDataReader, ValueTask<T>> transform,
 		CancellationToken cancellationToken = default)
-		=> ExecuteReaderAsync<T>(command, transform, CommandBehavior.Default, cancellationToken);
+		=> ExecuteReaderAsync(command, transform, CommandBehavior.Default, cancellationToken);
 
 	/// <summary>
 	/// Asynchronously executes the command and passes the <see cref="SqlDataReader"/> to an asynchronous transform function, returning its result.

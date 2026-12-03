@@ -70,11 +70,13 @@ readonly partial struct MappedQueryCore<T>
 				CaptureSet.WithOnDefinition(
 					_captures as CaptureSet, source, _call.Definition.Kind));
 		}
+
 		if (_command is not ICaptureRunner runner)
 		{
 			throw new NotSupportedException(
 				CaptureMessages.NotFromCommand(source, _command!.GetType()));
 		}
+
 		if (runner.ReplacesReader)
 		{
 			throw new NotSupportedException(
@@ -93,7 +95,7 @@ readonly partial struct MappedQueryCore<T>
 				CaptureSet.ThrowIfSameOwner(other, source, "query");
 		}
 
-		CaptureSet captures = CaptureSet.WithOnQuery(
+		var captures = CaptureSet.WithOnQuery(
 			_captures as CaptureSet,
 			source);
 		return new(
