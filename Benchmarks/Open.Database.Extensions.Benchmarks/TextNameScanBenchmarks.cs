@@ -56,10 +56,12 @@ public class TextNameScanBenchmarks
 	{
 		ParameterExpression names = Expression.Parameter(typeof(ImmutableArray<string>));
 		ConstructorInfo constructor = NameSet.GetConstructors(BindingFlags.Instance | BindingFlags.Public)[0];
-		NewExpression made = constructor.GetParameters().Length == 1
-			? Expression.New(constructor, names)
-			: Expression.New(constructor, names, Expression.Constant(false));
-		return Expression.Lambda<Func<ImmutableArray<string>, object>>(Expression.Convert(made, typeof(object)), names).Compile();
+
+		// The parameters after the names (where a procedure's set is kept, and its key) are left at their defaults.
+		Expression[] arguments = [names, .. constructor.GetParameters().Skip(1).Select(p => Expression.Default(p.ParameterType))];
+		return Expression.Lambda<Func<ImmutableArray<string>, object>>(
+			Expression.Convert(Expression.New(constructor, arguments), typeof(object)),
+			names).Compile();
 	}
 
 	static Func<object, string, string, string?> BuildMatchIn()
@@ -69,7 +71,9 @@ public class TextNameScanBenchmarks
 		ParameterExpression procedure = Expression.Parameter(typeof(string));
 		MethodInfo match = NameSet.GetMethod("Match", BindingFlags.Instance | BindingFlags.Public)!;
 		return Expression.Lambda<Func<object, string, string, string?>>(
-			Expression.Call(Expression.Convert(set, NameSet), match, expression, procedure),
+			Expression.Call(
+				Expression.Convert(set, NameSet), match,
+				expression, procedure, Expression.Constant(null, typeof(string))),
 			set,
 			expression,
 			procedure).Compile();
