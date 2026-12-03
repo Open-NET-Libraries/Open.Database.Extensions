@@ -310,15 +310,10 @@ static class ModelReader
 		{
 			if (HasAttribute(c.GetAttributes(), NullPolicyAttribute)) return true;
 
+			// Neither attribute can be put on a field.
 			foreach (ISymbol m in c.GetMembers())
 			{
-				ImmutableArray<AttributeData> attributes = m switch
-				{
-					IPropertySymbol p => p.GetAttributes(),
-					IFieldSymbol f => f.GetAttributes(),
-					_ => [],
-				};
-				if (HasNullAttribute(attributes)) return true;
+				if (m is IPropertySymbol p && HasNullAttribute(p.GetAttributes())) return true;
 			}
 		}
 
@@ -463,12 +458,7 @@ static class ModelReader
 			&& a.ConstructorArguments.Length == 2 && a.ConstructorArguments[1].Value is true) == true;
 
 	static bool HasAttribute(ImmutableArray<AttributeData> attributes, string fullName)
-	{
-		foreach (AttributeData a in attributes)
-			if (a.AttributeClass is { } c && FullName(c) == fullName) return true;
-
-		return false;
-	}
+		=> attributes.Any(a => a.AttributeClass is { } c && FullName(c) == fullName);
 
 	// The metadata full name (namespace + nested types + arity), as reflection's Type.FullName gives it for a non-generic or definition type.
 	public static string FullName(ITypeSymbol t)
