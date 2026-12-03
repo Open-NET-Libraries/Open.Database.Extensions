@@ -58,7 +58,7 @@ Post[] posts = await connectionFactory
 
 ## Generated row readers
 
-This package carries a source generator. With C# 12 or later and the .NET 9.0.300 SDK or Visual Studio 17.14, or newer, a plain `Map<T>()` on a command, a reader or a `DbQuery` gets its row reader written at build time, with nothing to add. A generated reader reads each member with the provider's getter for its type, without the runtime map's conversions, and a model that declares every column's ordinal is read by position, unchecked. To switch it off, set `<OdxGenerateMaps>false</OdxGenerateMaps>` in the project. See [Generated readers](https://open-net-libraries.github.io/Open.Database.Extensions/articles/mapping.html#generated-readers).
+This package carries a source generator: a plain `Map<T>()` on a command, a reader or a `DbQuery` gets its row reader written at build time. What it needs, what it changes, when the runtime map reads the rows instead, and how to switch it off are in [Generated readers](https://open-net-libraries.github.io/Open.Database.Extensions/articles/mapping.html#generated-readers).
 
 ## Where to go next
 
