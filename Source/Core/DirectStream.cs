@@ -146,17 +146,6 @@ internal sealed class DirectStream<T>
 		}
 	}
 
-	// Sets the state whatever it was, and returns what it was.
-	int Exchange(int to)
-	{
-		while (true)
-		{
-			long word = Volatile.Read(ref _word);
-			if (Interlocked.CompareExchange(ref _word, (word & ~StateMask) | (uint)to, word) == word)
-				return (int)(word & StateMask);
-		}
-	}
-
 	#endregion
 
 	#region The consumer's side
@@ -331,7 +320,9 @@ internal sealed class DirectStream<T>
 
 	async ValueTask DisposeCoreAsync()
 	{
-		int was = Exchange(Disposed);
+		// The timestamp is only read while the state is Idle, so a disposed
+		// stream does not keep it.
+		int was = (int)(Interlocked.Exchange(ref _word, Disposed) & StateMask);
 		if (was is NotStarted or Disposed) return;
 
 		StopTimer();

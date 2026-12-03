@@ -80,9 +80,6 @@ public static class ConnectionPoolExtensions
 		public IDbConnection Take()
 			=> _source.Take();
 
-		IDbConnection IDbConnectionPool.Take()
-			=> _source.Take();
-
 		/// <inheritdoc />
 		public void Give(IDbConnection connection)
 			=> _source.Give(connection);
