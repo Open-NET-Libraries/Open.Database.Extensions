@@ -35,12 +35,7 @@ public static class DbQueryProcedureNamesTests
 		public override DataTable GetSchema(string collectionName, string?[] restrictionValues)
 		{
 			SchemaCalls++;
-			var table = new DataTable("ProcedureParameters");
-			table.Columns.Add("SPECIFIC_SCHEMA", typeof(string));
-			table.Columns.Add("SPECIFIC_NAME", typeof(string));
-			table.Columns.Add("ORDINAL_POSITION", typeof(int));
-			table.Columns.Add("PARAMETER_NAME", typeof(string));
-			return table;
+			return ProcedureParametersTable.Create();
 		}
 	}
 

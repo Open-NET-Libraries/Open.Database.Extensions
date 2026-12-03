@@ -11,13 +11,6 @@ namespace Open.Database.Extensions.Tests;
 [ExcludeFromCodeCoverage]
 public static class DbQueryChecksTests
 {
-	const string BlankName
-		= "Parameter names cannot be empty or white space. "
-		+ "Pass the name of a parameter of the command.";
-	const string BlankCommand
-		= "The command cannot be empty or white space. "
-		+ "Pass the SQL text or the name of the stored procedure.";
-
 	static CancellationToken Token => TestContext.Current.CancellationToken;
 
 	// The message of an argument exception, without the argument name the framework appends to it (" (Parameter 'name')").
@@ -35,7 +28,7 @@ public static class DbQueryChecksTests
 	{
 		ArgumentException ex = Assert.Throws<ArgumentException>(() => DbQuery.Text(text));
 		Assert.Equal("sql", ex.ParamName);
-		Assert.Equal(BlankCommand, Text(ex));
+		Assert.Equal(CommandTextMessages.Blank, Text(ex));
 	}
 
 	[Fact]
@@ -52,7 +45,7 @@ public static class DbQueryChecksTests
 	{
 		ArgumentException ex = Assert.Throws<ArgumentException>(() => DbQuery.Procedure(name));
 		Assert.Equal("name", ex.ParamName);
-		Assert.Equal(BlankCommand, Text(ex));
+		Assert.Equal(CommandTextMessages.Blank, Text(ex));
 	}
 
 	[Fact]
@@ -84,7 +77,7 @@ public static class DbQueryChecksTests
 		{
 			ArgumentException ex = Assert.Throws<ArgumentException>(add);
 			Assert.Equal("name", ex.ParamName);
-			Assert.Equal(BlankName, Text(ex));
+			Assert.Equal(ParameterNameMessages.Blank, Text(ex));
 		}
 	}
 
@@ -125,7 +118,7 @@ public static class DbQueryChecksTests
 		{
 			ArgumentException ex = Assert.Throws<ArgumentException>(make);
 			Assert.Equal("command", ex.ParamName);
-			Assert.Equal(BlankCommand, Text(ex));
+			Assert.Equal(CommandTextMessages.Blank, Text(ex));
 		}
 	}
 

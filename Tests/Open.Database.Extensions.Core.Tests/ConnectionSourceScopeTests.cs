@@ -305,10 +305,8 @@ public static class ConnectionSourceScopeTests
 		InvalidOperationException ex
 			= Assert.Throws<InvalidOperationException>(pool.Take);
 		Assert.Equal(
-			"Concurrent use of a single connection is not supported. "
-			+ "Wait for the running call to finish, "
-			+ "or create the command from a connection factory or pool "
-			+ "so each call gets its own connection.",
+			Open.Database.Extensions.Core.DbConnectionProvider
+				.ConcurrentUseMessage,
 			ex.Message);
 	}
 
