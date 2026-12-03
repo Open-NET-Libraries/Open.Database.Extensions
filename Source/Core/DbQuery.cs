@@ -186,11 +186,12 @@ public sealed class DbQuery : IEquatable<DbQuery>
 			-1,
 			null);
 
-	static string Checked(string text, string paramName)
+	// The one check of a command text (a definition's, and a command's).
+	internal static string Checked(string text, string paramName)
 		=> DbQueryCall.CheckedText(
 			text,
 			paramName,
-			"The command cannot be empty or white space.");
+			"The command cannot be empty or white space. Pass the SQL text or the name of the stored procedure.");
 
 	/// <summary>
 	/// Returns a new definition with the command timeout set;

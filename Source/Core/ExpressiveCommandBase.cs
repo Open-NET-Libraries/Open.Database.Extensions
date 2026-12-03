@@ -107,13 +107,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	private protected CommandOptions EnsureOptions() => _options ??= new();
 
 	static string CheckedCommand(string command)
-	{
-		if (command is null) throw new ArgumentNullException(nameof(command));
-		if (string.IsNullOrWhiteSpace(command)) throw new ArgumentException("The command cannot be empty or white space. Pass the SQL text or the name of the stored procedure.", nameof(command));
-		Contract.EndContractBlock();
-
-		return command;
-	}
+		=> DbQuery.Checked(command, nameof(command));
 
 	/// <summary>
 	/// Gets the transaction the command runs in, or <see langword="null"/>
@@ -1510,7 +1504,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	Busy EnterDirect()
 	{
 		if (Interlocked.CompareExchange(ref _busy, 1, 0) != 0)
-			throw new InvalidOperationException("Concurrent use of a single connection is not supported. Wait for the running call to finish, or create the command from a connection factory or pool so each call gets its own connection.");
+			throw new InvalidOperationException(DbConnectionProvider.ConcurrentUseMessage);
 
 		return new Busy(this);
 	}
