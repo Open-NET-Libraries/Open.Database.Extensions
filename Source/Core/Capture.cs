@@ -80,9 +80,6 @@ interface ICaptureSource
 	/// <see langword="false"/> if it was armed before.</returns>
 	bool TryArm();
 
-	/// <summary>Arms the capture, if it is not armed yet.</summary>
-	void Arm();
-
 	/// <summary>Marks the capture as belonging to a stream whose enumerator is
 	/// open.</summary>
 	void BeginStream();
@@ -148,9 +145,6 @@ abstract class CaptureSource<T>(string display, CaptureKind kind)
 	public bool TryArm()
 		=> Interlocked.CompareExchange(ref _state, Armed, NotStarted)
 			== NotStarted;
-
-	public void Arm()
-		=> Interlocked.CompareExchange(ref _state, Armed, NotStarted);
 
 	public void BeginStream()
 		=> Volatile.Write(ref _state, StreamOpen);
@@ -741,7 +735,7 @@ sealed class CaptureRun(CaptureSet set) : CaptureHolder
 		if (Interlocked.Exchange(ref _claimed, 1) != 0 || !sources[0].TryArm())
 			throw new InvalidOperationException(CaptureMessages.SecondRun(set));
 
-		for (int i = 1; i < sources.Length; i++) sources[i].Arm();
+		for (int i = 1; i < sources.Length; i++) _ = sources[i].TryArm();
 	}
 
 	public override CaptureRun Start(CancellationToken cancellationToken)
