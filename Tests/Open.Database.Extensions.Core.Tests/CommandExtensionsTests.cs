@@ -164,7 +164,7 @@ public static class CommandExtensionsTests
 		await command.ExecuteReaderAsync(
 			reader =>
 			{
-				Assert.IsAssignableFrom<DbDataReader>(reader);
+				Assert.IsType<DbDataReader>(reader, exactMatch: false);
 				handled++;
 				return default;
 			},
@@ -173,7 +173,7 @@ public static class CommandExtensionsTests
 		int fields = await command.ExecuteReaderAsync(
 			reader =>
 			{
-				Assert.IsAssignableFrom<DbDataReader>(reader);
+				Assert.IsType<DbDataReader>(reader, exactMatch: false);
 				handled++;
 				return new ValueTask<int>(reader.FieldCount);
 			},
