@@ -171,7 +171,8 @@ public readonly struct DbQueryCall
 		=> CheckedText(
 			name,
 			nameof(name),
-			"Parameter names cannot be empty or white space. Pass the name of a parameter of the command.");
+			"Parameter names cannot be empty or white space. "
+			+ "Pass the name of a parameter of the command.");
 
 	/// <summary>Checks a text that must be given and not blank.</summary>
 	/// <param name="text">The text.</param>

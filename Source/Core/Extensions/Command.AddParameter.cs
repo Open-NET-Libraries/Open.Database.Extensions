@@ -2,7 +2,9 @@
 
 public static partial class CommandExtensions
 {
-	private const string ParameterNamesNotEmptyMessage = "Parameter names cannot be empty or white space.";
+	private const string ParameterNamesNotEmptyMessage =
+		"Parameter names cannot be empty or white space. "
+		+ "Pass the name of a parameter of the command.";
 	private const string ParameterNamesOnlyNullForReturn = "Parameter names can only be null for a return parameter.";
 
 	/// <summary>
