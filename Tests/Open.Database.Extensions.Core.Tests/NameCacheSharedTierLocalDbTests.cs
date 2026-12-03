@@ -67,8 +67,8 @@ public static class NameCacheSharedTierLocalDbTests
 		public void AddProcedure(string schema, string parameters, string answer)
 		{
 			Run(
-				$"create procedure [{schema}].[{Procedure}] {parameters} " +
-				$"as select '{answer}' as which");
+				$"create procedure [{schema}].[{Procedure}] {parameters} "
+				+ $"as select '{answer}' as which");
 			_drops.Insert(0, $"drop procedure if exists [{schema}].[{Procedure}]");
 		}
 

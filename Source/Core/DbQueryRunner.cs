@@ -292,9 +292,14 @@ static partial class DbQueryRunner
 	/// <returns>The key.</returns>
 	// The server and the database are part of the key: one connection can be
 	// switched to another database, and one factory can hand out connections to
-	// different servers.
+	// different servers. So is the kind of provider: two kinds can report the same
+	// server and database.
 	static ProcedureKey KeyOf(DbConnection connection, DbQuery definition)
-		=> new(connection.DataSource, connection.Database, definition.CommandText);
+		=> new(
+			connection.DataSource,
+			connection.Database,
+			definition.CommandText,
+			connection.GetType());
 
 	/// <summary>
 	/// Finds the real names that the derived parameters are matched to.

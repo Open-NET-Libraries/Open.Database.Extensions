@@ -40,11 +40,15 @@ internal sealed class NameServer(string? dataSource, string? database = "db")
 	/// <summary>Gets or sets the names every lookup answers; none answers an empty table.</summary>
 	public string[] Names { get; set; } = ["@region"];
 
-	/// <summary>Gets or sets what every command run on a new connection throws, when set.</summary>
+	/// <summary>Gets or sets what every command run on a connection throws, when set.</summary>
 	public Exception? Failure { get; set; }
 
 	public NameConnection Connect()
 		=> new(this);
+
+	/// <summary>Makes a connection of another kind of provider to the same server and database.</summary>
+	public NameConnection ConnectOtherKind()
+		=> new OtherKindConnection(this);
 
 	DataTable Answer()
 	{
@@ -63,10 +67,9 @@ internal sealed class NameServer(string? dataSource, string? database = "db")
 	}
 
 	/// <summary>An open connection to a <see cref="NameServer"/>.</summary>
-	public sealed class NameConnection(NameServer server) : DbConnection
+	public class NameConnection(NameServer server) : DbConnection
 	{
-		readonly DerivedParameterNameTests.RecordingDbCommand _command
-			= new() { Failure = server.Failure };
+		readonly DerivedParameterNameTests.RecordingDbCommand _command = new();
 
 		/// <summary>Gets the names of the parameters the last run sent.</summary>
 		public string[] Sent
@@ -91,12 +94,16 @@ internal sealed class NameServer(string? dataSource, string? database = "db")
 		protected override DbCommand CreateDbCommand()
 		{
 			_command.Parameters.Clear(); // the fake hands out one command
+			_command.Failure = server.Failure;
 			return _command;
 		}
 
 		public override DataTable GetSchema(string collectionName, string?[] restrictionValues)
 			=> server.Answer();
 	}
+
+	// The same server and database, reported by another connection class.
+	sealed class OtherKindConnection(NameServer server) : NameConnection(server);
 
 	sealed class NameTransaction(NameConnection connection, IsolationLevel level)
 		: DbTransaction

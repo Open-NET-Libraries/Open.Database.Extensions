@@ -57,8 +57,8 @@ public static class NameCacheSharedTierCostTests
 	{
 		object source = new();
 		string server = NameServer.Unique();
-		var qualified = new ProcedureKey(server, "db", "dbo.find");
-		var unqualified = new ProcedureKey(server, "db", "find");
+		var qualified = new ProcedureKey(server, "db", "dbo.find", typeof(object));
+		var unqualified = new ProcedureKey(server, "db", "find", typeof(object));
 		NameSet shared = ProcedureParameterNames.RememberShared(source, qualified, ["@a"]);
 		NameSet owned = ProcedureParameterNames.RememberShared(source, unqualified, ["@a"]);
 		NameSet? found = null;

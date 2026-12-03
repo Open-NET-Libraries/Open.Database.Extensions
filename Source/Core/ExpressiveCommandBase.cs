@@ -1053,12 +1053,15 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	// switched to another database, and one factory can hand out connections to
 	// different servers, where the same procedure name may be a different
 	// procedure. IDbConnection has no server name, so a connection that is not
-	// a DbConnection contributes none. The key is a struct of the three parts,
-	// so no string is built.
+	// a DbConnection contributes none. The kind of provider (the connection's
+	// runtime type) is part of it too: two kinds can report the same server and
+	// database. The key is a struct of the four parts, so no string is built.
 	ProcedureKey KeyOf(TConnection connection)
 		=> new(
 			(connection as DbConnection)?.DataSource,
-			connection.Database, Command);
+			connection.Database,
+			Command,
+			connection.GetType());
 
 	/// <summary>
 	/// Finds the names kept for a procedure: for a command of the library's own

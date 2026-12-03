@@ -201,7 +201,7 @@ public static class NameCacheSharedTierTests
 	public static void AKeyWithNoServerOrDatabase_IsNeverShared(string server, string database)
 	{
 		string procedure = Unique();
-		var key = new ProcedureKey(server, database, procedure);
+		var key = new ProcedureKey(server, database, procedure, typeof(object));
 		var source = new object();
 
 		NameSet kept = ProcedureParameterNames.RememberShared(source, key, ["@region"]);
@@ -319,9 +319,9 @@ public static class NameCacheSharedTierTests
 		var secondServer = new NameServer(name + "x", "dbA") { Names = ["@Region"] };
 		string procedure = Unique();
 
-		NameServer.NameConnection a = first.Connect(),
-			b = secondDatabase.Connect(),
-			c = secondServer.Connect();
+		NameServer.NameConnection a = first.Connect();
+		NameServer.NameConnection b = secondDatabase.Connect();
+		NameServer.NameConnection c = secondServer.Connect();
 		RunSync(a, procedure);
 		RunSync(b, procedure);
 		RunSync(c, procedure);
@@ -341,6 +341,27 @@ public static class NameCacheSharedTierTests
 		var upper = new NameServer(name.ToUpperInvariant(), "DBA") { Names = ["@never"] };
 		RunSync(upper.Connect(), procedure);
 		Assert.Equal(0, upper.Reads);
+	}
+
+	// ---- the kind of provider ----
+
+	// Two connection classes can report the same server and database (a test container, a
+	// provider behind a proxy): their answers are not told apart by those, so they are by class.
+	[Fact]
+	public static void TwoKindsOfProvider_WithTheSameServerAndDatabase_ShareNothing()
+	{
+		var server = NameServer.Create();
+		string procedure = Unique();
+
+		RunSync(server.Connect(), procedure);
+		RunSync(server.Connect(), procedure);
+		Assert.Equal(1, server.Reads); // one kind: shared
+
+		RunSync(server.ConnectOtherKind(), procedure);
+		Assert.Equal(2, server.Reads); // the other kind: its own entry
+		RunSync(server.ConnectOtherKind(), procedure);
+		RunSync(server.Connect(), procedure);
+		Assert.Equal(2, server.Reads);
 	}
 
 	// ---- the bound ----
@@ -380,6 +401,55 @@ public static class NameCacheSharedTierTests
 	}
 
 	// ---- forgetting ----
+
+	// Once the shared tier has been full, a set of the same procedure can sit in a source's own
+	// entries beside one shared later. When the shared one is forgotten, the next call of that
+	// source finds the older one: it can be stale, and then fails and is forgotten itself.
+	// Pinned as documented: loud, rare and self-healing.
+	[Fact]
+	public static void AForgottenSharedSet_FallsThroughOnceToTheOlderSetOfASource_ThenHeals()
+	{
+		FillSharedTier();
+		try
+		{
+			var server = NameServer.Create();
+			string procedure = Unique();
+			NameServer.NameConnection older = server.Connect();
+			RunSync(older, procedure); // the tier is full: the connection keeps it
+			Assert.Equal(1, server.Reads);
+
+			// A slot is free again, and another connection shares the procedure.
+			ProcedureParameterNames.Shared.ByProcedure.TryRemove(
+				ProcedureParameterNames.Shared.ByProcedure.Keys.First(),
+				out _);
+			NameServer.NameConnection newer = server.Connect();
+			RunSync(newer, procedure);
+			Assert.Equal(2, server.Reads);
+
+			// A failure forgets the shared set.
+			server.Failure = new FakeServerError();
+			Assert.Throws<FakeServerError>(() => RunSync(newer, procedure));
+			server.Failure = null;
+			Assert.Equal(2, server.Reads);
+
+			// The older connection finds its own set once more: no read, and it can fail.
+			RunSync(older, procedure);
+			Assert.Equal(2, server.Reads);
+			server.Failure = new FakeServerError();
+			Assert.Throws<FakeServerError>(() => RunSync(older, procedure));
+			server.Failure = null;
+
+			// It was forgotten too: the next call reads the names again.
+			RunSync(older, procedure);
+			Assert.Equal(3, server.Reads);
+			RunSync(older, procedure);
+			Assert.Equal(3, server.Reads);
+		}
+		finally
+		{
+			ClearShared();
+		}
+	}
 
 	static async Task AssertAFailureRemovesTheSharedSetForEveryone(
 		Func<NameServer.NameConnection, string, Task> run)
