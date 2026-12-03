@@ -5,9 +5,9 @@ namespace Open.Database.Extensions.Core;
 // Threshold: a chunk of 128 KB or more of rows (value rows included) is cleared here; a smaller one is cleared where it is released.
 // The only work the bin ever runs is ours and bounded (clear the rows of one array, then give it back). The default path with no clearing, and small chunks, never touch it.
 // How it works:
-// - One Channel of struct work items (a runner, an array, the number of rows, the configuration), bounded by the capacity, with one reader.
+// - One Channel of struct work items (a runner, an array, the number of rows), bounded by the capacity, with one reader.
 //   A post is a struct written into the queue: no delegate, no closure, no allocation once the queue has grown.
-//   The runner is one cached object per row type (ChunkRunner<T>); it does the same ChunkConfig<T>.ClearAndReturn that the immediate release does.
+//   The runner is the chunk's own ChunkConfig<T>, which does the same ClearAndReturn that the immediate release does; IRunner is not generic, so one bin serves every row type.
 // - One always-on loop (an async method, no task per item), started once by the first post: it waits for work, drains the available batch with TryRead,
 //   runs each item in its own try/catch (an item that throws, such as a pool whose Return throws, costs only that item), and yields once per batch
 //   so it does not hog a pool thread. There is no idle exit: a parked await holds no thread.
@@ -62,26 +62,23 @@ internal class RecycleBin(int capacity = RecycleBin.DefaultCapacity)
 		Full,
 	}
 
-	/// <summary>What the loop runs: one cached object per row type.</summary>
+	/// <summary>What the loop runs: the configuration the array came from.</summary>
 	public interface IRunner
 	{
 		/// <summary>Clears the first <paramref name="used"/> rows and gives the array back.</summary>
 		/// <param name="array">The array to clear and return.</param>
 		/// <include file="Internals.docs.xml" path="docs/members[@name='used']/*" />
-		/// <param name="config">The configuration the array came from.</param>
-		void Run(Array array, int used, object config);
+		void Run(Array array, int used);
 	}
 
 	/// <summary>One array to clear and give back.</summary>
 	/// <param name="runner">Does the clear and the return.</param>
 	/// <param name="array">The array to clear and return.</param>
 	/// <param name="used">How many slots, from the start, hold rows.</param>
-	/// <param name="config">The configuration the array came from.</param>
 	public readonly struct Work(
 		IRunner runner,
 		Array array,
-		int used,
-		object config)
+		int used)
 	{
 		/// <summary>Gets the runner that does the clear and the return.</summary>
 		public IRunner Runner { get; } = runner;
@@ -91,9 +88,6 @@ internal class RecycleBin(int capacity = RecycleBin.DefaultCapacity)
 
 		/// <summary>Gets how many slots, from the start, hold rows.</summary>
 		public int Used { get; } = used;
-
-		/// <summary>Gets the configuration the array came from.</summary>
-		public object Config { get; } = config;
 	}
 
 	/// <summary>The bin every default configuration posts to.</summary>
@@ -192,7 +186,7 @@ internal class RecycleBin(int capacity = RecycleBin.DefaultCapacity)
 		{
 			while (reader.TryRead(out Work work))
 			{
-				try { work.Runner.Run(work.Array, work.Used, work.Config); }
+				try { work.Runner.Run(work.Array, work.Used); }
 				catch { }
 			}
 
