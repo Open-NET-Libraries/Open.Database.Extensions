@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text;
 
 namespace Open.Database.Extensions;
@@ -186,7 +185,9 @@ static class ProcedureSchemaNames
 		{
 			if (row["PARAMETER_NAME"] is not string { Length: > 0 } name || row["ORDINAL_POSITION"] is DBNull) continue;
 
-			int ordinal = Convert.ToInt32(row["ORDINAL_POSITION"], CultureInfo.InvariantCulture);
+			// A value that is not a number that fits is not known, as the metadata read of the column treats it.
+			if (!ProcedureParameterMetadata.TryInt(row["ORDINAL_POSITION"], out int ordinal)) continue;
+
 			if (ordinal > 0) found.Add(new(ordinal, name));
 		}
 

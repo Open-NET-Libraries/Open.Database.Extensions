@@ -236,6 +236,33 @@ public static class ProcedureSchemaNamesTests
 		Assert.Equal(1, connection.SchemaCalls); // an empty answer ("not known") is remembered for a short while, not read again in every run
 	}
 
+	// What a provider can put in ORDINAL_POSITION that is not a number that fits an int: not known, as the metadata read of the same column treats it.
+	public static TheoryData<object> BadOrdinals => new()
+	{
+		"abc",
+		DBNull.Value,
+		long.MaxValue,
+		"99999999999",
+	};
+
+	[Theory]
+	[MemberData(nameof(BadOrdinals), DisableDiscoveryEnumeration = true)]
+	public static void ARowWhoseOrdinalIsNotANumberThatFits_IsSkipped_AndTheCallDoesNotFail(object badOrdinal)
+	{
+		const int orderId = 5;
+		var table = new DataTable("ProcedureParameters");
+		table.Columns.Add("SPECIFIC_SCHEMA", typeof(string));
+		table.Columns.Add("SPECIFIC_NAME", typeof(string));
+		table.Columns.Add("ORDINAL_POSITION", typeof(object));
+		table.Columns.Add("PARAMETER_NAME", typeof(string));
+		table.Rows.Add("dbo", "proc", 1, "@order_id");
+		table.Rows.Add("dbo", "proc", badOrdinal, "@p_name");
+		var connection = new SchemaConnection(table, null);
+
+		Assert.Equal(["@order_id"], Run(connection, Proc(), c => c.AddParam(orderId)));
+		Assert.Equal(1, connection.SchemaCalls);
+	}
+
 	public static TheoryData<Exception> Unsupported => new()
 	{
 		new NotSupportedException(),

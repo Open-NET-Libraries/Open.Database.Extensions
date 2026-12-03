@@ -202,7 +202,14 @@ static class ProcedureParameterMetadata
 			? scale
 			: ParameterMetadata.NoScale;
 
-	static bool TryInt(object value, out int result)
+	/// <summary>
+	/// Reads a value from the schema table as an <see cref="int"/>; a value that
+	/// is not a number that fits is not known, not a failure.
+	/// </summary>
+	/// <param name="value">The value of a schema table cell.</param>
+	/// <param name="result">The number; 0 when it is not known.</param>
+	/// <returns><see langword="true"/> if the value is a number that fits; otherwise, <see langword="false"/>.</returns>
+	public static bool TryInt(object value, out int result)
 	{
 		try
 		{
