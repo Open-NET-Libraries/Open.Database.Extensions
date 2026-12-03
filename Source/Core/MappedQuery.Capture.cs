@@ -93,9 +93,9 @@ readonly partial struct MappedQueryCore<T>
 				CaptureSet.ThrowIfSameOwner(other, source, "query");
 		}
 
-		CaptureSet captures = CaptureSet.With(
+		CaptureSet captures = CaptureSet.WithOnQuery(
 			_captures as CaptureSet,
-			source, onQuery: true);
+			source);
 		return new(
 			_command, _call, _source,
 			_skip, _take, Options, Config, captures);

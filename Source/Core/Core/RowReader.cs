@@ -257,6 +257,7 @@ internal static class RowReader
 		if (!SkipRows(db, skip) || !db.Read()) return [];
 
 		Func<DbDataReader, T> map = source.Mapper(db);
+
 		var buffer = new ArraySink<T>(config);
 		try
 		{
@@ -368,20 +369,20 @@ internal static class RowReader
 	public static IEnumerable<T> Stream<T>(IRowSource<T> source, IDataReader reader, int skip, int take, bool readThrough = false, ReaderAbandon? abandon = null, CancellationToken token = default)
 	{
 		int first = skip; // The row number of the first row mapped: skip counts down below.
-		bool skipped = !TakesNone(take, abandon, reader);
+		bool reading = !TakesNone(take, abandon, reader);
 
-		if (skipped)
+		if (reading)
 		{
 			for (; skip > 0; skip--)
 			{
 				token.ThrowIfCancellationRequested();
 				if (reader.Read()) continue;
-				skipped = false;
+				reading = false;
 				break;
 			}
 		}
 
-		if (skipped)
+		if (reading)
 		{
 			int n = 0;
 			if (reader is DbDataReader db)
@@ -449,18 +450,18 @@ internal static class RowReader
 		if (readThrough && live) ReadThrough(reader, token);
 	}
 
-/// <summary>
-/// Moves past every later result set without reading its rows.
-/// </summary>
-/// <remarks>
-/// The provider raises a failure in one of them here.
-/// A canceled token throws before each <c>NextResult</c>;
-/// once one returns <see langword="false"/> the read is done.
-/// </remarks>
-/// <param name="reader">The reader positioned on a result set.</param>
-/// <param name="token">The token that cancels the read.</param>
-/// <exception cref="OperationCanceledException"><paramref name="token"/> is canceled.</exception>
-	internal static void ReadThrough(
+	/// <summary>
+	/// Moves past every later result set without reading its rows.
+	/// </summary>
+	/// <remarks>
+	/// The provider raises a failure in one of them here.
+	/// A canceled token throws before each <c>NextResult</c>;
+	/// once one returns <see langword="false"/> the read is done.
+	/// </remarks>
+	/// <param name="reader">The reader positioned on a result set.</param>
+	/// <param name="token">The token that cancels the read.</param>
+	/// <exception cref="OperationCanceledException"><paramref name="token"/> is canceled.</exception>
+	public static void ReadThrough(
 		IDataReader reader,
 		CancellationToken token = default)
 	{
@@ -512,15 +513,15 @@ internal static class RowReader
 
 	static InvalidOperationException MoreThanOne() => new("Sequence contains more than one element.");
 
-/// <summary>
-/// Creates the exception the throwing terminals (<c>First</c>, <c>Single</c>) raise when the query returned no row.
-/// </summary>
-/// <remarks>
-/// It is thrown after the reader is cleaned up.
-/// </remarks>
-/// <param name="terminal">The name of the terminal that needs a row.</param>
-/// <returns>The exception to throw.</returns>
-	internal static InvalidOperationException NoRows(string terminal)
+	/// <summary>
+	/// Creates the exception the throwing terminals (<c>First</c>, <c>Single</c>) raise when the query returned no row.
+	/// </summary>
+	/// <remarks>
+	/// It is thrown after the reader is cleaned up.
+	/// </remarks>
+	/// <param name="terminal">The name of the terminal that needs a row.</param>
+	/// <returns>The exception to throw.</returns>
+	public static InvalidOperationException NoRows(string terminal)
 		=> new($"Sequence contains no elements: the query returned no rows, and {terminal} needs one.");
 
 	#endregion
@@ -739,7 +740,7 @@ internal static class RowReader
 	}
 
 	// For the loops that map nothing, so one loop serves every reader: a bare IDataReader has only Read.
-	internal static ValueTask<bool> NextRowAsync(IDataReader reader, bool useReadAsync, CancellationToken cancellationToken)
+	public static ValueTask<bool> NextRowAsync(IDataReader reader, bool useReadAsync, CancellationToken cancellationToken)
 	{
 		if (reader is DbDataReader db) return ReadRowAsync(db, useReadAsync, cancellationToken);
 		cancellationToken.ThrowIfCancellationRequested();
@@ -801,7 +802,7 @@ internal static class RowReader
 		if (readThrough && live) await ReadThroughAsync(reader, cancellationToken).ConfigureAwait(false);
 	}
 
-	internal static ValueTask ReadThroughAsync(IDataReader reader, CancellationToken token)
+	public static ValueTask ReadThroughAsync(IDataReader reader, CancellationToken token)
 	{
 		if (reader is not DbDataReader db)
 		{

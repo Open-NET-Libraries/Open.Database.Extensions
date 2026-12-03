@@ -128,7 +128,10 @@ static class ModelReader
 
 				if (!CanName(parameter.Type, compilation)) return null;
 
-				SlotSpec? slot = Slot(name, i, parameter.Type, IsNonNullableReference(parameter), false, false, declared, fallback, dbNull);
+				SlotSpec? slot = Slot(
+					name, i, parameter.Type, IsNonNullableReference(parameter),
+					initBound: false, required: false,
+					declared, fallback, dbNull);
 				if (slot is null) return null;
 				slots.Add(slot);
 			}
@@ -145,7 +148,10 @@ static class ModelReader
 			// What generated code names: the member (its setter included) and its type.
 			if (!declared.NotMapped && (IsRetired(p) || IsRetired(setter) || !SyntaxFacts.IsValidIdentifier(p.Name) || !CanName(p.Type, compilation))) return null;
 
-			SlotSpec? slot = Slot(p.Name, -1, p.Type, IsNonNullableReference(p), setter.IsInitOnly || required, required, declared, null, dbNull);
+			SlotSpec? slot = Slot(
+				p.Name, -1, p.Type, IsNonNullableReference(p),
+				initBound: setter.IsInitOnly || required, required: required,
+				declared, null, dbNull);
 			if (slot is null) return null;
 			slots.Add(slot);
 		}

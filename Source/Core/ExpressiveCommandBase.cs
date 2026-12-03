@@ -3,7 +3,6 @@ using Open.Database.Extensions.Synchronous;
 
 namespace Open.Database.Extensions;
 
-// DbQuery scans its text once and holds its parameters in one array. A literal is interned text, which is what lets the written-name spelling be resolved once.
 /// <summary>
 /// Represents the base class of the expressive commands, for use with
 /// <see cref="IDbConnection"/> and <see cref="IDbCommand"/> types.
@@ -110,7 +109,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	static string CheckedCommand(string command)
 	{
 		if (command is null) throw new ArgumentNullException(nameof(command));
-		if (string.IsNullOrWhiteSpace(command)) throw new ArgumentException("Cannot be null or whitespace.", nameof(command));
+		if (string.IsNullOrWhiteSpace(command)) throw new ArgumentException("The command cannot be empty or white space. Pass the SQL text or the name of the stored procedure.", nameof(command));
 		Contract.EndContractBlock();
 
 		return command;
@@ -315,7 +314,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		try
 		{
 			if (cmd is not TCommand c)
-				throw new InvalidCastException($"Actual command type ({cmd.GetType()}) is not compatible with expected command type ({typeof(TCommand)}).");
+				throw new InvalidCastException($"Actual command type ({cmd.GetType()}) is not compatible with expected command type ({typeof(TCommand)}). Use a connection whose provider creates {typeof(TCommand).Name} commands.");
 			if (Transaction != null)
 				c.Transaction = Transaction;
 			if ((ActiveSendList ?? _params) is { Count: > 0 }) AddParams(c);
@@ -859,7 +858,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	{
 		if (Type == CommandType.StoredProcedure)
 		{
-			ProcedureKey key = ProcedureKey(connection);
+			ProcedureKey key = KeyOf(connection);
 			return ProcedureParameterNames.Find(NameCacheOwner, key)
 				?? ProcedureParameterNames.Remember(NameCacheOwner, key, GetProcedureParameterNames(connection, Command));
 		}
@@ -886,7 +885,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	{
 		if (Type == CommandType.StoredProcedure)
 		{
-			ProcedureKey key = ProcedureKey(connection);
+			ProcedureKey key = KeyOf(connection);
 			return ProcedureParameterNames.Find(NameCacheOwner, key) is { } kept
 				? new(kept)
 				: ReadNamesAsync(connection, key, cancellationToken);
@@ -928,9 +927,9 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	{
 		if (Type == CommandType.StoredProcedure)
 		{
-			ProcedureKey key = ProcedureKey(connection);
+			ProcedureKey key = KeyOf(connection);
 			return ProcedureParameterNames.Find(NameCacheOwner, key) is { } kept
-				? NeedsMetadata(kept)
+				? kept.NeedsMetadata
 					? NamesWithMetadataAsync(connection, kept, cancellationToken)
 					: new(kept)
 				: ReadNamesAndMetadataAsync(connection, key, cancellationToken);
@@ -969,16 +968,11 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		NameSet? names = await ReadNamesAsync(connection, key, cancellationToken)
 			.ConfigureAwait(false);
 
-		return names is not null && NeedsMetadata(names)
+		return names is { NeedsMetadata: true }
 			? await NamesWithMetadataAsync(connection, names, cancellationToken)
 				.ConfigureAwait(false)
 			: names;
 	}
-
-	// Only a procedure's own set (a text's markers never have metadata), with
-	// names, that has not been asked yet.
-	static bool NeedsMetadata(NameSet names)
-		=> names is { Home: not null, Names.Length: > 0, Metadata: null };
 
 	async ValueTask<NameSet?> NamesWithMetadataAsync(
 		TConnection connection,
@@ -1070,13 +1064,21 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		_ => _poolOrConnection,
 	};
 
-	// The server and the database are part of the key: one connection can be switched to another database, and one factory can hand out connections to different servers, where the same procedure name may be a different procedure. IDbConnection has no server name, so a connection that is not a DbConnection contributes none. The key is a struct of the three parts, so no string is built.
 	/// <summary>
 	/// Makes the key a procedure's names are remembered under.
 	/// </summary>
 	/// <param name="connection">The connection the procedure is looked up on.</param>
 	/// <returns>The key of <see cref="Command"/> on that connection.</returns>
-	ProcedureKey ProcedureKey(TConnection connection) => new((connection as DbConnection)?.DataSource, connection.Database, Command);
+	// The server and the database are part of the key: one connection can be
+	// switched to another database, and one factory can hand out connections to
+	// different servers, where the same procedure name may be a different
+	// procedure. IDbConnection has no server name, so a connection that is not
+	// a DbConnection contributes none. The key is a struct of the three parts,
+	// so no string is built.
+	ProcedureKey KeyOf(TConnection connection)
+		=> new(
+			(connection as DbConnection)?.DataSource,
+			connection.Database, Command);
 
 	/// <summary>
 	/// Builds, in <paramref name="send"/>, what one run of a command with written names sends: each name that the text declares
@@ -1239,7 +1241,6 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 
 	#region Execution core
 
-	// Every execution path funnels through this method and ExecuteCoreAsync. The caller's inputs travel in TState (a value type for the typed paths) and the functions are static lambdas, so a call allocates no closures or delegates of its own. The connection is opened before the command is created, as some IDbCommand implementations require it.
 	/// <summary>
 	/// Runs a function on a command built on a connection from the source,
 	/// synchronously.
@@ -1255,6 +1256,11 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// before it was opened, and <paramref name="state"/>.
 	/// </param>
 	/// <returns>The result of <paramref name="func"/>.</returns>
+	// Every execution path funnels through this method and ExecuteCoreAsync.
+	// The caller's inputs travel in TState (a value type for the typed paths)
+	// and the functions are static lambdas, so a call allocates no closures or
+	// delegates of its own. The connection is opened before the command is
+	// created, as some IDbCommand implementations require it.
 	private protected TResult ExecuteCore<TState, TResult>(TState state, Func<TCommand, ConnectionState, TState, TResult> func)
 	{
 		// Captures are async only: refused before anything runs, and nothing is
@@ -1504,7 +1510,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	Busy EnterDirect()
 	{
 		if (Interlocked.CompareExchange(ref _busy, 1, 0) != 0)
-			throw new InvalidOperationException("Concurrent use of a single connection is not supported.");
+			throw new InvalidOperationException("Concurrent use of a single connection is not supported. Wait for the running call to finish, or create the command from a connection factory or pool so each call gets its own connection.");
 
 		return new Busy(this);
 	}
@@ -1601,7 +1607,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// <exception cref="InvalidCastException">The reader is not a <typeparamref name="TReader"/>.</exception>
 	protected static TReader EnsureReaderType<TActual>(TActual reader)
 		where TActual : IDataReader
-		=> reader is TReader r ? r : throw new InvalidCastException($"Expected reader type of ({typeof(TReader)}).  Actual: ({reader.GetType()})");
+		=> reader is TReader r ? r : throw new InvalidCastException($"Expected reader type of ({typeof(TReader)}).  Actual: ({reader.GetType()}). Use a connection whose provider returns {typeof(TReader).Name} readers, or read through the IDataReader overloads.");
 
 	/// <inheritdoc />
 	internal TResult ExecuteReader<TState, TResult>(TState state, Func<IDataReader, TState, TResult> transform, CommandBehavior behavior = CommandBehavior.Default)
@@ -1998,13 +2004,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	{
 		// A capture of the return code and this would read it twice: refused,
 		// and the capture completed with the refusal.
-		if (_captures?.ReturnReader is { } returnReader)
-		{
-			throw _captures.Refuse(
-				new InvalidOperationException(
-					CaptureMessages.ReturnBeside(returnReader)),
-				cancellationToken);
-		}
+		_captures?.ThrowIfReturnBeside(cancellationToken);
 
 		// Thrown synchronously, not through the returned task:
 		// both tokens are checked before anything is linked (a capture on the

@@ -1,7 +1,5 @@
 namespace Open.Database.Extensions;
 
-// An interned text is the same object on every call, and there are as many as the code has literals; a run-time text is a new string with the same characters on every call.
-// The scan allocates nothing, so such a text costs no more than a literal one, and no table gains an entry per call or holds a text.
 /// <summary>
 /// Finds the real names of the derived arguments of a text command in the <c>@name</c> markers of its SQL text.
 /// </summary>
@@ -9,6 +7,7 @@ namespace Open.Database.Extensions;
 /// A text that is an interned string (a literal or a <see langword="const"/>) is read once into a
 /// <see cref="NameSet"/> remembered by the text object (weakly: the entry goes when the string is released).
 /// Any other text, such as one put together at run time, is scanned for each argument on every run and nothing about it is remembered.
+/// There are as many interned texts as the code has literals, while a run-time text is a new string on every call; the scan allocates nothing, so such a text costs no more than a literal one, and no table gains an entry per call or holds a text.
 /// </remarks>
 static class TextNameCache
 {
@@ -27,7 +26,7 @@ static class TextNameCache
 	/// </remarks>
 	/// <param name="text">The SQL text.</param>
 	/// <returns>The set of its markers, or <see langword="null"/> when the text is not interned.</returns>
-	internal static NameSet? Get(string text)
+	public static NameSet? Get(string text)
 		=> ByReference.TryGetValue(text, out NameSet? known)
 			? known
 			: ReferenceEquals(string.IsInterned(text), text)
@@ -37,7 +36,7 @@ static class TextNameCache
 	/// <summary>Determines whether the text has at least one marker (otherwise its parameter names are not known).</summary>
 	/// <param name="text">The SQL text.</param>
 	/// <returns><see langword="true"/> if the text has a marker; otherwise, <see langword="false"/>.</returns>
-	internal static bool HasMarkers(string text)
+	public static bool HasMarkers(string text)
 	{
 		int position = 0;
 		return SqlTextParameters.NextMarker(text, ref position, out _, out _);
@@ -50,7 +49,7 @@ static class TextNameCache
 	/// <param name="expression">The text of the argument.</param>
 	/// <returns>The marker, or <see langword="null"/> when none fits.</returns>
 	/// <exception cref="InvalidOperationException">The expression fits more than one marker equally well.</exception>
-	internal static string? Scan(string text, string expression)
+	public static string? Scan(string text, string expression)
 	{
 		// The answer is the one NameSet.Match gives over the parsed tokens, found without parsing.
 		// It allocates nothing once the expression has been seen and its marker was found before.

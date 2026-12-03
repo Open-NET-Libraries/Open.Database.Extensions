@@ -68,18 +68,18 @@ static class CaptureNames
 	{
 		if (string.IsNullOrWhiteSpace(text)) return null;
 
-		if (IsPlain(text!))
+		if (IsPlain(text))
 		{
 			// A typed value: "$", "#" and the like are part of the name; one
 			// leading @ or : is dropped.
-			string plain = text![0] is '@' or ':' ? text[1..] : text;
+			string plain = text[0] is '@' or ':' ? text[1..] : text;
 			return plain.Length == 0 || plain == "_"
 				? null
 				: new CaptureName(plain);
 		}
 
 		return Cache
-			.GetValue(text!, static t => new Parsed(Derive(t)))
+			.GetValue(text, static t => new Parsed(Derive(t)))
 			.Name;
 	}
 

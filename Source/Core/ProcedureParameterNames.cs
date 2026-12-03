@@ -9,27 +9,19 @@ namespace Open.Database.Extensions;
 /// The server and the database are compared ignoring case, the procedure exactly: a case-sensitive database can hold two procedures that differ only
 /// in case, and an extra entry for one procedure written two ways costs only a second read. A part that is <see langword="null"/> is the empty string.
 /// </remarks>
+/// <param name="server">The server, or <see langword="null"/> when it is not known.</param>
+/// <param name="database">The database, or <see langword="null"/> when it is not known.</param>
+/// <param name="procedure">The procedure name.</param>
 // A small struct compared part by part, so looking a procedure up builds no string.
-readonly struct ProcedureKey : IEquatable<ProcedureKey>
+// StringComparer.GetHashCode(null) throws, and a missing server or database is the same key as an empty one.
+readonly struct ProcedureKey(string? server, string? database, string? procedure) : IEquatable<ProcedureKey>
 {
-	/// <summary>Initializes a new instance.</summary>
-	/// <param name="server">The server, or <see langword="null"/> when it is not known.</param>
-	/// <param name="database">The database, or <see langword="null"/> when it is not known.</param>
-	/// <param name="procedure">The procedure name.</param>
-	internal ProcedureKey(string? server, string? database, string? procedure)
-	{
-		// StringComparer.GetHashCode(null) throws, and a missing server or database is the same key as an empty one.
-		Server = server ?? string.Empty;
-		Database = database ?? string.Empty;
-		Procedure = procedure ?? string.Empty;
-	}
-
 	/// <summary>Gets the server; empty when it is not known.</summary>
-	internal string Server { get; }
+	public string Server { get; } = server ?? string.Empty;
 	/// <summary>Gets the database; empty when it is not known.</summary>
-	internal string Database { get; }
+	public string Database { get; } = database ?? string.Empty;
 	/// <summary>Gets the procedure name.</summary>
-	internal string Procedure { get; }
+	public string Procedure { get; } = procedure ?? string.Empty;
 
 	/// <inheritdoc />
 	public bool Equals(ProcedureKey other)
@@ -99,7 +91,7 @@ static class ProcedureParameterNames
 	/// <param name="source">The object commands take their connections from.</param>
 	/// <param name="key">The server, database and procedure.</param>
 	/// <returns>The set, or <see langword="null"/> when none is kept.</returns>
-	internal static NameSet? Find(object source, ProcedureKey key)
+	public static NameSet? Find(object source, ProcedureKey key)
 		=> Sources.TryGetValue(source, out Entries? entries) && entries.ByProcedure.TryGetValue(key, out NameSet? names)
 			? names
 			: null;
@@ -109,7 +101,7 @@ static class ProcedureParameterNames
 	/// <param name="key">The server, database and procedure the names belong to.</param>
 	/// <param name="names">The names as the database reported them; empty or the default array when it reported none.</param>
 	/// <returns>The set kept for the procedure: this one, or the one another call kept first.</returns>
-	internal static NameSet Remember(object source, ProcedureKey key, ImmutableArray<string> names)
+	public static NameSet Remember(object source, ProcedureKey key, ImmutableArray<string> names)
 	{
 		Entries entries = Sources.GetValue(source, static _ => new Entries());
 		// Only here, where a lookup was just paid for, is the bound checked.
@@ -126,7 +118,7 @@ static class ProcedureParameterNames
 	/// </remarks>
 	/// <param name="names">The set the failed call used, or <see langword="null"/>.</param>
 	/// <returns><see langword="false"/>.</returns>
-	internal static bool Forget(NameSet? names)
+	public static bool Forget(NameSet? names)
 	{
 		if (names?.Home is { } home && home.TryGetTarget(out Entries? entries))
 		{
@@ -143,6 +135,6 @@ static class ProcedureParameterNames
 	/// <param name="names">The set the call used, or <see langword="null"/>.</param>
 	/// <param name="exception">The failure.</param>
 	/// <returns><see langword="false"/>.</returns>
-	internal static bool ForgetUnlessCanceled(NameSet? names, Exception exception)
+	public static bool ForgetUnlessCanceled(NameSet? names, Exception exception)
 		=> exception is not OperationCanceledException && Forget(names);
 }

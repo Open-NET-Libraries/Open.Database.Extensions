@@ -534,7 +534,7 @@ static class OutputLayout<TOut>
 		string display = $"{model}.{slot.Name}";
 		if (slot.ColumnName is null && slot.Name.Equals(OutputLayout.ReturnValue, StringComparison.OrdinalIgnoreCase))
 		{
-			if (ReturnCode<object>.Holds(slot.Type)) return new OutputMember(label, display);
+			if (ReturnCode.Holds(slot.Type)) return new OutputMember(label, display);
 
 			error = $"{display} reads the return code, which is one integer, so {Shape.TypeName(slot.Type)} cannot hold it. Change {display} to int (or int?, long, an enum).";
 			return null;
@@ -561,7 +561,6 @@ static class OutputLayout<TOut>
 		return null;
 	}
 
-	// Read by full name, as RowMap reads [Column]: a consumer's own copy of the attribute counts. A positional record declares it with [property: Column(...)].
 	/// <summary>
 	/// Returns the <c>TypeName</c> the member's property declares with <c>[Column]</c>, or <see langword="null"/>.
 	/// </summary>
@@ -571,22 +570,11 @@ static class OutputLayout<TOut>
 	{
 		if (!slot.IsProperty) return null;
 
-		// The first property of the name, as the slots take it.
+		// The first property of the name, as the slots take it. A positional
+		// record declares the attribute with [property: Column(...)].
 		foreach (PropertyInfo property in typeof(TOut).GetProperties(BindingFlags.Public | BindingFlags.Instance))
 		{
-			if (property.Name != slot.Name) continue;
-
-			foreach (CustomAttributeData attribute in CustomAttributeData.GetCustomAttributes(property))
-			{
-				if (attribute.AttributeType.FullName != "System.ComponentModel.DataAnnotations.Schema.ColumnAttribute") continue;
-
-				foreach (CustomAttributeNamedArgument named in attribute.NamedArguments)
-				{
-					if (named.MemberName == "TypeName" && named.TypedValue.Value is string typeName) return typeName;
-				}
-			}
-
-			return null;
+			if (property.Name == slot.Name) return Decoration.Of(property).TypeName;
 		}
 
 		return null;
@@ -883,15 +871,10 @@ class OutputRun(OutputLayout layout)
 }
 
 /// <summary>
-/// Whether a type can hold a return code, worked out once per type.
+/// Whether a type can hold a return code, and the message when it cannot.
 /// </summary>
-/// <typeparam name="T">The type.</typeparam>
-static class ReturnCode<T>
+static class ReturnCode
 {
-	/// <summary>Whether <typeparamref name="T"/> can hold the return code: a
-	/// single value, or <see cref="object"/>.</summary>
-	public static bool IsValue { get; } = Holds(typeof(T));
-
 	/// <summary>
 	/// Whether a type can hold the return code: a single value, or <see cref="object"/>.
 	/// </summary>
@@ -901,6 +884,25 @@ static class ReturnCode<T>
 		=> type == typeof(object) || Shape.IsScalar(type);
 
 	/// <summary>
+	/// Says that a type cannot hold the return code, and what can.
+	/// </summary>
+	/// <param name="shown">The type, or the member, as the message names it.</param>
+	/// <returns>The message.</returns>
+	public static string Message(string shown)
+		=> $"The return code is one integer, so {shown} cannot hold it. Use int (or int?, long, an enum), or a ReturnValue member on the output model.";
+}
+
+/// <summary>
+/// Whether a type can hold a return code, worked out once per type.
+/// </summary>
+/// <typeparam name="T">The type.</typeparam>
+static class ReturnCode<T>
+{
+	/// <summary>Whether <typeparamref name="T"/> can hold the return code: a
+	/// single value, or <see cref="object"/>.</summary>
+	public static bool IsValue { get; } = ReturnCode.Holds(typeof(T));
+
+	/// <summary>
 	/// Throws when <typeparamref name="T"/> is a model, which cannot hold the return code.
 	/// </summary>
 	/// <exception cref="InvalidOperationException"><typeparamref name="T"/> is not a single value.</exception>
@@ -908,16 +910,9 @@ static class ReturnCode<T>
 	{
 		if (IsValue) return;
 
-		throw new InvalidOperationException(Message(Shape.TypeName(typeof(T))));
+		throw new InvalidOperationException(
+			ReturnCode.Message(Shape.TypeName(typeof(T))));
 	}
-
-	/// <summary>
-	/// Says that a type cannot hold the return code, and what can.
-	/// </summary>
-	/// <param name="shown">The type, or the member, as the message names it.</param>
-	/// <returns>The message.</returns>
-	public static string Message(string shown)
-		=> $"The return code is one integer, so {shown} cannot hold it. Use int (or int?, long, an enum), or a ReturnValue member on the output model.";
 }
 
 /// <summary>
@@ -984,14 +979,20 @@ static class OutputArguments
 	/// </summary>
 	/// <param name="form">The members the call comes from.</param>
 	/// <param name="argument">The name as the call writes it.</param>
-	/// <returns>The call, written for decimal(19,4).</returns>
-	public static string ShapedCall(OutputForm form, string argument)
+	/// <param name="shape">The precision and scale as the call writes
+	/// them.</param>
+	/// <returns>The call, written for decimal(19,4) unless
+	/// <paramref name="shape"/> says otherwise.</returns>
+	public static string ShapedCall(
+		OutputForm form,
+		string argument,
+		string shape = "19, 4")
 		=> form switch
 		{
 			OutputForm.Capture
-				=> $"CaptureOutput(out DbCapture<decimal> x, 19, 4, {argument})",
-			OutputForm.Definition => $"Output<decimal>({argument}, 19, 4)",
-			_ => $"ExecuteOutputAsync<decimal>({argument}, 19, 4)",
+				=> $"CaptureOutput(out DbCapture<decimal> x, {shape}, {argument})",
+			OutputForm.Definition => $"Output<decimal>({argument}, {shape})",
+			_ => $"ExecuteOutputAsync<decimal>({argument}, {shape})",
 		};
 
 	/// <summary>
@@ -1000,14 +1001,20 @@ static class OutputArguments
 	/// </summary>
 	/// <param name="form">The members the call comes from.</param>
 	/// <param name="argument">The name as the call writes it.</param>
-	/// <returns>The call, written for decimal(19,4).</returns>
-	public static string DecimalCall(OutputForm form, string argument)
+	/// <param name="shape">The precision and scale as the call writes
+	/// them.</param>
+	/// <returns>The call, written for decimal(19,4) unless
+	/// <paramref name="shape"/> says otherwise.</returns>
+	public static string DecimalCall(
+		OutputForm form,
+		string argument,
+		string shape = "19, 4")
 		=> form switch
 		{
 			OutputForm.Capture
-				=> $"CaptureOutputDecimal(out DbCapture<decimal?> x, 19, 4, {argument})",
-			OutputForm.Definition => $"OutputDecimal({argument}, 19, 4)",
-			_ => $"ExecuteOutputDecimalAsync({argument}, 19, 4)",
+				=> $"CaptureOutputDecimal(out DbCapture<decimal?> x, {shape}, {argument})",
+			OutputForm.Definition => $"OutputDecimal({argument}, {shape})",
+			_ => $"ExecuteOutputDecimalAsync({argument}, {shape})",
 		};
 
 	/// <summary>

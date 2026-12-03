@@ -13,7 +13,7 @@ public static class DbQueryChecksTests
 {
 	const string BlankName = "Parameter names cannot be empty or white space.";
 	const string BlankCommand = "The command cannot be empty or white space.";
-	const string BlankCommandOfACommand = "Cannot be null or whitespace.";
+	const string BlankCommandOfACommand = "The command cannot be empty or white space. Pass the SQL text or the name of the stored procedure.";
 
 	static CancellationToken Token => TestContext.Current.CancellationToken;
 

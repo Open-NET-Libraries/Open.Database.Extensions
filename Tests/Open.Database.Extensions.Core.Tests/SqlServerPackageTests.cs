@@ -479,7 +479,7 @@ public static class SqlServerPackageTests
 		var transaction = (SqlTransaction)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(SqlTransaction));
 		Assert.Null(transaction.Connection);
 
-		Assert.Equal("Transaction has no connection.", Assert.Throws<InvalidOperationException>(() => SqlTx.CreateCommand(transaction, CommandType.Text, "select 1")).Message);
+		Assert.Equal("Transaction has no connection, for example after it completed. Create the command before the transaction commits or rolls back, from a transaction that was begun on a connection.", Assert.Throws<InvalidOperationException>(() => SqlTx.CreateCommand(transaction, CommandType.Text, "select 1")).Message);
 		Assert.Throws<InvalidOperationException>(() => SqlTx.CreateTextCommand(transaction, "select 1"));
 		Assert.Throws<InvalidOperationException>(() => SqlTx.CreateStoredProcedureCommand(transaction, "dbo.p"));
 	}

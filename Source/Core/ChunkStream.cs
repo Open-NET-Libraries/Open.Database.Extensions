@@ -50,17 +50,10 @@ namespace Open.Database.Extensions.Core;
 // producer (so nothing can write any more), and only then releases every
 // array still in the channel.
 //
-// The wait has no timeout, on purpose (an await in a
-// finally is legal; only a yield is
-// not): correctness, meaning no array goes back while the producer might
-// still write, comes before promptness.
-// So a break or a dispose waits for the provider call in progress (the
-// execute, or a read) to return.
-// A provider that ignores the cancel token delays it by that call.
-// After that the producer stops at the next chunk boundary at the latest:
-// the read loop checks the token per row in the default read mode, the
-// provider does in the async read mode, and the producer checks once per
-// chunk (a stream's chunks are by default 16 to 4,096 rows).
+// The wait has no timeout, on purpose (an await in a finally is legal; only a
+// yield is not), so a break or a dispose waits for the provider call in
+// progress to return; why, and where the producer stops, is in the header of
+// ChunkProducer.
 //
 // A pool whose Return throws surfaces at the release (the next step,
 // or the dispose) and replaces what the consumer was already about to see;

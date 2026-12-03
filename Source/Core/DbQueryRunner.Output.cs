@@ -13,8 +13,10 @@ static partial class DbQueryRunner
 	/// <typeparam name="T">The type of the return code.</typeparam>
 	static class ReturnOutput<T>
 	{
-		public static readonly OutputLayout Layout = ReturnLayout(
-			$"ExecuteReturnAsync<{Shape.TypeName(typeof(T))}>()");
+		public static readonly string Display
+			= $"ExecuteReturnAsync<{Shape.TypeName(typeof(T))}>()";
+
+		public static readonly OutputLayout Layout = ReturnLayout(Display);
 	}
 
 	static OutputLayout ReturnLayout(string display)
@@ -25,16 +27,16 @@ static partial class DbQueryRunner
 			[OutputLayout.ReturnValue]);
 
 	// The captures' values one after another, then the return code.
-	static OutputLayout WithReturn(OutputLayout layout)
-	{
-		string display = "ExecuteReturnAsync<>()";
-		return new(
+	static OutputLayout WithReturn<T>(OutputLayout layout)
+		=> new(
 			layout.Model,
 			layout.Members.Add(
-				new OutputMember(OutputLayout.ReturnValue, display, named: true)),
+				new OutputMember(
+					OutputLayout.ReturnValue,
+					ReturnOutput<T>.Display,
+					named: true)),
 			new int[layout.Members.Length + 1],
 			[]);
-	}
 
 	// A call that reads an output parameter of a procedure is checked against
 	// the procedure's parameter metadata, as a command's call is: read once for
@@ -46,7 +48,7 @@ static partial class DbQueryRunner
 		OutputRun output,
 		CancellationToken cancellationToken)
 		=> output.Layout.HasOutputParameter
-			&& names is { Home: not null, Names.Length: > 0, Metadata: null }
+			&& names is { NeedsMetadata: true }
 			? ProcedureParameterMetadata.EnsureAsync(
 				connection,
 				definition.CommandText,
@@ -64,15 +66,11 @@ static partial class DbQueryRunner
 		NameSet? names,
 		OutputRun output)
 	{
-		DbCommand command = connection.CreateCommand();
+		DbCommand command = Make(
+			connection, transaction, definition,
+			call, names);
 		try
 		{
-			command.Transaction = transaction;
-			command.CommandText = definition.CommandText;
-			command.CommandType = definition.Kind;
-			if (definition.Timeout >= 0)
-				command.CommandTimeout = definition.Timeout;
-			call.BindAll(command, definition, names);
 			OutputBinding.Resolve(
 				output,
 				names,
@@ -157,7 +155,7 @@ static partial class DbQueryRunner
 				cancellationToken)
 			: CapturedAsync(
 				definition, source, call,
-				captures, WithReturn,
+				captures, WithReturn<T>,
 				static (command, token) => command.ExecuteNonQueryAsync(token),
 				static (_, run) => RowMap<T>.ConvertScalar(
 					run.Value(run.Layout.Members.Length - 1)),

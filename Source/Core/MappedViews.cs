@@ -267,7 +267,7 @@ static class Views
 	/// <exception cref="ArgumentOutOfRangeException">
 	/// <paramref name="options"/> has a bit that is not one of the switches.
 	/// </exception>
-	internal static QueryOptions CheckedOptions(QueryOptions options)
+	public static QueryOptions CheckedOptions(QueryOptions options)
 		=> (options & ~AllOptions) == QueryOptions.None
 			? options
 			: throw new ArgumentOutOfRangeException(
@@ -291,12 +291,12 @@ static class Views
 	/// </summary>
 	/// <typeparam name="T">The type each row is mapped to.</typeparam>
 	/// <returns>The source that reads and maps one row.</returns>
-	internal static IRowSource<T> DefaultSource<T>()
+	public static IRowSource<T> DefaultSource<T>()
 		=> FirstColumn<T>.Instance is { } firstColumn
 		? firstColumn
 		: RowMap<T>.Default;
 
-	internal static MappedQueryCore<T> QueryCore<T>(
+	public static MappedQueryCore<T> QueryCore<T>(
 		IExecuteReader command,
 		IRowSource<T> source)
 		=> command is SingleResultReader single
@@ -310,7 +310,7 @@ static class Views
 	/// <param name="call">The call.</param>
 	/// <param name="source">Reads and maps one row.</param>
 	/// <returns>The new query core.</returns>
-	internal static MappedQueryCore<T> QueryCore<T>(
+	public static MappedQueryCore<T> QueryCore<T>(
 		DbQueryCall call,
 		IRowSource<T> source)
 		=> NewCore(null, call, source, QueryOptions.None);
@@ -324,7 +324,7 @@ static class Views
 	/// <param name="source">Reads and maps one row.</param>
 	/// <param name="options">The switches of the definition.</param>
 	/// <returns>The new query core.</returns>
-	internal static MappedQueryCore<T> QueryCore<T>(
+	public static MappedQueryCore<T> QueryCore<T>(
 		DbQueryCall call,
 		IRowSource<T> source,
 		QueryOptions options)
@@ -361,14 +361,14 @@ static class Views
 	static bool AsyncReads(IExecuteReader command)
 		=> command is IExecuteReaderAsync { UseAsyncRead: true };
 
-	internal static MappedQueryCore<T> ReaderCore<T>(
+	public static MappedQueryCore<T> ReaderCore<T>(
 		IDataReader reader,
 		IRowSource<T> source)
 		=> NewCore(
 			new ReaderExecutor(reader), default, source,
 			QueryOptions.SingleResult);
 
-	internal static MappedQueryCore<T> CommandCore<T>(
+	public static MappedQueryCore<T> CommandCore<T>(
 		IDbCommand command,
 		IRowSource<T> source)
 		=> command is SingleResultDbCommand single
@@ -379,7 +379,7 @@ static class Views
 				new CommandExecutor(command), default, source,
 				QueryOptions.None);
 
-	internal static MappedQueryCore<T> TableCore<T>(
+	public static MappedQueryCore<T> TableCore<T>(
 		DataTable table,
 		IRowSource<T> source)
 		=> NewCore(

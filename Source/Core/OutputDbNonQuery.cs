@@ -34,17 +34,10 @@ static class OutputDefinitions
 	public static DbQuery Model<TOut>(DbQuery definition)
 	{
 		string model = Shape.TypeName(typeof(TOut));
-		OutputLayout layout;
-		try
-		{
-			layout = OutputLayout<TOut>.Get(OutputForm.Definition);
-		}
-		catch (InvalidOperationException ex)
-		{
-			throw new InvalidOperationException(
-				$"Output<{model}>() on {Describe(definition)} cannot be declared: {ex.Message}",
-				ex);
-		}
+		OutputLayout layout = Wrap(
+			definition,
+			$"Output<{model}>()",
+			static () => OutputLayout<TOut>.Get(OutputForm.Definition));
 
 		if (layout.HasReturnValue && definition.Kind != CommandType.StoredProcedure)
 		{
@@ -60,10 +53,10 @@ static class OutputDefinitions
 	public static DbQuery Named<T>(DbQuery definition, string name)
 	{
 		OutputArguments.ThrowIfNoName(name, OutputForm.Definition);
-		return definition.WithOutput(Wrap<T>(
+		return definition.WithOutput(Wrap(
 			definition,
-			name,
-			static (n) => OutputValue<T>.Get(n, OutputForm.Definition)));
+			$"Output<{Shape.TypeName(typeof(T))}>(\"{name}\")",
+			() => OutputValue<T>.Get(name, OutputForm.Definition)));
 	}
 
 	public static DbQuery Shaped<T>(
@@ -73,19 +66,17 @@ static class OutputDefinitions
 		byte scale)
 	{
 		OutputArguments.ThrowIfNoName(name, OutputForm.Definition);
-		Check<T>(
+		string type = Shape.TypeName(typeof(T));
+		return definition.WithOutput(Wrap(
 			definition,
-			name,
-			static n => OutputValue<T>.ThrowUnlessDecimal(
-				n,
-				OutputForm.Definition));
-		OutputArguments.ThrowIfBadShape(name, precision, scale, OutputForm.Definition);
-		return definition.WithOutput(OutputValue<decimal?>.Shaped(
-			name,
-			precision,
-			scale,
-			$"Output<{Shape.TypeName(typeof(T))}>(\"{name}\", {precision}, {scale})",
-			OutputForm.Definition));
+			$"Output<{type}>(\"{name}\")",
+			() =>
+			{
+				OutputValue<T>.ThrowUnlessDecimal(name, OutputForm.Definition);
+				return DecimalLayout(
+					name, precision, scale,
+					$"Output<{type}>(\"{name}\", {precision}, {scale})");
+			}));
 	}
 
 	public static DbQuery Decimal(
@@ -95,40 +86,40 @@ static class OutputDefinitions
 		byte scale)
 	{
 		OutputArguments.ThrowIfNoName(name, OutputForm.Definition);
+		return definition.WithOutput(DecimalLayout(
+			name, precision, scale,
+			$"OutputDecimal(\"{name}\", {precision}, {scale})"));
+	}
+
+	static OutputLayout DecimalLayout(
+		string name,
+		byte precision,
+		byte scale,
+		string display)
+	{
 		OutputArguments.ThrowIfBadShape(name, precision, scale, OutputForm.Definition);
-		return definition.WithOutput(OutputValue<decimal?>.Shaped(
+		return OutputValue<decimal?>.Shaped(
 			name,
 			precision,
 			scale,
-			$"OutputDecimal(\"{name}\", {precision}, {scale})",
-			OutputForm.Definition));
+			display,
+			OutputForm.Definition);
 	}
 
-	// The same, for a check that returns nothing.
-	static void Check<T>(DbQuery definition, string name, Action<string> check)
-		=> Wrap<T>(
-			definition,
-			name,
-			n =>
-			{
-				check(n);
-				return null!;
-			});
-
 	// Names the definition in the message of a refusal.
-	static OutputLayout Wrap<T>(
+	static OutputLayout Wrap(
 		DbQuery definition,
-		string name,
-		Func<string, OutputLayout> check)
+		string call,
+		Func<OutputLayout> declare)
 	{
 		try
 		{
-			return check(name);
+			return declare();
 		}
 		catch (InvalidOperationException ex)
 		{
 			throw new InvalidOperationException(
-				$"Output<{Shape.TypeName(typeof(T))}>(\"{name}\") on {Describe(definition)} cannot be declared: {ex.Message}",
+				$"{call} on {Describe(definition)} cannot be declared: {ex.Message}",
 				ex);
 		}
 	}

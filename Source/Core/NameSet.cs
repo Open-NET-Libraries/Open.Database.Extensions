@@ -34,7 +34,7 @@ sealed class NameSet
 	/// <param name="key">What it is kept under.</param>
 	// The names are set here, before the set is published, and never change;
 	// the only field written afterwards is the metadata (once).
-	internal NameSet(ImmutableArray<string> names, WeakReference<ProcedureParameterNames.Entries>? home = null, ProcedureKey key = default)
+	public NameSet(ImmutableArray<string> names, WeakReference<ProcedureParameterNames.Entries>? home = null, ProcedureKey key = default)
 	{
 		Debug.Assert(!names.IsDefault, "A set is made from names, not from 'not known'.");
 		Home = home;
@@ -51,16 +51,16 @@ sealed class NameSet
 	public ProcedureKey Key { get; }
 
 	/// <summary>The names as the provider reported them.</summary>
-	internal ImmutableArray<string> Names { get; }
+	public ImmutableArray<string> Names { get; }
 
 	/// <summary>The same names without a leading <c>@</c>.</summary>
-	internal ImmutableArray<string> BareNames { get; }
+	public ImmutableArray<string> BareNames { get; }
 
 	/// <summary>One name of the set, with its place in it.</summary>
 	/// <param name="real">The name as the set holds it, with its <c>@</c> when it has one.</param>
 	/// <param name="index">The place of the name in <see cref="Names"/>.</param>
 	// Held once per set: a call that stores it allocates nothing, and a call that binds it knows its place without looking the name up.
-	internal sealed class Entry(string real, int index)
+	public sealed class Entry(string real, int index)
 	{
 		/// <summary>Gets the name as the set holds it.</summary>
 		public string Real { get; } = real;
@@ -74,7 +74,7 @@ sealed class NameSet
 	/// </summary>
 	sealed class BareComparer : IEqualityComparer<string>
 	{
-		internal static readonly BareComparer Instance = new();
+		public static readonly BareComparer Instance = new();
 
 		public bool Equals(string? x, string? y)
 			=> DbQueryBinding.Bare(x!).Equals(DbQueryBinding.Bare(y!), StringComparison.OrdinalIgnoreCase);
@@ -102,6 +102,12 @@ sealed class NameSet
 	/// </summary>
 	public ParameterMetadata? Metadata
 		=> Volatile.Read(ref _metadata);
+
+	/// <summary>
+	/// Gets whether the set is a procedure's own (a text's markers never have metadata), with names, and has not been asked for its metadata yet.
+	/// </summary>
+	public bool NeedsMetadata
+		=> this is { Home: not null, Names.Length: > 0, Metadata: null };
 
 	/// <summary>
 	/// Keeps what the database said about each parameter, unless another call has kept its answer first.
@@ -182,7 +188,7 @@ sealed class NameSet
 	/// <returns>The real name, or <see langword="null"/> when the expression matches none.</returns>
 	/// <exception cref="ArgumentException">The expression is not derivable.</exception>
 	/// <exception cref="InvalidOperationException">The expression fits more than one name equally well.</exception>
-	internal string? Match(string expression, string procedure, string? subject = null)
+	public string? Match(string expression, string procedure, string? subject = null)
 	{
 		if (_matches.TryGetValue(expression, out string? remembered)) return remembered;
 

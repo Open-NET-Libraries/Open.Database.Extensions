@@ -1,15 +1,12 @@
 namespace Open.Database.Extensions;
 
 // A stream that fills captures (see Capture.cs).
-// Its GetAsyncEnumerator is the claim (the arm), so a second enumeration, or
-// a run of the command by another route, gets the second-run message.
-// While its enumerator is open the captures may not be awaited: the loop
-// that reads the stream would wait on itself.
-//
-// A consumer that stops early (a break, or a dispose before the last row)
-// is told apart from a cancel of the caller: the read is not cancelled, the
-// reader is closed, and closing it reads the rest of the response, the
-// output parameters included, so the run delivers the captures.
+// Its GetAsyncEnumerator is the claim, so a second enumeration, or a run of
+// the command by another route, gets the second-run message; while the
+// enumerator is open the captures may not be awaited (the loop that reads the
+// stream would wait on itself).
+// A consumer that stops early does not cancel the read: the reader is closed,
+// which reads the rest of the response, the output parameters included.
 // The inner stream's dispose waits for its read, so the captures are
 // complete when this dispose returns.
 /// <summary>
@@ -38,6 +35,8 @@ sealed class CapturedStream<TItem>(
 	public CancellationToken Expired
 		=> (inner as IStallSignal)?.Expired ?? default;
 
+	// Called only after Expired fired, and it fires only for an inner stream that
+	// is an IStallSignal: without one it is default, which never fires.
 	public TimeoutException ToException()
 		=> ((IStallSignal)inner).ToException();
 
@@ -50,14 +49,14 @@ sealed class CapturedStream<TItem>(
 
 		run.Claim();
 		run.Enumerating(cancellationToken);
-		run.SetStreamOpen(true);
+		run.BeginStream();
 		try
 		{
 			_inner = inner.GetAsyncEnumerator(cancellationToken);
 		}
 		catch (Exception ex)
 		{
-			run.SetStreamOpen(false);
+			run.EndStream();
 			run.Settle(ex);
 			throw;
 		}
@@ -123,7 +122,7 @@ sealed class CapturedStream<TItem>(
 		}
 		finally
 		{
-			run.SetStreamOpen(false);
+			run.EndStream();
 			run.Settle(_error);
 		}
 	}

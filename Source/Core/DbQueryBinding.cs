@@ -285,7 +285,7 @@ static class DbQueryBinding
 	public static bool SameName(string a, string b)
 		=> Bare(a).Equals(Bare(b), StringComparison.OrdinalIgnoreCase);
 
-	internal static ReadOnlySpan<char> Bare(string name)
+	public static ReadOnlySpan<char> Bare(string name)
 		=> name.Length > 0 && name[0] == '@'
 			? name.AsSpan(1)
 			: name.AsSpan();

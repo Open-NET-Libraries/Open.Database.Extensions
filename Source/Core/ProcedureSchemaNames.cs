@@ -28,7 +28,7 @@ static class ProcedureSchemaNames
 	/// <param name="connection">An open connection to run the lookup on.</param>
 	/// <param name="procedure">The procedure name as given to the command.</param>
 	/// <returns>The names in ordinal order, or an empty or default array when they are not known.</returns>
-	internal static ImmutableArray<string> Get(DbConnection connection, string procedure)
+	public static ImmutableArray<string> Get(DbConnection connection, string procedure)
 	{
 		if (Restrictions(procedure) is not { } restrictions) return default;
 
@@ -59,7 +59,7 @@ static class ProcedureSchemaNames
 	/// <param name="procedure">The procedure name as given to the command.</param>
 	/// <include file="Mapped.docs.xml" path="docs/members[@name='token-call']/*" />
 	/// <returns>A task that represents the asynchronous operation; its result is the names in ordinal order, or an empty or default array when they are not known.</returns>
-	internal static ValueTask<ImmutableArray<string>> GetAsync(DbConnection connection, string procedure, CancellationToken cancellationToken)
+	public static ValueTask<ImmutableArray<string>> GetAsync(DbConnection connection, string procedure, CancellationToken cancellationToken)
 	{
 		cancellationToken.ThrowIfCancellationRequested();
 		return new(Get(connection, procedure));
@@ -73,7 +73,7 @@ static class ProcedureSchemaNames
 	/// <param name="procedure">The procedure name as given to the command.</param>
 	/// <include file="Mapped.docs.xml" path="docs/members[@name='token-call']/*" />
 	/// <returns>A task that represents the asynchronous operation; its result is the names in ordinal order, or an empty or default array when they are not known.</returns>
-	internal static async ValueTask<ImmutableArray<string>> GetAsync(DbConnection connection, string procedure, CancellationToken cancellationToken)
+	public static async ValueTask<ImmutableArray<string>> GetAsync(DbConnection connection, string procedure, CancellationToken cancellationToken)
 	{
 		if (Restrictions(procedure) is not { } restrictions) return default;
 

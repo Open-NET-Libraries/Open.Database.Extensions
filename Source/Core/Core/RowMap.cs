@@ -449,8 +449,6 @@ public sealed class RowMap<T> : IEnumerable<KeyValuePair<string, string?>>, IRow
 		return new RowMap<T>(_slots, _slotIndex, _factory, columns, named, converters);
 	}
 
-	// The compiled, cached readers of a layout are described on Layout.
-
 	// The per-layout reader cache is bounded so dynamically generated column lists cannot grow memory forever.
 	// Real applications use a handful of layouts; when the bound is hit the cache is simply cleared and refills.
 	/// <summary>The number of layouts a map keeps readers for before its cache is cleared.</summary>
@@ -2101,7 +2099,7 @@ public sealed class RowMap<T> : IEnumerable<KeyValuePair<string, string?>>, IRow
 /// </summary>
 static class TypedGetters
 {
-	internal static readonly FrozenDictionary<Type, string> ByType = new Dictionary<Type, string>()
+	public static readonly FrozenDictionary<Type, string> ByType = new Dictionary<Type, string>()
 	{
 		[typeof(bool)] = nameof(IDataRecord.GetBoolean),
 		[typeof(byte)] = nameof(IDataRecord.GetByte),
@@ -2131,7 +2129,7 @@ static class TypedGetters
 /// <typeparam name="T">The type of the single value.</typeparam>
 internal sealed class FirstColumn<T> : IRowSource<T>
 {
-	internal static readonly FirstColumn<T>? Instance
+	public static readonly FirstColumn<T>? Instance
 		= Shape.IsScalar(typeof(T)) ? new() : null;
 
 	sealed class Entry(Type columnType)
@@ -2532,14 +2530,15 @@ static class NullAnnotations
 /// </summary>
 /// <remarks>
 /// The declarations are <c>[Column(Name)]</c> and <c>[Column(Order = n)]</c>
-/// (<c>System.ComponentModel.DataAnnotations.Schema.ColumnAttribute</c>; <c>TypeName</c> is ignored) and <c>[NotMapped]</c>.
+/// (<c>System.ComponentModel.DataAnnotations.Schema.ColumnAttribute</c>) and <c>[NotMapped]</c>; the map ignores the <c>TypeName</c> that <c>[Column]</c> carries, and the output parameters read it.
 /// </remarks>
 /// <param name="column">The name the column attribute gives, or <see langword="null"/> for none.</param>
 /// <param name="order">The ordinal the column attribute gives, or -1 for none.</param>
 /// <param name="hasColumnAttribute"><see langword="true"/> if a column attribute is there at all; otherwise, <see langword="false"/>.</param>
 /// <param name="notMapped"><see langword="true"/> if the property is <c>[NotMapped]</c>; otherwise, <see langword="false"/>.</param>
 /// <param name="invalid">Why a declaration is not valid, or <see langword="null"/>.</param>
-readonly struct Decoration(string? column, int order, bool hasColumnAttribute, bool notMapped, string? invalid)
+/// <param name="typeName">The <c>TypeName</c> the column attribute gives, or <see langword="null"/> for none.</param>
+readonly struct Decoration(string? column, int order, bool hasColumnAttribute, bool notMapped, string? invalid, string? typeName)
 {
 	const string ColumnAttributeName = "System.ComponentModel.DataAnnotations.Schema.ColumnAttribute";
 	const string NotMappedAttributeName = "System.ComponentModel.DataAnnotations.Schema.NotMappedAttribute";
@@ -2565,9 +2564,12 @@ readonly struct Decoration(string? column, int order, bool hasColumnAttribute, b
 	/// </remarks>
 	public string? Invalid => invalid;
 
+	/// <summary>Gets the <c>TypeName</c> the column attribute gives, or <see langword="null"/> for none.</summary>
+	public string? TypeName => typeName;
+
 	// The default value of the struct is not this one: it would claim ordinal 0.
 	/// <summary>Gets a <see cref="Decoration"/> that declares nothing.</summary>
-	public static Decoration None => new(null, -1, false, false, null);
+	public static Decoration None => new(null, -1, false, false, null, null);
 
 	/// <summary>
 	/// Reads what a property declares.
@@ -2581,6 +2583,7 @@ readonly struct Decoration(string? column, int order, bool hasColumnAttribute, b
 		bool hasColumn = false;
 		bool notMapped = false;
 		string? invalid = null;
+		string? typeName = null;
 		foreach (CustomAttributeData attribute in CustomAttributeData.GetCustomAttributes(property))
 		{
 			string? name = attribute.AttributeType.FullName;
@@ -2601,17 +2604,22 @@ readonly struct Decoration(string? column, int order, bool hasColumnAttribute, b
 
 				foreach (CustomAttributeNamedArgument named in attribute.NamedArguments)
 				{
-					if (named.MemberName != "Order" || named.TypedValue.Value is not int value) continue;
-
-					if (value >= 0)
-						order = value;
-					else
-						invalid ??= $"a negative [Column(Order = {value})]";
+					if (named.MemberName == "TypeName")
+					{
+						if (named.TypedValue.Value is string declared) typeName = declared;
+					}
+					else if (named.MemberName == "Order" && named.TypedValue.Value is int value)
+					{
+						if (value >= 0)
+							order = value;
+						else
+							invalid ??= $"a negative [Column(Order = {value})]";
+					}
 				}
 			}
 		}
 
-		return new(column, order, hasColumn, notMapped, invalid);
+		return new(column, order, hasColumn, notMapped, invalid, typeName);
 	}
 }
 
@@ -2778,7 +2786,7 @@ sealed class Shape
 	/// <remarks>
 	/// <see cref="Nullable{T}"/> of these is one too.
 	/// </remarks>
-	internal static bool IsScalar(Type type)
+	public static bool IsScalar(Type type)
 	{
 		type = Nullable.GetUnderlyingType(type) ?? type;
 		// DateOnly and TimeOnly are matched by name, so every target framework agrees (the netstandard builds cannot name them).

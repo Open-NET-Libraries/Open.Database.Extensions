@@ -2,27 +2,47 @@ using System.Text;
 
 namespace Open.Database.Extensions.Generator;
 
-// Writes the one generated file. Shape (SG.md section 2), through Core's one hidden entry, GeneratedRowMap.Create:
-//   - per call site, an interceptor that passes M_T.Map to the receiver's existing Map(RowMap<T>?) overload: CoreExtensions.Map<T>(x, M_T.Map)
-//     for a reader or command, x.Map<T>(M_T.Map) for a query type (see Interceptor);
-//   - every member is read by its own type, as a hand-written reader reads it (ModelReader.MemberReadOf): the column's type is not looked at, and the
-//     provider converts or throws.
-//   - a model that declares every column's ordinal ([Column(Order = n)] on every mapped member) is trusted: Bind returns the literal reader and
-//     looks at nothing in the result (EmitTrusted). What follows about layouts is for every other model.
-//   - per model type, one class M_T holding one RowMap<T> made by GeneratedRowMap.Create<T>(Bind). Core's read loop calls Bind once per result
-//     set, after its first row is read and before it is mapped (a set with no row to map calls nothing): Bind compares the reader's column count and names with the layouts met lately (a small static cache of immutable layouts,
-//     swapped atomically) or resolves a new one, and returns that layout's row reader, or null for a layout it does not serve (the runtime map then
-//     serves it, exactly as the default map: its rows, its exceptions). A next result set is bound again, so it is always read at its own ordinals.
-//   - the row reader is the reads and nothing else: typed getters, a NULL test only on a nullable member, the model built and set. No try region,
-//     no row counter, no layout check, no mode switch: Bind chose the reader for the mode once per result set.
-//       * identity layouts (mode 4) and trusted models: a static lambda reading literal ordinals (a closed delegate on the compiler's
+// Writes the one generated file, through Core's one hidden entry,
+// GeneratedRowMap.Create:
+//   - per call site, an interceptor that passes M_T.Map to the receiver's
+//     existing Map(RowMap<T>?) overload: CoreExtensions.Map<T>(x, M_T.Map)
+//     for a reader or command, x.Map<T>(M_T.Map) for a query type (see
+//     Interceptor);
+//   - every member is read by its own type, as a hand-written reader reads
+//     it (ModelReader.MemberReadOf): the column's type is not looked at, and
+//     the provider converts or throws.
+//   - a model that declares every column's ordinal ([Column(Order = n)] on
+//     every mapped member) is trusted: Bind returns the literal reader and
+//     looks at nothing in the result (EmitTrusted). What follows about
+//     layouts is for every other model.
+//   - per model type, one class M_T holding one RowMap<T> made by
+//     GeneratedRowMap.Create<T>(Bind). Core's read loop calls Bind once per
+//     result set, after its first row is read and before it is mapped (a set
+//     with no row to map calls nothing): Bind compares the reader's column
+//     count and names with the layouts met lately (a small static cache of
+//     immutable layouts, swapped atomically) or resolves a new one, and
+//     returns that layout's row reader, or null for a layout it does not
+//     serve (the runtime map then serves it, exactly as the default map: its
+//     rows, its exceptions). A next result set is bound again, so it is
+//     always read at its own ordinals.
+//   - the row reader is the reads and nothing else: typed getters, a NULL
+//     test only on a nullable member, the model built and set. No try
+//     region, no row counter, no layout check, no mode switch: Bind chose
+//     the reader for the mode once per result set.
+//       * identity layouts (mode 4) and trusted models: a static lambda
+//         reading literal ordinals (a closed delegate on the compiler's
 //         singleton: no state, no argument-shuffling thunk);
-//       * the other modes (full 1, guarded 2): an instance method of the layout (a delegate closed over it, no thunk), reading the
+//       * the other modes (full 1, guarded 2): an instance method of the
+//         layout (a delegate closed over it, no thunk), reading the
 //         layout's ordinals from it.
-//   - errors: Core's loop catches around its call of the row reader alone and reports what the reader throws as it reports a failure of the runtime's
-//     typed read: a ValueMappingException naming the model type and the 0-based row (skipped rows counted), the exception inside; a DbException or a
-//     cancellation passes through. Nothing is read from the reader after a failure.
-//   - NULL is handled by the member's type (see Statement). A model that declares NullPolicy or NullValue is not intercepted (ModelReader): the
+//   - errors: Core's loop catches around its call of the row reader alone
+//     and reports what the reader throws as it reports a failure of the
+//     runtime's typed read: a ValueMappingException naming the model type
+//     and the 0-based row (skipped rows counted), the exception inside; a
+//     DbException or a cancellation passes through. Nothing is read from the
+//     reader after a failure.
+//   - NULL is handled by the member's type (see Statement). A model that
+//     declares NullPolicy or NullValue is not intercepted (ModelReader): the
 //     runtime map applies the policy.
 static class Emitter
 {
@@ -407,7 +427,7 @@ static class Emitter
 	{
 		string T = m.Type;
 		var slots = m.Slots.Items;
-		bool styleB = m.UseConstructor || slots.Any(s => s.InitBound && !s.NotMapped);
+		bool buildsAfterReading = m.UseConstructor || slots.Any(s => s.InitBound && !s.NotMapped);
 		int[] literal = LiteralOrdinals(m);
 		string reader = $"global::System.Func<{DbReader}, {T}>";
 
@@ -441,7 +461,7 @@ static class Emitter
 
 		if (m.AllOrdered)
 		{
-			EmitTrusted(sb, m, options, styleB, literal, reader);
+			EmitTrusted(sb, m, options, buildsAfterReading, literal, reader);
 			sb.AppendLine("""
 				}
 
@@ -573,7 +593,7 @@ static class Emitter
 
 		""");
 
-		EmitLiteralReader(sb, m, styleB, literal, reader);
+		EmitLiteralReader(sb, m, buildsAfterReading, literal, reader);
 
 		// ---- the layout and its row readers ----
 		// The ordinal fields are a line of their own with its indent and line end, or nothing for a model with no slot.
@@ -599,8 +619,8 @@ static class Emitter
 
 		""");
 
-		EmitMethod(sb, m, "ReadFull", styleB, ReadMode.Full, literal);
-		EmitMethod(sb, m, "ReadGuarded", styleB, ReadMode.Guarded, literal);
+		EmitMethod(sb, m, "ReadFull", buildsAfterReading, ReadMode.Full, literal);
+		EmitMethod(sb, m, "ReadGuarded", buildsAfterReading, ReadMode.Guarded, literal);
 		sb.AppendLine("""
 				}
 			}
@@ -609,7 +629,7 @@ static class Emitter
 	}
 
 	// The literal row reader: a static lambda over the reader alone.
-	static void EmitLiteralReader(StringBuilder sb, ModelSpec m, bool styleB, int[] literal, string reader)
+	static void EmitLiteralReader(StringBuilder sb, ModelSpec m, bool buildsAfterReading, int[] literal, string reader)
 	{
 		sb.AppendLine($$"""
 				// Every member at its constant ordinal: the reads, and nothing else.
@@ -617,7 +637,7 @@ static class Emitter
 				{
 		""");
 
-		EmitRead(sb, m, styleB, ReadMode.Literal, literal, 3);
+		EmitRead(sb, m, buildsAfterReading, ReadMode.Literal, literal, 3);
 		sb.AppendLine("""
 				};
 
@@ -627,7 +647,7 @@ static class Emitter
 	// Every mapped member declares its ordinal ([Column(Order = n)]): the declaration is trusted, as a hand-written reader trusts its ordinals.
 	// Nothing about the result set is checked (no name, type or count), so there is one reader and Bind has nothing to choose. A result that does
 	// not match gives what the member's getter gives: the provider's conversion or its exception, or, where the types agree, the value at that position.
-	static void EmitTrusted(StringBuilder sb, ModelSpec m, Options options, bool styleB, int[] literal, string reader)
+	static void EmitTrusted(StringBuilder sb, ModelSpec m, Options options, bool buildsAfterReading, int[] literal, string reader)
 	{
 		sb.AppendLine("""
 				// Every member declares its column ordinal:
@@ -656,7 +676,7 @@ static class Emitter
 		}
 
 		sb.AppendLine();
-		EmitLiteralReader(sb, m, styleB, literal, reader);
+		EmitLiteralReader(sb, m, buildsAfterReading, literal, reader);
 	}
 
 	// The first line of a partial model's Bind, with its indent and line end (appended as it is, before the rest of the body), or nothing for a
@@ -710,14 +730,14 @@ static class Emitter
 		=> Microsoft.CodeAnalysis.CSharp.SyntaxFacts.GetKeywordKind(name) != Microsoft.CodeAnalysis.CSharp.SyntaxKind.None ? "@" + name : name;
 
 	// A row reader of the layout: an instance method (the delegate is closed over the layout, so no thunk), reading the layout's ordinals.
-	static void EmitMethod(StringBuilder sb, ModelSpec m, string name, bool styleB, ReadMode mode, int[] literal)
+	static void EmitMethod(StringBuilder sb, ModelSpec m, string name, bool buildsAfterReading, ReadMode mode, int[] literal)
 	{
 		sb.AppendLine($$"""
 					public {{m.Type}} {{name}}({{DbReader}} r)
 					{
 		""");
 
-		EmitRead(sb, m, styleB, mode, literal, 4);
+		EmitRead(sb, m, buildsAfterReading, mode, literal, 4);
 		sb.AppendLine("""
 					}
 
@@ -725,13 +745,13 @@ static class Emitter
 	}
 
 	// The body of a row reader: the reads, the construction, the sets, and return. No try region: Core's loop reports a failure.
-	static void EmitRead(StringBuilder sb, ModelSpec m, bool styleB, ReadMode mode, int[] literal, int depth)
+	static void EmitRead(StringBuilder sb, ModelSpec m, bool buildsAfterReading, ReadMode mode, int[] literal, int depth)
 	{
 		string I = Tabs(depth);
 		string T = m.Type;
 		var slots = m.Slots.Items;
 
-		if (!styleB)
+		if (!buildsAfterReading)
 		{
 			// RowMap.CreateThenSet: new T(), then each fed cell read and set in column order (ascending: slot order).
 			sb.AppendLine($"{I}var item = {m.Create};");

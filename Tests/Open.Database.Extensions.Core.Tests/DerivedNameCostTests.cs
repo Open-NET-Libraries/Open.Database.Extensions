@@ -395,8 +395,8 @@ public static class DerivedNameCostTests
 	public static void TheScanPath_AllocatesNothing()
 	{
 		Type cache = typeof(DataRecordExtensions).Assembly.GetType("Open.Database.Extensions.TextNameCache", throwOnError: true)!;
-		var get = cache.GetMethod("Get", BindingFlags.Static | BindingFlags.NonPublic)!.CreateDelegate<Func<string, object?>>();
-		var scan = cache.GetMethod("Scan", BindingFlags.Static | BindingFlags.NonPublic)!.CreateDelegate<Func<string, string, string?>>();
+		var get = cache.GetMethod("Get", BindingFlags.Static | BindingFlags.Public)!.CreateDelegate<Func<string, object?>>();
+		var scan = cache.GetMethod("Scan", BindingFlags.Static | BindingFlags.Public)!.CreateDelegate<Func<string, string, string?>>();
 		string built = new("select * from orders where order_id = @order_id and customer_id = @customer_id and start_date >= @start_date".AsSpan());
 		const string expression = "customerId";
 

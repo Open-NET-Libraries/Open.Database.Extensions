@@ -22,7 +22,7 @@ internal static class BlockPump
 	/// </param>
 	/// <include file="../Core/Mapped.docs.xml" path="docs/members[@name='token-pass']/*" />
 	/// <returns>The number of rows the target accepted.</returns>
-	internal static async ValueTask<long> Run<T, TFeed>(
+	public static async ValueTask<long> Run<T, TFeed>(
 		TFeed feed,
 		ITargetBlock<T> target,
 		bool complete,
@@ -73,7 +73,7 @@ internal static class BlockPump
 	/// </returns>
 	// Not async: an open block gets the enumerator with no frame and nothing
 	// allocated. Only a finished block goes on, to dispose the enumerator.
-	internal static ValueTask<IAsyncEnumerator<TItem>?> Open<T, TItem>(
+	public static ValueTask<IAsyncEnumerator<TItem>?> Open<T, TItem>(
 		IAsyncEnumerable<TItem> stream,
 		ITargetBlock<T> target,
 		CancellationToken cancellationToken)

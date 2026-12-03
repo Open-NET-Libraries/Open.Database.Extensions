@@ -48,7 +48,8 @@ internal sealed class ChunkConfig<T>(
 	/// rows of a chunk are cleared in the recycle bin instead of where the chunk
 	/// is released.
 	/// </summary>
-	// Measured (the recycle bin proof, paced so the bin never fills, .NET 10).
+	// Measured on .NET 10 with the bin paced so it never fills (a one-off probe;
+	// its record is not kept in this repository).
 	// Clearing where the chunk is released costs the releasing thread about 8 to
 	// 20 ns per KB (int rows: 154 ns at 16 KB, 526 ns at 64 KB, 1.8 microseconds
 	// at 256 KB; rows of 80 bytes without references: 21 microseconds at 1.3 MB,
