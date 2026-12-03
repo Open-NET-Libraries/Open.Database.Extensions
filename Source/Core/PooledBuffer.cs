@@ -518,21 +518,9 @@ public sealed class PooledBuffer<T>
 		//
 		// DisposeAsync additionally awaits the producer, so its
 		// arrays are back when it returns; Dispose does not wait.
-		// The await has no timeout, on purpose: correctness (no array goes back
-		// while the producer might still write) comes before promptness.
-		// So a dispose waits for the provider call in progress (the execute, or a
-		// read) to return; a provider that ignores the cancel token delays it by
-		// that call.
-		// After that the producer stops at the next chunk boundary at the latest:
-		// the read loop checks the token per row in the default read mode, the
-		// provider does in the async read mode, and the producer itself checks
-		// once per chunk.
-		// So with AsyncReads() and a provider that ignores the token, a
-		// dispose or a cancel is seen at the next chunk (a buffer's chunks double:
-		// up to the rows of the current chunk).
-		// A caller's own cancel is the opposite: it is not swallowed.
-		// Finish stores it, and Items is cancelled with the
-		// caller's token.
+		// Why the await has no timeout, and where the producer stops: see
+		// the header of ChunkProducer. A caller's own cancel is not swallowed:
+		// Finish stores it, and Items is cancelled with the caller's token.
 
 		// The dispose-once guard (a full fence: see the comment above this method).
 		if (Interlocked.Exchange(ref _disposed, 1) != 0)

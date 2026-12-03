@@ -16,7 +16,7 @@ namespace Open.Database.Extensions.Core;
 //
 // Why a periodic timer and not one CancellationTokenSource armed with CancelAfter at each hand-over:
 // - Cost. Here a hand-over costs one clock read. CancelAfter changes a timer twice per row (armed at the hand-over, disarmed at the pull). In a
-//   comparison with an in-memory reader (2026-11-29, ratios for comparison only; absolute times vary by machine) that took 27 to 30 % longer for
+//   comparison with an in-memory reader (2026-11-29, record not kept in this repository; ratios only, absolute times vary by machine) that took 27 to 30 % longer for
 //   streams of 1,000 and 100,000 rows, about 20 ns more per row.
 // - Correctness (from reading the code and how .NET timers behave; not reproduced). A CancelAfter timer that has fired cannot be taken back by
 //   disarming it. A callback that runs late (a starved thread pool) can expire a consumer that did not stall, or be used up just before a hand-over

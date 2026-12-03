@@ -71,6 +71,19 @@ namespace Open.Database.Extensions.Core;
 // - The rows read before a failure or a cancel are delivered first: the
 //   buffer that is still being filled is handed over (sealed) before
 //   IChunkTarget<T>.Finish.
+// - The owner's dispose waits for the producer, and the wait has no timeout,
+//   on purpose: correctness (no array goes back while the producer might
+//   still write) comes before promptness.
+//   So a dispose waits for the provider call in progress (the execute, or a
+//   read) to return; a provider that ignores the cancel token delays it by
+//   that call.
+//   After that the producer stops at the next chunk boundary at the latest:
+//   the read loop checks the token per row in the default read mode, the
+//   provider does in the async read mode, and the producer checks once per
+//   chunk.
+//   So with AsyncReads() and a provider that ignores the token, a dispose or
+//   a cancel is seen at the next chunk (a buffer's chunks double: up to the
+//   rows of the current chunk; a stream's are by default 16 to 4,096 rows).
 //
 // Invariants.
 //
@@ -141,12 +154,12 @@ internal sealed class ChunkProducer<T>(
 
 	/// <summary>The rows in the buffers already handed on.</summary>
 	/// <remarks>Moves once per buffer, in <see cref="Take"/>, never per row.</remarks>
-	int _taken;
+	int _handedOn;
 
 	/// <summary>Gets the number of rows stored so far.</summary>
 	// Read when a row fails to map, to name the row.
 	public int Count
-		=> _taken + _next;
+		=> _handedOn + _next;
 
 	/// <summary>
 	/// Starts the producer, once. A token that is already cancelled
@@ -356,7 +369,7 @@ internal sealed class ChunkProducer<T>(
 	ArrayLease<T> Take()
 	{
 		ArrayLease<T> lease = config.Seal(_array!, _next);
-		_taken += _next;
+		_handedOn += _next;
 		_array = null;
 		_next = 0;
 		_limit = 0;

@@ -2,7 +2,7 @@ using System.Threading.Channels;
 
 namespace Open.Database.Extensions.Core;
 
-// Threshold: a chunk of 128 KB or more of rows (value rows included) is cleared here (spike 4e); a smaller one is cleared where it is released.
+// Threshold: a chunk of 128 KB or more of rows (value rows included) is cleared here; a smaller one is cleared where it is released.
 // The only work the bin ever runs is ours and bounded (clear the rows of one array, then give it back). The default path with no clearing, and small chunks, never touch it.
 // How it works:
 // - One Channel of struct work items (a runner, an array, the number of rows, the configuration), bounded by the capacity, with one reader.

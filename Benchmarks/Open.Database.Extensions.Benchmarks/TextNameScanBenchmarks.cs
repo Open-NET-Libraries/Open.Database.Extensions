@@ -33,11 +33,11 @@ public class TextNameScanBenchmarks
 	static readonly Type NameSet = Core.GetType("Open.Database.Extensions.NameSet", throwOnError: true)!;
 
 	static readonly Func<string, string, string?> Scan
-		= Cache.GetMethod("Scan", BindingFlags.Static | BindingFlags.NonPublic)!.CreateDelegate<Func<string, string, string?>>();
+		= Cache.GetMethod("Scan", BindingFlags.Static | BindingFlags.Public)!.CreateDelegate<Func<string, string, string?>>();
 
 	// The new path's lookup: null for a text that is not interned (the text is then scanned).
 	static readonly Func<string, object?> Get
-		= Cache.GetMethod("Get", BindingFlags.Static | BindingFlags.NonPublic)!.CreateDelegate<Func<string, object?>>();
+		= Cache.GetMethod("Get", BindingFlags.Static | BindingFlags.Public)!.CreateDelegate<Func<string, object?>>();
 
 	// The parsed way: read the text into a set of names and match each argument in it, as the set of a remembered text does.
 	static readonly Func<string, string, string?> Parse
@@ -55,7 +55,7 @@ public class TextNameScanBenchmarks
 	static Func<ImmutableArray<string>, object> BuildMakeSet()
 	{
 		ParameterExpression names = Expression.Parameter(typeof(ImmutableArray<string>));
-		ConstructorInfo constructor = NameSet.GetConstructors(BindingFlags.Instance | BindingFlags.NonPublic)[0];
+		ConstructorInfo constructor = NameSet.GetConstructors(BindingFlags.Instance | BindingFlags.Public)[0];
 		NewExpression made = constructor.GetParameters().Length == 1
 			? Expression.New(constructor, names)
 			: Expression.New(constructor, names, Expression.Constant(false));
@@ -67,7 +67,7 @@ public class TextNameScanBenchmarks
 		ParameterExpression set = Expression.Parameter(typeof(object));
 		ParameterExpression expression = Expression.Parameter(typeof(string));
 		ParameterExpression procedure = Expression.Parameter(typeof(string));
-		MethodInfo match = NameSet.GetMethod("Match", BindingFlags.Instance | BindingFlags.NonPublic)!;
+		MethodInfo match = NameSet.GetMethod("Match", BindingFlags.Instance | BindingFlags.Public)!;
 		return Expression.Lambda<Func<object, string, string, string?>>(
 			Expression.Call(Expression.Convert(set, NameSet), match, expression, procedure),
 			set,

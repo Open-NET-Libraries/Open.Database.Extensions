@@ -449,8 +449,6 @@ public sealed class RowMap<T> : IEnumerable<KeyValuePair<string, string?>>, IRow
 		return new RowMap<T>(_slots, _slotIndex, _factory, columns, named, converters);
 	}
 
-	// The compiled, cached readers of a layout are described on Layout.
-
 	// The per-layout reader cache is bounded so dynamically generated column lists cannot grow memory forever.
 	// Real applications use a handful of layouts; when the bound is hit the cache is simply cleared and refills.
 	/// <summary>The number of layouts a map keeps readers for before its cache is cleared.</summary>
@@ -2098,7 +2096,7 @@ public sealed class RowMap<T> : IEnumerable<KeyValuePair<string, string?>>, IRow
 /// </summary>
 static class TypedGetters
 {
-	internal static readonly FrozenDictionary<Type, string> ByType = new Dictionary<Type, string>()
+	public static readonly FrozenDictionary<Type, string> ByType = new Dictionary<Type, string>()
 	{
 		[typeof(bool)] = nameof(IDataRecord.GetBoolean),
 		[typeof(byte)] = nameof(IDataRecord.GetByte),
@@ -2128,7 +2126,7 @@ static class TypedGetters
 /// <typeparam name="T">The type of the single value.</typeparam>
 internal sealed class FirstColumn<T> : IRowSource<T>
 {
-	internal static readonly FirstColumn<T>? Instance
+	public static readonly FirstColumn<T>? Instance
 		= Shape.IsScalar(typeof(T)) ? new() : null;
 
 	sealed class Entry(Type columnType)
@@ -2785,7 +2783,7 @@ sealed class Shape
 	/// <remarks>
 	/// <see cref="Nullable{T}"/> of these is one too.
 	/// </remarks>
-	internal static bool IsScalar(Type type)
+	public static bool IsScalar(Type type)
 	{
 		type = Nullable.GetUnderlyingType(type) ?? type;
 		// DateOnly and TimeOnly are matched by name, so every target framework agrees (the netstandard builds cannot name them).

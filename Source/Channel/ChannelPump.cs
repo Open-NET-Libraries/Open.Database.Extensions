@@ -20,7 +20,7 @@ internal static class ChannelPump
 	/// </param>
 	/// <include file="../Core/Mapped.docs.xml" path="docs/members[@name='token-pass']/*" />
 	/// <returns>The number of rows handed to the writer.</returns>
-	internal static async ValueTask<long> Run<T, TFeed>(
+	public static async ValueTask<long> Run<T, TFeed>(
 		TFeed feed,
 		ChannelWriter<T> writer,
 		bool complete,
@@ -67,7 +67,7 @@ internal static class ChannelPump
 	/// </returns>
 	// Not async: with room now, it returns the enumerator with no frame and
 	// nothing allocated. Only a wait, a closed writer or a failure goes on.
-	internal static ValueTask<IAsyncEnumerator<TItem>?> Open<T, TItem>(
+	public static ValueTask<IAsyncEnumerator<TItem>?> Open<T, TItem>(
 		IAsyncEnumerable<TItem> stream,
 		ChannelWriter<T> writer,
 		CancellationToken cancellationToken)
@@ -127,7 +127,7 @@ internal static class ChannelPump
 	/// </summary>
 	/// <returns>The position of the first row not written.</returns>
 	// The only code that holds a span: nothing can await while it lives.
-	internal static int TryWriteFrom<T>(
+	public static int TryWriteFrom<T>(
 		ChannelWriter<T> writer,
 		ReadOnlyMemory<T> chunk,
 		int start)
