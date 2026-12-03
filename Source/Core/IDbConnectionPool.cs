@@ -84,7 +84,9 @@ public static class ConnectionPoolExtensions
 		public void Give(IDbConnection connection)
 			=> _source.Give(connection);
 
-		// What remembered names belong to is the pool this one forwards to (or what that one stands for), not this wrapper, which is made again for each command.
+		// What remembered names belong to is the pool this one forwards to (or
+		// what that one stands for), not this wrapper, which is made again for
+		// each command.
 		object IConnectionIdentity.Identity
 			=> _source is IConnectionIdentity identity ? identity.Identity : _source;
 	}

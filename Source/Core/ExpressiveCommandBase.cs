@@ -1043,7 +1043,6 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		}
 	}
 
-
 	/// <summary>
 	/// Makes the key a procedure's names are remembered under.
 	/// </summary>

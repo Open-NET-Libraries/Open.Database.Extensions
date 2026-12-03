@@ -2,20 +2,26 @@ extern alias mssql;
 
 using System.Data.Common;
 using Microsoft.Data.SqlClient;
+using MsCommand = mssql::Open.Database.Extensions.ExpressiveSqlCommand;
 using MsExtensions = mssql::Open.Database.Extensions.SqlConnectionExtensions;
+using LegacyCommand = global::Open.Database.Extensions.ExpressiveSqlCommand;
+using LegacyExtensions = global::Open.Database.Extensions.SqlConnectionExtensions;
 
 namespace Open.Database.Extensions.Tests;
 
 #nullable enable
 
-// A procedure's parameter names are read once per source of connections (the factory, the pool or the function a command is made from) and then
-// kept. Commands made from the same source share what it kept, so only the first run pays for the read. Reads are counted at the provider: each
-// one is a GetSchema call on the connection.
+// A procedure's parameter names are read once per source of connections
+// (the factory, the pool or the function a command is made from) and then
+// kept. Commands made from the same source share what it kept, so only the
+// first run pays for the read. Reads are counted at the provider: each one is
+// a GetSchema call on the connection.
 [ExcludeFromCodeCoverage]
 [Collection("LocalDB DDL")]
 public static class NameCacheSourceTests
 {
-	static CancellationToken Token => TestContext.Current.CancellationToken;
+	static CancellationToken Token
+		=> TestContext.Current.CancellationToken;
 
 	sealed class Reads
 	{
@@ -33,15 +39,21 @@ public static class NameCacheSourceTests
 
 		[AllowNull]
 		public override string ConnectionString { get; set; } = "";
-		public override string Database => "fake";
-		public override string DataSource => "fake";
-		public override string ServerVersion => "1.0";
-		public override ConnectionState State => ConnectionState.Open;
+		public override string Database
+			=> "fake";
+		public override string DataSource
+			=> "fake";
+		public override string ServerVersion
+			=> "1.0";
+		public override ConnectionState State
+			=> ConnectionState.Open;
 		public override void ChangeDatabase(string databaseName) { }
 		public override void Open() { }
 		public override void Close() { }
-		protected override DbTransaction BeginDbTransaction(IsolationLevel isolationLevel) => throw new NotSupportedException();
-		protected override DbCommand CreateDbCommand() => _command;
+		protected override DbTransaction BeginDbTransaction(IsolationLevel isolationLevel)
+			=> throw new NotSupportedException();
+		protected override DbCommand CreateDbCommand()
+			=> _command;
 
 		public override DataTable GetSchema(string collectionName, string?[] restrictionValues)
 		{
@@ -59,50 +71,74 @@ public static class NameCacheSourceTests
 	// Implements only the non-generic interface: no IDbConnectionFactory<T>.
 	sealed class PlainFactory(Reads reads) : IDbConnectionFactory
 	{
-		public IDbConnection Create() => new SchemaConnection(reads);
+		public IDbConnection Create()
+			=> new SchemaConnection(reads);
 	}
 
 	// Implements only the non-generic interface: no IDbConnectionPool<T>.
 	sealed class PlainPool(Reads reads) : IDbConnectionPool
 	{
-		public IDbConnection Take() => new SchemaConnection(reads);
+		public IDbConnection Take()
+			=> new SchemaConnection(reads);
 
-		public void Give(IDbConnection connection) => connection.Dispose();
+		public void Give(IDbConnection connection)
+			=> connection.Dispose();
 	}
 
 	sealed class TypedFactory(Reads reads) : IDbConnectionFactory<SchemaConnection>
 	{
-		public SchemaConnection Create() => new(reads);
+		public SchemaConnection Create()
+			=> new(reads);
 
-		IDbConnection IDbConnectionFactory.Create() => Create();
+		IDbConnection IDbConnectionFactory.Create()
+			=> Create();
 	}
 
 	// Two delegates on one object: instance methods that create connections.
 	sealed class Maker(Reads reads)
 	{
-		public SchemaConnection Create() => new(reads);
+		public SchemaConnection Create()
+			=> new(reads);
 
-		public SchemaConnection CreateAnother() => new(reads);
+		public SchemaConnection CreateAnother()
+			=> new(reads);
 	}
 
 	static readonly Reads Shared = new();
 
-	static IDbConnection CreateShared() => new SchemaConnection(Shared);
+	static IDbConnection CreateShared()
+		=> new SchemaConnection(Shared);
 
-	static Func<IDbConnection> NonCapturingA() => () => new SchemaConnection(Shared);
+	static Func<IDbConnection> NonCapturingA()
+		=> () => new SchemaConnection(Shared);
 
-	static Func<IDbConnection> NonCapturingB() => () => new SchemaConnection(Shared);
+	static Func<IDbConnection> NonCapturingB()
+		=> () => new SchemaConnection(Shared);
 
 	// Captures reads: each call makes a closure of its own.
-	static Func<IDbConnection> Capturing(Reads reads) => () => new SchemaConnection(reads);
+	static Func<IDbConnection> Capturing(Reads reads)
+		=> () => new SchemaConnection(reads);
 
 	static void Run(ExpressiveCommand command)
-		=> command.AddParam(value: 1, expression: "filter.Region").ExecuteNonQuery();
+		=> command.AddParam(value: 1, expression: "filter.Region")
+			.ExecuteNonQuery();
 
 	static async Task RunAsync(ExpressiveDbCommand command)
-		=> await command.AddParam(value: 1, expression: "filter.Region").ExecuteNonQueryAsync(Token);
+		=> await command.AddParam(value: 1, expression: "filter.Region")
+			.ExecuteNonQueryAsync(Token);
 
-	static string Procedure() => ParameterNameHarness.NewProcedure();
+	static async Task RunAsync(MsCommand command)
+		=> await command.AddParam(value: 1, expression: "filter.Region")
+			.ExecuteNonQueryAsync(Token);
+
+#pragma warning disable CS0618 // System.Data.SqlClient is obsolete; it is one of the two packages under test
+	static async Task RunAsync(LegacyCommand command)
+		=> await command.AddParam(value: 1, expression: "filter.Region")
+			.ExecuteNonQueryAsync(Token);
+#pragma warning restore CS0618
+
+	static string Procedure()
+		=> ParameterNameHarness.NewProcedure();
 
 	// ---- a non-generic factory ----
 
@@ -208,8 +244,11 @@ public static class NameCacheSourceTests
 		Func<IDbConnection> create = Capturing(reads);
 		string procedure = Procedure();
 
-		Run(create.AsPool().StoredProcedure(procedure));
-		Run(create.AsPool().StoredProcedure(procedure));
+		IDbConnectionPool first = create.AsPool();
+		IDbConnectionPool second = create.AsPool();
+
+		Run(first.StoredProcedure(procedure));
+		Run(second.StoredProcedure(procedure));
 
 		Assert.Equal(1, reads.Count);
 	}
@@ -240,9 +279,11 @@ public static class NameCacheSourceTests
 		Assert.Equal(1, reads.Count);
 	}
 
-	// ---- SQL Server packages: the second run of a command from one function is cheaper by the schema read ----
+	// ---- SQL Server packages: the second run of a command from one function
+	// is cheaper by the schema read ----
 
-	// Round trips the connections of one function made, summed when each closes; reset by Take.
+	// Round trips the connections of one function made, summed when each
+	// closes; reset by Take.
 	sealed class Trips
 	{
 		long _sum;
@@ -297,11 +338,12 @@ public static class NameCacheSourceTests
 		var trips = new Trips();
 		Func<SqlConnection> create = CountingMs(trips);
 
-		await MsExtensions.StoredProcedure(create, name).AddParam(value: 1, expression: "filter.Region").ExecuteNonQueryAsync(Token);
+		await RunAsync(MsExtensions.StoredProcedure(create, name));
 		long first = trips.Take();
-		await MsExtensions.StoredProcedure(create, name).AddParam(value: 1, expression: "filter.Region").ExecuteNonQueryAsync(Token);
+		await RunAsync(MsExtensions.StoredProcedure(create, name));
 		long second = trips.Take();
-		await MsExtensions.Command(create, name, CommandType.StoredProcedure).AddParam(value: 1, expression: "filter.Region").ExecuteNonQueryAsync(Token);
+		await RunAsync(
+			MsExtensions.Command(create, name, CommandType.StoredProcedure));
 		long third = trips.Take();
 
 		Assert.True(first > 0);
@@ -319,11 +361,12 @@ public static class NameCacheSourceTests
 		var trips = new Trips();
 		Func<System.Data.SqlClient.SqlConnection> create = CountingLegacy(trips);
 
-		await global::Open.Database.Extensions.SqlConnectionExtensions.StoredProcedure(create, name).AddParam(value: 1, expression: "filter.Region").ExecuteNonQueryAsync(Token);
+		await RunAsync(LegacyExtensions.StoredProcedure(create, name));
 		long first = trips.Take();
-		await global::Open.Database.Extensions.SqlConnectionExtensions.StoredProcedure(create, name).AddParam(value: 1, expression: "filter.Region").ExecuteNonQueryAsync(Token);
+		await RunAsync(LegacyExtensions.StoredProcedure(create, name));
 		long second = trips.Take();
-		await global::Open.Database.Extensions.SqlConnectionExtensions.Command(create, name, CommandType.StoredProcedure).AddParam(value: 1, expression: "filter.Region").ExecuteNonQueryAsync(Token);
+		await RunAsync(
+			LegacyExtensions.Command(create, name, CommandType.StoredProcedure));
 		long third = trips.Take();
 
 		Assert.True(first > 0);
@@ -372,7 +415,8 @@ public static class NameCacheSourceTests
 
 	// ---- limits of the function identity, pinned as they are ----
 
-	// A function built twice over captured state is two sources: its target is a closure made per build.
+	// A function built twice over a captured local or parameter is two
+	// sources: its target is a closure made per build.
 	[Fact]
 	public static void ACapturingLambdaBuiltTwice_IsTwoSources()
 	{
@@ -385,8 +429,10 @@ public static class NameCacheSourceTests
 		Assert.Equal(2, reads.Count);
 	}
 
-	// Lambdas that capture nothing are instance methods of the compiler's one shared class, so that object is their target and they are one source,
-	// whatever they connect to: the same procedure name through two of them is read once.
+	// Lambdas that capture nothing are instance methods of one class the
+	// compiler makes, so that object is their target and they are one source,
+	// whatever they connect to: the same procedure name through two of them
+	// is read once. This pins what the compiler does today, not a contract.
 	[Fact]
 	public static void TwoNonCapturingLambdasOfOneClass_ShareOneSource()
 	{
@@ -399,8 +445,10 @@ public static class NameCacheSourceTests
 		Assert.Equal(1, Shared.Count);
 	}
 
-	// A method group of a static method has no target, so the delegate itself is the source. The compiler converts the same static method to one
-	// cached delegate, wherever it is converted, so converting it twice still gives one source.
+	// A method group of a static method has no target, so the delegate itself
+	// is the source. The compiler currently reuses one delegate for the same
+	// static method, so converting it twice gives one source; that is the
+	// compiler's behavior today, not a contract.
 	[Fact]
 	public static void AStaticMethodGroupConvertedTwice_IsOneSource()
 	{
@@ -409,7 +457,6 @@ public static class NameCacheSourceTests
 
 		Func<IDbConnection> first = CreateShared;
 		Func<IDbConnection> second = CreateShared;
-		Assert.Same(first, second);
 
 		Run(first.StoredProcedure(procedure));
 		Run(second.StoredProcedure(procedure));
@@ -431,7 +478,8 @@ public static class NameCacheSourceTests
 		Assert.Equal(1, reads.Count);
 	}
 
-	// A DbException from the database forgets the names the shared set holds, so the next command, from any command of that source, reads again.
+	// A DbException from the database forgets the names the shared set holds,
+	// so the next command, from any command of that source, reads again.
 	[Fact]
 	public static void ADbException_ForgetsTheSharedNames()
 	{
@@ -509,8 +557,8 @@ public static class NameCacheSourceTests
 		Assert.Equal("ArgumentNullException:factory", Refusal(() => MsExtensions.StoredProcedure((Func<SqlConnection>)null!, "proc")));
 		Assert.Equal("ArgumentNullException:factory", Refusal(() => MsExtensions.Command((Func<SqlConnection>)null!, "proc", CommandType.StoredProcedure)));
 #pragma warning disable CS0618 // System.Data.SqlClient is obsolete; it is one of the two packages under test
-		Assert.Equal("ArgumentNullException:factory", Refusal(() => global::Open.Database.Extensions.SqlConnectionExtensions.StoredProcedure((Func<System.Data.SqlClient.SqlConnection>)null!, "proc")));
-		Assert.Equal("ArgumentNullException:factory", Refusal(() => global::Open.Database.Extensions.SqlConnectionExtensions.Command((Func<System.Data.SqlClient.SqlConnection>)null!, "proc", CommandType.StoredProcedure)));
+		Assert.Equal("ArgumentNullException:factory", Refusal(() => LegacyExtensions.StoredProcedure((Func<System.Data.SqlClient.SqlConnection>)null!, "proc")));
+		Assert.Equal("ArgumentNullException:factory", Refusal(() => LegacyExtensions.Command((Func<System.Data.SqlClient.SqlConnection>)null!, "proc", CommandType.StoredProcedure)));
 #pragma warning restore CS0618
 	}
 }

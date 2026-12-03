@@ -96,10 +96,14 @@ static class ProcedureParameterNames
 			? names
 			: null;
 
-	/// <summary>Gets what the names of a source belong to: the factory a pool made from it stands for, else the source itself.</summary>
+	/// <summary>
+	/// Gets what the names of a source belong to: the factory a pool made from
+	/// it stands for, else the source itself.
+	/// </summary>
 	/// <param name="source">The object commands take their connections from.</param>
 	/// <returns>The owner of the remembered names.</returns>
-	// A pool made around a factory or a function (AsPool, AsGeneric) is made again for each command; its identity is what it stands for, so every
+	// A pool made around a factory or a function (AsPool, AsGeneric) is made
+	// again for each command; its identity is what it stands for, so every
 	// command of one factory shares one set. One type check on each lookup.
 	static object OwnerOf(object source)
 		=> source is IConnectionIdentity identity ? identity.Identity : source;

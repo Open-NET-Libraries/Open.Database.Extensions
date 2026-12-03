@@ -132,8 +132,8 @@ public static class DbConnectionFactoryExtensions
 		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// A lambda that captures nothing is an instance method of a class the compiler makes, shared by every such lambda of the enclosing class: that object is the target, so those lambdas are one source. A lambda that captures something has a closure of its own for each time it is made, so a function made again for each command is a new source each time.
-		/// A function with no target at all (a method group of a <see langword="static"/> method) has no such identity, and its own delegate is returned (the compiler reuses one delegate for a static method, so converting it again gives the same source).
+		/// A function is identified by the object its method belongs to. A method of an object, and a lambda that captures only <see langword="this"/>, have that object. A lambda that captures nothing belongs to a class the compiler makes for the enclosing class, so such lambdas of one class are one source. A lambda that captures a local variable or a parameter has a new closure for each time it is made, so a function made again for each command is a new source each time.
+		/// A function with no target at all (a method group of a <see langword="static"/> method) has no such identity, and its own delegate is returned; whether converting the method again gives the same delegate is up to the compiler.
 		/// </para>
 		/// <para>
 		/// What is remembered for this identity lives as long as the object does (a singleton factory: the life of the process), at most 1024 procedures.
