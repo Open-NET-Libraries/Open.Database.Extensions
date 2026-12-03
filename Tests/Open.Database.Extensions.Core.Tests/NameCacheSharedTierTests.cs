@@ -4,11 +4,19 @@ namespace Open.Database.Extensions.Tests;
 
 #nullable enable
 
-// A schema-qualified procedure's parameter names are read once per server and database and shared by every command and query of the library's own
-// types, whatever connection or factory they run on. Everything else (an unqualified name, an empty answer, a connection that names no server or
-// database, a command type of the user's own) stays with the source of its connections, as it always was. Reads are counted at the provider: each
-// one is a GetSchema call on a connection. The tests run alone (see the collection) because they fill the process-wide tier, and each test uses a
-// server name of its own.
+// A schema-qualified procedure's parameter names are read once per server and database and
+// shared by every command and query of the library's own types, whatever connection or factory
+// they run on. Everything else (an unqualified name, an empty answer, a connection that names no
+// server or database, a command type of the user's own) stays with the source of its
+// connections, as it always was. Reads are counted at the provider: each one is a GetSchema call
+// on a connection.
+//
+// Every test that reads or writes ProcedureParameterNames.Shared is in this collection. A
+// collection that disables parallelization runs after the parallel ones, one test at a time, so
+// no test runs while the bound test has the process-wide tier full or cleared. Each test uses a
+// server name of its own (NameServer.Unique), so what another test shared is never found.
+// Tests in other collections that use a qualified name on a fake give it a server name of its
+// own too.
 [CollectionDefinition("Shared name tier", DisableParallelization = true)]
 public sealed class SharedNameTierCollection;
 
@@ -16,77 +24,97 @@ public sealed class SharedNameTierCollection;
 [ExcludeFromCodeCoverage]
 public static class NameCacheSharedTierTests
 {
-	static CancellationToken Token => TestContext.Current.CancellationToken;
+	static CancellationToken Token
+		=> TestContext.Current.CancellationToken;
 
 	const int OrderId = 1; // a name to derive the parameter name from
 
-	sealed class FakeServerError(string message = "rejected by the server") : DbException(message);
+	// The most procedures the shared tier holds.
+	const int Bound = 1024;
 
-	// What a user's own command type answers for the parameter names of any procedure.
+	sealed class FakeServerError(string message = "rejected by the server")
+		: DbException(message);
+
+	// What a user's own command type answers for the parameter names of any procedure: the
+	// same argument matches it as matches the server's names, under another spelling.
 	sealed class CustomNamesCommand(DbConnection connection, string procedure)
 		: ExpressiveDbCommand(connection, CommandType.StoredProcedure, procedure)
 	{
-		protected override ImmutableArray<string> GetProcedureParameterNames(DbConnection connection, string procedure)
+		protected override ImmutableArray<string> GetProcedureParameterNames(
+			DbConnection connection,
+			string procedure)
 			=> ["@REGION"];
 
-		protected override ValueTask<ImmutableArray<string>> GetProcedureParameterNamesAsync(DbConnection connection, string procedure, CancellationToken cancellationToken)
+		protected override ValueTask<ImmutableArray<string>> GetProcedureParameterNamesAsync(
+			DbConnection connection,
+			string procedure,
+			CancellationToken cancellationToken)
 			=> new(["@REGION"]);
 	}
 
-	static void Run(NameServer.NameConnection connection, string procedure)
+	static void RunSync(NameServer.NameConnection connection, string procedure)
 		=> new ExpressiveDbCommand(connection, CommandType.StoredProcedure, procedure)
 			.AddParam(value: 1, expression: "filter.Region")
 			.ExecuteNonQuery();
 
-	static async Task RunAsync(NameServer.NameConnection connection, string procedure)
-		=> await new ExpressiveDbCommand(connection, CommandType.StoredProcedure, procedure)
+	static Task RunAsync(NameServer.NameConnection connection, string procedure)
+		=> new ExpressiveDbCommand(connection, CommandType.StoredProcedure, procedure)
 			.AddParam(value: 1, expression: "filter.Region")
-			.ExecuteNonQueryAsync(Token);
+			.ExecuteNonQueryAsync(Token)
+			.AsTask();
 
-	static async Task Run(NameServer.NameConnection connection, string procedure, bool async)
+	static void RunCustom(NameServer.NameConnection connection, string procedure)
+		=> new CustomNamesCommand(connection, procedure)
+			.AddParam(value: 1, expression: "filter.Region")
+			.ExecuteNonQuery();
+
+	// The same run as RunSync, as a task: it completes at once, or throws as RunSync does.
+	static Task RunSyncAsTask(NameServer.NameConnection connection, string procedure)
 	{
-		if (async)
-		{
-			await RunAsync(connection, procedure);
-		}
-		else
-		{
-			Run(connection, procedure);
-		}
+		RunSync(connection, procedure);
+		return Task.CompletedTask;
 	}
 
-	static string Unique() => ParameterNameHarness.NewProcedure();
+	static string Unique()
+		=> ParameterNameHarness.NewProcedure();
 
 	// A procedure name without a schema.
-	static string Unqualified() => Unique()[("dbo.".Length)..];
+	static string Unqualified()
+		=> Unique()["dbo.".Length..];
 
 	// ---- who shares ----
 
-	[Theory]
-	[InlineData(false)]
-	[InlineData(true)]
-	public static async Task ASchemaQualifiedName_IsReadOnce_ForTwoFreshConnections(bool async)
+	static async Task AssertReadOnceForTwoFreshConnections(
+		Func<NameServer.NameConnection, string, Task> run)
 	{
 		var server = NameServer.Create();
 		string procedure = Unique();
 
-		await Run(server.Connect(), procedure, async);
-		await Run(server.Connect(), procedure, async);
+		await run(server.Connect(), procedure);
+		await run(server.Connect(), procedure);
 
 		Assert.Equal(1, server.Reads);
 	}
 
 	[Fact]
+	public static Task ASchemaQualifiedName_IsReadOnce_ForTwoFreshConnections_OnTheSyncPath()
+		=> AssertReadOnceForTwoFreshConnections(RunSyncAsTask);
+
+	[Fact]
+	public static Task ASchemaQualifiedName_IsReadOnce_ForTwoFreshConnections_OnTheAsyncPath()
+		=> AssertReadOnceForTwoFreshConnections(RunAsync);
+
+	[Fact]
 	public static void AnUnqualifiedName_IsReadOnceForEachConnection()
 	{
 		var server = NameServer.Create();
-		string procedure = Unique()[(Unique().IndexOf('.') + 1)..]; // names1, no schema
+		string procedure = Unqualified();
 
-		Run(server.Connect(), procedure);
-		Run(server.Connect(), procedure);
+		RunSync(server.Connect(), procedure);
+		RunSync(server.Connect(), procedure);
 		NameServer.NameConnection same = server.Connect();
-		Run(same, procedure);
-		Run(same, procedure);
+		RunSync(same, procedure);
+		RunSync(same, procedure);
 
 		Assert.Equal(3, server.Reads);
 	}
@@ -98,8 +126,8 @@ public static class NameCacheSharedTierTests
 		string procedure = Unique();
 		NameServer.NameConnection first = server.Connect(), second = server.Connect();
 
-		Run(first, procedure);
-		Run(second, procedure);
+		RunSync(first, procedure);
+		RunSync(second, procedure);
 
 		Assert.Equal(["@region"], first.Sent);
 		Assert.Equal(["@region"], second.Sent);
@@ -113,11 +141,11 @@ public static class NameCacheSharedTierTests
 		string procedure = Unique();
 
 		NameServer.NameConnection same = server.Connect();
-		Run(same, procedure);
-		Run(same, procedure);
+		RunSync(same, procedure);
+		RunSync(same, procedure);
 		Assert.Equal(1, server.Reads);
 
-		Run(server.Connect(), procedure);
+		RunSync(server.Connect(), procedure);
 		Assert.Equal(2, server.Reads);
 	}
 
@@ -127,19 +155,27 @@ public static class NameCacheSharedTierTests
 	[InlineData("x", "")]
 	[InlineData("x", null)]
 	[InlineData("", "")]
-	public static void AConnectionThatNamesNoServerOrDatabase_IsReadForEachConnection(string? dataSource, string? database)
+	public static void AConnectionThatNamesNoServerOrDatabase_IsReadForEachConnection(
+		string? dataSource,
+		string? database)
 	{
-		var server = new NameServer(dataSource is "x" ? NameServer.Unique() : dataSource, database);
+		// "x" stands for a server name of its own.
+		var server = new NameServer(
+			dataSource is "x" ? NameServer.Unique() : dataSource,
+			database);
 		string procedure = Unique();
 
-		Run(server.Connect(), procedure);
-		Run(server.Connect(), procedure);
+		RunSync(server.Connect(), procedure);
+		RunSync(server.Connect(), procedure);
 
 		Assert.Equal(2, server.Reads);
+		AssertNothingSharedFor(procedure);
 	}
 
+	// A library command on a connection that is not a DbConnection never reads: there is no
+	// schema lookup to ask. What it sends is the argument as written, and nothing is shared.
 	[Fact]
-	public static void ACommandOnAConnectionThatIsNotADbConnection_ShareNothing()
+	public static void ANonDbConnection_SendsTheNameAsWritten_AndSharesNothing()
 	{
 		string procedure = Unique();
 
@@ -149,55 +185,130 @@ public static class NameCacheSharedTierTests
 			new ExpressiveCommand(probe.Connection, CommandType.StoredProcedure, procedure)
 				.AddParam(value: 1, expression: "filter.Region")
 				.ExecuteNonQuery();
+			Assert.Equal(["Region"], probe.Parameters.Select(p => p.ParameterName));
 		}
 
 		AssertNothingSharedFor(procedure);
 	}
 
-	[Fact]
-	public static void ACommandTypeOfTheUsersOwn_NeverGivesItsNamesToTheLibrarysCommands_AndNeverTakesTheirs()
+	// What a connection that is not a DbConnection (no server name) or that reports no database
+	// looks like to the tier: a key with an empty server or database is never shared, whatever
+	// the answer.
+	[Theory]
+	[InlineData("", "db")]
+	[InlineData("server", "")]
+	[InlineData("", "")]
+	public static void AKeyWithNoServerOrDatabase_IsNeverShared(string server, string database)
 	{
-		var server = NameServer.Create();
 		string procedure = Unique();
+		var key = new ProcedureKey(server, database, procedure);
+		var source = new object();
 
-		NameServer.NameConnection mine = server.Connect();
-		new CustomNamesCommand(mine, procedure).AddParam(value: 1, expression: "filter.Region").ExecuteNonQuery();
-		Assert.Equal(["@REGION"], mine.Sent);
+		NameSet kept = ProcedureParameterNames.RememberShared(source, key, ["@region"]);
+
+		AssertNothingSharedFor(procedure);
+		Assert.Same(kept, ProcedureParameterNames.FindShared(source, key));
+		Assert.Null(ProcedureParameterNames.FindShared(new object(), key));
+	}
+
+	// ---- a command type of the user's own ----
+
+	// The user's command type runs first on a connection, then the library's on the same
+	// connection (so the same source): the library's reads its own names.
+	static void AssertTheLibraryDoesNotTakeTheUsersNames(NameServer server, string procedure)
+	{
+		NameServer.NameConnection source = server.Connect();
+
+		RunCustom(source, procedure);
+		Assert.Equal(["@REGION"], source.Sent);
 		Assert.Equal(0, server.Reads);
+		AssertNothingSharedFor(procedure);
 
-		NameServer.NameConnection plain = server.Connect();
-		Run(plain, procedure);
-		Assert.Equal(["@region"], plain.Sent);
+		RunSync(source, procedure);
+		Assert.Equal(["@region"], source.Sent);
 		Assert.Equal(1, server.Reads);
 
-		NameServer.NameConnection again = server.Connect();
-		new CustomNamesCommand(again, procedure).AddParam(value: 1, expression: "filter.Region").ExecuteNonQuery();
-		Assert.Equal(["@REGION"], again.Sent);
+		// Each keeps its own from then on.
+		RunCustom(source, procedure);
+		Assert.Equal(["@REGION"], source.Sent);
+		RunSync(source, procedure);
+		Assert.Equal(["@region"], source.Sent);
+		Assert.Equal(1, server.Reads);
+	}
+
+	// The library's command runs first, then the user's on the same connection: the user's
+	// answers its own names, as its override says.
+	static void AssertTheUserDoesNotTakeTheLibrarysNames(NameServer server, string procedure)
+	{
+		NameServer.NameConnection source = server.Connect();
+
+		RunSync(source, procedure);
+		Assert.Equal(["@region"], source.Sent);
 		Assert.Equal(1, server.Reads);
 
-		// The library's own set was shared by the plain run; the user's was not.
-		NameServer.NameConnection third = server.Connect();
-		Run(third, procedure);
-		Assert.Equal(["@region"], third.Sent);
+		RunCustom(source, procedure);
+		Assert.Equal(["@REGION"], source.Sent);
 		Assert.Equal(1, server.Reads);
+
+		RunSync(source, procedure);
+		Assert.Equal(["@region"], source.Sent);
+		Assert.Equal(1, server.Reads);
+	}
+
+	// Fills the shared tier to its bound with procedures of another server.
+	static void FillSharedTier()
+	{
+		ClearShared();
+		var other = NameServer.Create();
+		for (int i = 0; i < Bound; i++) RunSync(other.Connect(), "dbo.fill" + i);
+		Assert.Equal(Bound, ProcedureParameterNames.Shared.ByProcedure.Count);
 	}
 
 	[Fact]
-	public static void ACommandTypeOfTheUsersOwn_WhoseNamesWereTakenFirst_DoesNotPoisonTheLibrarysCommands()
+	public static void UsersCommandFirst_LibraryReadsItsOwn_Unqualified()
+		=> AssertTheLibraryDoesNotTakeTheUsersNames(NameServer.Create(), Unqualified());
+
+	[Fact]
+	public static void UsersCommandFirst_LibraryReadsItsOwn_Qualified()
+		=> AssertTheLibraryDoesNotTakeTheUsersNames(NameServer.Create(), Unique());
+
+	[Fact]
+	public static void UsersCommandFirst_LibraryReadsItsOwn_QualifiedWhileSharedIsFull()
 	{
-		var server = NameServer.Create();
-		string procedure = Unique();
-		NameServer.NameConnection first = server.Connect();
-
-		Run(first, procedure); // shared now
-
-		NameServer.NameConnection mine = server.Connect();
-		new CustomNamesCommand(mine, procedure).AddParam(value: 1, expression: "filter.Region").ExecuteNonQuery();
-
-		Assert.Equal(["@region"], first.Sent);
-		Assert.Equal(["@REGION"], mine.Sent);
-		Assert.Equal(1, server.Reads);
+		FillSharedTier();
+		try
+		{
+			AssertTheLibraryDoesNotTakeTheUsersNames(NameServer.Create(), Unique());
+		}
+		finally
+		{
+			ClearShared();
+		}
 	}
+
+	[Fact]
+	public static void LibraryCommandFirst_UserKeepsItsOwn_Unqualified()
+		=> AssertTheUserDoesNotTakeTheLibrarysNames(NameServer.Create(), Unqualified());
+
+	[Fact]
+	public static void LibraryCommandFirst_UserKeepsItsOwn_Qualified()
+		=> AssertTheUserDoesNotTakeTheLibrarysNames(NameServer.Create(), Unique());
+
+	[Fact]
+	public static void LibraryCommandFirst_UserKeepsItsOwn_QualifiedWhileSharedIsFull()
+	{
+		FillSharedTier();
+		try
+		{
+			AssertTheUserDoesNotTakeTheLibrarysNames(NameServer.Create(), Unique());
+		}
+		finally
+		{
+			ClearShared();
+		}
+	}
+
+	// ---- other servers and databases ----
 
 	[Fact]
 	public static void AnotherServerOrDatabase_HasItsOwnEntry()
@@ -208,24 +319,27 @@ public static class NameCacheSharedTierTests
 		var secondServer = new NameServer(name + "x", "dbA") { Names = ["@Region"] };
 		string procedure = Unique();
 
-		NameServer.NameConnection a = first.Connect(), b = secondDatabase.Connect(), c = secondServer.Connect();
-		Run(a, procedure);
-		Run(b, procedure);
-		Run(c, procedure);
+		NameServer.NameConnection a = first.Connect(),
+			b = secondDatabase.Connect(),
+			c = secondServer.Connect();
+		RunSync(a, procedure);
+		RunSync(b, procedure);
+		RunSync(c, procedure);
 		Assert.Equal(["@region"], a.Sent);
 		Assert.Equal(["@REGION"], b.Sent);
 		Assert.Equal(["@Region"], c.Sent);
 
-		// Each is shared on its own: another connection to it reads nothing, and the same server in another case is the same server.
-		Run(first.Connect(), procedure);
-		Run(secondDatabase.Connect(), procedure);
-		Run(secondServer.Connect(), procedure);
+		// Each is shared on its own: another connection to it reads nothing, and the same
+		// server in another case is the same server.
+		RunSync(first.Connect(), procedure);
+		RunSync(secondDatabase.Connect(), procedure);
+		RunSync(secondServer.Connect(), procedure);
 		Assert.Equal(1, first.Reads);
 		Assert.Equal(1, secondDatabase.Reads);
 		Assert.Equal(1, secondServer.Reads);
 
 		var upper = new NameServer(name.ToUpperInvariant(), "DBA") { Names = ["@never"] };
-		Run(upper.Connect(), procedure);
+		RunSync(upper.Connect(), procedure);
 		Assert.Equal(0, upper.Reads);
 	}
 
@@ -238,26 +352,25 @@ public static class NameCacheSharedTierTests
 		try
 		{
 			var server = NameServer.Create();
-			const int Bound = 1024;
 
-			for (int i = 0; i < Bound; i++) Run(server.Connect(), "dbo.cap" + i);
+			for (int i = 0; i < Bound; i++) RunSync(server.Connect(), "dbo.cap" + i);
 			Assert.Equal(Bound, server.Reads);
 
 			// The first 1024 are shared: no connection reads them again.
-			for (int i = 0; i < Bound; i++) Run(server.Connect(), "dbo.cap" + i);
+			for (int i = 0; i < Bound; i++) RunSync(server.Connect(), "dbo.cap" + i);
 			Assert.Equal(Bound, server.Reads);
 
 			// The 1025th is kept by the connection that read it, not shared.
 			NameServer.NameConnection owner = server.Connect();
-			Run(owner, "dbo.cap" + Bound);
+			RunSync(owner, "dbo.cap" + Bound);
 			Assert.Equal(Bound + 1, server.Reads);
-			Run(owner, "dbo.cap" + Bound);
+			RunSync(owner, "dbo.cap" + Bound);
 			Assert.Equal(Bound + 1, server.Reads);
-			Run(server.Connect(), "dbo.cap" + Bound);
+			RunSync(server.Connect(), "dbo.cap" + Bound);
 			Assert.Equal(Bound + 2, server.Reads);
 
 			// Nothing was cleared to make room.
-			for (int i = 0; i < Bound; i++) Run(server.Connect(), "dbo.cap" + i);
+			for (int i = 0; i < Bound; i++) RunSync(server.Connect(), "dbo.cap" + i);
 			Assert.Equal(Bound + 2, server.Reads);
 		}
 		finally
@@ -268,36 +381,34 @@ public static class NameCacheSharedTierTests
 
 	// ---- forgetting ----
 
-	[Theory]
-	[InlineData(false)]
-	[InlineData(true)]
-	public static async Task ADbExceptionOnACallThatUsedTheSharedSet_RemovesItForEveryone(bool async)
+	static async Task AssertAFailureRemovesTheSharedSetForEveryone(
+		Func<NameServer.NameConnection, string, Task> run)
 	{
 		var server = NameServer.Create();
 		string procedure = Unique();
 
-		await Run(server.Connect(), procedure, async);
+		await run(server.Connect(), procedure);
 		Assert.Equal(1, server.Reads);
 
 		server.Failure = new FakeServerError();
 		NameServer.NameConnection failing = server.Connect();
-		if (async)
-		{
-			await Assert.ThrowsAsync<FakeServerError>(() => RunAsync(failing, procedure));
-		}
-		else
-		{
-			Assert.Throws<FakeServerError>(() => Run(failing, procedure));
-		}
-
+		await Assert.ThrowsAsync<FakeServerError>(() => run(failing, procedure));
 		Assert.Equal(1, server.Reads); // it used what was shared, and did not read
 
 		server.Failure = null;
-		await Run(server.Connect(), procedure, async);
+		await run(server.Connect(), procedure);
 		Assert.Equal(2, server.Reads);
-		await Run(server.Connect(), procedure, async);
+		await run(server.Connect(), procedure);
 		Assert.Equal(2, server.Reads);
 	}
+
+	[Fact]
+	public static Task ADbExceptionOnTheSyncPath_RemovesTheSharedSetForEveryone()
+		=> AssertAFailureRemovesTheSharedSetForEveryone(RunSyncAsTask);
+
+	[Fact]
+	public static Task ADbExceptionOnTheAsyncPath_RemovesTheSharedSetForEveryone()
+		=> AssertAFailureRemovesTheSharedSetForEveryone(RunAsync);
 
 	// ---- queries ----
 
@@ -333,14 +444,12 @@ public static class NameCacheSharedTierTests
 	}
 
 	[Fact]
-	public static async Task ADbNonQuery_ReadsAQualifiedNameOnce_AndAnUnqualifiedNameForEachConnection()
+	public static async Task ADbNonQuery_ReadsAQualifiedNameOnce_AnUnqualifiedOneForEachConnection()
 	{
 		var server = NameServer.Create();
 		server.Names = ["@order_id"];
-		string qualified = Unique();
-		string unqualified = qualified[(qualified.IndexOf('.') + 1)..];
-		var shared = DbNonQuery.Procedure(qualified);
-		var own = DbNonQuery.Procedure(unqualified);
+		var shared = DbNonQuery.Procedure(Unique());
+		var own = DbNonQuery.Procedure(Unqualified());
 
 		for (int i = 0; i < 3; i++)
 		{
@@ -360,7 +469,9 @@ public static class NameCacheSharedTierTests
 	// ---- what is in the shared tier ----
 
 	static void AssertNothingSharedFor(string procedure)
-		=> Assert.DoesNotContain(ProcedureParameterNames.Shared.ByProcedure.Keys, key => key.Procedure == procedure);
+		=> Assert.DoesNotContain(
+			ProcedureParameterNames.Shared.ByProcedure.Keys,
+			key => key.Procedure == procedure);
 
 	static void ClearShared()
 		=> ProcedureParameterNames.Shared.ByProcedure.Clear();

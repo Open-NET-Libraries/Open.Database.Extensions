@@ -321,7 +321,10 @@ static partial class DbQueryRunner
 		object owner = NameCacheOwner(source, connection);
 		ProcedureKey key = KeyOf(connection, definition);
 		return ProcedureParameterNames.FindShared(owner, key)
-			?? ProcedureParameterNames.RememberShared(owner, key, ProcedureSchemaNames.Get(connection, definition.CommandText));
+			?? ProcedureParameterNames.RememberShared(
+				owner,
+				key,
+				ProcedureSchemaNames.Get(connection, definition.CommandText));
 	}
 
 	/// <summary>

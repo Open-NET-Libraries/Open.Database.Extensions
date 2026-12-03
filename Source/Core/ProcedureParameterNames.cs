@@ -57,12 +57,21 @@ readonly struct ProcedureKey(string? server, string? database, string? procedure
 /// An entry is a <see cref="NameSet"/>: the names the database reported (none, when it reports none) and the real name each argument has matched.
 /// </para>
 /// <para>
-/// One kind of entry is kept apart from its source, in <see cref="Shared"/>: the names of a schema-qualified procedure, as answered for a server and
-/// a database, found by every command and query of the library's own types that runs on a <see cref="DbConnection"/> that names both. A schema-qualified
-/// name is the same procedure for every login of the database, so the answer does not depend on who asked. An unqualified name (the login's default
-/// schema picks the procedure), an answer of no names, a connection that names no server or database, and a command type of the user's own stay with
-/// their source. The shared entries are never cleared or evicted and nothing expires them: at <see cref="MaxProcedures"/> of them, new sets go to
-/// their source, as before. A failure that forgets an entry removes the shared one for everyone, and the next call reads it again.
+/// One kind of entry is kept apart from its source, in <see cref="Shared"/>: the names of a
+/// schema-qualified procedure, as answered for a server and a database, found by every command
+/// and query of the library's own types that runs on a <see cref="DbConnection"/> that names
+/// both. A schema-qualified name is the same procedure for every login of the database, so the
+/// answer does not depend on who asked. An unqualified name (the login's default schema picks
+/// the procedure), an answer of no names, and a connection that names no server or database
+/// stay with their source. The shared entries are never cleared or evicted and nothing expires
+/// them: at <see cref="MaxProcedures"/> of them, new sets go to their source, as before. A
+/// failure that forgets an entry removes the shared one for everyone, and the next call reads
+/// it again.
+/// </para>
+/// <para>
+/// A command type of the user's own may answer names that are its own (it overrides how they are
+/// read), so what it remembers is kept in a table of its own for each source, apart from what the
+/// library's own types keep there: neither is ever given to the other, and none of it is shared.
 /// </para>
 /// <para>
 /// Which failures forget an entry, the one rule for every path: a call that fails while it is being built forgets, unless it was canceled;
@@ -74,8 +83,9 @@ readonly struct ProcedureKey(string? server, string? database, string? procedure
 static class ProcedureParameterNames
 {
 	/// <summary>
-	/// How many procedures one source keeps; past it they are all dropped and read again as they are called. The shared entries hold at most as
-	/// many, and past it new sets go to their source.
+	/// How many procedures one source keeps; past it they are all dropped and read again as
+	/// they are called. The shared entries hold at most as many, and past it new sets go to
+	/// their source.
 	/// </summary>
 	// A memory cap, for procedure names built at run time and for many databases behind one factory. A procedure with five parameters takes about
 	// 1.2 KB with its matches (measured on .NET 11, x64), so a full source holds about 1.2 MB.
@@ -93,40 +103,76 @@ static class ProcedureParameterNames
 		public WeakReference<Entries> Weak { get; }
 	}
 
-	/// <summary>The entries of each source, held weakly.</summary>
+	/// <summary>
+	/// The entries of each source for the library's own command types, held weakly.
+	/// </summary>
 	static readonly ConditionalWeakTable<object, Entries> Sources = new();
 
-	/// <summary>The entries shared by every source: schema-qualified procedures of a server and a database.</summary>
-	// Held for the life of the process, so the weak reference every entry holds back to it never goes: Forget works as for a source's entries.
+	/// <summary>
+	/// The entries of each source for command types of the user's own, held weakly.
+	/// </summary>
+	static readonly ConditionalWeakTable<object, Entries> UserSources = new();
+
+	/// <summary>
+	/// The entries shared by every source: schema-qualified procedures of a server and a
+	/// database.
+	/// </summary>
+	// Held for the life of the process, so the weak reference every entry holds back to it never
+	// goes: Forget works as for a source's entries.
 	public static readonly Entries Shared = new();
 
 	/// <summary>
-	/// Gets the kept names of a procedure for a command of the library's own type, or for a query: the shared entry first, then the source's.
+	/// Gets the kept names of a procedure for a command of the library's own type, or for a
+	/// query: the shared entry first, then the source's.
 	/// </summary>
 	/// <param name="source">The object commands take their connections from.</param>
 	/// <param name="key">The server, database and procedure.</param>
 	/// <returns>The set, or <see langword="null"/> when none is kept.</returns>
-	// Per call, beyond Find: two length checks on the key, and one lookup in the shared entries (which a key of an unqualified name misses).
+	// Per call, beyond Find: two length checks on the key, and one lookup in the shared entries
+	// (which a key of an unqualified name misses).
 	public static NameSet? FindShared(object source, ProcedureKey key)
 		=> CanShare(key) && Shared.ByProcedure.TryGetValue(key, out NameSet? shared)
 			? shared
 			: Find(source, key);
 
-	/// <summary>Gets whether a key names a server and a database: only then is its answer shared.</summary>
+	/// <summary>
+	/// Gets whether a key names a server and a database: only then is its answer shared.
+	/// </summary>
 	/// <param name="key">The server, database and procedure.</param>
-	/// <returns><see langword="true"/> if the key names both; otherwise, <see langword="false"/>.</returns>
-	// A connection that is not a DbConnection has no server name, and one that does not know its database reports none: neither is told apart from another.
+	/// <returns>
+	/// <see langword="true"/> if the key names both; otherwise, <see langword="false"/>.
+	/// </returns>
+	// A connection that is not a DbConnection has no server name, and one that does not know its
+	// database reports none: neither is told apart from another.
 	static bool CanShare(ProcedureKey key)
 		=> key.Server.Length != 0 && key.Database.Length != 0;
 
-	/// <summary>Gets the kept names of a procedure.</summary>
+	/// <summary>
+	/// Gets the kept names of a procedure for a command of the library's own type.
+	/// </summary>
 	/// <param name="source">The object commands take their connections from.</param>
 	/// <param name="key">The server, database and procedure.</param>
 	/// <returns>The set, or <see langword="null"/> when none is kept.</returns>
 	public static NameSet? Find(object source, ProcedureKey key)
-		=> Sources.TryGetValue(OwnerOf(source), out Entries? entries) && entries.ByProcedure.TryGetValue(key, out NameSet? names)
-			? names
-			: null;
+		=> FindIn(Sources, source, key);
+
+	/// <summary>
+	/// Gets the kept names of a procedure for a command type of the user's own.
+	/// </summary>
+	/// <param name="source">The object commands take their connections from.</param>
+	/// <param name="key">The server, database and procedure.</param>
+	/// <returns>The set, or <see langword="null"/> when none is kept.</returns>
+	public static NameSet? FindUser(object source, ProcedureKey key)
+		=> FindIn(UserSources, source, key);
+
+	static NameSet? FindIn(
+		ConditionalWeakTable<object, Entries> table,
+		object source,
+		ProcedureKey key)
+		=> table.TryGetValue(OwnerOf(source), out Entries? entries)
+			&& entries.ByProcedure.TryGetValue(key, out NameSet? names)
+				? names
+				: null;
 
 	/// <summary>
 	/// Gets what the names of a source belong to: the factory a pool made from
@@ -140,29 +186,54 @@ static class ProcedureParameterNames
 	static object OwnerOf(object source)
 		=> source is IConnectionIdentity identity ? identity.Identity : source;
 
-	/// <summary>Keeps what the lookup answered.</summary>
+	/// <summary>Keeps what the lookup answered, for a command of the library's own type.</summary>
 	/// <param name="source">The object commands take their connections from.</param>
 	/// <param name="key">The server, database and procedure the names belong to.</param>
 	/// <param name="names">The names as the database reported them; empty or the default array when it reported none.</param>
 	/// <returns>The set kept for the procedure: this one, or the one another call kept first.</returns>
 	public static NameSet Remember(object source, ProcedureKey key, ImmutableArray<string> names)
+		=> RememberIn(Sources, source, key, names);
+
+	/// <summary>Keeps what the lookup answered, for a command type of the user's own.</summary>
+	/// <param name="source">The object commands take their connections from.</param>
+	/// <param name="key">The server, database and procedure the names belong to.</param>
+	/// <param name="names">The names the database reported; none when it reported none.</param>
+	/// <returns>The set kept for the procedure: this one, or the one kept first.</returns>
+	public static NameSet RememberUser(
+		object source,
+		ProcedureKey key,
+		ImmutableArray<string> names)
+		=> RememberIn(UserSources, source, key, names);
+
+	static NameSet RememberIn(
+		ConditionalWeakTable<object, Entries> table,
+		object source,
+		ProcedureKey key,
+		ImmutableArray<string> names)
 	{
-		Entries entries = Sources.GetValue(OwnerOf(source), static _ => new Entries());
+		Entries entries = table.GetValue(OwnerOf(source), static _ => new Entries());
 		// Only here, where a lookup was just paid for, is the bound checked.
 		if (entries.ByProcedure.Count >= MaxProcedures && !entries.ByProcedure.ContainsKey(key)) entries.ByProcedure.Clear();
 		return entries.ByProcedure.GetOrAdd(key, new NameSet(names.IsDefault ? [] : names, entries.Weak, key));
 	}
 
 	/// <summary>
-	/// Keeps what the lookup answered, for a command of the library's own type or for a query: shared when it can be, else with its source.
+	/// Keeps what the lookup answered, for a command of the library's own type or for a query:
+	/// shared when it can be, else with its source.
 	/// </summary>
 	/// <param name="source">The object commands take their connections from.</param>
 	/// <param name="key">The server, database and procedure the names belong to.</param>
-	/// <param name="names">The names as the database reported them; empty or the default array when it reported none.</param>
-	/// <returns>The set kept for the procedure: this one, or the one another call kept first.</returns>
-	// Shared only when the answer holds names, the key names a server and a database, the procedure name has a schema, and the shared entries have room.
-	// The name is parsed here, after the round trip, and never on a lookup.
-	public static NameSet RememberShared(object source, ProcedureKey key, ImmutableArray<string> names)
+	/// <param name="names">The names the database reported; none when it reported none.</param>
+	/// <returns>The set kept for the procedure: this one, or the one kept first.</returns>
+	// Shared only when the answer holds names, the key names a server and a database, the
+	// procedure name has a schema, and the shared entries have room. The name is parsed here,
+	// after the round trip, and never on a lookup. The room is checked without a lock, so calls
+	// that race may overshoot the bound by a few sets: the bound is a memory cap, not an exact
+	// count.
+	public static NameSet RememberShared(
+		object source,
+		ProcedureKey key,
+		ImmutableArray<string> names)
 	{
 		if (names.IsDefaultOrEmpty
 			|| !CanShare(key)

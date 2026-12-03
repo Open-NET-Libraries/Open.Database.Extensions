@@ -27,6 +27,10 @@ public static class NameCacheSourceTests
 	{
 		public int Count { get; set; }
 
+		// A server name of its own, so what a test shares under a procedure name with a
+		// schema is not found by another test.
+		public string DataSource { get; } = NameServer.Unique();
+
 		// What every command run on a connection of this source throws, when set.
 		public Exception? Failure { get; set; }
 	}
@@ -42,7 +46,7 @@ public static class NameCacheSourceTests
 		public override string Database
 			=> "fake";
 		public override string DataSource
-			=> "fake";
+			=> reads.DataSource;
 		public override string ServerVersion
 			=> "1.0";
 		public override ConnectionState State
@@ -140,9 +144,11 @@ public static class NameCacheSourceTests
 	static string Procedure()
 		=> ParameterNameHarness.NewProcedure();
 
-	// A name with a schema is shared by server and database whatever its source is (NameCacheSharedTierTests); one without stays with its source, which
-	// is what the tests of distinct sources need.
-	static string Unqualified() => Procedure()["dbo.".Length..];
+	// A name with a schema is shared by server and database whatever its source is
+	// (NameCacheSharedTierTests); one without stays with its source, which is what the
+	// tests of distinct sources need.
+	static string Unqualified()
+		=> Procedure()["dbo.".Length..];
 
 	// ---- a non-generic factory ----
 
