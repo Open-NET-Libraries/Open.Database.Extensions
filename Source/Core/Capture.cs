@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 namespace Open.Database.Extensions;
 
 // The captures (CaptureOutput, CaptureOutputDecimal, CaptureReturn) of a
@@ -430,7 +432,10 @@ sealed class CaptureSet : CaptureHolder
 	public static CaptureSet WithOnCommand(
 		CaptureSet? set,
 		ICaptureSource source)
-		=> set?.Added(source) ?? new([source], onQuery: false);
+	{
+		Debug.Assert(set is null || !set.OnQuery);
+		return set?.Added(source) ?? new([source], onQuery: false);
+	}
 
 	/// <summary>
 	/// Returns the captures of a mapped query with one more, as
@@ -445,7 +450,10 @@ sealed class CaptureSet : CaptureHolder
 	public static CaptureSet WithOnQuery(
 		CaptureSet? set,
 		ICaptureSource source)
-		=> set?.Added(source) ?? new([source], onQuery: true);
+	{
+		Debug.Assert(set is null || set.OnQuery);
+		return set?.Added(source) ?? new([source], onQuery: true);
+	}
 
 	// The set is on a command or on a query for good: the new one is as well,
 	// and the messages say which.

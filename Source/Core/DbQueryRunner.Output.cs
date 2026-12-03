@@ -67,11 +67,8 @@ static partial class DbQueryRunner
 		OutputRun output)
 	{
 		DbCommand command = Make(
-			connection,
-			transaction,
-			definition,
-			call,
-			names);
+			connection, transaction, definition,
+			call, names);
 		try
 		{
 			OutputBinding.Resolve(

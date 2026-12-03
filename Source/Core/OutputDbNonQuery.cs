@@ -74,9 +74,7 @@ static class OutputDefinitions
 			{
 				OutputValue<T>.ThrowUnlessDecimal(name, OutputForm.Definition);
 				return DecimalLayout(
-					name,
-					precision,
-					scale,
+					name, precision, scale,
 					$"Output<{type}>(\"{name}\", {precision}, {scale})");
 			}));
 	}
@@ -89,9 +87,7 @@ static class OutputDefinitions
 	{
 		OutputArguments.ThrowIfNoName(name, OutputForm.Definition);
 		return definition.WithOutput(DecimalLayout(
-			name,
-			precision,
-			scale,
+			name, precision, scale,
 			$"OutputDecimal(\"{name}\", {precision}, {scale})"));
 	}
 

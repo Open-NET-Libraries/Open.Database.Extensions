@@ -1075,7 +1075,10 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	// procedure. IDbConnection has no server name, so a connection that is not
 	// a DbConnection contributes none. The key is a struct of the three parts,
 	// so no string is built.
-	ProcedureKey KeyOf(TConnection connection) => new((connection as DbConnection)?.DataSource, connection.Database, Command);
+	ProcedureKey KeyOf(TConnection connection)
+		=> new(
+			(connection as DbConnection)?.DataSource,
+			connection.Database, Command);
 
 	/// <summary>
 	/// Builds, in <paramref name="send"/>, what one run of a command with written names sends: each name that the text declares

@@ -258,7 +258,6 @@ internal static class RowReader
 
 		Func<DbDataReader, T> map = source.Mapper(db);
 
-		// A mutable struct again, so it is disposed by hand, as above.
 		var buffer = new ArraySink<T>(config);
 		try
 		{
