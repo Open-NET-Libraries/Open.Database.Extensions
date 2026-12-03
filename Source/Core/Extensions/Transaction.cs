@@ -1,4 +1,4 @@
-﻿namespace Open.Database.Extensions;
+namespace Open.Database.Extensions;
 
 [SuppressMessage("Design", "CA1068:CancellationToken parameters must come last", Justification = "Overload for easier consumption.")]
 public static partial class TransactionExtensions
@@ -242,8 +242,12 @@ public static partial class TransactionExtensions
 		Contract.EndContractBlock();
 
 		await connection
-			.ExecuteTransactionAsync(
-				async c => { await action(c).ConfigureAwait(false); return true; },
+			.ExecuteTransactionConditionalAsync(
+				async t =>
+				{
+					await action(t).ConfigureAwait(false);
+					return (true, true);
+				},
 				isolationLevel, cancellationToken)
 			.ConfigureAwait(false);
 	}

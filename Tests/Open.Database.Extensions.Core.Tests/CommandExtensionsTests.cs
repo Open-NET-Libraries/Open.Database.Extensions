@@ -146,4 +146,43 @@ public static class CommandExtensionsTests
 	}
 
 	#endregion
+
+	#region An IDbCommand that is a DbCommand
+
+	// The IDbCommand overloads hand a DbCommand to the DbCommand overloads;
+	// a wrong pick would call itself forever.
+	[Fact]
+	public static async Task ExecuteReaderAsync_OnADbCommandBehindIDbCommand_CallsTheHandlerOnce()
+	{
+		CancellationToken token = TestContext.Current.CancellationToken;
+		FakeDbConnection connection = new();
+		connection.SetState(ConnectionState.Open);
+		IDbCommand command = new FakeDbCommand(
+			connection, () => new CountingReader(3));
+		int handled = 0;
+
+		await command.ExecuteReaderAsync(
+			reader =>
+			{
+				Assert.IsAssignableFrom<DbDataReader>(reader);
+				handled++;
+				return default;
+			},
+			CommandBehavior.Default,
+			token);
+		int fields = await command.ExecuteReaderAsync(
+			reader =>
+			{
+				Assert.IsAssignableFrom<DbDataReader>(reader);
+				handled++;
+				return new ValueTask<int>(reader.FieldCount);
+			},
+			CommandBehavior.Default,
+			token);
+
+		Assert.Equal(2, handled);
+		Assert.Equal(1, fields);
+	}
+
+	#endregion
 }

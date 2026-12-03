@@ -20,20 +20,6 @@ static class DbQueryBinding
 		=> names is { Names.Length: > 0 };
 
 	/// <summary>
-	/// Gets the real name an argument of <c>AddParam(value)</c> stands for.
-	/// </summary>
-	/// <param name="derived">The facts of the argument's text.</param>
-	/// <param name="names">The remembered names, or <see langword="null"/> when they are not known.</param>
-	/// <param name="definition">The query definition.</param>
-	/// <returns>The real name; the last member as written when the names are not known.</returns>
-	/// <exception cref="InvalidOperationException">The expression matches none of the names, or more than one equally well.</exception>
-	public static string ResolveDerived(
-		ParameterNames.DerivedExpression derived,
-		NameSet? names,
-		DbQuery definition)
-		=> ResolveDerived(derived, names, definition, out _);
-
-	/// <summary>
 	/// Gets the real name an argument of <c>AddParam(value)</c> stands for, and its place in the names.
 	/// </summary>
 	/// <param name="derived">The facts of the argument's text.</param>

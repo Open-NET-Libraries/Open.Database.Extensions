@@ -197,23 +197,20 @@ readonly struct ParamList
 			Get(i, out object key, out _);
 			switch (key)
 			{
-				case string written:
-					if (DbQueryBinding.SameName(written, name)) return true;
-					break;
+				case string written
+					when DbQueryBinding.SameName(written, name):
+					return true;
 
-				case NameSet.Entry entry:
-					if (DbQueryBinding.SameName(entry.Real, name)) return true;
-					break;
+				case NameSet.Entry entry
+					when DbQueryBinding.SameName(entry.Real, name):
+					return true;
 
-				case ParameterNames.DerivedExpression derived:
-					if (DbQueryBinding.SameName(
-						DbQueryBinding.ResolveDerived(derived, names, definition),
-						name))
-					{
-						return true;
-					}
-
-					break;
+				case ParameterNames.DerivedExpression derived
+					when DbQueryBinding.SameName(
+						DbQueryBinding.ResolveDerived(
+							derived, names, definition, out _),
+						name):
+					return true;
 			}
 		}
 

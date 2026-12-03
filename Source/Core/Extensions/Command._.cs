@@ -237,7 +237,11 @@ public static partial class CommandExtensions
 
 		if (command is DbCommand c)
 		{
-			await c.ExecuteReaderAsync(reader => handler(reader), behavior, cancellationToken).ConfigureAwait(false);
+			await c.ExecuteReaderAsync(
+				(Func<DbDataReader, ValueTask>)handler,
+				behavior,
+				cancellationToken)
+				.ConfigureAwait(false);
 			return;
 		}
 
@@ -322,7 +326,11 @@ public static partial class CommandExtensions
 		Contract.EndContractBlock();
 
 		return command is DbCommand c
-			? ExecuteReaderAsync(c, reader => transform(reader), behavior, cancellationToken)
+			? ExecuteReaderAsync(
+				c,
+				(Func<DbDataReader, ValueTask<T>>)transform,
+				behavior,
+				cancellationToken)
 			: ExecuteReaderAsyncCore(command, transform, behavior);
 
 		static async ValueTask<T> ExecuteReaderAsyncCore(IDbCommand command, Func<IDataReader, ValueTask<T>> transform, CommandBehavior behavior)
