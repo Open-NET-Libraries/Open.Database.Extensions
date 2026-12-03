@@ -313,7 +313,11 @@ static class ModelReader
 			// Neither attribute can be put on a field.
 			foreach (ISymbol m in c.GetMembers())
 			{
-				if (m is IPropertySymbol p && HasNullAttribute(p.GetAttributes())) return true;
+				if (m is IPropertySymbol p
+					&& HasNullAttribute(p.GetAttributes()))
+				{
+					return true;
+				}
 			}
 		}
 
@@ -458,7 +462,8 @@ static class ModelReader
 			&& a.ConstructorArguments.Length == 2 && a.ConstructorArguments[1].Value is true) == true;
 
 	static bool HasAttribute(ImmutableArray<AttributeData> attributes, string fullName)
-		=> attributes.Any(a => a.AttributeClass is { } c && FullName(c) == fullName);
+		=> attributes.Any(
+			a => a.AttributeClass is { } c && FullName(c) == fullName);
 
 	// The metadata full name (namespace + nested types + arity), as reflection's Type.FullName gives it for a non-generic or definition type.
 	public static string FullName(ITypeSymbol t)

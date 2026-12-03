@@ -149,10 +149,10 @@ public static class CommandExtensionsTests
 
 	#region An IDbCommand that is a DbCommand
 
-	// The IDbCommand overloads hand a DbCommand to the DbCommand overloads;
-	// a wrong pick would call itself forever.
+	// The IDbCommand overloads hand a DbCommand to the DbCommand overloads
+	// with a delegate cast, which picks them without a closure.
 	[Fact]
-	public static async Task ExecuteReaderAsync_OnADbCommandBehindIDbCommand_CallsTheHandlerOnce()
+	public static async Task ExecuteReaderAsync_OnADbCommandBehindIDbCommand_CallsTheHandlerOncePerCall()
 	{
 		CancellationToken token = TestContext.Current.CancellationToken;
 		FakeDbConnection connection = new();

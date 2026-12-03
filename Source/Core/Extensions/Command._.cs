@@ -237,10 +237,10 @@ public static partial class CommandExtensions
 
 		if (command is DbCommand c)
 		{
+			// The cast selects the DbCommand overload without allocating a closure.
 			await c.ExecuteReaderAsync(
 				(Func<DbDataReader, ValueTask>)handler,
-				behavior,
-				cancellationToken)
+				behavior, cancellationToken)
 				.ConfigureAwait(false);
 			return;
 		}
@@ -326,11 +326,11 @@ public static partial class CommandExtensions
 		Contract.EndContractBlock();
 
 		return command is DbCommand c
+			// The cast selects the DbCommand overload without allocating a closure.
 			? ExecuteReaderAsync(
 				c,
 				(Func<DbDataReader, ValueTask<T>>)transform,
-				behavior,
-				cancellationToken)
+				behavior, cancellationToken)
 			: ExecuteReaderAsyncCore(command, transform, behavior);
 
 		static async ValueTask<T> ExecuteReaderAsyncCore(IDbCommand command, Func<IDataReader, ValueTask<T>> transform, CommandBehavior behavior)

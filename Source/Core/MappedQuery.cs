@@ -528,24 +528,25 @@ readonly partial struct MappedQueryCore<T>(
 		CaptureHolder captures,
 		CancellationToken token)
 	{
+		Exception refusal;
 		try
 		{
 			if (!runner.ReplacesReader)
 			{
 				return null;
 			}
+
+			refusal = new InvalidOperationException(
+				CaptureMessages.ReplacedReader(
+					captures.Set.Displays,
+					_command!.GetType()));
 		}
 		catch (InvalidOperationException ex)
 		{
-			return captures.Refuse(ex, token);
+			refusal = ex;
 		}
 
-		return captures.Refuse(
-			new InvalidOperationException(
-				CaptureMessages.ReplacedReader(
-					captures.Set.Displays,
-					_command!.GetType())),
-			token);
+		return captures.Refuse(refusal, token);
 	}
 
 	/// <summary>

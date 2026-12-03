@@ -146,7 +146,6 @@ internal sealed class DirectStream<T>
 		}
 	}
 
-
 	#endregion
 
 	#region The consumer's side

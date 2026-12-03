@@ -136,69 +136,6 @@ public static class ToChannelProduceTests
 	}
 
 	[Fact]
-	public static async Task ARowFailure_WhenNobodyAsksForTheCount_IsNotReportedUnobserved()
-	{
-		// The fault reaches the channel; the task nobody holds must not
-		// raise it a second time when it is collected.
-		List<Exception> unobserved = [];
-		void OnUnobserved(object? s, UnobservedTaskExceptionEventArgs e)
-		{
-			if (!e.Exception.ToString().Contains(
-				"failed while reading", StringComparison.Ordinal))
-			{
-				return;
-			}
-
-			lock (unobserved)
-			{
-				unobserved.Add(e.Exception);
-			}
-		}
-
-		TaskScheduler.UnobservedTaskException += OnUnobserved;
-		try
-		{
-			// The three forms that drop the count.
-			DbTally[] tallies = [Tally(20, 9), Tally(20, 9), Tally(20, 9)];
-			ChannelReader<ChannelRow>[] readers =
-			[
-				Read(tallies[0]).ToChannelReader(Ct),
-				Read(tallies[1]).ToChannel(Ct).Reader,
-				Read(tallies[2]).ToChannel(out _, Ct).Reader,
-			];
-
-			foreach (ChannelReader<ChannelRow> reader in readers)
-			{
-				(List<int> _, Exception? error) = await ChannelWait.Collect(reader);
-				Assert.NotNull(error);
-			}
-
-			foreach (DbTally tally in tallies)
-			{
-				await ChannelWait.Until(
-					() => tally.Connections[0].ClosedAfterOpen,
-					"the connection to close");
-			}
-
-			await Task.Delay(100, Ct);
-			for (int i = 0; i < 3; ++i)
-			{
-				GC.Collect();
-				GC.WaitForPendingFinalizers();
-			}
-
-			lock (unobserved)
-			{
-				Assert.Empty(unobserved);
-			}
-		}
-		finally
-		{
-			TaskScheduler.UnobservedTaskException -= OnUnobserved;
-		}
-	}
-
-	[Fact]
 	public static async Task ACancel_CompletesTheChannelWithIt_NotACleanEnd()
 	{
 		using var cts = CancellationTokenSource

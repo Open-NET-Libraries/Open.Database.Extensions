@@ -1,4 +1,4 @@
-namespace Open.Database.Extensions;
+﻿namespace Open.Database.Extensions;
 
 [SuppressMessage("Design", "CA1068:CancellationToken parameters must come last", Justification = "Overload for easier consumption.")]
 public static partial class TransactionExtensions
