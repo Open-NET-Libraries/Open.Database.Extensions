@@ -301,8 +301,9 @@ static partial class DbQueryRunner
 	/// </summary>
 	/// <remarks>
 	/// A text definition has the <c>@name</c> markers it found when it was made;
-	/// a procedure's names are read once per source and kept until a call that used
-	/// them cannot be built or the database rejects it.
+	/// a procedure's names are read once and kept until a call that used them
+	/// cannot be built or the database rejects it: once per server and database
+	/// for a schema-qualified name, else once per source.
 	/// </remarks>
 	/// <param name="definition">The query definition.</param>
 	/// <param name="source">The connection, transaction, pool or factory.</param>
@@ -319,8 +320,8 @@ static partial class DbQueryRunner
 
 		object owner = NameCacheOwner(source, connection);
 		ProcedureKey key = KeyOf(connection, definition);
-		return ProcedureParameterNames.Find(owner, key)
-			?? ProcedureParameterNames.Remember(owner, key, ProcedureSchemaNames.Get(connection, definition.CommandText));
+		return ProcedureParameterNames.FindShared(owner, key)
+			?? ProcedureParameterNames.RememberShared(owner, key, ProcedureSchemaNames.Get(connection, definition.CommandText));
 	}
 
 	/// <summary>
@@ -346,7 +347,7 @@ static partial class DbQueryRunner
 
 		object owner = NameCacheOwner(source, connection);
 		ProcedureKey key = KeyOf(connection, definition);
-		return ProcedureParameterNames.Find(owner, key) is { } kept
+		return ProcedureParameterNames.FindShared(owner, key) is { } kept
 			? new(kept)
 			: ReadNamesAsync(owner, key, connection, definition, cancellationToken);
 	}
@@ -357,7 +358,7 @@ static partial class DbQueryRunner
 		DbConnection connection,
 		DbQuery definition,
 		CancellationToken cancellationToken)
-		=> ProcedureParameterNames.Remember(
+		=> ProcedureParameterNames.RememberShared(
 			owner,
 			key,
 			await ProcedureSchemaNames
