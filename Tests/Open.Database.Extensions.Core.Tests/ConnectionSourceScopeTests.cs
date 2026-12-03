@@ -295,6 +295,23 @@ public static class ConnectionSourceScopeTests
 		Assert.Empty(open.Log);
 	}
 
+	[Fact]
+	public static void APoolOfOneConnection_TakenTwice_SaysWhatIsWrongAndTheFix()
+	{
+		var pool = Open.Database.Extensions.Core.DbConnectionProvider.Create(
+			new ConnectionScopeTests.ScopeConnection());
+		_ = pool.Take();
+
+		InvalidOperationException ex
+			= Assert.Throws<InvalidOperationException>(pool.Take);
+		Assert.Equal(
+			"Concurrent use of a single connection is not supported. "
+			+ "Wait for the running call to finish, "
+			+ "or create the command from a connection factory or pool "
+			+ "so each call gets its own connection.",
+			ex.Message);
+	}
+
 	[Theory]
 	[InlineData(false)]
 	[InlineData(true)]
