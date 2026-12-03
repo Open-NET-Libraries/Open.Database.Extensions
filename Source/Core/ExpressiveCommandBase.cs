@@ -2047,16 +2047,4 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	async ValueTask<T> ReturnAsync<T>(CancellationToken cancellationToken)
 		=> RowMap<T>.ConvertScalar(
 			await ExecuteReturnAsync(cancellationToken).ConfigureAwait(false));
-
-	/// <summary>
-	/// Gets what the transform overloads hand to the caller's function.
-	/// </summary>
-	/// <remarks>
-	/// NULL (<see cref="DBNull"/>) becomes <see langword="null"/>, like no row;
-	/// any other value is passed unchanged.
-	/// </remarks>
-	/// <param name="value">The raw value from the provider.</param>
-	/// <returns>The value to pass on.</returns>
-	private protected static object? ScalarValue(object? value)
-		=> value is DBNull ? null : value;
 }
