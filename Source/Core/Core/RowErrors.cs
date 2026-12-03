@@ -13,16 +13,6 @@ namespace Open.Database.Extensions;
 static class RowErrors
 {
 	/// <summary>
-	/// Creates the exception for a failure mapping a row whose number is not known (a reader whose caller owns the read loop).
-	/// </summary>
-	/// <param name="inner">The error the read or the conversion raised.</param>
-	/// <param name="target">The model type, or the type of the single value.</param>
-	/// <param name="singleValue"><see langword="true"/> for a single value; otherwise, <see langword="false"/> for a model.</param>
-	/// <returns>The exception to throw.</returns>
-	public static ValueMappingException Create(Exception inner, Type target, bool singleValue)
-		=> Create(inner, target, singleValue, -1);
-
-	/// <summary>
 	/// Creates the exception for a failure mapping a row.
 	/// </summary>
 	/// <param name="inner">The error the read or the conversion raised.</param>
@@ -151,16 +141,6 @@ sealed class NullPolicyViolation(string member, string column, Type memberType) 
 #pragma warning restore IDE0079 // Remove unnecessary suppression
 sealed class RowMappingFailure(Exception inner, Type target, bool singleValue) : Exception(null, inner)
 {
-	/// <summary>
-	/// Creates the wrapper; called by the compiled row readers.
-	/// </summary>
-	/// <param name="inner">The error the read or the conversion raised.</param>
-	/// <param name="target">The model type, or the type of the single value.</param>
-	/// <param name="singleValue"><see langword="true"/> for a single value; otherwise, <see langword="false"/> for a model.</param>
-	/// <returns>The wrapper to throw.</returns>
-	public static RowMappingFailure Defer(Exception inner, Type target, bool singleValue)
-		=> new(inner, target, singleValue);
-
 	/// <summary>
 	/// Returns the exception the read loop throws, naming the row.
 	/// </summary>

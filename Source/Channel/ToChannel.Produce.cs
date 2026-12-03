@@ -223,8 +223,9 @@ public static partial class ChannelDbExtensions
 					AllowSynchronousContinuations = false,
 				});
 
-		// A failure reaches the channel through Complete; the task
-		// is dropped unobserved unless the caller asked for the count.
+		// A failure reaches the channel through Complete: the task's own
+		// fault is read so that a caller who drops the count never has it
+		// reported as unobserved. A caller who awaits it still sees it.
 		readCount = ChannelPump
 			.Run<T, ChunkFeed<T>>(
 				new(chunks),
@@ -232,6 +233,13 @@ public static partial class ChannelDbExtensions
 				complete: true,
 				cancellationToken)
 			.AsTask();
+
+		_ = readCount.ContinueWith(
+			static task => task.Exception,
+			CancellationToken.None,
+			TaskContinuationOptions.OnlyOnFaulted
+			| TaskContinuationOptions.ExecuteSynchronously,
+			TaskScheduler.Default);
 
 		return channel;
 	}

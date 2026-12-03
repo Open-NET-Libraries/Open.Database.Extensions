@@ -1807,9 +1807,18 @@ public sealed class RowMap<T> : IEnumerable<KeyValuePair<string, string?>>, IRow
 	static BlockExpression Guard(Expression body, List<ParameterExpression> variables, bool singleValue, bool rowKnown)
 	{
 		ParameterExpression ex = Expression.Parameter(typeof(Exception), "ex");
-		MethodInfo fail = rowKnown
-			? typeof(RowMappingFailure).GetMethod(nameof(RowMappingFailure.Defer))!
-			: typeof(RowErrors).GetMethod(nameof(RowErrors.Create), [typeof(Exception), typeof(Type), typeof(bool)])!;
+		Expression type = Expression.Constant(typeof(T));
+		Expression single = Expression.Constant(singleValue);
+		Expression fail = rowKnown
+			? Expression.New(
+				typeof(RowMappingFailure).GetConstructor(
+					[typeof(Exception), typeof(Type), typeof(bool)])!,
+				ex, type, single)
+			: Expression.Call(
+				typeof(RowErrors).GetMethod(
+					nameof(RowErrors.Create),
+					[typeof(Exception), typeof(Type), typeof(bool), typeof(int)])!,
+				ex, type, single, Expression.Constant(-1));
 
 		return Expression.Block(
 			typeof(T),
@@ -1823,13 +1832,7 @@ public sealed class RowMap<T> : IEnumerable<KeyValuePair<string, string?>>, IRow
 							Expression.TypeIs(ex, typeof(DbException)),
 							Expression.TypeIs(ex, typeof(OperationCanceledException))),
 						Expression.Rethrow(typeof(T)),
-						Expression.Throw(
-							Expression.Call(
-								fail,
-								ex,
-								Expression.Constant(typeof(T)),
-								Expression.Constant(singleValue)),
-							typeof(T))))));
+						Expression.Throw(fail, typeof(T))))));
 	}
 
 	/// <summary>
