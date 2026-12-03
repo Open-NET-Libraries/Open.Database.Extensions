@@ -83,10 +83,11 @@ interface ICaptureSource
 	void Arm();
 
 	/// <summary>Marks the capture as belonging to a stream whose enumerator is
-	/// open, or no longer.</summary>
-	/// <param name="open"><see langword="true"/> while the enumerator is
-	/// open.</param>
-	void SetStreamOpen(bool open);
+	/// open.</summary>
+	void BeginStream();
+
+	/// <summary>Marks the capture's stream as no longer open.</summary>
+	void EndStream();
 
 	/// <summary>Completes the capture from the values of the call, once the
 	/// response is complete.</summary>
@@ -150,8 +151,11 @@ abstract class CaptureSource<T>(string display, CaptureKind kind)
 	public void Arm()
 		=> Interlocked.CompareExchange(ref _state, Armed, NotStarted);
 
-	public void SetStreamOpen(bool open)
-		=> Volatile.Write(ref _state, open ? StreamOpen : Armed);
+	public void BeginStream()
+		=> Volatile.Write(ref _state, StreamOpen);
+
+	public void EndStream()
+		=> Volatile.Write(ref _state, Armed);
 
 	public void Observe()
 		=> _ = Task.Exception;
@@ -181,27 +185,35 @@ abstract class CaptureSource<T>(string display, CaptureKind kind)
 	protected abstract T Read(OutputRun call, int start);
 
 	/// <summary>
-	/// Gets the task of a capture that may be awaited now: refuses one whose
-	/// terminal was not called, and, when it is awaited,
-	/// one whose stream is still open.
+	/// Gets the task of a capture whose terminal was called, for
+	/// <c>AsTask</c>, which a stream's loop may hand on.
 	/// </summary>
-	/// <param name="awaiting"><see langword="true"/> for <c>GetAwaiter</c> and
-	/// <c>ConfigureAwait</c>; <see langword="false"/> for <c>AsTask</c>, which
-	/// a stream's loop may hand on.</param>
 	/// <returns>The task.</returns>
-	/// <exception cref="InvalidOperationException">The terminal was not called,
-	/// or the stream is still open.</exception>
-	public Task<T> Started(bool awaiting)
+	/// <exception cref="InvalidOperationException">The terminal was not
+	/// called.</exception>
+	public Task<T> Started()
 	{
-		int state = Volatile.Read(ref _state);
-		if (state == NotStarted)
+		if (Volatile.Read(ref _state) == NotStarted)
 		{
 			throw new InvalidOperationException(
 				CaptureMessages.NotStarted(Display));
 		}
 
-		Task<T> task = Task;
-		if (awaiting && state == StreamOpen && !task.IsCompleted)
+		return Task;
+	}
+
+	/// <summary>
+	/// Gets the task of a capture that may be awaited now, for
+	/// <c>GetAwaiter</c> and <c>ConfigureAwait</c>: refuses one whose terminal
+	/// was not called, and one whose stream is still open.
+	/// </summary>
+	/// <returns>The task.</returns>
+	/// <exception cref="InvalidOperationException">The terminal was not called,
+	/// or the stream is still open.</exception>
+	public Task<T> Awaited()
+	{
+		Task<T> task = Started();
+		if (!task.IsCompleted && Volatile.Read(ref _state) == StreamOpen)
 		{
 			throw new InvalidOperationException(
 				CaptureMessages.StreamOpen(Display));
@@ -218,10 +230,11 @@ abstract class CaptureSource<T>(string display, CaptureKind kind)
 /// <param name="layout">The model's layout.</param>
 /// <param name="receivedName">The name the capture was given, which a model does not use, or <see langword="null"/>.</param>
 sealed class ModelCapture<TOut>(OutputLayout layout, string? receivedName)
-	: CaptureSource<TOut>(
-		$"CaptureOutput(out DbCapture<{Shape.TypeName(typeof(TOut))}>)",
-		CaptureKind.Model)
+	: CaptureSource<TOut>(CaptureCall(), CaptureKind.Model)
 {
+	static string CaptureCall()
+		=> $"CaptureOutput(out DbCapture<{Shape.TypeName(typeof(TOut))}>)";
+
 	// The members named for the messages as members of this capture.
 	public override ImmutableArray<OutputMember> Members { get; }
 		= Named(layout, receivedName);
@@ -232,7 +245,7 @@ sealed class ModelCapture<TOut>(OutputLayout layout, string? receivedName)
 		OutputLayout layout,
 		string? receivedName)
 	{
-		string capture = $"CaptureOutput(out DbCapture<{Shape.TypeName(typeof(TOut))}>)";
+		string capture = CaptureCall();
 		var members = ImmutableArray.CreateBuilder<OutputMember>(
 			layout.Members.Length);
 		foreach (OutputMember member in layout.Members)
@@ -405,34 +418,48 @@ sealed class CaptureSet : CaptureHolder
 	public string Noun => OnQuery ? "query" : "command";
 
 	/// <summary>
-	/// Returns the captures with one more, after checking that it reads nothing
-	/// another one reads.
+	/// Returns the captures of a command with one more, after checking that it
+	/// reads nothing another one reads.
 	/// </summary>
 	/// <param name="set">The captures so far, or
 	/// <see langword="null"/>.</param>
 	/// <param name="source">The new capture.</param>
-	/// <param name="onQuery"><see langword="true"/> when it is attached on a
-	/// mapped query.</param>
 	/// <returns>The new set.</returns>
 	/// <exception cref="InvalidOperationException">The capture reads what
 	/// another capture reads.</exception>
-	public static CaptureSet With(
+	public static CaptureSet WithOnCommand(
 		CaptureSet? set,
-		ICaptureSource source,
-		bool onQuery)
+		ICaptureSource source)
+		=> set?.Added(source) ?? new([source], onQuery: false);
+
+	/// <summary>
+	/// Returns the captures of a mapped query with one more, as
+	/// <see cref="WithOnCommand"/> does.
+	/// </summary>
+	/// <param name="set">The captures so far, or
+	/// <see langword="null"/>.</param>
+	/// <param name="source">The new capture.</param>
+	/// <returns>The new set.</returns>
+	/// <exception cref="InvalidOperationException">The capture reads what
+	/// another capture reads.</exception>
+	public static CaptureSet WithOnQuery(
+		CaptureSet? set,
+		ICaptureSource source)
+		=> set?.Added(source) ?? new([source], onQuery: true);
+
+	// The set is on a command or on a query for good: the new one is as well,
+	// and the messages say which.
+	CaptureSet Added(ICaptureSource source)
 	{
-		if (set is null) return new([source], onQuery);
+		foreach (ICaptureSource other in Sources)
+			ThrowIfSameOwner(other, source, Noun);
 
-		string noun = onQuery ? "query" : "command";
-		foreach (ICaptureSource other in set.Sources)
-			ThrowIfSameOwner(other, source, noun);
-
-		return new([.. set.Sources, source], onQuery || set.OnQuery);
+		return new([.. Sources, source], OnQuery);
 	}
 
 	/// <summary>
 	/// Returns the captures of a definition's call with one more, as
-	/// <see cref="With"/> does.
+	/// <see cref="WithOnQuery"/> does.
 	/// </summary>
 	/// <remarks>
 	/// A definition's kind never changes, so a capture of the return code is
@@ -458,7 +485,7 @@ sealed class CaptureSet : CaptureHolder
 				CaptureMessages.NotProcedure(source));
 		}
 
-		return With(set, source, onQuery: true);
+		return WithOnQuery(set, source);
 	}
 
 	/// <summary>
@@ -595,6 +622,21 @@ sealed class CaptureSet : CaptureHolder
 	public InvalidOperationException NotProcedure()
 		=> new(CaptureMessages.NotProcedure(ReturnReader!));
 
+	/// <summary>Refuses a call that reads the return code itself when a capture
+	/// reads it too: the capture is completed with the refusal.</summary>
+	/// <param name="cancellationToken">The token that governs the call.</param>
+	/// <exception cref="InvalidOperationException">A capture reads the return
+	/// code.</exception>
+	public void ThrowIfReturnBeside(CancellationToken cancellationToken)
+	{
+		if (ReturnReader is not { } returnReader) return;
+
+		throw Refuse(
+			new InvalidOperationException(
+				CaptureMessages.ReturnBeside(returnReader)),
+			cancellationToken);
+	}
+
 	/// <summary>Gets the capture that reads the return code, or
 	/// <see langword="null"/>.</summary>
 	public ICaptureSource? ReturnReader
@@ -716,14 +758,21 @@ sealed class CaptureRun(CaptureSet set) : CaptureHolder
 	}
 
 	/// <summary>Marks every capture as belonging to a stream whose enumerator
-	/// is open, or no longer.</summary>
-	/// <param name="open"><see langword="true"/> while the enumerator is
-	/// open.</param>
-	public void SetStreamOpen(bool open)
+	/// is open.</summary>
+	public void BeginStream()
 	{
 		foreach (ICaptureSource source in set.Sources)
 		{
-			source.SetStreamOpen(open);
+			source.BeginStream();
+		}
+	}
+
+	/// <summary>Marks every capture's stream as no longer open.</summary>
+	public void EndStream()
+	{
+		foreach (ICaptureSource source in set.Sources)
+		{
+			source.EndStream();
 		}
 	}
 

@@ -25,10 +25,10 @@ public readonly struct DbCapture<T>
 	CaptureSource<T> Source
 		=> field ?? throw Unassigned();
 
-	CaptureSource<T> Started(bool awaiting)
+	CaptureSource<T> Awaited()
 	{
 		CaptureSource<T> source = Source;
-		_ = source.Started(awaiting);
+		_ = source.Awaited();
 		return source;
 	}
 
@@ -48,7 +48,7 @@ public readonly struct DbCapture<T>
 	///          path="docs/members[@name='capture-stream-await']/*" />
 	/// </exception>
 	public Awaiter GetAwaiter()
-		=> new(Started(awaiting: true));
+		=> new(Awaited());
 
 	/// <summary>
 	/// Configures how an <see langword="await"/> of the capture continues.
@@ -66,7 +66,7 @@ public readonly struct DbCapture<T>
 	///          path="docs/members[@name='capture-stream-await']/*" />
 	/// </exception>
 	public ConfiguredAwaitable ConfigureAwait(bool continueOnCapturedContext)
-		=> new(Started(awaiting: true), continueOnCapturedContext);
+		=> new(Awaited(), continueOnCapturedContext);
 
 	/// <summary>
 	/// Gets the capture as a task, to hand on to code that awaits it later.
@@ -86,7 +86,7 @@ public readonly struct DbCapture<T>
 	///          path="docs/members[@name='capture-before-terminal']/*" />
 	/// </exception>
 	public Task<T> AsTask()
-		=> Source.Started(awaiting: false);
+		=> Source.Started();
 
 	/// <summary>
 	/// The awaiter of a capture.

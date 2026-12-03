@@ -50,14 +50,14 @@ sealed class CapturedStream<TItem>(
 
 		run.Claim();
 		run.Enumerating(cancellationToken);
-		run.SetStreamOpen(true);
+		run.BeginStream();
 		try
 		{
 			_inner = inner.GetAsyncEnumerator(cancellationToken);
 		}
 		catch (Exception ex)
 		{
-			run.SetStreamOpen(false);
+			run.EndStream();
 			run.Settle(ex);
 			throw;
 		}
@@ -123,7 +123,7 @@ sealed class CapturedStream<TItem>(
 		}
 		finally
 		{
-			run.SetStreamOpen(false);
+			run.EndStream();
 			run.Settle(_error);
 		}
 	}

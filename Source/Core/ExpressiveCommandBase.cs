@@ -930,7 +930,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		{
 			ProcedureKey key = ProcedureKey(connection);
 			return ProcedureParameterNames.Find(NameCacheOwner, key) is { } kept
-				? NeedsMetadata(kept)
+				? kept.NeedsMetadata
 					? NamesWithMetadataAsync(connection, kept, cancellationToken)
 					: new(kept)
 				: ReadNamesAndMetadataAsync(connection, key, cancellationToken);
@@ -969,16 +969,11 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		NameSet? names = await ReadNamesAsync(connection, key, cancellationToken)
 			.ConfigureAwait(false);
 
-		return names is not null && NeedsMetadata(names)
+		return names is { NeedsMetadata: true }
 			? await NamesWithMetadataAsync(connection, names, cancellationToken)
 				.ConfigureAwait(false)
 			: names;
 	}
-
-	// Only a procedure's own set (a text's markers never have metadata), with
-	// names, that has not been asked yet.
-	static bool NeedsMetadata(NameSet names)
-		=> names is { Home: not null, Names.Length: > 0, Metadata: null };
 
 	async ValueTask<NameSet?> NamesWithMetadataAsync(
 		TConnection connection,
@@ -1998,13 +1993,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	{
 		// A capture of the return code and this would read it twice: refused,
 		// and the capture completed with the refusal.
-		if (_captures?.ReturnReader is { } returnReader)
-		{
-			throw _captures.Refuse(
-				new InvalidOperationException(
-					CaptureMessages.ReturnBeside(returnReader)),
-				cancellationToken);
-		}
+		_captures?.ThrowIfReturnBeside(cancellationToken);
 
 		// Thrown synchronously, not through the returned task:
 		// both tokens are checked before anything is linked (a capture on the

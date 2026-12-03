@@ -366,13 +366,7 @@ public static class BoundCallExtensions
 		}
 
 		// A capture of the return code and this would read it twice.
-		if (call.Captures?.ReturnReader is { } returnReader)
-		{
-			throw call.Captures.Refuse(
-				new InvalidOperationException(
-					CaptureMessages.ReturnBeside(returnReader)),
-				cancellationToken);
-		}
+		call.Captures?.ThrowIfReturnBeside(cancellationToken);
 
 		return DbQueryRunner.ReturnAsync<T>(
 			definition,
@@ -394,6 +388,17 @@ public static class BoundCallExtensions
 			CaptureSet.WithOnDefinition(
 				call.Captures, source, call.Call.Definition.Kind));
 
+	// The call with the capture, and the capture's handle for the caller.
+	static BoundCall<TKind> WithCapture<TKind, TValue>(
+		BoundCall<TKind> call,
+		CaptureSource<TValue> source,
+		out DbCapture<TValue> capture)
+	{
+		BoundCall<TKind> captured = WithCapture(call, source);
+		capture = new(source);
+		return captured;
+	}
+
 	/// <summary>
 	/// Reads the output parameters into a <typeparamref name="TOut"/> when the
 	/// write runs: a model by its members, or one value by the name of the
@@ -407,12 +412,7 @@ public static class BoundCallExtensions
 		this BoundCall<NonQueryKind> call,
 		out DbCapture<TOut> output,
 		[CallerArgumentExpression(nameof(output))] string? name = null)
-	{
-		CaptureSource<TOut> source = Captures.Output<TOut>(name);
-		BoundCall<NonQueryKind> captured = WithCapture(call, source);
-		output = new(source);
-		return captured;
-	}
+		=> WithCapture(call, Captures.Output<TOut>(name), out output);
 
 	/// <summary>
 	/// Reads one <see cref="decimal"/> output parameter of the given precision
@@ -429,12 +429,10 @@ public static class BoundCallExtensions
 		byte precision,
 		byte scale,
 		[CallerArgumentExpression(nameof(value))] string? name = null)
-	{
-		CaptureSource<decimal> source = Captures.Shaped(name, precision, scale);
-		BoundCall<NonQueryKind> captured = WithCapture(call, source);
-		value = new(source);
-		return captured;
-	}
+		=> WithCapture(
+			call,
+			Captures.Shaped(name, precision, scale),
+			out value);
 
 	/// <summary>
 	/// Reads one <see cref="decimal"/> output parameter of the given precision
@@ -450,12 +448,10 @@ public static class BoundCallExtensions
 		byte precision,
 		byte scale,
 		[CallerArgumentExpression(nameof(value))] string? name = null)
-	{
-		CaptureSource<decimal?> source = Captures.Decimal(name, precision, scale);
-		BoundCall<NonQueryKind> captured = WithCapture(call, source);
-		value = new(source);
-		return captured;
-	}
+		=> WithCapture(
+			call,
+			Captures.Decimal(name, precision, scale),
+			out value);
 
 	/// <summary>
 	/// Reads the stored procedure's return code, converted to
@@ -467,12 +463,7 @@ public static class BoundCallExtensions
 	public static BoundCall<NonQueryKind> CaptureReturn<TValue>(
 		this BoundCall<NonQueryKind> call,
 		out DbCapture<TValue> returnCode)
-	{
-		CaptureSource<TValue> source = Captures.Return<TValue>();
-		BoundCall<NonQueryKind> captured = WithCapture(call, source);
-		returnCode = new(source);
-		return captured;
-	}
+		=> WithCapture(call, Captures.Return<TValue>(), out returnCode);
 
 	/// <summary>
 	/// Reads the output parameters into a <typeparamref name="TOut"/> when the
@@ -488,12 +479,7 @@ public static class BoundCallExtensions
 		this BoundCall<ScalarKind<T>> call,
 		out DbCapture<TOut> output,
 		[CallerArgumentExpression(nameof(output))] string? name = null)
-	{
-		CaptureSource<TOut> source = Captures.Output<TOut>(name);
-		BoundCall<ScalarKind<T>> captured = WithCapture(call, source);
-		output = new(source);
-		return captured;
-	}
+		=> WithCapture(call, Captures.Output<TOut>(name), out output);
 
 	/// <summary>
 	/// Reads one <see cref="decimal"/> output parameter of the given precision
@@ -511,12 +497,10 @@ public static class BoundCallExtensions
 		byte precision,
 		byte scale,
 		[CallerArgumentExpression(nameof(value))] string? name = null)
-	{
-		CaptureSource<decimal> source = Captures.Shaped(name, precision, scale);
-		BoundCall<ScalarKind<T>> captured = WithCapture(call, source);
-		value = new(source);
-		return captured;
-	}
+		=> WithCapture(
+			call,
+			Captures.Shaped(name, precision, scale),
+			out value);
 
 	/// <summary>
 	/// Reads one <see cref="decimal"/> output parameter of the given precision
@@ -533,12 +517,10 @@ public static class BoundCallExtensions
 		byte precision,
 		byte scale,
 		[CallerArgumentExpression(nameof(value))] string? name = null)
-	{
-		CaptureSource<decimal?> source = Captures.Decimal(name, precision, scale);
-		BoundCall<ScalarKind<T>> captured = WithCapture(call, source);
-		value = new(source);
-		return captured;
-	}
+		=> WithCapture(
+			call,
+			Captures.Decimal(name, precision, scale),
+			out value);
 
 	/// <summary>
 	/// Reads the stored procedure's return code, converted to
@@ -551,10 +533,5 @@ public static class BoundCallExtensions
 	public static BoundCall<ScalarKind<T>> CaptureReturn<T, TValue>(
 		this BoundCall<ScalarKind<T>> call,
 		out DbCapture<TValue> returnCode)
-	{
-		CaptureSource<TValue> source = Captures.Return<TValue>();
-		BoundCall<ScalarKind<T>> captured = WithCapture(call, source);
-		returnCode = new(source);
-		return captured;
-	}
+		=> WithCapture(call, Captures.Return<TValue>(), out returnCode);
 }

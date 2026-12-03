@@ -11,9 +11,12 @@ public static class OutputParameters
 {
 	public const string ConnectionVariable = "SAMPLES_BLOG_CONNECTION";
 
+	// An empty variable counts as none.
 	static readonly SqlConnectionFactory Blog = new(
-		Environment.GetEnvironmentVariable(ConnectionVariable)
-		?? @"Server=(localdb)\MSSQLLocalDB;Database=Blog;Integrated Security=true");
+		Environment.GetEnvironmentVariable(ConnectionVariable) is { } connection
+			&& !string.IsNullOrWhiteSpace(connection)
+			? connection
+			: @"Server=(localdb)\MSSQLLocalDB;Database=Blog;Integrated Security=true");
 
 	#region sql_server_output_def_model
 	// The procedure declares @id and @created_utc as OUTPUT and ends with a RETURN code.

@@ -104,6 +104,12 @@ sealed class NameSet
 		=> Volatile.Read(ref _metadata);
 
 	/// <summary>
+	/// Gets whether the set is a procedure's own (a text's markers never have metadata), with names, and has not been asked for its metadata yet.
+	/// </summary>
+	public bool NeedsMetadata
+		=> this is { Home: not null, Names.Length: > 0, Metadata: null };
+
+	/// <summary>
 	/// Keeps what the database said about each parameter, unless another call has kept its answer first.
 	/// </summary>
 	/// <param name="metadata">The metadata, aligned with <see cref="Names"/>.</param>

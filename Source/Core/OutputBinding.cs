@@ -265,21 +265,12 @@ static class OutputBinding
 			// A decimal reaches here through the form that takes a precision and
 			// scale; any other type through the plain named form.
 			string call = member.Wire!.Type == DbType.Decimal
-				? member.Form switch
-				{
-					OutputForm.Capture
-						=> "Pass one of those names last to "
-						+ "CaptureOutput(out DbCapture<decimal> x, precision, scale, name) "
-						+ "or CaptureOutputDecimal(out DbCapture<decimal?> x, precision, "
-						+ "scale, name)",
-					OutputForm.Definition
-						=> "Pass one of those names to Output<decimal>(name, "
-						+ "precision, scale) or OutputDecimal(name, precision, "
-						+ "scale)",
-					_ => "Pass one of those names to "
-						+ "ExecuteOutputAsync<decimal>(name, precision, scale) "
-						+ "or ExecuteOutputDecimalAsync(name, precision, scale)",
-				}
+				? (member.Form == OutputForm.Capture
+					? "Pass one of those names last to "
+					: "Pass one of those names to ")
+				+ OutputArguments.ShapedCall(member.Form, "name", "precision, scale")
+				+ " or "
+				+ OutputArguments.DecimalCall(member.Form, "name", "precision, scale")
 				: $"Pass one of those names to {OutputArguments.NamedCall(member.Form, "T", "name")}";
 
 			return new(

@@ -160,10 +160,7 @@ public abstract partial class ExpressiveCommandBase<
 	}
 
 	void Attach(ICaptureSource source)
-		=> _captures = CaptureSet.With(
-			_captures,
-			source,
-			onQuery: false);
+		=> _captures = CaptureSet.WithOnCommand(_captures, source);
 
 	CaptureSet? ICaptureRunner.Captures
 		=> _captures;
