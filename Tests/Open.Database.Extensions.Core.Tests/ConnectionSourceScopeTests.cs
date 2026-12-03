@@ -302,9 +302,13 @@ public static class ConnectionSourceScopeTests
 			new ConnectionScopeTests.ScopeConnection());
 		_ = pool.Take();
 
-		InvalidOperationException ex = Assert.Throws<InvalidOperationException>(pool.Take);
+		InvalidOperationException ex
+			= Assert.Throws<InvalidOperationException>(pool.Take);
 		Assert.Equal(
-			"Concurrent use of a single connection is not supported. Wait for the running call to finish, or create the command from a connection factory or pool so each call gets its own connection.",
+			"Concurrent use of a single connection is not supported. "
+			+ "Wait for the running call to finish, "
+			+ "or create the command from a connection factory or pool "
+			+ "so each call gets its own connection.",
 			ex.Message);
 	}
 

@@ -57,10 +57,19 @@ public class TextNameScanBenchmarks
 		ParameterExpression names = Expression.Parameter(typeof(ImmutableArray<string>));
 		ConstructorInfo constructor = NameSet.GetConstructors(BindingFlags.Instance | BindingFlags.Public)[0];
 
-		// The parameters after the names (where a procedure's set is kept, and its key) are left at their defaults.
-		Expression[] arguments = [names, .. constructor.GetParameters().Skip(1).Select(p => Expression.Default(p.ParameterType))];
+		// The parameters after the names (where a procedure's
+		// set is kept, and its key) are left at their defaults.
+		ParameterInfo[] parameters = constructor.GetParameters();
+		Expression[] arguments =
+		[
+			names,
+			.. parameters.Skip(1)
+				.Select(p => Expression.Default(p.ParameterType)),
+		];
 		return Expression.Lambda<Func<ImmutableArray<string>, object>>(
-			Expression.Convert(Expression.New(constructor, arguments), typeof(object)),
+			Expression.Convert(
+				Expression.New(constructor, arguments),
+				typeof(object)),
 			names).Compile();
 	}
 
@@ -153,7 +162,6 @@ public class TextNameScanBenchmarks
 		}
 	}
 
-	// One thread runs the calls directly; more run one iteration each of a Parallel.For, every iteration making the same number of calls.
 	int Run(Func<int> calls)
 	{
 		if (Threads == 1) return calls();

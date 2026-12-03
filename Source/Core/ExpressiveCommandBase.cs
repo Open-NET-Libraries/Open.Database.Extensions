@@ -1504,7 +1504,10 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	Busy EnterDirect()
 	{
 		if (Interlocked.CompareExchange(ref _busy, 1, 0) != 0)
-			throw new InvalidOperationException(DbConnectionProvider.ConcurrentUseMessage);
+		{
+			throw new InvalidOperationException(
+				DbConnectionProvider.ConcurrentUseMessage);
+		}
 
 		return new Busy(this);
 	}

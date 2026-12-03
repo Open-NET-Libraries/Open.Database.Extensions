@@ -26,7 +26,10 @@ internal class DbConnectionProvider<TConnection>(TConnection connection)
 	public TConnection Take()
 	{
 		if (_takenConnectionState.HasValue)
-			throw new InvalidOperationException(DbConnectionProvider.ConcurrentUseMessage);
+		{
+			throw new InvalidOperationException(
+				DbConnectionProvider.ConcurrentUseMessage);
+		}
 
 		_takenConnectionState = Connection.State;
 		return Connection;
@@ -69,7 +72,11 @@ internal static class DbConnectionProvider
 	/// The message of the exception for a connection that is taken while it is
 	/// in use, whoever guards it (this provider, or a command's own guard).
 	/// </summary>
-	public const string ConcurrentUseMessage = "Concurrent use of a single connection is not supported. Wait for the running call to finish, or create the command from a connection factory or pool so each call gets its own connection.";
+	public const string ConcurrentUseMessage =
+		"Concurrent use of a single connection is not supported. "
+		+ "Wait for the running call to finish, "
+		+ "or create the command from a connection factory or pool "
+		+ "so each call gets its own connection.";
 
 	/// <summary>
 	/// Creates a provider that hands out <paramref name="connection"/>.

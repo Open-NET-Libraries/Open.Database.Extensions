@@ -191,7 +191,8 @@ public sealed class DbQuery : IEquatable<DbQuery>
 		=> DbQueryCall.CheckedText(
 			text,
 			paramName,
-			"The command cannot be empty or white space. Pass the SQL text or the name of the stored procedure.");
+			"The command cannot be empty or white space. "
+			+ "Pass the SQL text or the name of the stored procedure.");
 
 	/// <summary>
 	/// Returns a new definition with the command timeout set;
