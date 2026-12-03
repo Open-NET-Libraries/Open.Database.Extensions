@@ -46,13 +46,15 @@ public static partial class SqlCommandExtensions
 	{
 		if (target is null) throw new ArgumentNullException(nameof(target));
 		if (direction != ParameterDirection.ReturnValue && name == null)
+		{
 			throw new ArgumentNullException(nameof(name), "Parameter names can only be null for a return parameter.");
+		}
 		else if (name != null && string.IsNullOrWhiteSpace(name))
 		{
-				throw new ArgumentException(
-					"Parameter names cannot be empty or white space. "
-					+ "Pass the name of a parameter of the command.",
-					nameof(name));
+			throw new ArgumentException(
+				"Parameter names cannot be empty or white space. "
+				+ "Pass the name of a parameter of the command.",
+				nameof(name));
 		}
 		Contract.EndContractBlock();
 
