@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Collections.Immutable;
 using System.Data;
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using BenchmarkDotNet.Attributes;
@@ -40,7 +41,7 @@ public abstract class CopyOutCollectorBenchmarks<T>
 	[ParamsSource(nameof(RowsValues))]
 	public int Rows { get; set; }
 
-	public static IEnumerable<int> RowsValues()
+	public IEnumerable<int> RowsValues()
 	{
 		string? value = Environment.GetEnvironmentVariable("ODX_COPYOUT_ROWS");
 		return string.IsNullOrWhiteSpace(value)
@@ -204,6 +205,7 @@ public abstract class CopyOutCollectorBenchmarks<T>
 	}
 
 	[Benchmark(Baseline = true), BenchmarkCategory("Async")]
+	[SuppressMessage("Roslynator", "RCS1261:Resource can be disposed asynchronously", Justification = SuppressionReasons.SyncDispose)]
 	public async ValueTask<List<T>> Async_List_Grow()
 	{
 		using DataTableReader reader = _table.CreateDataReader();
@@ -213,6 +215,7 @@ public abstract class CopyOutCollectorBenchmarks<T>
 	}
 
 	[Benchmark, BenchmarkCategory("Async")]
+	[SuppressMessage("Roslynator", "RCS1261:Resource can be disposed asynchronously", Justification = SuppressionReasons.SyncDispose)]
 	public async ValueTask<T[]> Async_List_ToArray()
 	{
 		using DataTableReader reader = _table.CreateDataReader();
@@ -222,6 +225,7 @@ public abstract class CopyOutCollectorBenchmarks<T>
 	}
 
 	[Benchmark, BenchmarkCategory("Async")]
+	[SuppressMessage("Roslynator", "RCS1261:Resource can be disposed asynchronously", Justification = SuppressionReasons.SyncDispose)]
 	public async ValueTask<ImmutableArray<T>> Async_Builder_ToImmutable()
 	{
 		using DataTableReader reader = _table.CreateDataReader();
@@ -231,6 +235,7 @@ public abstract class CopyOutCollectorBenchmarks<T>
 	}
 
 	[Benchmark, BenchmarkCategory("Async")]
+	[SuppressMessage("Roslynator", "RCS1261:Resource can be disposed asynchronously", Justification = SuppressionReasons.SyncDispose)]
 	public async ValueTask<List<T>> Async_RawChain_ToList()
 	{
 		using DataTableReader reader = _table.CreateDataReader();
@@ -268,16 +273,31 @@ public abstract class CopyOutCollectorBenchmarks<T>
 		nameof(Async_Builder_ToImmutable) => Async_Builder_ToImmutable().AsTask().GetAwaiter().GetResult(),
 		_ => throw new ArgumentException(variant, nameof(variant)),
 	};
+}
 
-	internal static readonly string[] Variants =
+/// <summary>The names of every variant of the copy-out benchmarks, for the checks.</summary>
+static class CopyOutVariants
+{
+	public static readonly string[] Names =
 	[
-		nameof(Sync_Chain_ToList), nameof(Sync_Chain_ToArray), nameof(Sync_Chain_ToImmutableArray),
-		nameof(Sync_List_Grow), nameof(Sync_List_ToArray), nameof(Sync_Builder_ToImmutable),
-		nameof(Sync_RawChain_ToList), nameof(Sync_RawChain_ToArray), nameof(Sync_RawChain_ToImmutableArray),
-		nameof(Sync_Scratch_ToList), nameof(Sync_Scratch_ToArray),
-		nameof(Async_RawChain_ToList),
-		nameof(Async_Chain_ToList), nameof(Async_Chain_ToArray), nameof(Async_Chain_ToImmutableArray),
-		nameof(Async_List_Grow), nameof(Async_List_ToArray), nameof(Async_Builder_ToImmutable),
+		nameof(CopyOutCollectorBenchmarks<>.Sync_Chain_ToList),
+		nameof(CopyOutCollectorBenchmarks<>.Sync_Chain_ToArray),
+		nameof(CopyOutCollectorBenchmarks<>.Sync_Chain_ToImmutableArray),
+		nameof(CopyOutCollectorBenchmarks<>.Sync_List_Grow),
+		nameof(CopyOutCollectorBenchmarks<>.Sync_List_ToArray),
+		nameof(CopyOutCollectorBenchmarks<>.Sync_Builder_ToImmutable),
+		nameof(CopyOutCollectorBenchmarks<>.Sync_RawChain_ToList),
+		nameof(CopyOutCollectorBenchmarks<>.Sync_RawChain_ToArray),
+		nameof(CopyOutCollectorBenchmarks<>.Sync_RawChain_ToImmutableArray),
+		nameof(CopyOutCollectorBenchmarks<>.Sync_Scratch_ToList),
+		nameof(CopyOutCollectorBenchmarks<>.Sync_Scratch_ToArray),
+		nameof(CopyOutCollectorBenchmarks<>.Async_RawChain_ToList),
+		nameof(CopyOutCollectorBenchmarks<>.Async_Chain_ToList),
+		nameof(CopyOutCollectorBenchmarks<>.Async_Chain_ToArray),
+		nameof(CopyOutCollectorBenchmarks<>.Async_Chain_ToImmutableArray),
+		nameof(CopyOutCollectorBenchmarks<>.Async_List_Grow),
+		nameof(CopyOutCollectorBenchmarks<>.Async_List_ToArray),
+		nameof(CopyOutCollectorBenchmarks<>.Async_Builder_ToImmutable),
 	];
 }
 
@@ -314,14 +334,18 @@ public class CopyOutClass : CopyOutCollectorBenchmarks<CopyOutClassRow>
 [InlineArray(8)]
 public struct Scratch8<T>
 {
+#pragma warning disable RCS1213 // An inline array has exactly one field, its element: the compiler indexes it.
 	T _element0;
+#pragma warning restore RCS1213
 }
 
 /// <summary>Up to 27 segments, held inline, so the builder allocates no array of arrays.</summary>
 [InlineArray(27)]
 public struct Segments<T>
 {
+#pragma warning disable RCS1169, RCS1213 // An inline array has exactly one field, its element: the compiler indexes and writes it.
 	T[] _element0;
+#pragma warning restore RCS1169, RCS1213
 }
 
 // A prototype for the question "would a small stack scratch in front of the chain win at small counts?".

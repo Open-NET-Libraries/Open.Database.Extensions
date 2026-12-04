@@ -442,6 +442,7 @@ public static class OutputParameterTests
 	// ---- what throws before anything runs ----------------------------------------------
 
 	// Each message names the member, parameter or type, says what is wrong, and gives the fix: the phrases are asserted.
+	[SuppressMessage("Roslynator", "RCS1021:Use expression-bodied lambda", Justification = SuppressionReasons.DiscardLambda)]
 	static void ThrowsAtTheCall<TException>(Func<OutputConnection, Task> call, params string[] phrases)
 		where TException : Exception
 	{

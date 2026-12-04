@@ -198,7 +198,7 @@ public static class CaptureStreamTests
 		Assert.IsType<TaskSchedulerException>(thrown);
 		Task<int> task = total.AsTask();
 		Assert.True(task.IsFaulted);
-		Assert.Same(thrown, task.Exception!.InnerException);
+		Assert.Same(thrown, task.Exception.InnerException);
 		Assert.Equal(0, c.Executed);
 	}
 
@@ -545,6 +545,7 @@ public static class CaptureStreamTests
 	// A canceled token throws at the call, before the stream exists: nothing
 	// is armed, and awaiting the capture throws instead of waiting.
 	[Fact]
+	[SuppressMessage("Roslynator", "RCS1021:Use expression-bodied lambda", Justification = SuppressionReasons.DiscardLambda)]
 	public static async Task ACanceledToken_ThrowsAtTheCall_AndArmsNothing()
 	{
 		var c = new CaptureConnection(("total", 9));
@@ -774,6 +775,7 @@ public static class CaptureStreamTests
 
 	// The synchronous refusal comes first, so it keeps its message.
 	[Fact]
+	[SuppressMessage("Roslynator", "RCS1021:Use expression-bodied lambda", Justification = SuppressionReasons.DiscardLambda)]
 	public static void ACommandCapture_OnAReimplementingCommand_RefusesSync()
 	{
 		var c = new CaptureConnection(("total", 9));

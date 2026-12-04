@@ -127,11 +127,11 @@ public sealed partial class NullStartPartial
 
 public sealed partial class NullStartPartial
 {
-#pragma warning disable IDE0032 // Use auto property: the initialized backing field is the case under test.
+#pragma warning disable IDE0032, RCS1085 // IDE0032 and RCS1085 ask for an auto-property: the initialized backing field is the case under test.
 	int? _qty = 5;
 
 	public partial int? Qty { get => _qty; set => _qty = value; }
-#pragma warning restore IDE0032
+#pragma warning restore IDE0032, RCS1085
 }
 
 /// <summary>A struct with no declared constructor and a setter with a body: a NULL must reach the setter.</summary>

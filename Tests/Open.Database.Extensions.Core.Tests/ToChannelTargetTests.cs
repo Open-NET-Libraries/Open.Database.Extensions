@@ -328,9 +328,9 @@ public static class ToChannelTargetTests
 		IMappedQuery<ChannelRow> none = null;
 
 		Assert.Equal("channel", Assert.Throws<ArgumentNullException>(
-			() => Drop(none.ToChannel((Channel<ChannelRow>)null, Ct))).ParamName);
+			() => Drop(none.ToChannel(null, Ct))).ParamName);
 		Assert.Equal("channel", Assert.Throws<ArgumentNullException>(
-			() => Drop(none.ToChannel((Channel<ChannelRow>)null, true, Ct))).ParamName);
+			() => Drop(none.ToChannel(null, true, Ct))).ParamName);
 		Assert.Equal("source", Assert.Throws<ArgumentNullException>(
 			() => Drop(none.ToChannel((ChannelWriter<ChannelRow>)null, Ct))).ParamName);
 	}

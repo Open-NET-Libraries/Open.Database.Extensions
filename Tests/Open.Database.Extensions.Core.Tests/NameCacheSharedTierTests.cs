@@ -524,7 +524,7 @@ public static class NameCacheSharedTierTests
 		for (int i = 0; i < 3; i++)
 		{
 			NameServer.NameConnection connection = server.Connect();
-			using DbTransaction transaction = connection.BeginTransaction();
+			await using DbTransaction transaction = connection.BeginTransaction();
 			await write.Using(transaction)
 				.AddParam(OrderId)
 				.ExecuteNonQueryAsync(Token);

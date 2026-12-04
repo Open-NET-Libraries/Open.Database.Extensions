@@ -234,7 +234,7 @@ public partial class ParityTests
 			{
 				var e = Assert.IsType<ValueMappingException>(generated);
 				Assert.IsType(expected.GetType(), e.InnerException);
-				Assert.Equal(expected.Message, e.InnerException!.Message);
+				Assert.Equal(expected.Message, e.InnerException.Message);
 				Assert.Equal(model, e.TargetType);
 				Assert.Equal("", e.PropertyName);
 				Assert.Equal("", e.ColumnName);

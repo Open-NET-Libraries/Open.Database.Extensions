@@ -394,6 +394,7 @@ public static class OutputParameterLocalDbTests
 	// (1) Outputs only, one value by name: each type, and the nullable form of each value type.
 	// ExecuteOutputAsync<decimal>(name) throws (see TheDecimalForm_ReadsADecimal_ByItsPrecisionAndScale).
 	[Fact]
+	[SuppressMessage("Roslynator", "RCS1021:Use expression-bodied lambda", Justification = SuppressionReasons.DiscardLambda)]
 	public static async Task EachType_AsANamedValue_IsRead_ADecimalByItsPrecisionAndScale()
 	{
 		LocalDbFixture.SkipUnlessAvailable();
@@ -507,6 +508,7 @@ public static class OutputParameterLocalDbTests
 
 	// (5) Canceled before: nothing runs. Canceled during: the server stops the procedure and the call is canceled.
 	[Fact]
+	[SuppressMessage("Roslynator", "RCS1021:Use expression-bodied lambda", Justification = SuppressionReasons.DiscardLambda)]
 	public static async Task Cancel_BeforeAndDuring()
 	{
 		LocalDbFixture.SkipUnlessAvailable();
@@ -536,6 +538,7 @@ public static class OutputParameterLocalDbTests
 	// decimal(19,4) (bound with int literals); NULL is null in decimal? and an error in decimal; an InputOutput takes a value in and reads
 	// the changed one; a precision or scale out of range, a shape on another type, and a decimal without a shape throw before the run.
 	[Fact]
+	[SuppressMessage("Roslynator", "RCS1021:Use expression-bodied lambda", Justification = SuppressionReasons.DiscardLambda)]
 	public static async Task TheDecimalForms_ReadADecimal_ByItsPrecisionAndScale()
 	{
 		LocalDbFixture.SkipUnlessAvailable();
@@ -546,9 +549,9 @@ public static class OutputParameterLocalDbTests
 		string name = "dbo." + procedure.Name;
 
 		decimal total = await connection.StoredProcedure(name).ExecuteOutputAsync<decimal>("total", 19, 4, Token);
-		Assert.Equal((12.3456m, 4), (total, (int)total.Scale));
+		Assert.Equal((12.3456m, 4), (total, total.Scale));
 		decimal? same = await connection.StoredProcedure(name).ExecuteOutputDecimalAsync("total", 19, 4, Token);
-		Assert.Equal((12.3456m, 4), (same!.Value, (int)same.Value.Scale));
+		Assert.Equal((12.3456m, 4), (same!.Value, same.Value.Scale));
 
 		Assert.Null(await connection.StoredProcedure(name).AddParam("nulls", true).ExecuteOutputDecimalAsync("total", 19, 4, Token));
 		Assert.Null(await connection.StoredProcedure(name).AddParam("nulls", true).ExecuteOutputAsync<decimal?>("total", 19, 4, Token));

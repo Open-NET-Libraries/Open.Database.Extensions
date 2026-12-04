@@ -1,5 +1,3 @@
-using System.Diagnostics;
-
 namespace Open.Database.Extensions;
 
 // A call that reads output parameters passes its OutputRun as the state of the run, and the run recognizes it by its type:

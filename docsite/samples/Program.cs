@@ -749,7 +749,7 @@ Check(definedNewId > 5 && await factory.Command("select count(*) from posts wher
 await factory.Command("delete from posts where id = @id").AddParam("id", definedNewId).ExecuteNonQueryAsync();
 Check((await DefinedTerminals.PageAsync(factory, 1, 2, CancellationToken.None)).Select(p => p.Id).SequenceEqual([2, 3]), "a declared query is paged where it runs");
 Dictionary<int, string> definedBodies = await DefinedTerminals.BodiesAsync(factory, CancellationToken.None);
-Check(definedBodies.Count == 5 && definedBodies[1] == "Body 1" && definedBodies[2] == "", "a declared query builds a dictionary with a key and a value selector");
+Check(definedBodies.Count == 5 && definedBodies[1] == "Body 1" && definedBodies[2].Length == 0, "a declared query builds a dictionary with a key and a value selector");
 Check(await DefinedTerminals.StopAtAsync(factory, "Post 3", CancellationToken.None) == 3, "a declared query streams and stops early");
 using (PooledBuffer<Post> definedBuffer = DefinedBuffers.LatestPosts(factory, CancellationToken.None))
 {
