@@ -190,7 +190,7 @@ public abstract partial class ExpressiveDbCommandBase<TConnection, TCommand, TRe
 		Contract.EndContractBlock();
 
 		return transform(
-			ScalarValue(
+			CoreExtensions.DBNullValueToNull(
 				await ExecuteScalarAsync(cancellationToken)
 					.ConfigureAwait(false)));
 	}
@@ -237,7 +237,7 @@ public abstract partial class ExpressiveDbCommandBase<TConnection, TCommand, TRe
 		Contract.EndContractBlock();
 
 		return await transform(
-			ScalarValue(
+			CoreExtensions.DBNullValueToNull(
 				await ExecuteScalarAsync(cancellationToken)
 					.ConfigureAwait(false)))
 			.ConfigureAwait(false);

@@ -408,11 +408,7 @@ public sealed class PooledArray<T>
 				"The destination is too small.", nameof(array));
 		}
 
-		foreach (ArrayLease<T> chunk in _chunks)
-		{
-			chunk.Span.CopyTo(array.AsSpan(arrayIndex));
-			arrayIndex += chunk.Used;
-		}
+		CopyTo(array.AsSpan(arrayIndex));
 	}
 
 	/// <summary>

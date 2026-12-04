@@ -32,7 +32,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		{
 			if (name is null) throw new ArgumentNullException(nameof(name));
 			if (string.IsNullOrWhiteSpace(name))
-				throw new ArgumentException("Parameter names cannot be empty or white space.", nameof(name));
+				throw new ArgumentException(ParameterNameMessages.Blank, nameof(name));
 			Contract.EndContractBlock();
 
 			Name = name;

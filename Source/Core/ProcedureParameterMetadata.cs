@@ -148,14 +148,14 @@ static class ProcedureParameterMetadata
 	static ParameterMetadata ReadRows(DataTable table, NameSet names)
 	{
 		DataColumnCollection columns = table.Columns;
-		bool hasMode = columns.Contains("PARAMETER_MODE");
-		bool hasScale = columns.Contains("NUMERIC_SCALE");
-		if (!columns.Contains("PARAMETER_NAME") || !hasMode && !hasScale)
+		bool hasMode = columns.Contains(ProcedureSchemaNames.ParameterModeColumn);
+		bool hasScale = columns.Contains(ProcedureSchemaNames.NumericScaleColumn);
+		if (!columns.Contains(ProcedureSchemaNames.ParameterNameColumn) || !hasMode && !hasScale)
 		{
 			return ParameterMetadata.Unknown;
 		}
 
-		bool hasOrdinal = columns.Contains("ORDINAL_POSITION");
+		bool hasOrdinal = columns.Contains(ProcedureSchemaNames.OrdinalPositionColumn);
 		int count = names.Names.Length;
 		bool[] modeIn = new bool[count];
 		int[] scales = new int[count];
@@ -166,9 +166,9 @@ static class ProcedureParameterMetadata
 		{
 			// The ordinal 0 row is the return value, never a declared
 			// parameter.
-			if (hasOrdinal && IsReturnRow(row["ORDINAL_POSITION"])) continue;
+			if (hasOrdinal && IsReturnRow(row[ProcedureSchemaNames.OrdinalPositionColumn])) continue;
 
-			if (row["PARAMETER_NAME"] is not string { Length: > 0 } name
+			if (row[ProcedureSchemaNames.ParameterNameColumn] is not string { Length: > 0 } name
 				|| names.Find(name) is not { } entry
 				|| seen[entry.Index])
 			{
@@ -180,9 +180,9 @@ static class ProcedureParameterMetadata
 			// Only the exact mode IN counts; INOUT (an OUTPUT parameter on SQL
 			// Server), OUT, anything unexpected and a missing value do not.
 			modeIn[entry.Index] = hasMode
-				&& row["PARAMETER_MODE"] is string mode
+				&& row[ProcedureSchemaNames.ParameterModeColumn] is string mode
 				&& string.Equals(mode, "IN", StringComparison.Ordinal);
-			if (hasScale) scales[entry.Index] = ScaleOf(row["NUMERIC_SCALE"]);
+			if (hasScale) scales[entry.Index] = ScaleOf(row[ProcedureSchemaNames.NumericScaleColumn]);
 		}
 
 		return any
@@ -202,7 +202,14 @@ static class ProcedureParameterMetadata
 			? scale
 			: ParameterMetadata.NoScale;
 
-	static bool TryInt(object value, out int result)
+	/// <summary>
+	/// Reads a value from the schema table as an <see cref="int"/>; a value that
+	/// is not a number that fits is not known, not a failure.
+	/// </summary>
+	/// <param name="value">The value of a schema table cell.</param>
+	/// <param name="result">The number; 0 when it is not known.</param>
+	/// <returns><see langword="true"/> if the value is a number that fits; otherwise, <see langword="false"/>.</returns>
+	public static bool TryInt(object value, out int result)
 	{
 		try
 		{
