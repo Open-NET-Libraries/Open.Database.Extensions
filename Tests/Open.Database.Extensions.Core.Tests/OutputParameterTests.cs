@@ -71,6 +71,46 @@ public static class OutputParameterTests
 		public int Count { get; set; }
 	}
 
+	public sealed class Counted
+	{
+		public int PostCount { get; set; }
+	}
+
+	// A text command declares parameters; it is not a procedure.
+	[Fact]
+	public static async Task AModelMember_FittingTwoParametersOfATextCommand_SaysItDeclares()
+	{
+		var c = new OutputConnection();
+
+		var ex = await Assert.ThrowsAsync<InvalidOperationException>(
+			async () => await c
+				.Command("set @post_count = 1; set @postcount_ = 2;")
+				.ExecuteOutputAsync<Counted>(Token));
+
+		Assert.Contains("Counted.PostCount matches both", ex.Message);
+		Assert.DoesNotContain(ParameterNameMessages.ProcedureDeclares, ex.Message);
+		Assert.Contains(
+			$"{ParameterNameMessages.ItDeclares}: @post_count, @postcount_.",
+			ex.Message);
+	}
+
+	[Fact]
+	public static async Task ANamedOutput_FittingTwoParametersOfATextCommand_SaysItDeclares()
+	{
+		var c = new OutputConnection();
+
+		var ex = await Assert.ThrowsAsync<InvalidOperationException>(
+			async () => await c
+				.Command("set @post_count = 1; set @postcount_ = 2;")
+				.ExecuteOutputAsync<int>("PostCount", Token));
+
+		Assert.Contains("matches both", ex.Message);
+		Assert.DoesNotContain(ParameterNameMessages.ProcedureDeclares, ex.Message);
+		Assert.Contains(
+			$"{ParameterNameMessages.ItDeclares}: @post_count, @postcount_.",
+			ex.Message);
+	}
+
 	// ---- the provider ------------------------------------------------------------
 
 	// Hands out commands that record their parameters and, when executed, let the test fill the outputs.

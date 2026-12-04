@@ -1235,10 +1235,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 
 	// What a message says before the names the command declares: a text
 	// command is not a procedure.
-	string DeclaresWords
-		=> Type == CommandType.Text
-			? ParameterNameMessages.ItDeclares
-			: ParameterNameMessages.ProcedureDeclares;
+	string DeclaresWords => ParameterNameMessages.DeclaresWords(Type);
 
 	#endregion
 

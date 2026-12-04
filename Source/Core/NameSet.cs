@@ -148,16 +148,23 @@ sealed class NameSet
 	/// <param name="procedure">The procedure's name or the command text, for the message of an ambiguity.</param>
 	/// <param name="subject">What matches, for the message of an ambiguity.</param>
 	/// <param name="fix">What to do about an ambiguity.</param>
+	/// <param name="declares">The words before the declared names in the message of an ambiguity.</param>
 	/// <returns>The real name, or <see langword="null"/> when the name matches none.</returns>
 	/// <exception cref="InvalidOperationException">The name fits more than one parameter equally well.</exception>
-	public string? MatchName(string name, string procedure, string subject, string fix)
+	public string? MatchName(
+		string name,
+		string procedure,
+		string subject,
+		string fix,
+		string declares)
 	{
 		if (_nameMatches.TryGetValue(name, out string? remembered)) return remembered;
 
 		string bare = name.Length > 0 && name[0] == '@' ? name[1..] : name;
 
 		// Two threads may both match and store: the answer is the same.
-		string? found = ParameterNames.MatchBareAs([bare], Names, BareNames, name, procedure, subject, fix);
+		string? found = ParameterNames.MatchBareAs(
+			[bare], Names, BareNames, name, procedure, subject, fix, declares);
 		if (_nameMatches.Count < MaxMatches) _nameMatches[name] = found;
 
 		return found;

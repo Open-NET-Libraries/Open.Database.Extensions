@@ -31,6 +31,15 @@ internal static class ParameterNameMessages
 		= "It declares";
 
 	/// <summary>
+	/// The words before the names that a command declares, by its type: a
+	/// text command is not a procedure.
+	/// </summary>
+	/// <param name="type">The command's type.</param>
+	/// <returns>The words.</returns>
+	public static string DeclaresWords(CommandType type)
+		=> type == CommandType.Text ? ItDeclares : ProcedureDeclares;
+
+	/// <summary>
 	/// The call that names a parameter, as the fix of a message writes it.
 	/// </summary>
 	public const string AddParamWithName
