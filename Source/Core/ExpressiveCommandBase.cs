@@ -1225,7 +1225,9 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 			name,
 			Written(first),
 			Written(second),
-			$"The procedure '{Command}'",
+			Type == CommandType.Text
+				? $"'{Command}'"
+				: $"The procedure '{Command}'",
 			real));
 
 	InvalidOperationException NoMatch(string expression, ImmutableArray<string> real)

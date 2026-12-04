@@ -136,8 +136,22 @@ public static class SqlTextDerivedNamesTests
 	[Fact]
 	public static async Task TwoArgumentsThatFindTheSameToken_Collide()
 	{
-		foreach (InvalidOperationException ex in await AllFail("select 1 where a = @region_id", "filter.RegionId", "other.RegionId"))
-			Assert.StartsWith(ParameterNameMessages.Collision("@region_id", ParameterNameMessages.WrittenAsArgument("filter.RegionId"), ParameterNameMessages.WrittenAsArgument("other.RegionId")), ex.Message);
+		const string sql = "select 1 where a = @region_id";
+
+		foreach (InvalidOperationException ex in await AllFail(sql, "filter.RegionId", "other.RegionId"))
+		{
+			Assert.Equal(
+				ParameterNameMessages.Collision(
+					"@region_id",
+					ParameterNameMessages.WrittenAsArgument("filter.RegionId"),
+					ParameterNameMessages.WrittenAsArgument("other.RegionId"),
+					$"'{sql}'",
+					["@region_id"]),
+				ex.Message);
+
+			// A text command declares parameters; it is not a procedure.
+			Assert.DoesNotContain("The procedure", ex.Message);
+		}
 	}
 
 	// ---- no token: nothing that works today changes ----
