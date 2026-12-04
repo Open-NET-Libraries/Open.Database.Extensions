@@ -156,15 +156,17 @@ public static class ProcedureSchemaNamesTests
 
 	// ---- the procedure name: which restrictions are asked ----
 
+	// These names are not ones ParameterNameHarness.NewProcedure hands out (dbo.namesN): a qualified name
+	// is remembered for every connection of this kind, so one that another test has used is not read again.
 	[Theory]
-	[InlineData("names1", null, "names1")]
-	[InlineData("dbo.names1", "dbo", "names1")]
-	[InlineData("[dbo].[names1]", "dbo", "names1")]
-	[InlineData("\"dbo\".\"names1\"", "dbo", "names1")]
+	[InlineData("split1", null, "split1")]
+	[InlineData("dbo.split1", "dbo", "split1")]
+	[InlineData("[dbo].[split1]", "dbo", "split1")]
+	[InlineData("\"dbo\".\"split1\"", "dbo", "split1")]
 	[InlineData("[my.schema].[my proc]", "my.schema", "my proc")]
 	[InlineData("\"dbo\".\"my.proc\"", "dbo", "my.proc")]
 	[InlineData("[sales].[a]]b]", "sales", "a]b")]
-	[InlineData("names1;1", null, "names1;1")] // nothing is stripped that the provider could still resolve
+	[InlineData("split1;1", null, "split1;1")] // nothing is stripped that the provider could still resolve
 	public static void TheProcedureName_IsSplitIntoSchemaAndName_ForTheRestrictions(string procedure, string? schema, string name)
 	{
 		const int orderId = 5;

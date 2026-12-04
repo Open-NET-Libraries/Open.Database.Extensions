@@ -116,11 +116,7 @@ internal sealed class ChunkStream<T>(
 		// The one-shot guard is here, not in the iterator: an iterator body runs
 		// at the first step, and the second call must throw at the call.
 		if (Interlocked.Exchange(ref _taken, 1) != 0)
-		{
-			throw new InvalidOperationException(
-				"This stream can be enumerated only once."
-				+ " Call ToPooledBuffer() to read it many times.");
-		}
+			throw StallStream.EnumeratedTwice();
 
 		return Read(cancellationToken);
 	}

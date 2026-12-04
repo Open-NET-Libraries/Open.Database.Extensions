@@ -1,4 +1,5 @@
 using System.Threading.Tasks.Dataflow;
+using Open.Database.Extensions.Core;
 
 #nullable enable
 
@@ -154,7 +155,7 @@ public static class CaptureStreamTests
 		Contains(
 			Assert.Throws<InvalidOperationException>(
 				() => rows.GetAsyncEnumerator(Token)),
-			"can be enumerated only once");
+			StallStream.EnumeratedTwiceMessage);
 		Assert.Equal(3, count);
 		Assert.Equal(9, await total);
 	}

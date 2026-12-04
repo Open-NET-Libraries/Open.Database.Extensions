@@ -250,6 +250,39 @@ public static class ConnectionOpenUsingTests
 		Assert.Equal("Create,DisposeConnection", probe.Log);
 	}
 
+	[Fact]
+	public static async Task FactoryUsingAsync_AsyncDisposableConnection_IsDisposedAsynchronously()
+	{
+		int synchronous = 0;
+		int asynchronous = 0;
+		var connection = Substitute.For<IDbConnection, IAsyncDisposable>();
+		connection.When(c => c.Dispose()).Do(_ => ++synchronous);
+#pragma warning disable CA2012 // NSubstitute is told what the call returns here; nothing consumes the ValueTask.
+		((IAsyncDisposable)connection).DisposeAsync().Returns(_ =>
+		{
+			++asynchronous;
+			return default;
+		});
+#pragma warning restore CA2012
+
+		var factory = Substitute.For<IDbConnectionFactory>();
+		factory.Create().Returns(connection);
+		var generic = Substitute.For<IDbConnectionFactory<IDbConnection>>();
+		generic.Create().Returns(connection);
+		Func<IDbConnection> function = () => connection;
+
+		await factory.UsingAsync(_ => ValueTask.CompletedTask);
+		await factory.UsingAsync(_ => new ValueTask<int>(1));
+		await generic.UsingAsync(_ => ValueTask.CompletedTask);
+		await generic.UsingAsync(_ => new ValueTask<int>(1));
+		await function.UsingAsync(_ => ValueTask.CompletedTask);
+		await function.UsingAsync(_ => new ValueTask<int>(1));
+
+		// One asynchronous disposal for each of the six calls, and no other.
+		Assert.Equal(6, asynchronous);
+		Assert.Equal(0, synchronous);
+	}
+
 	#endregion
 
 	#region Argument validation

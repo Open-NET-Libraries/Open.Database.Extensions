@@ -185,15 +185,17 @@ public static partial class CommandExtensions
 	/// </summary>
 	/// <include file="Readers.docs.xml" path="docs/members[@name='param-target']/*" />
 	/// <include file="Readers.docs.xml" path="docs/members[@name='param-type']/*" />
-	/// <param name="name">The optional name of the parameter.</param>
+	/// <param name="name">The optional name of the parameter. It is ignored if it is <see langword="null"/>, empty, or white space.</param>
 	/// <returns>The created parameter, which has already been added to the command's parameter collection. Read its value after the command has executed.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="target"/> is <see langword="null"/>.</exception>
-	/// <include file="Readers.docs.xml" path="docs/members[@name='blank-name']/*" />
 	public static IDbDataParameter AddReturnParameter(
 		this IDbCommand target,
 		DbType type,
 		string? name = null)
-		=> target.AddParameterType(name, type, ParameterDirection.ReturnValue);
+		=> target.AddParameterType(
+			string.IsNullOrWhiteSpace(name) ? null : name,
+			type,
+			ParameterDirection.ReturnValue);
 
 	/// <summary>
 	/// Adds a return-value parameter to the command, leaving the provider to determine its type.

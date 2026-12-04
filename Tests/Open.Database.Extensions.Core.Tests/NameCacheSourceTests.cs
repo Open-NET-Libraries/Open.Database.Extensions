@@ -544,7 +544,7 @@ public static class NameCacheSourceTests
 	public static void ANullSource_IsRefused_ByNamingTheParameter()
 	{
 		Assert.Equal("ArgumentNullException:connectionFactory", Refusal(() => _ = new ExpressiveCommand((IDbConnectionFactory)null!, CommandType.StoredProcedure, "proc")));
-		Assert.Equal("ArgumentNullException:source", Refusal(() => _ = new ExpressiveCommand((IDbConnectionPool)null!, CommandType.StoredProcedure, "proc")));
+		Assert.Equal("ArgumentNullException:connectionPool", Refusal(() => _ = new ExpressiveCommand((IDbConnectionPool)null!, CommandType.StoredProcedure, "proc")));
 		Assert.Equal("ArgumentNullException:connFactory", Refusal(() => _ = new ExpressiveCommand((Func<IDbConnection>)null!, CommandType.StoredProcedure, "proc")));
 	}
 

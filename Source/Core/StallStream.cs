@@ -55,10 +55,13 @@ internal static class StallStream
 	public static TimeoutException TimeoutFor(TimeSpan stall)
 		=> new($"The consumer made no pull for {stall} while the reader and the connection were held; the read was stopped.");
 
+	/// <summary>A stream is enumerated a second time.</summary>
+	public const string EnumeratedTwiceMessage
+		= "This stream can be enumerated only once. "
+		+ "Call ToListAsync() or ToPooledBuffer() to read the rows more than once.";
+
 	public static InvalidOperationException EnumeratedTwice()
-		=> new(
-			"This stream can be enumerated only once."
-			+ " Call ToListAsync() or ToPooledBuffer() to read the rows more than once.");
+		=> new(EnumeratedTwiceMessage);
 
 	/// <summary>
 	/// Gets the buffer size, in rows, unless the caller asks for another one.
