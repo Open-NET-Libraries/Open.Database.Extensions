@@ -5,6 +5,8 @@ using System.Data.Common;
 
 namespace Open.Database.Extensions.Tests;
 
+#pragma warning disable RCS1021 // A block body keeps the lambda an Action: an expression body binds Assert.Throws to its Func<Task> overload, which xUnit rejects.
+
 // The captures (CaptureOutput, CaptureOutputDecimal, CaptureReturn) on a
 // command and on a mapped query, over a provider that records its
 // parameters, fills the outputs when it executes, and can hold an execution

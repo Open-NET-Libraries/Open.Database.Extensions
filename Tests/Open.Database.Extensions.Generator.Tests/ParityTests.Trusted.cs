@@ -37,7 +37,7 @@ public partial class ParityTests
 		OrderedGapPost post = Assert.Single(q.Map<OrderedGapPost>().ToList());
 		Assert.Equal(1, Counts.Now().Since(start).Literal);
 
-		Assert.Equal((7, "kept", PostState.Archived, (object)1.5), (post.Id, post.Display, post.State, post.Extra));
+		Assert.Equal((7, "kept", PostState.Archived, 1.5), (post.Id, post.Display, post.State, post.Extra));
 	}
 
 	[Fact]

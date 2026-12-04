@@ -5,6 +5,8 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace Open.Database.Extensions.Tests;
 
+#pragma warning disable RCS1021 // A block body keeps the lambda an Action: an expression body binds Assert.Throws to its Func<Task> overload, which xUnit rejects.
+
 // ExecuteOutputAsync<TOut>() and its named form against SQL Server: one test per fact the design rests on (sizes, decimal scale,
 // datetime2, NULLs, the lost default, the return code, names known and forgotten, a text's markers, a later statement's error).
 // Skipped without LocalDB (see LocalDbFixture).
@@ -546,9 +548,9 @@ public static class OutputParameterLocalDbTests
 		string name = "dbo." + procedure.Name;
 
 		decimal total = await connection.StoredProcedure(name).ExecuteOutputAsync<decimal>("total", 19, 4, Token);
-		Assert.Equal((12.3456m, 4), (total, (int)total.Scale));
+		Assert.Equal((12.3456m, 4), (total, total.Scale));
 		decimal? same = await connection.StoredProcedure(name).ExecuteOutputDecimalAsync("total", 19, 4, Token);
-		Assert.Equal((12.3456m, 4), (same!.Value, (int)same.Value.Scale));
+		Assert.Equal((12.3456m, 4), (same!.Value, same.Value.Scale));
 
 		Assert.Null(await connection.StoredProcedure(name).AddParam("nulls", true).ExecuteOutputDecimalAsync("total", 19, 4, Token));
 		Assert.Null(await connection.StoredProcedure(name).AddParam("nulls", true).ExecuteOutputAsync<decimal?>("total", 19, 4, Token));

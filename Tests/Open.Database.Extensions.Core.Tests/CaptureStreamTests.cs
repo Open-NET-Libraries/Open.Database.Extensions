@@ -5,6 +5,8 @@ using Open.Database.Extensions.Core;
 
 namespace Open.Database.Extensions.Tests;
 
+#pragma warning disable RCS1021 // A block body keeps the lambda an Action: an expression body binds Assert.Throws to its Func<Task> overload, which xUnit rejects.
+
 // The captures on the stream paths (Stream, StreamBuffered, the pooled
 // streams and buffer), on the Channel and Dataflow members, and on the edges:
 // a failed run, a stall, a cancel mid-read, a command that re-implements its
@@ -198,7 +200,7 @@ public static class CaptureStreamTests
 		Assert.IsType<TaskSchedulerException>(thrown);
 		Task<int> task = total.AsTask();
 		Assert.True(task.IsFaulted);
-		Assert.Same(thrown, task.Exception!.InnerException);
+		Assert.Same(thrown, task.Exception.InnerException);
 		Assert.Equal(0, c.Executed);
 	}
 
