@@ -351,7 +351,7 @@ public static class OutputParameterTests
 
 		var ex = await Assert.ThrowsAsync<InvalidOperationException>(async () => await c.StoredProcedure("dbo.AddPost").ExecuteOutputAsync<NewPost>(Token));
 		Assert.Contains("NewPost.Id has no value after dbo.AddPost ran: the output parameter 'Id' was not delivered", ex.Message);
-		Assert.Contains("Read the results to the end without stopping early, check the procedure for an error raised after its result sets, and treat the call as possibly committed.", ex.Message);
+		Assert.Contains(OutputRun.ReadToTheEnd, ex.Message);
 
 		ex = await Assert.ThrowsAsync<InvalidOperationException>(async () => await c.StoredProcedure("dbo.AddPost").ExecuteOutputAsync<int?>("Id", Token));
 		Assert.Contains("The output parameter 'Id' has no value after dbo.AddPost ran", ex.Message);

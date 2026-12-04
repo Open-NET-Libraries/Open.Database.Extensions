@@ -185,7 +185,7 @@ public static class CaptureTests
 		var ex = Assert.Throws<InvalidOperationException>(
 			() => command.ExecuteNonQuery());
 		Contains(ex,
-			"captures only work with async terminals",
+			CaptureMessages.OnlyAsyncTerminals,
 			CaptureMessages.ExecuteNonQueryInstead);
 		Assert.Equal(0, c.Executed);
 

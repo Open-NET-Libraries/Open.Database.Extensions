@@ -6,7 +6,7 @@ namespace Open.Database.Extensions;
 /// Provides extension methods that read rows and result sets from an <see cref="IDataReader"/> or <see cref="DbDataReader"/>.
 /// </summary>
 #pragma warning disable IDE0079 // Remove unnecessary suppression
-[SuppressMessage("Design", AnalyzerIds.CA1068, Justification = "Overload provided for convienience.")]
+[SuppressMessage("Design", AnalyzerIds.CA1068, Justification = SuppressionJustifications.OverloadForEasierConsumption)]
 [SuppressMessage("Reliability", "CA2016:Forward the 'CancellationToken' parameter to methods that take one", Justification = "Intentional to prevent cancellation exception.")]
 #pragma warning restore IDE0079 // Remove unnecessary suppression
 public static class DataReaderExtensions

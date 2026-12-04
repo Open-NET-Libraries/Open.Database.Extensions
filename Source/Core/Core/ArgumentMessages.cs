@@ -9,5 +9,5 @@ internal static class ArgumentMessages
 
 	/// <summary>A count or an index is below zero.</summary>
 	public const string NotNegative
-		= "Cannot be negative.";
+		= "Cannot be negative. Pass zero or more.";
 }

@@ -213,7 +213,7 @@ public readonly struct DbQueryCall
 					ParameterNameMessages.NotSupplied,
 					"value")
 				: new ArgumentException(
-					$"Cannot derive a parameter name from the argument '{expression}'. Pass a variable or a chain of members such as filter.AuthorId, or name the parameter: AddParam(\"name\", value).",
+					ParameterNameMessages.CannotDerive(expression),
 					"value"));
 
 	/// <inheritdoc />

@@ -20,7 +20,7 @@ public static partial class SqlConnectionExtensions
 	{
 		if (connection is null) throw new ArgumentNullException(nameof(connection));
 		if (commandText is null) throw new ArgumentNullException(nameof(commandText));
-		if (string.IsNullOrWhiteSpace(commandText)) throw new ArgumentException(CommandTextMessages.EmptyOrWhiteSpace, nameof(commandText));
+		if (string.IsNullOrWhiteSpace(commandText)) throw new ArgumentException(CommandTextMessages.Blank, nameof(commandText));
 		Contract.EndContractBlock();
 
 		SqlCommand command = connection.CreateCommand();

@@ -360,7 +360,7 @@ public static class DerivedParameterNameTests
 		Assert.Contains("dbo.search", ex.Message);
 		Assert.Contains("orderCustomerId, CustomerId, Id", ex.Message);
 		Assert.Contains("@a, @b", ex.Message);
-		Assert.Contains("AddParam(\"name\", value)", ex.Message);
+		Assert.Contains(ParameterNameMessages.AddParamWithName, ex.Message);
 		Assert.Empty(probe.Parameters); // nothing was sent
 	}
 
@@ -386,7 +386,7 @@ public static class DerivedParameterNameTests
 		proc.AddParam(filter.Region).AddParam(other.Region);
 
 		var ex = Assert.Throws<InvalidOperationException>(() => proc.ExecuteNonQuery());
-		Assert.Contains("Two parameters resolve to '@region'", ex.Message);
+		Assert.Contains($"{ParameterNameMessages.TwoParametersResolveTo} '@region'", ex.Message);
 	}
 
 	[Fact]
@@ -526,7 +526,7 @@ public static class DerivedParameterNameTests
 			var ex = Assert.Throws<ArgumentException>(add);
 			Assert.Equal("value", ex.ParamName);
 			Assert.Contains(expression, ex.Message);
-			Assert.Contains("AddParam(\"name\", value)", ex.Message);
+			Assert.Contains(ParameterNameMessages.AddParamWithName, ex.Message);
 		}
 
 		Throws(() => cmd.AddParam(filter.EndDate?.AddDays(1)), "filter.EndDate?.AddDays(1)"); // a call
@@ -562,13 +562,13 @@ public static class DerivedParameterNameTests
 			var ex = Assert.Throws<ArgumentException>(call);
 			Assert.Equal("value", ex.ParamName);
 			Assert.Contains("C# 10", ex.Message);
-			Assert.Contains("AddParam(\"name\", value)", ex.Message);
+			Assert.Contains(ParameterNameMessages.AddParamWithName, ex.Message);
 			Assert.DoesNotContain("Cannot derive", ex.Message);
 		}
 
 		// Text that is present but not derivable keeps its own message.
 		var other = Assert.Throws<ArgumentException>(() => cmd.AddParam(value: 1, expression: ""));
-		Assert.Contains("Cannot derive a parameter name from the argument ''", other.Message);
+		Assert.Contains(ParameterNameMessages.CannotDerive(""), other.Message);
 		Assert.DoesNotContain("C# 10", other.Message);
 		Assert.Empty(cmd.Params);
 	}
@@ -890,7 +890,7 @@ public static class DerivedParameterNameTests
 		proc.AddParams(new TwoSpellings());
 
 		var ex = Assert.Throws<InvalidOperationException>(() => proc.ExecuteNonQuery());
-		Assert.Contains("Two parameters resolve to '@foo_bar'", ex.Message);
+		Assert.Contains($"{ParameterNameMessages.TwoParametersResolveTo} '@foo_bar'", ex.Message);
 	}
 
 	sealed class TwoSpellings

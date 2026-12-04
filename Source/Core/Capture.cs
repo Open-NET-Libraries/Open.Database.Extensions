@@ -1027,6 +1027,35 @@ static class CaptureMessages
 	public const string ExecuteNonQueryInstead
 		= "ExecuteNonQueryAsync instead of ExecuteNonQuery";
 
+	/// <summary>
+	/// Why a text command cannot give a return code, in the messages that
+	/// need a stored procedure.
+	/// </summary>
+	public const string NoReturnCodeInText
+		= "a text command has no return code, "
+		+ "and the provider would report 0. ";
+
+	/// <summary>The fix of a message that needs a stored procedure.</summary>
+	public const string CallByName
+		= "Call the procedure by name with StoredProcedure(…), ";
+
+	/// <summary>The last resort of a message about a capture.</summary>
+	public const string OrRemoveTheCapture
+		= "or remove the capture.";
+
+	/// <summary>
+	/// The last resort of a message about a capture that has no command to fill.
+	/// </summary>
+	public const string OrReadWithExecuteOutputAsync
+		= "or read the outputs with ExecuteOutputAsync.";
+
+	/// <summary>
+	/// The fact a sync call of a command with a capture runs into,
+	/// in the message of that call.
+	/// </summary>
+	public const string OnlyAsyncTerminals
+		= "captures only work with async terminals";
+
 	public static string NotStarted(string display)
 		=> $"{display} has not started: "
 		+ "the query it belongs to has not been run, "
@@ -1054,11 +1083,11 @@ static class CaptureMessages
 
 	public static string Sync(CaptureSet set)
 		=> $"This {set.Noun} has {set.Displays}, "
-		+ "and captures only work with async terminals. "
+		+ $"and {OnlyAsyncTerminals}. "
 		+ $"Use the async form of this call (for example {(set.OnQuery
 			? ToListInstead
 			: ExecuteNonQueryInstead)}), "
-		+ "or remove the capture.";
+		+ OrRemoveTheCapture;
 
 	public static string SecondRun(CaptureSet set)
 	{
@@ -1101,16 +1130,14 @@ static class CaptureMessages
 	public static string NotProcedure(ICaptureSource source)
 		=> source.Kind == CaptureKind.Return
 			? $"{source.Display} needs a stored procedure: "
-			+ "a text command has no return code, "
-			+ "and the provider would report 0. "
-			+ "Call the procedure by name with StoredProcedure(…), "
-			+ "or remove the capture."
+			+ NoReturnCodeInText
+			+ CallByName
+			+ OrRemoveTheCapture
 			: $"{source.Display} reads the return code into the ReturnValue "
 			+ $"member of {source.Model}, "
 			+ "which needs a stored procedure: "
-			+ "a text command has no return code, "
-			+ "and the provider would report 0. "
-			+ "Call the procedure by name with StoredProcedure(…), "
+			+ NoReturnCodeInText
+			+ CallByName
 			+ "or give the member [Column(\"name\")] to read an output "
 			+ "parameter instead.";
 
@@ -1120,9 +1147,7 @@ static class CaptureMessages
 			: $"The output parameters of {source.Display} were never delivered")
 		+ ": the response ended without them (a later statement failed, "
 		+ "or the call was cut short). The procedure may still have run. "
-		+ "Read the results to the end without stopping early, "
-		+ "check the procedure for an error raised after its result sets, "
-		+ "and treat the call as possibly committed.";
+		+ OutputRun.ReadToTheEnd;
 
 	public static string NotRun(ICaptureSource source)
 		=> $"{source.Display} has no value: "
@@ -1149,14 +1174,14 @@ static class CaptureMessages
 		+ "which adds the output parameters; "
 		+ $"this query reads from {reader.Name}, which cannot. "
 		+ "Build it from an expressive command, "
-		+ "or read the outputs with ExecuteOutputAsync.";
+		+ OrReadWithExecuteOutputAsync;
 
 	public static string ReplacedReader(string display, Type command)
 		=> $"{display} reads through the library's reader, "
 		+ $"which {command.Name} replaces by re-implementing IExecuteReader, "
 		+ "so the outputs would never be read. "
 		+ "Capture on a command that does not re-implement IExecuteReader, "
-		+ "or read the outputs with ExecuteOutputAsync.";
+		+ OrReadWithExecuteOutputAsync;
 
 	public static string ReplacementUnknown(Type command, string reason)
 		=> $"Could not tell whether {command.Name} re-implements "

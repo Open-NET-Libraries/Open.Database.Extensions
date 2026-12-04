@@ -220,7 +220,7 @@ public static class MappingCharacterizationTests
 		Assert.StartsWith(RowMapMessages.NoPropertyName, noName.Message);
 
 		var empty = Assert.Throws<ArgumentException>(() => new RowMap<Post>([new(nameof(Post.Title), "")]));
-		Assert.StartsWith("The property 'Title' is mapped to an empty column name. Use null to ignore it.", empty.Message);
+		Assert.StartsWith(RowMapMessages.EmptyColumn("Title"), empty.Message);
 	}
 
 	[Fact]

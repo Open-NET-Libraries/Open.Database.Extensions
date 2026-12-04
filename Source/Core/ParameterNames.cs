@@ -348,9 +348,17 @@ static class ParameterNames
 				if (found is not null)
 				{
 					throw new InvalidOperationException(
-						$"{subject ?? $"The argument '{expression}'"} matches both '{found}' and '{real}' of '{procedure}'. "
-						+ $"Its candidate name '{candidate}' fits each of them {TierText(tier)}. "
-						+ $"The procedure declares: {string.Join(", ", parameterNames)}. {fix ?? (subject is null ? "Name the parameter explicitly: AddParam(\"name\", value)." : $"Name its parameter exactly with [Column(\"name\")] on {subject}.")}");
+						ParameterNameMessages.Ambiguous(
+							subject ?? ParameterNameMessages.TheArgument(expression),
+							found,
+							real,
+							procedure,
+							candidate,
+							TierText(tier),
+							string.Join(", ", parameterNames),
+							fix ?? (subject is null
+								? ParameterNameMessages.NameParameterExplicitly
+								: ParameterNameMessages.NameWithColumn(subject))));
 				}
 
 				found = real;

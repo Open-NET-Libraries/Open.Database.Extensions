@@ -78,7 +78,7 @@ public static class AddParamIfConditionTests
 		{
 			var ex = Assert.Throws<ArgumentException>(add);
 			Assert.Equal("value", ex.ParamName);
-			Assert.Contains("AddParam(\"name\", value)", ex.Message);
+			Assert.Contains(ParameterNameMessages.AddParamWithName, ex.Message);
 		}
 
 		Throws(() => classic.AddParamIf(true, 1));

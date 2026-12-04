@@ -776,6 +776,15 @@ static class OutputValue<T>
 // the same path.
 class OutputRun(OutputLayout layout)
 {
+
+	/// <summary>
+	/// What to do when an output was not delivered, as the message says it.
+	/// </summary>
+	public const string ReadToTheEnd
+		= "Read the results to the end without stopping early, "
+		+ "check the procedure for an error raised after its result sets, "
+		+ "and treat the call as possibly committed.";
+
 	/// <summary>What the call reads.</summary>
 	public readonly OutputLayout Layout = layout;
 
@@ -829,7 +838,7 @@ class OutputRun(OutputLayout layout)
 			string which = member.IsReturnValue ? "the return code was" : $"the output parameter '{Names![index]}' was";
 			throw new InvalidOperationException(
 				$"{member.Display} has no value after {Where} ran: {which} not delivered, because the response did not complete (as when a statement after the outputs are set fails). Nothing is read as NULL. "
-				+ "Read the results to the end without stopping early, check the procedure for an error raised after its result sets, and treat the call as possibly committed.");
+				+ ReadToTheEnd);
 		}
 
 		return value;

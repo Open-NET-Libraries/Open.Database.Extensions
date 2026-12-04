@@ -358,7 +358,8 @@ static class OutputBinding
 				IDbDataParameter parameter = FindParameter(command, inputName)
 					?? throw new InvalidOperationException(
 						$"{member.Display} reads back the parameter '{inputName}', which was given a value, but the command's provider did not add it to the command under that name, so there is nothing to read. "
-						+ "Give the value under the name the provider keeps (AddParam(\"name\", value)), or do not give it a value so it is sent as an output only.");
+						+ $"Give the value under the name the provider keeps ({ParameterNameMessages.AddParamWithName}), "
+						+ "or do not give it a value so it is sent as an output only.");
 				parameter.Direction = ParameterDirection.InputOutput;
 				if (!typed) parameter.DbType = wire.Type;
 				wire.Apply(parameter);

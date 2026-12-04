@@ -23,7 +23,17 @@ internal static class RowMapMessages
 
 	/// <summary>A mapping pair has no property name.</summary>
 	public const string NoPropertyName
-		= "A mapping has no property name.";
+		= "A mapping has no property name. "
+		+ "Give each pair the name of a property, or remove the pair.";
+
+	/// <summary>
+	/// A property is mapped to an empty column name.
+	/// </summary>
+	/// <param name="property">The property's name.</param>
+	/// <returns>The message.</returns>
+	public static string EmptyColumn(string property)
+		=> $"The property '{property}' is mapped to an empty column name. "
+		+ "Use null to ignore it.";
 
 	/// <summary>
 	/// The type is a single value, so it is a column, not a row model.
@@ -61,7 +71,8 @@ internal static class RowMapMessages
 	/// <param name="name">The type's name.</param>
 	/// <returns>The message.</returns>
 	public static string NoConstructor(string name)
-		=> $"'{name}' cannot be mapped: it has no public constructor.";
+		=> $"'{name}' cannot be mapped: it has no public constructor. "
+		+ "Give it a public constructor, or use Map(selector).";
 
 	/// <summary>
 	/// The type has more than one public constructor

@@ -306,7 +306,12 @@ public static class CancelOnEarlyStopStreamTests
 
 		InvalidOperationException thrown = await Assert.ThrowsAsync<InvalidOperationException>(async () => await query.FirstOrDefaultAsync(Ct));
 		Assert.StartsWith(global::Open.Database.Extensions.Core.ReaderAbandon.Option, thrown.Message, StringComparison.Ordinal);
-		Assert.Contains(view == "reader" ? "a data reader" : "a DataTable", thrown.Message, StringComparison.Ordinal);
+		Assert.Contains(
+			view == "reader"
+				? global::Open.Database.Extensions.Core.ReaderAbandon.DataReaderSource
+				: global::Open.Database.Extensions.Core.ReaderAbandon.DataTableSource,
+			thrown.Message,
+			StringComparison.Ordinal);
 		thrown = Assert.Throws<InvalidOperationException>(() => query.FirstOrDefault());
 		Assert.StartsWith(global::Open.Database.Extensions.Core.ReaderAbandon.Option, thrown.Message, StringComparison.Ordinal);
 

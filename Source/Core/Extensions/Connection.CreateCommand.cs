@@ -6,7 +6,7 @@ public static partial class ConnectionExtensions
 	internal static void CheckCommandText(string commandText)
 	{
 		if (commandText is null) throw new ArgumentNullException(nameof(commandText));
-		if (string.IsNullOrWhiteSpace(commandText)) throw new ArgumentException(CommandTextMessages.EmptyOrWhiteSpace, nameof(commandText));
+		if (string.IsNullOrWhiteSpace(commandText)) throw new ArgumentException(CommandTextMessages.Blank, nameof(commandText));
 	}
 
 	// A command that cannot be set up is never returned, so nobody else can dispose it: it is disposed here.

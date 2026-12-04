@@ -1037,7 +1037,13 @@ public sealed class RowMap<T> : IEnumerable<KeyValuePair<string, string?>>, IRow
 				named[index] = true;
 			}
 
-			if (pair.Value is { Length: 0 }) throw new ArgumentException($"The property '{pair.Key}' is mapped to an empty column name. Use null to ignore it.", paramName);
+			if (pair.Value is { Length: 0 })
+			{
+				throw new ArgumentException(
+					RowMapMessages.EmptyColumn(pair.Key),
+					paramName);
+			}
+
 			if (!known) throw new ArgumentException(UnknownMember(pair.Key), paramName);
 
 			if (pair.Value is null && _slots[index].Required) throw new ArgumentException($"The property '{_slots[index].Name}' is required, so it cannot be mapped to null. Map it to a column.", paramName);

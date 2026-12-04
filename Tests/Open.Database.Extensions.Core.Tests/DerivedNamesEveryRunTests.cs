@@ -536,7 +536,7 @@ public static class DerivedNamesEveryRunTests
 		rig.Use("a");
 		var ex = Assert.Throws<InvalidOperationException>(
 			() => command.ExecuteNonQuery());
-		Assert.Contains("Two parameters resolve to", ex.Message);
+		Assert.Contains(ParameterNameMessages.TwoParametersResolveTo, ex.Message);
 
 		// Nothing is left behind: Params is still the caller's, as added.
 		Assert.Same(command.Callers, command.Params);

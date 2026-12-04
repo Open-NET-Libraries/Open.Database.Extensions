@@ -188,7 +188,7 @@ public static class DbQueryTests
 		ArgumentException ex = Assert.Throws<ArgumentException>(
 			() => Posts.Using(c).AddParam(n + 1));
 		Assert.Contains("n + 1", ex.Message);
-		Assert.Contains("AddParam(\"name\", value)", ex.Message);
+		Assert.Contains(ParameterNameMessages.AddParamWithName, ex.Message);
 	}
 
 	[Fact]
@@ -400,7 +400,7 @@ public static class DbQueryTests
 				.Map<int>()
 				.ToListAsync(TestContext.Current.CancellationToken));
 
-		Assert.Contains("Two parameters resolve to", ex.Message);
+		Assert.Contains(ParameterNameMessages.TwoParametersResolveTo, ex.Message);
 	}
 
 	[Fact]
@@ -487,7 +487,7 @@ public static class DbQueryTests
 				.Map<Post>()
 				.ToListAsync(TestContext.Current.CancellationToken));
 
-		Assert.Contains("Two parameters resolve to", ex.Message);
+		Assert.Contains(ParameterNameMessages.TwoParametersResolveTo, ex.Message);
 	}
 
 	// ---- immutable ----

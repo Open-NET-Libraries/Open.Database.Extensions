@@ -605,7 +605,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	static ArgumentException NotDerivable(string? expression)
 		=> expression is null
 			? new(ParameterNameMessages.NotSupplied, "value")
-			: new($"Cannot derive a parameter name from the argument '{expression}'. Pass a variable or a chain of members such as filter.CompanySerialNum, or name the parameter: AddParam(\"name\", value).", "value");
+			: new(ParameterNameMessages.CannotDerive(expression), "value");
 
 	/// <summary>
 	/// Conditionally adds a parameter to the params list.
@@ -1212,11 +1212,17 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// <returns>The description.</returns>
 	static string Written(Param original)
 		=> original.Expression is { } expression
-			? original.FromObject ? $"the member '{expression}' of the AddParams object" : $"the argument '{expression}'"
-			: $"the name '{original.Name}' you passed";
+			? original.FromObject
+				? ParameterNameMessages.WrittenAsMember(expression)
+				: ParameterNameMessages.WrittenAsArgument(expression)
+			: ParameterNameMessages.WrittenAsName(original.Name);
 
 	InvalidOperationException Collision(string name, Param first, Param second, ImmutableArray<string> real)
-		=> new($"Two parameters resolve to '{name}': {Written(first)} and {Written(second)}. "
+		=> new(ParameterNameMessages.Collision(
+				name,
+				Written(first),
+				Written(second))
+			+ " "
 			+ (real.IsDefaultOrEmpty
 				? ParameterNameMessages.NotKnown
 				: $"The procedure '{Command}' declares: {string.Join(", ", real)}.")
@@ -1224,7 +1230,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 
 	InvalidOperationException NoMatch(string expression, ImmutableArray<string> real)
 		=> DbQueryBinding.NoMatch(
-			expression, Command, "The procedure declares", real);
+			expression, Command, ParameterNameMessages.ProcedureDeclares, real);
 
 	#endregion
 

@@ -27,6 +27,16 @@ internal sealed class ReaderAbandon
 	/// <summary>The name of the option, as the messages write it.</summary>
 	public const string Option = "CancelOnEarlyStop()";
 
+	/// <summary>
+	/// A source that has no command, as the message of a refusal names it.
+	/// </summary>
+	public const string DataReaderSource = "a data reader";
+
+	/// <summary>
+	/// A source that has no command, as the message of a refusal names it.
+	/// </summary>
+	public const string DataTableSource = "a DataTable";
+
 	// Read when this is made: a TransactionScope without async flow is not seen after an await or on another thread.
 	readonly bool _ambient = System.Transactions.Transaction.Current is not null;
 
@@ -143,7 +153,8 @@ internal sealed class ReaderAbandon
 	/// </summary>
 	/// <returns>The exception.</returns>
 	public static InvalidOperationException NoCommand()
-		=> new(Option + " needs the command, and this source does not hand one out (a data reader, a DataTable or your own IExecuteReader)."
+		=> new(Option + " needs the command, and this source does not hand one out ("
+			+ DataReaderSource + ", " + DataTableSource + " or your own IExecuteReader)."
 			+ " Remove " + Option + ", or map a DbQuery, an expressive command or an IDbCommand.");
 
 	// The one predicate: it refuses the command before it runs, and is what the cancel asserts.
