@@ -165,6 +165,7 @@ Every mapped overload takes one `RowMap<T>? map` where 10.x took key/value pairs
 ## Removed members
 
 - `Concat<T>` (protected) on `ExpressiveCommandBase`: `remaining is null ? [first] : remaining.Prepend(first)`.
+- `PrepareCommand(TConnection)` and `ConnectionProvider` (both protected) on `ExpressiveCommandBase`: no replacement; a subclass that needs the connection, pool or factory keeps its own reference to what it passed to the base constructor.
 - `AddParameterType(IDbCommand, string, SqlDbType)`: call it on the `SqlCommand`.
 - `QueryResultCollection<T>`: a list holds the same rows.
 - `reader.AsAsyncEnumerable(n, others...)`: `reader.AsAsyncEnumerable([n, ..others])`.
