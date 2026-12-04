@@ -42,6 +42,7 @@ public static partial class ConnectionExtensions
 	/// <include file="Connections.docs.xml" path="docs/members[@name='command-text']/*" />
 	/// <returns>A new <see cref="ExpressiveCommand"/> to configure with parameters and then execute.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="transaction"/> or <paramref name="command"/> is <see langword="null"/>.</exception>
+	/// <include file="Connections.docs.xml" path="docs/members[@name='transaction-no-connection']/*" />
 	public static ExpressiveCommand Command(
 		this IDbTransaction transaction,
 		string command, CommandType type = CommandType.Text)
@@ -98,6 +99,7 @@ public static partial class ConnectionExtensions
 	/// <include file="Connections.docs.xml" path="docs/members[@name='procedure']/*" />
 	/// <returns>A new <see cref="ExpressiveCommand"/> with <see cref="CommandType.StoredProcedure"/> to configure with parameters and then execute.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="transaction"/> or <paramref name="procedureName"/> is <see langword="null"/>.</exception>
+	/// <include file="Connections.docs.xml" path="docs/members[@name='transaction-no-connection']/*" />
 	public static ExpressiveCommand StoredProcedure(
 		this IDbTransaction transaction,
 		string procedureName)

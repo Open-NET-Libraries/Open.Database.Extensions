@@ -157,7 +157,7 @@ public static class ExpressiveCommandExecutionTests
 		var transaction = Substitute.For<IDbTransaction>();
 		transaction.Connection.Returns((IDbConnection)null!);
 
-		Assert.Throws<ArgumentNullException>(() => transaction.Command("UPDATE t SET x = 1"));
+		Assert.Throws<InvalidOperationException>(() => transaction.Command("UPDATE t SET x = 1"));
 	}
 
 	[Fact]
