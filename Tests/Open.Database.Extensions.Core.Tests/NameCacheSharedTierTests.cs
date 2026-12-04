@@ -15,9 +15,8 @@ namespace Open.Database.Extensions.Tests;
 // collection that disables parallelization runs after the parallel ones, one test at a time, so
 // no test runs while the bound test has the process-wide tier full or cleared. Each test uses a
 // server name of its own (NameServer.Unique), so what another test shared is never found.
-// Tests in other collections: the fakes that read a qualified name give themselves a server
-// name of their own too; the others keep a fixed server name and use names without a schema,
-// names unique to them, or command types of their own, whose names are never shared.
+// Tests in other collections: every fake connection reports a server name of its own
+// (NameServer.Unique), and SharedTierIsolationTests fails when one reports a fixed name.
 [CollectionDefinition(Name, DisableParallelization = true)]
 public sealed class SharedNameTierCollection
 {

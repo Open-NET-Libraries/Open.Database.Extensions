@@ -49,7 +49,7 @@ public static class TransactionCreateCommandLeakTests
 		[AllowNull]
 		public override string ConnectionString { get; set; } = "";
 		public override string Database => "rejecting";
-		public override string DataSource => "rejecting";
+		public override string DataSource { get; } = NameServer.Unique();
 		public override string ServerVersion => "1.0";
 		public override ConnectionState State => ConnectionState.Open;
 		public override void ChangeDatabase(string databaseName) { }

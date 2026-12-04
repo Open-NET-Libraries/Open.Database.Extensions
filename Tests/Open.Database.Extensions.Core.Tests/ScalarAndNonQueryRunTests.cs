@@ -260,7 +260,7 @@ public static class ScalarAndNonQueryRunTests
 		[AllowNull]
 		public override string ConnectionString { get; set; } = "";
 		public override string Database => "gate";
-		public override string DataSource => "gate";
+		public override string DataSource { get; } = NameServer.Unique();
 		public override string ServerVersion => "1.0";
 		public override ConnectionState State => _state;
 		public override void ChangeDatabase(string databaseName) { }

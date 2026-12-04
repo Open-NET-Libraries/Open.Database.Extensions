@@ -25,13 +25,13 @@ public static class DerivedNamesEveryRunTests
 		public int Disposals;
 	}
 
-	sealed class DatabaseConnection(string database, DbCommand command)
+	sealed class DatabaseConnection(string server, string database, DbCommand command)
 		: DbConnection
 	{
 		[AllowNull]
 		public override string ConnectionString { get; set; } = "";
 		public override string Database => database;
-		public override string DataSource => "fake";
+		public override string DataSource => server;
 		public override string ServerVersion => "1.0";
 		public override ConnectionState State => ConnectionState.Open;
 		public override void ChangeDatabase(string databaseName) { }
@@ -50,6 +50,7 @@ public static class DerivedNamesEveryRunTests
 	sealed class Rig
 	{
 		readonly AsyncLocal<Slot?> _current = new();
+		readonly string _server = NameServer.Unique();
 
 		public Slot Use(string database)
 		{
@@ -65,7 +66,7 @@ public static class DerivedNamesEveryRunTests
 			command.Disposed += (_, _)
 				=> Interlocked.Increment(ref slot.Disposals);
 			slot.Command = command;
-			return new DatabaseConnection(slot.Database, command);
+			return new DatabaseConnection(_server, slot.Database, command);
 		}
 	}
 

@@ -55,6 +55,9 @@ internal sealed class DbTally(DbScript? script = null)
 {
 	public DbScript Script { get; } = script ?? new();
 
+	/// <summary>Gets the server name every connection of this tally reports; no other test's connections report it.</summary>
+	public string Server { get; } = NameServer.Unique();
+
 	public List<TrackedConnection> Connections { get; } = [];
 	public List<TrackedCommand> Commands { get; } = [];
 	public List<TrackedReader> Readers { get; } = [];
@@ -141,7 +144,7 @@ internal sealed class TrackedConnection(DbTally tally) : DbConnection
 	[AllowNull]
 	public override string ConnectionString { get; set; } = "";
 	public override string Database => "tracked";
-	public override string DataSource => "tracked";
+	public override string DataSource => tally.Server;
 	public override string ServerVersion => "1.0";
 	public override ConnectionState State => _state;
 	public override void ChangeDatabase(string databaseName) { }
