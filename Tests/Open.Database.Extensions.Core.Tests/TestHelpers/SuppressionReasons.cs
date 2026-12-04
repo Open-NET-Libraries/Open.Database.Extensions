@@ -7,6 +7,7 @@ namespace Open.Database.Extensions.Tests;
 [ExcludeFromCodeCoverage]
 internal static class SuppressionReasons
 {
+
 	/// <summary>
 	/// A lambda that discards the result of a call that throws, passed to
 	/// Assert.Throws.

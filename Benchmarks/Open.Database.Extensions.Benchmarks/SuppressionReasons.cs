@@ -6,6 +6,7 @@ namespace Open.Database.Extensions.Benchmarks;
 /// </summary>
 static class SuppressionReasons
 {
+
 	/// <summary>
 	/// A benchmark that disposes its reader with a plain using, because the
 	/// published numbers measure that call.
