@@ -350,12 +350,8 @@ static class ParameterNames
 					throw new InvalidOperationException(
 						ParameterNameMessages.Ambiguous(
 							subject ?? ParameterNameMessages.TheArgument(expression),
-							found,
-							real,
-							procedure,
-							candidate,
-							TierText(tier),
-							string.Join(", ", parameterNames),
+							found, real, procedure, candidate,
+							TierText(tier), string.Join(", ", parameterNames),
 							fix ?? (subject is null
 								? ParameterNameMessages.NameParameterExplicitly
 								: ParameterNameMessages.NameWithColumn(subject))));

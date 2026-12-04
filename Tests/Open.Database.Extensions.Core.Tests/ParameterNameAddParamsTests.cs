@@ -382,10 +382,8 @@ public static class ParameterNameAddParamsTests
 		Assert.Equal(
 			ParameterNameMessages.Ambiguous(
 				ParameterNameMessages.TheArgument("order.Customer.Id"),
-				"@customer_id",
-				"@customer__id",
-				"dbo.p",
-				"CustomerId",
+				"@customer_id", "@customer__id",
+				"dbo.p", "CustomerId",
 				ParameterNameMessages.TierIgnoringCaseAndUnderscores,
 				"@customer_id, @customer__id",
 				ParameterNameMessages.NameParameterExplicitly),

@@ -563,10 +563,8 @@ public static class DerivedNameCostTests
 			Assert.Equal(
 				ParameterNameMessages.Ambiguous(
 					ParameterNameMessages.TheArgument("companySerialNum"),
-					"@company_serial_num",
-					"@companyserial_num",
-					rig.Procedure,
-					"companySerialNum",
+					"@company_serial_num", "@companyserial_num",
+					rig.Procedure, "companySerialNum",
 					ParameterNameMessages.TierIgnoringCaseAndUnderscores,
 					"@company_serial_num, @companyserial_num",
 					ParameterNameMessages.NameParameterExplicitly),
@@ -623,8 +621,7 @@ public static class DerivedNameCostTests
 				"@region",
 				ParameterNameMessages.WrittenAsArgument("region"),
 				ParameterNameMessages.WrittenAsArgument("Region"),
-				owner,
-				declared),
+				owner, declared),
 			twoArguments.Message);
 
 		var named = Assert.Throws<InvalidOperationException>(() => rig.Run(c => c.AddParam("@REGION", 1).AddParam(region)));
@@ -633,8 +630,7 @@ public static class DerivedNameCostTests
 				"@REGION",
 				ParameterNameMessages.WrittenAsName("@REGION"),
 				ParameterNameMessages.WrittenAsArgument("region"),
-				owner,
-				declared),
+				owner, declared),
 			named.Message);
 
 		var member = Assert.Throws<InvalidOperationException>(() => rig.Run(c => c.AddParams(new Regional()).AddParams(new Regional())));
@@ -643,8 +639,7 @@ public static class DerivedNameCostTests
 				"@region",
 				ParameterNameMessages.WrittenAsMember("Region"),
 				ParameterNameMessages.WrittenAsMember("Region"),
-				owner,
-				declared),
+				owner, declared),
 			member.Message);
 	}
 
@@ -702,8 +697,7 @@ public static class DerivedNameCostTests
 				"region",
 				ParameterNameMessages.WrittenAsArgument("region"),
 				ParameterNameMessages.WrittenAsArgument("Region"),
-				"The command",
-				default),
+				"The command", default),
 			ex.Message);
 	}
 
