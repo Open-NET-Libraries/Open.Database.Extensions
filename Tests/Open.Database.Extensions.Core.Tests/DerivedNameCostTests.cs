@@ -653,9 +653,7 @@ public static class DerivedNameCostTests
 		var ex = Assert.Throws<InvalidOperationException>(() => rig.Run(c => c.AddParam(orderId)));
 		Assert.Equal(
 			ParameterNameMessages.NoMatch(
-				"orderId",
-				rig.Procedure,
-				"orderId",
+				"orderId", rig.Procedure, "orderId",
 				ParameterNameMessages.ProcedureDeclares,
 				"@a, @b"),
 			ex.Message);
