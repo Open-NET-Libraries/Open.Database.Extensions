@@ -177,9 +177,8 @@ static class ProcedureParameterNames
 	// Only a schema-qualified name is shared, and a qualified name holds a dot (a bracketed
 	// "[dbo].[p]" does too), so a text without one is never in the shared entries. A dot
 	// that does not qualify just misses there, as before.
-	[SuppressMessage("Usage", "CA2249", Justification = "string.Contains(char) does not exist on netstandard2.0.")]
 	static bool MayBeShared(ProcedureKey key)
-		=> CanShare(key) && key.Procedure.IndexOf('.') >= 0;
+		=> CanShare(key) && key.Procedure.Contains('.');
 
 	/// <summary>
 	/// Gets whether a key names a server and a database: only then is its answer shared.

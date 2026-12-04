@@ -64,7 +64,8 @@ namespace Open.Database.Extensions.LegacyCompiler.Tests
 			for (int i = 0; i + 4 < il.Length; i++)
 			{
 				// call or callvirt
-				if (il[i] != 0x28 && il[i] != 0x6F) continue;
+				var ilv = il[i];
+				if (ilv != 0x28 && ilv != 0x6F) continue;
 				try
 				{
 					var called = method.Module.ResolveMethod(BitConverter.ToInt32(il, i + 1));

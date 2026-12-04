@@ -1,10 +1,9 @@
 extern alias mssql;
-
-using System.Data.Common;
 using Microsoft.Data.SqlClient;
+using System.Data.Common;
+using LegacyCommand = global::Open.Database.Extensions.ExpressiveSqlCommand;
 using MsCommand = mssql::Open.Database.Extensions.ExpressiveSqlCommand;
 using MsExtensions = mssql::Open.Database.Extensions.SqlConnectionExtensions;
-using LegacyCommand = global::Open.Database.Extensions.ExpressiveSqlCommand;
 
 namespace Open.Database.Extensions.Tests;
 
@@ -34,6 +33,7 @@ public static class NameCacheSourceTests
 		public Exception? Failure { get; set; }
 	}
 
+	[SuppressMessage("Roslynator", "RCS1194:Implement exception constructors")]
 	sealed class FakeDbException(string message) : DbException(message);
 
 	sealed class SchemaConnection(Reads reads) : DbConnection
