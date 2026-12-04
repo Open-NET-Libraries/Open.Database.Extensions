@@ -18,7 +18,7 @@ public static class CancelOnEarlyStopTests
 
 	static void AssertRefused(Exception thrown, DbTally tally, string names)
 	{
-		Assert.StartsWith("CancelOnEarlyStop()", thrown.Message, StringComparison.Ordinal);
+		Assert.StartsWith(global::Open.Database.Extensions.Core.ReaderAbandon.Option, thrown.Message, StringComparison.Ordinal);
 		Assert.Contains(names, thrown.Message, StringComparison.Ordinal);
 
 		// The fix is named too.

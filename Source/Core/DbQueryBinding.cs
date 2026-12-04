@@ -294,11 +294,12 @@ static class DbQueryBinding
 		string name,
 		DbQuery definition,
 		NameSet? names)
-		=> new($"Two parameters resolve to '{name}'. "
-			+ (Known(names)
-				? $"'{definition.CommandText}' declares: {string.Join(", ", names!.Names)}."
-				: "The parameter names are not known, so each argument is used under its last member as written.")
-			+ " Name one of them explicitly: AddParam(\"name\", value).");
+		=> new(ParameterNameMessages.Collision(
+			name,
+			null,
+			null,
+			$"'{definition.CommandText}'",
+			Known(names) ? names!.Names : default));
 
 	// The one text of "matches none", for a command and for a query: the owner
 	// is the command text or procedure name, declares the words before the names.
@@ -307,5 +308,10 @@ static class DbQueryBinding
 		string owner,
 		string declares,
 		ImmutableArray<string> declared)
-		=> new($"The argument '{expression}' matches none of the parameters of '{owner}' (tried {string.Join(", ", ParameterNames.Candidates(expression))}). {declares}: {string.Join(", ", declared)}. Name the parameter explicitly: AddParam(\"name\", value).");
+		=> new(ParameterNameMessages.NoMatch(
+			expression,
+			owner,
+			string.Join(", ", ParameterNames.Candidates(expression)),
+			declares,
+			string.Join(", ", declared)));
 }

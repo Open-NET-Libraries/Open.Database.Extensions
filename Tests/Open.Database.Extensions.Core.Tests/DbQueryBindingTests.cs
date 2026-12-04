@@ -275,7 +275,7 @@ public static class DbQueryBindingTests
 
 		// A command binds the one extension on IExecuteReader.
 		INamedTypeSymbol extensions = compilation.GetTypeByMetadataName(
-			"Open.Database.Extensions.CoreExtensions")!;
+			typeof(CoreExtensions).FullName!)!;
 		for (int i = 8; i < bound.Length; i++)
 		{
 			IMethodSymbol definition = (bound[i].ReducedFrom ?? bound[i]).OriginalDefinition;

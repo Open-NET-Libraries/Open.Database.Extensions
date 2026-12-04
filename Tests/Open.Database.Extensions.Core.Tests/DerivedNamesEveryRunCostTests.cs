@@ -67,7 +67,7 @@ public static class DerivedNamesEveryRunCostTests
 				_db.Sent.Clear();
 			};
 
-		[SuppressMessage("Roslynator", "RCS1047:Non-asynchronous method name should not end with 'Async'")]
+		[SuppressMessage("Roslynator", AnalyzerIds.RCS1047)]
 		public Action Async(ExpressiveDbCommand command)
 			=> () =>
 			{

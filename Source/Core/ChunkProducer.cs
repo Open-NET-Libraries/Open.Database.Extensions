@@ -169,7 +169,7 @@ internal sealed class ChunkProducer<T>(
 	/// A task that completes when the producer has ended (and the target has
 	/// been finished).
 	/// </returns>
-	[SuppressMessage("Roslynator", "RCS1229:Use async/await when necessary")]
+	[SuppressMessage("Roslynator", AnalyzerIds.RCS1229)]
 	public Task Start()
 	{
 		if (caller.IsCancellationRequested)

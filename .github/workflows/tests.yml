@@ -2,7 +2,7 @@ name: Tests
 
 # Runs the Core test suite on every pull request and every push to master, and checks the packages for known vulnerabilities.
 # The suite runs on net11.0 in Release and in Debug (Debug.Assert is live there). net10.0 is still built and shipped; its tests run only where it differs (the LegacyCompiler job).
-# A separate job runs the LegacyCompiler tests, which compile the public call shapes with older C# language versions.
+# A separate job runs the LegacyCompiler tests, which compile the public call shapes with older C# language versions (one target framework at a time).
 # Another runs the source generator's tests and the package consumer tests (see its steps).
 # Another job builds the Benchmarks project (it is not in the solution), so a change to the public API cannot leave its call sites behind.
 # Another runs `dotnet format` style and analyzers at info severity on every project, which is what the IDE shows.
@@ -102,9 +102,35 @@ jobs:
             11.0.x
 
       # This project compiles the public call shapes with the older C# language versions that consumers still use, one per target framework
-      # (see its .csproj), so a binding regression on an older compiler fails here. No -f: it runs every target framework the project has.
+      # (see its .csproj), so a binding regression on an older compiler fails here.
+      # It is built once, then each target framework runs on its own, one after the other: `dotnet test` with no -f starts a test host for every
+      # target at once, and the three that are not net11.0 twice failed to connect within 90 seconds on this runner.
+      # Every target runs even when one fails, so the step reports them all, and then fails if any did.
       - name: Run the LegacyCompiler tests
-        run: dotnet test Tests/Open.Database.Extensions.LegacyCompiler.Tests -c Release --logger "trx;LogFilePrefix=legacy-compiler" --results-directory TestResults/legacy-compiler
+        run: |
+          $project = 'Tests/Open.Database.Extensions.LegacyCompiler.Tests'
+          $frameworks = (dotnet msbuild $project -getProperty:TargetFrameworks) -split ';' | ForEach-Object { $_.Trim() } | Where-Object { $_ }
+          if ($LASTEXITCODE -ne 0 -or -not $frameworks) { throw "The target frameworks of $project could not be read." }
+
+          dotnet build $project -c Release
+          if ($LASTEXITCODE -ne 0) { throw "dotnet build $project failed with exit code $LASTEXITCODE" }
+
+          $failed = @()
+          $started = Get-Date
+          foreach ($framework in $frameworks) {
+            dotnet test $project -c Release --no-build -f $framework --logger "trx;LogFilePrefix=legacy-compiler-$framework" --results-directory TestResults/legacy-compiler
+            $exitCode = $LASTEXITCODE
+            # `dotnet test --no-build -f` exits 0 without running anything for a target framework that was not built, so a missing TRX file is a failure too,
+            # and so is a TRX file that counts no tests.
+            $results = @(Get-ChildItem TestResults/legacy-compiler -Filter "legacy-compiler-${framework}_*.trx" -ErrorAction SilentlyContinue | Where-Object LastWriteTime -ge $started)
+            $total = 0
+            foreach ($result in $results) { $total += [int]([xml](Get-Content -Raw $result.FullName)).TestRun.ResultSummary.Counters.total }
+            if ($exitCode -ne 0 -or -not $results -or $total -eq 0) {
+              $failed += $framework
+              Write-Host "::error::The LegacyCompiler tests failed on $framework (exit code $exitCode, $($results.Count) result file(s), $total test(s))."
+            }
+          }
+          if ($failed) { throw "The LegacyCompiler tests failed on: $($failed -join ', ')." }
 
       - name: Upload the TRX files
         if: always()

@@ -36,7 +36,7 @@ static class OutputDefinitions
 		string model = Shape.TypeName(typeof(TOut));
 		OutputLayout layout = Wrap(
 			definition,
-			$"Output<{model}>()",
+			OutputArguments.ModelCall(OutputForm.Definition, model),
 			static () => OutputLayout<TOut>.Get(OutputForm.Definition));
 
 		if (layout.HasReturnValue && definition.Kind != CommandType.StoredProcedure)

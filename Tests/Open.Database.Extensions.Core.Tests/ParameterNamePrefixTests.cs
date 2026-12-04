@@ -213,7 +213,7 @@ public static class ParameterNamePrefixTests
 		// Author and m_author are both "author": one real @p_author is claimed twice.
 		var ex = Assert.Throws<InvalidOperationException>(() => new SyncNameRun("@p_author").Run(c => c.AddParams(new PrefixCollide())));
 
-		Assert.Contains("Two parameters resolve to '@p_author'", ex.Message);
+		Assert.Contains($"{ParameterNameMessages.TwoParametersResolveTo} '@p_author'", ex.Message);
 	}
 
 	sealed class Source
@@ -502,7 +502,7 @@ public static class ParameterNamePrefixTests
 			string real = pair[2];
 			var ex = Assert.Throws<InvalidOperationException>(() => new SyncNameRun(real).Run(c => c.AddParam(value: 1, expression: pair[0]).AddParam(value: 2, expression: pair[1])));
 
-			Assert.Contains($"Two parameters resolve to '{real}'", ex.Message);
+			Assert.Contains($"{ParameterNameMessages.TwoParametersResolveTo} '{real}'", ex.Message);
 		}
 	}
 
@@ -513,11 +513,11 @@ public static class ParameterNamePrefixTests
 
 		// The explicit name is the real name, written out; the derived argument finds it through the prefix.
 		var first = Assert.Throws<InvalidOperationException>(() => run.Run(c => c.AddParam("p_author", 1).AddParam(value: 2, expression: "author")));
-		Assert.Contains("Two parameters resolve to", first.Message);
+		Assert.Contains(ParameterNameMessages.TwoParametersResolveTo, first.Message);
 		Assert.Contains("p_author", first.Message);
 
 		var second = Assert.Throws<InvalidOperationException>(() => run.Run(c => c.AddParam(value: 2, expression: "author").AddParam("@P_AUTHOR", 1)));
-		Assert.Contains("Two parameters resolve to", second.Message);
+		Assert.Contains(ParameterNameMessages.TwoParametersResolveTo, second.Message);
 		Assert.Contains("p_author", second.Message);
 	}
 

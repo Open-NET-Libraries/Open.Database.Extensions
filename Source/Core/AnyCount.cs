@@ -17,17 +17,13 @@ public static partial class CoreExtensions
 	/// <param name="cancellationToken">Cancels the call, together with the cancellation token set on the command.</param>
 	/// <returns>A task that produces <see langword="true"/> if there is a row; otherwise, <see langword="false"/>.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="command"/> is <see langword="null"/>.</exception>
-	// The query core of a mapped query does the work; its row source is never asked for a mapper.
+	// Through AsObjectArrays(), which checks the command:
+	// the query core of a mapped query does the work; its row source is never asked for a mapper.
 	public static ValueTask<bool> AnyAsync(
 		this IExecuteReader command,
 		CancellationToken cancellationToken = default)
-	{
-		if (command is null) throw new ArgumentNullException(nameof(command));
-		Contract.EndContractBlock();
-
-		return Views.QueryCore(command, ObjectArraySource.Instance)
+		=> command.AsObjectArrays()
 			.AnyAsync(cancellationToken);
-	}
 
 	/// <summary>
 	/// Asynchronously counts the rows the query returns, with no model to map them to.
@@ -44,14 +40,11 @@ public static partial class CoreExtensions
 	/// <returns>A task that produces the number of rows.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="command"/> is <see langword="null"/>.</exception>
 	/// <exception cref="OverflowException">There are more than <see cref="int.MaxValue"/> rows.</exception>
+	// Through AsObjectArrays(), which checks the command:
+	// the query core of a mapped query does the work; its row source is never asked for a mapper.
 	public static ValueTask<int> CountAsync(
 		this IExecuteReader command,
 		CancellationToken cancellationToken = default)
-	{
-		if (command is null) throw new ArgumentNullException(nameof(command));
-		Contract.EndContractBlock();
-
-		return Views.QueryCore(command, ObjectArraySource.Instance)
+		=> command.AsObjectArrays()
 			.CountAsync(cancellationToken);
-	}
 }

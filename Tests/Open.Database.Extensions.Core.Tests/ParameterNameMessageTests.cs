@@ -21,17 +21,17 @@ public static class ParameterNameMessageTests
 		// order.Customer.Id: the first candidate (orderCustomerId) matches nothing; the second (CustomerId) fits both parameters once underscores are ignored.
 		var ex = Assert.Throws<InvalidOperationException>(() => new SyncNameRun("@customer_id", "@customer__id", "@name").Add("order.Customer.Id"));
 
-		Assert.StartsWith("The argument 'order.Customer.Id' matches both '@customer_id' and '@customer__id' of 'dbo.names", ex.Message);
+		Assert.StartsWith(ParameterNameMessages.TheArgument("order.Customer.Id") + " matches both '@customer_id' and '@customer__id' of 'dbo.names", ex.Message);
 		Assert.Contains("Its candidate name 'CustomerId' fits each of them ignoring case and underscores.", ex.Message);
 		Assert.Contains("The procedure declares: @customer_id, @customer__id, @name.", ex.Message);
-		Assert.Contains("Name the parameter explicitly: AddParam(\"name\", value).", ex.Message);
+		Assert.Contains(ParameterNameMessages.NameParameterExplicitly, ex.Message);
 	}
 
 	[Theory]
-	[InlineData("exactly", new[] { "@x", "@x" }, "x")]
-	[InlineData("ignoring case", new[] { "@customerid", "@CUSTOMERID" }, "CustomerId")]
-	[InlineData("ignoring case and underscores", new[] { "@customer_id", "@customer__id" }, "CustomerId")]
-	[InlineData("ignoring case and underscores once one parameter prefix (p_, in_, i_, prm_, par_, v_ or a lone p) is removed from the real name", new[] { "@p_author", "@in_author" }, "Author")]
+	[InlineData(ParameterNameMessages.TierExactly, new[] { "@x", "@x" }, "x")]
+	[InlineData(ParameterNameMessages.TierIgnoringCase, new[] { "@customerid", "@CUSTOMERID" }, "CustomerId")]
+	[InlineData(ParameterNameMessages.TierIgnoringCaseAndUnderscores, new[] { "@customer_id", "@customer__id" }, "CustomerId")]
+	[InlineData(ParameterNameMessages.TierWithoutPrefix, new[] { "@p_author", "@in_author" }, "Author")]
 	public static void Ambiguity_NamesTheTierThatMatchedMoreThanOneParameter(string tier, string[] real, string expression)
 	{
 		var ex = Assert.Throws<InvalidOperationException>(() => new SyncNameRun(real).Add(expression));
@@ -45,7 +45,7 @@ public static class ParameterNameMessageTests
 	{
 		var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => new AsyncNameRun("@p_author", "@in_author").AddAsync("search.Author"));
 
-		Assert.StartsWith("The argument 'search.Author' matches both '@p_author' and '@in_author' of 'dbo.names", ex.Message);
+		Assert.StartsWith(ParameterNameMessages.TheArgument("search.Author") + " matches both '@p_author' and '@in_author' of 'dbo.names", ex.Message);
 		Assert.Contains("Its candidate name 'Author' fits each of them", ex.Message);
 		Assert.Contains("The procedure declares: @p_author, @in_author.", ex.Message);
 	}
@@ -59,10 +59,10 @@ public static class ParameterNameMessageTests
 			.AddParam(value: 1, expression: "filter.Region")
 			.AddParam(value: 2, expression: "other.Region")));
 
-		Assert.StartsWith("Two parameters resolve to '@region': the argument 'filter.Region' and the argument 'other.Region'.", ex.Message);
+		Assert.StartsWith(ParameterNameMessages.Collision("@region", ParameterNameMessages.WrittenAsArgument("filter.Region"), ParameterNameMessages.WrittenAsArgument("other.Region")), ex.Message);
 		Assert.Contains("The procedure 'dbo.names", ex.Message);
 		Assert.Contains("declares: @region, @mode.", ex.Message);
-		Assert.Contains("Name one of them explicitly: AddParam(\"name\", value).", ex.Message);
+		Assert.Contains(ParameterNameMessages.NameOneExplicitly, ex.Message);
 	}
 
 	[Fact]
@@ -72,7 +72,7 @@ public static class ParameterNameMessageTests
 			.AddParam("@REGION", "x")
 			.AddParam(value: 1, expression: "filter.Region")));
 
-		Assert.StartsWith("Two parameters resolve to '@REGION': the name '@REGION' you passed and the argument 'filter.Region'.", ex.Message); // the name of the first of the two
+		Assert.StartsWith(ParameterNameMessages.Collision("@REGION", ParameterNameMessages.WrittenAsName("@REGION"), ParameterNameMessages.WrittenAsArgument("filter.Region")), ex.Message); // the name of the first of the two
 	}
 
 	[Fact]
@@ -80,7 +80,7 @@ public static class ParameterNameMessageTests
 	{
 		var ex = Assert.Throws<InvalidOperationException>(() => new SyncNameRun("@foo_bar").Run(c => c.AddParams(new FooBars())));
 
-		Assert.StartsWith("Two parameters resolve to '@foo_bar': the member '", ex.Message);
+		Assert.StartsWith($"{ParameterNameMessages.TwoParametersResolveTo} '@foo_bar': the member '", ex.Message);
 		Assert.Contains("the member 'FooBar' of the AddParams object", ex.Message);
 		Assert.Contains("the member 'Foo_Bar' of the AddParams object", ex.Message);
 	}
@@ -95,8 +95,8 @@ public static class ParameterNameMessageTests
 			.AddParam(value: 1, expression: "order.Id")
 			.AddParam(value: 2, expression: "customer.Id")));
 
-		Assert.StartsWith("Two parameters resolve to 'Id': the argument 'order.Id' and the argument 'customer.Id'.", ex.Message);
-		Assert.Contains("The parameter names are not known, so each argument is used under its last member as written.", ex.Message);
+		Assert.StartsWith(ParameterNameMessages.Collision("Id", ParameterNameMessages.WrittenAsArgument("order.Id"), ParameterNameMessages.WrittenAsArgument("customer.Id")), ex.Message);
+		Assert.Contains(ParameterNameMessages.NotKnown, ex.Message);
 		Assert.DoesNotContain("declares", ex.Message);
 		Assert.Equal(0, run.Lookups);
 	}
@@ -110,7 +110,7 @@ public static class ParameterNameMessageTests
 			.AddParam(value: 1, expression: "filter.Region")
 			.AddParam(value: 2, expression: "other.Region")));
 
-		Assert.StartsWith("Two parameters resolve to '@region': the argument 'filter.Region' and the argument 'other.Region'.", ex.Message);
+		Assert.StartsWith(ParameterNameMessages.Collision("@region", ParameterNameMessages.WrittenAsArgument("filter.Region"), ParameterNameMessages.WrittenAsArgument("other.Region")), ex.Message);
 		Assert.Contains("declares: @region.", ex.Message);
 	}
 

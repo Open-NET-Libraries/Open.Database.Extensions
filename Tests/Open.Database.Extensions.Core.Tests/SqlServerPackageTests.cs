@@ -18,7 +18,7 @@ namespace Open.Database.Extensions.Tests;
 [Collection("LocalDB DDL")]
 public static class SqlServerPackageTests
 {
-	[SuppressMessage("Roslynator", "RCS1194:Implement exception constructors", Justification = "Test Only")]
+	[SuppressMessage("Roslynator", AnalyzerIds.RCS1194, Justification = "Test Only")]
 	sealed class ProbeException : Exception;
 
 	// A connection that is never opened: nothing here touches the network.
@@ -493,7 +493,7 @@ public static class SqlServerPackageTests
 		var transaction = (SqlTransaction)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(SqlTransaction));
 		Assert.Null(transaction.Connection);
 
-		Assert.Equal("Transaction has no connection, for example after it completed. Create the command before the transaction commits or rolls back, from a transaction that was begun on a connection.", Assert.Throws<InvalidOperationException>(() => SqlTx.CreateCommand(transaction, CommandType.Text, "select 1")).Message);
+		Assert.Equal(TransactionMessages.NoConnection, Assert.Throws<InvalidOperationException>(() => SqlTx.CreateCommand(transaction, CommandType.Text, "select 1")).Message);
 		Assert.Throws<InvalidOperationException>(() => SqlTx.CreateTextCommand(transaction, "select 1"));
 		Assert.Throws<InvalidOperationException>(() => SqlTx.CreateStoredProcedureCommand(transaction, "dbo.p"));
 	}

@@ -167,7 +167,7 @@ public static class NullRuleRouteTests
 		public bool Read() => inner.Read();
 	}
 
-	[SuppressMessage("Roslynator", "RCS1194:Implement exception constructors")]
+	[SuppressMessage("Roslynator", AnalyzerIds.RCS1194)]
 	sealed class ProviderFailure() : DbException("the provider failed");
 
 	// A reader whose typed read of Id fails as the provider would.

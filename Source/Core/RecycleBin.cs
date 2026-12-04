@@ -163,7 +163,7 @@ internal class RecycleBin(int capacity = RecycleBin.DefaultCapacity)
 
 	/// <summary>Starts the loop, without the caller's execution context.</summary>
 	/// <returns>The task of the loop, which never ends by itself.</returns>
-	[SuppressMessage("Roslynator", "RCS1229:Use async/await when necessary")]
+	[SuppressMessage("Roslynator", AnalyzerIds.RCS1229)]
 	Task StartLoop()
 	{
 		// Task.Run would capture the starter's ExecutionContext for the

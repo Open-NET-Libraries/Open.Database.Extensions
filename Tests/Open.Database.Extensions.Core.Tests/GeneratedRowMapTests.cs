@@ -648,7 +648,7 @@ public class GeneratedRowMapTests
 
 /// <summary>A provider's own failure.</summary>
 [ExcludeFromCodeCoverage]
-[SuppressMessage("Roslynator", "RCS1194:Implement exception constructors")]
+[SuppressMessage("Roslynator", AnalyzerIds.RCS1194)]
 internal sealed class TestDbFailure(string message) : DbException(message);
 
 /// <summary>An <see cref="IDataReader"/> that is not a <see cref="DbDataReader"/>: the runtime's interface-call route.</summary>

@@ -784,7 +784,7 @@ public static class CaptureStreamTests
 
 		Contains(
 			Assert.Throws<InvalidOperationException>(() => query.ToList()),
-			"captures only work with async terminals");
+			CaptureMessages.OnlyAsyncTerminals);
 		Assert.Equal(0, command.OwnReads);
 		Assert.Equal(0, c.Executed);
 		Contains(

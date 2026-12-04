@@ -180,7 +180,7 @@ public static class CaptureDefinitionLocalDbTests
 
 		var ex = Assert.Throws<InvalidOperationException>(() => query.ToList());
 
-		Assert.Contains("captures only work with async terminals", ex.Message);
+		Assert.Contains(CaptureMessages.OnlyAsyncTerminals, ex.Message);
 		// Nothing was claimed: the async terminal still runs it.
 		await query.ToListAsync(Token);
 		Assert.Equal(new Page(31, 3), await page);

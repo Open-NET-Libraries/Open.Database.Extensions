@@ -414,10 +414,10 @@ public static class ParameterNameEndToEndTests
 	public static void AddParams_TwoMembersThatResolveToOneParameter_Throw()
 	{
 		var ex = Assert.Throws<InvalidOperationException>(() => new SyncNameRun("@author").Run(c => c.AddParams(new Collide())));
-		Assert.Contains("Two parameters resolve to '@author'", ex.Message);
+		Assert.Contains($"{ParameterNameMessages.TwoParametersResolveTo} '@author'", ex.Message);
 
 		ex = Assert.Throws<InvalidOperationException>(() => new SyncNameRun("@author").Run(c => c.AddParams(new CollideUnderscore())));
-		Assert.Contains("Two parameters resolve to '@author'", ex.Message);
+		Assert.Contains($"{ParameterNameMessages.TwoParametersResolveTo} '@author'", ex.Message);
 	}
 
 	[Fact]
@@ -425,7 +425,7 @@ public static class ParameterNameEndToEndTests
 	{
 		var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => new AsyncNameRun("@author").RunAsync(c => c.AddParams(new Collide())));
 
-		Assert.Contains("Two parameters resolve to '@author'", ex.Message);
+		Assert.Contains($"{ParameterNameMessages.TwoParametersResolveTo} '@author'", ex.Message);
 	}
 
 	[Fact]
