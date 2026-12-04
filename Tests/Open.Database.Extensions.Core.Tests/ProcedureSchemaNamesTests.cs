@@ -61,11 +61,7 @@ public static class ProcedureSchemaNamesTests
 	// The columns of INFORMATION_SCHEMA.PARAMETERS that matter: a row per parameter, ordinal 0 is the return value.
 	static DataTable Table(params object?[][] rows)
 	{
-		var table = new DataTable("ProcedureParameters");
-		table.Columns.Add("SPECIFIC_SCHEMA", typeof(string));
-		table.Columns.Add("SPECIFIC_NAME", typeof(string));
-		table.Columns.Add("ORDINAL_POSITION", typeof(int));
-		table.Columns.Add("PARAMETER_NAME", typeof(string));
+		DataTable table = ProcedureParametersTable.Create();
 		foreach (object?[] row in rows) table.Rows.Add([.. row.Select(v => v ?? DBNull.Value)]);
 		return table;
 	}
@@ -106,7 +102,7 @@ public static class ProcedureSchemaNamesTests
 		Assert.Equal(["@order_id", "@p_name"], Run(connection, Proc(), c => c.AddParam(orderId).AddParam(name)));
 		Assert.Equal([5, "ann"], connection.Command.Sent.Select(p => p.Value));
 		Assert.Equal(1, connection.SchemaCalls);
-		Assert.Equal("ProcedureParameters", connection.Collection);
+		Assert.Equal(ProcedureSchemaNames.Collection, connection.Collection);
 	}
 
 	[Fact]
@@ -234,6 +230,29 @@ public static class ProcedureSchemaNamesTests
 		Assert.Equal(["orderId"], Run(connection, procedure, c => c.AddParam(orderId)));
 		Assert.Equal(["orderId"], Run(connection, procedure, c => c.AddParam(orderId)));
 		Assert.Equal(1, connection.SchemaCalls); // an empty answer ("not known") is remembered for a short while, not read again in every run
+	}
+
+	// What a provider can put in ORDINAL_POSITION that is not a number that fits an int: not known, as the metadata read of the same column treats it.
+	public static TheoryData<object> BadOrdinals => new()
+	{
+		"abc",
+		DBNull.Value,
+		long.MaxValue,
+		"99999999999",
+	};
+
+	[Theory]
+	[MemberData(nameof(BadOrdinals), DisableDiscoveryEnumeration = true)]
+	public static void ARowWhoseOrdinalIsNotANumberThatFits_IsSkipped_AndTheCallDoesNotFail(object badOrdinal)
+	{
+		const int orderId = 5;
+		DataTable table = ProcedureParametersTable.Create(typeof(object));
+		table.Rows.Add("dbo", "proc", 1, "@order_id");
+		table.Rows.Add("dbo", "proc", badOrdinal, "@p_name");
+		var connection = new SchemaConnection(table, null);
+
+		Assert.Equal(["@order_id"], Run(connection, Proc(), c => c.AddParam(orderId)));
+		Assert.Equal(1, connection.SchemaCalls);
 	}
 
 	public static TheoryData<Exception> Unsupported => new()

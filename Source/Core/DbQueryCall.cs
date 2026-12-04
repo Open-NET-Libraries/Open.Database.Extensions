@@ -168,10 +168,7 @@ public readonly struct DbQueryCall
 	}
 
 	internal static string CheckedName(string name)
-		=> CheckedText(
-			name,
-			nameof(name),
-			"Parameter names cannot be empty or white space.");
+		=> CheckedText(name, nameof(name), ParameterNameMessages.Blank);
 
 	/// <summary>Checks a text that must be given and not blank.</summary>
 	/// <param name="text">The text.</param>

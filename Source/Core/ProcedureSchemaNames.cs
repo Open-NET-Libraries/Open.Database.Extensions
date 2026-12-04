@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text;
 
 namespace Open.Database.Extensions;
@@ -16,6 +15,37 @@ static class ProcedureSchemaNames
 	/// The name of the ADO.NET schema collection.
 	/// </summary>
 	public const string Collection = "ProcedureParameters";
+
+	/// <summary>
+	/// The column of the collection with a parameter's name.
+	/// </summary>
+	public const string ParameterNameColumn
+		= "PARAMETER_NAME";
+
+	/// <summary>
+	/// The column of the collection with a parameter's position, 0 for the
+	/// return value.
+	/// </summary>
+	public const string OrdinalPositionColumn
+		= "ORDINAL_POSITION";
+
+	/// <summary>
+	/// The column of the collection with the schema of the procedure.
+	/// </summary>
+	public const string SpecificSchemaColumn
+		= "SPECIFIC_SCHEMA";
+
+	/// <summary>
+	/// The column of the collection with a parameter's mode.
+	/// </summary>
+	public const string ParameterModeColumn
+		= "PARAMETER_MODE";
+
+	/// <summary>
+	/// The column of the collection with a parameter's numeric scale.
+	/// </summary>
+	public const string NumericScaleColumn
+		= "NUMERIC_SCALE";
 
 	/// <summary>
 	/// Gets the names of the parameters a stored procedure declares.
@@ -177,16 +207,18 @@ static class ProcedureSchemaNames
 		if (table is null) return default;
 
 		DataColumnCollection columns = table.Columns;
-		if (!columns.Contains("PARAMETER_NAME") || !columns.Contains("ORDINAL_POSITION")) return default;
+		if (!columns.Contains(ParameterNameColumn) || !columns.Contains(OrdinalPositionColumn)) return default;
 
 		if (!schemaGiven && SpansSchemas(table)) return default;
 
 		List<KeyValuePair<int, string>> found = [];
 		foreach (DataRow row in table.Rows)
 		{
-			if (row["PARAMETER_NAME"] is not string { Length: > 0 } name || row["ORDINAL_POSITION"] is DBNull) continue;
+			if (row[ParameterNameColumn] is not string { Length: > 0 } name || row[OrdinalPositionColumn] is DBNull) continue;
 
-			int ordinal = Convert.ToInt32(row["ORDINAL_POSITION"], CultureInfo.InvariantCulture);
+			// A value that is not a number that fits is not known, as the metadata read of the column treats it.
+			if (!ProcedureParameterMetadata.TryInt(row[OrdinalPositionColumn], out int ordinal)) continue;
+
 			if (ordinal > 0) found.Add(new(ordinal, name));
 		}
 
@@ -202,12 +234,12 @@ static class ProcedureSchemaNames
 	// ambiguous.
 	public static bool SpansSchemas(DataTable table)
 	{
-		if (!table.Columns.Contains("SPECIFIC_SCHEMA")) return false;
+		if (!table.Columns.Contains(SpecificSchemaColumn)) return false;
 
 		string? schema = null;
 		foreach (DataRow row in table.Rows)
 		{
-			string current = row["SPECIFIC_SCHEMA"] as string ?? "";
+			string current = row[SpecificSchemaColumn] as string ?? "";
 			schema ??= current;
 			if (!string.Equals(
 					schema, current,

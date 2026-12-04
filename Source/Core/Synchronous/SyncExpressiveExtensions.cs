@@ -83,7 +83,8 @@ public static class SyncExpressiveExtensions
 		if (transform is null) throw new ArgumentNullException(nameof(transform));
 		Contract.EndContractBlock();
 
-		return transform(ScalarValue(command.ExecuteScalar()));
+		return transform(
+			CoreExtensions.DBNullValueToNull(command.ExecuteScalar()));
 	}
 
 	/// <summary>
@@ -221,7 +222,4 @@ public static class SyncExpressiveExtensions
 		Func<IDataReader, T> transform,
 		CommandBehavior behavior = CommandBehavior.Default)
 		=> command.AsSync().ExecuteReader(transform, behavior);
-
-	private static object? ScalarValue(object? value)
-		=> value is DBNull ? null : value;
 }

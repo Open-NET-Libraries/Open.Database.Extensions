@@ -42,6 +42,7 @@ internal sealed class ChunkConfig<T>(
 	ChunkSizes sizes,
 	RecycleBin bin,
 	int deferFromClearedBytes)
+	: RecycleBin.IRunner
 {
 	/// <summary>
 	/// The bytes of rows (rows written times the size of a row) from which the
@@ -186,4 +187,8 @@ internal sealed class ChunkConfig<T>(
 		array.AsSpan(0, used).Clear();
 		Pool.Return(array, clearArray: false);
 	}
+
+	// What the recycle bin's loop calls: the same clear and return.
+	void RecycleBin.IRunner.Run(Array array, int used)
+		=> ClearAndReturn((T[])array, used);
 }

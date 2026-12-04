@@ -2,9 +2,6 @@
 
 public static partial class CommandExtensions
 {
-	private const string ParameterNamesNotEmptyMessage = "Parameter names cannot be empty or white space.";
-	private const string ParameterNamesOnlyNullForReturn = "Parameter names can only be null for a return parameter.";
-
 	/// <summary>
 	/// Adds a parameter with the given name and value to the command, leaving the provider to infer the database type from the value.
 	/// </summary>
@@ -24,7 +21,7 @@ public static partial class CommandExtensions
 		if (name is null)
 			throw new ArgumentNullException(nameof(name));
 		else if (string.IsNullOrWhiteSpace(name))
-			throw new ArgumentException(ParameterNamesNotEmptyMessage, nameof(name));
+			throw new ArgumentException(ParameterNameMessages.Blank, nameof(name));
 		Contract.EndContractBlock();
 
 		IDbDataParameter c = target.CreateParameter();
@@ -170,9 +167,9 @@ public static partial class CommandExtensions
 		if (target is null)
 			throw new ArgumentNullException(nameof(target));
 		if (direction != ParameterDirection.ReturnValue && name == null)
-			throw new ArgumentNullException(nameof(name), ParameterNamesOnlyNullForReturn);
+			throw new ArgumentNullException(nameof(name), ParameterNameMessages.NullOnlyForReturn);
 		else if (name != null && string.IsNullOrWhiteSpace(name))
-			throw new ArgumentException(ParameterNamesNotEmptyMessage, nameof(name));
+			throw new ArgumentException(ParameterNameMessages.Blank, nameof(name));
 		Contract.EndContractBlock();
 
 		IDbDataParameter c = target.CreateParameter();
