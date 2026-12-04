@@ -15,8 +15,9 @@ namespace Open.Database.Extensions.Tests;
 // collection that disables parallelization runs after the parallel ones, one test at a time, so
 // no test runs while the bound test has the process-wide tier full or cleared. Each test uses a
 // server name of its own (NameServer.Unique), so what another test shared is never found.
-// Tests in other collections that use a qualified name on a fake give it a server name of its
-// own too.
+// Tests in other collections: the fakes that read a qualified name give themselves a server
+// name of their own too; the others keep a fixed server name and use names without a schema,
+// names unique to them, or command types of their own, whose names are never shared.
 [CollectionDefinition(Name, DisableParallelization = true)]
 public sealed class SharedNameTierCollection
 {
@@ -34,8 +35,8 @@ public static class NameCacheSharedTierTests
 
 	const int OrderId = 1; // a name to derive the parameter name from
 
-	// The most procedures the shared tier holds.
-	const int Bound = 1024;
+	// The most procedures the shared tier holds: the library's own bound.
+	const int Bound = ProcedureParameterNames.MaxProcedures;
 
 	// What a user's own command type answers for the parameter names of any procedure: the
 	// same argument matches it as matches the server's names, under another spelling.
@@ -119,6 +120,19 @@ public static class NameCacheSharedTierTests
 		RunSync(same, procedure);
 
 		Assert.Equal(3, server.Reads);
+	}
+
+	// The brackets are not what makes a name shared: the schema is.
+	[Fact]
+	public static void ABracketedSchemaQualifiedName_IsReadOnce_ForTwoFreshConnections()
+	{
+		var server = NameServer.Create();
+		string procedure = "[dbo].[" + Unqualified() + "]";
+
+		RunSync(server.Connect(), procedure);
+		RunSync(server.Connect(), procedure);
+
+		Assert.Equal(1, server.Reads);
 	}
 
 	[Fact]
@@ -379,7 +393,7 @@ public static class NameCacheSharedTierTests
 			for (int i = 0; i < Bound; i++) RunSync(server.Connect(), "dbo.cap" + i);
 			Assert.Equal(Bound, server.Reads);
 
-			// The first 1024 are shared: no connection reads them again.
+			// The first ones, up to the bound, are shared: no connection reads them again.
 			for (int i = 0; i < Bound; i++) RunSync(server.Connect(), "dbo.cap" + i);
 			Assert.Equal(Bound, server.Reads);
 

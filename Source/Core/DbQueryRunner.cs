@@ -296,10 +296,8 @@ static partial class DbQueryRunner
 	// server and database.
 	static ProcedureKey KeyOf(DbConnection connection, DbQuery definition)
 		=> new(
-			connection.DataSource,
-			connection.Database,
-			definition.CommandText,
-			connection.GetType());
+			connection.DataSource, connection.Database,
+			definition.CommandText, connection.GetType());
 
 	/// <summary>
 	/// Finds the real names that the derived parameters are matched to.
@@ -308,7 +306,8 @@ static partial class DbQueryRunner
 	/// A text definition has the <c>@name</c> markers it found when it was made;
 	/// a procedure's names are read once and kept until a call that used them
 	/// cannot be built or the database rejects it: once per server and database
-	/// for a schema-qualified name, else once per source.
+	/// for a schema-qualified name on a connection that reports both, else once
+	/// per source.
 	/// </remarks>
 	/// <param name="definition">The query definition.</param>
 	/// <param name="source">The connection, transaction, pool or factory.</param>

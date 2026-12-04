@@ -47,7 +47,7 @@ posts = await connectionFactory
     .ToArrayAsync();
 ```
 
-Parameter names are read once per connection factory, and again after a call that cannot be built or that the database rejects (keep one factory: a connection or factory you create for each call reads them for every command). The return value of a procedure is readable with `ExecuteReturn<int>()`; output parameters are not set on the chain: read them with `ExecuteOutputAsync`, or use the raw extensions inside `ExecuteAsync(command => ...)`. See [Expressive commands](https://open-net-libraries.github.io/Open.Database.Extensions/articles/expressive-commands.html) for the rules and limits.
+Parameter names are read once, and again after a call that cannot be built or that the database rejects. A name with a schema (`[dbo].[SearchPosts]`) is kept per server and database, whichever connection or factory runs it; a name without one is kept per connection factory, so keep one factory for those (a connection or factory you create for each call reads them for every command). The return value of a procedure is readable with `ExecuteReturn<int>()`; output parameters are not set on the chain: read them with `ExecuteOutputAsync`, or use the raw extensions inside `ExecuteAsync(command => ...)`. See [Expressive commands](https://open-net-libraries.github.io/Open.Database.Extensions/articles/expressive-commands.html) for the rules and limits.
 
 ## The packages
 

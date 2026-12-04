@@ -32,10 +32,19 @@ public static class NameCacheSharedTierLocalDbTests
 			Second = "odx_name_second_" + id;
 			Shared = "odx_name_shared_" + id;
 			ExecuteOnly = "odx_name_user_execute_" + id;
-			foreach (string schema in new[] { First, Second, Shared })
+			try
 			{
-				Run($"create schema [{schema}]");
-				_drops.Add($"drop schema if exists [{schema}]");
+				foreach (string schema in new[] { First, Second, Shared })
+				{
+					Run($"create schema [{schema}]");
+					_drops.Add($"drop schema if exists [{schema}]");
+				}
+			}
+			catch
+			{
+				// The caller never gets the scene to dispose, so drop what was made so far.
+				Dispose();
+				throw;
 			}
 		}
 

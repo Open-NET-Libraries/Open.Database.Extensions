@@ -20,20 +20,23 @@ public static class NameCacheSharedTierCostTests
 		{
 			Names = ["@order_id", "@customer_id", "@start_date"],
 		};
-		NameServer.NameConnection connection = server.Connect();
 		string procedure = ParameterNameHarness.NewProcedure();
 		const int orderId = 5, customerId = 7;
 		var startDate = new DateTime(2026, 1, 2);
 
+		// Each run has a connection of its own, so the names can only come from the shared set.
+		ExpressiveDbCommand NewCommand()
+			=> new(server.Connect(), CommandType.StoredProcedure, procedure);
+
 		void Derived()
-			=> new ExpressiveDbCommand(connection, CommandType.StoredProcedure, procedure)
+			=> NewCommand()
 				.AddParam(orderId)
 				.AddParam(customerId)
 				.AddParam(startDate)
 				.ExecuteNonQuery();
 
 		void Explicit()
-			=> new ExpressiveDbCommand(connection, CommandType.StoredProcedure, procedure)
+			=> NewCommand()
 				.AddParam("@order_id", orderId)
 				.AddParam("@customer_id", customerId)
 				.AddParam("@start_date", startDate)

@@ -524,9 +524,11 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// </para>
 	/// <para>
 	/// A stored procedure's names are read once per server and database when its name has a
-	/// schema (<c>dbo.get_author</c>) and this is one of the library's own command types, else
-	/// once per connection factory, pool or connection; and again after a call that cannot be
-	/// built (other than by cancellation) or that the database rejects.
+	/// schema (<c>dbo.get_author</c>), the connection is a <see cref="DbConnection"/> that
+	/// reports its server and its database, and this is one of the library's own command
+	/// types; otherwise once per connection factory, pool or connection. They are read again
+	/// after a call that cannot be built (other than by cancellation) or that the database
+	/// rejects.
 	/// </para>
 	/// <para>
 	/// Where the real names are not available (a text command with no
@@ -1058,10 +1060,8 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	// database. The key is a struct of the four parts, so no string is built.
 	ProcedureKey KeyOf(TConnection connection)
 		=> new(
-			(connection as DbConnection)?.DataSource,
-			connection.Database,
-			Command,
-			connection.GetType());
+			(connection as DbConnection)?.DataSource, connection.Database,
+			Command, connection.GetType());
 
 	/// <summary>
 	/// Finds the names kept for a procedure: for a command of the library's own
@@ -1083,7 +1083,9 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// Keeps the names a lookup answered, where <see cref="FindNames"/> finds them.
 	/// </summary>
 	/// <param name="key">The key made by <see cref="KeyOf"/>.</param>
-	/// <param name="names">The names the provider reported; none when it reported none.</param>
+	/// <param name="names">
+	/// The names the provider reported; none when it reported none.
+	/// </param>
 	/// <returns>The set kept for the procedure.</returns>
 	NameSet RememberNames(ProcedureKey key, ImmutableArray<string> names)
 		=> IsLibraryCommand

@@ -3,24 +3,28 @@ using System.Collections.Concurrent;
 namespace Open.Database.Extensions;
 
 /// <summary>
-/// The server, the database, the kind of provider and the procedure a set of names belongs to.
+/// The server, the database, the kind of provider and the procedure a set of names belongs
+/// to.
 /// </summary>
 /// <remarks>
 /// The server and the database are compared ignoring case, the procedure exactly: a case-sensitive database can hold two procedures that differ only
 /// in case, and an extra entry for one procedure written two ways costs only a second read. A part that is <see langword="null"/> is the empty string.
 /// The kind of provider is the runtime type of the connection, compared by reference:
-/// connections of different kinds of provider never share a set, even when they report the
-/// same server and database.
+/// connections of different kinds of provider never share a set, even when they report
+/// the same server and database.
 /// </remarks>
 /// <param name="server">The server, or <see langword="null"/> when it is not known.</param>
 /// <param name="database">The database, or <see langword="null"/> when it is not known.</param>
 /// <param name="procedure">The procedure name.</param>
-/// <param name="provider">The runtime type of the connection, or <see langword="null"/> if none.</param>
+/// <param name="provider">
+/// The runtime type of the connection, or <see langword="null"/> if none.
+/// </param>
 // A small struct compared part by part, so looking a procedure up builds no string.
 // StringComparer.GetHashCode(null) throws, and a missing server or database is the same key as an empty one.
-// The type is the one reference a key holds besides its strings, and keeps nothing alive but
-// the type itself. One shape for both tiers: a source's own entries cost one more reference
-// comparison, and a lookup allocates nothing.
+// The type is the one reference a key holds besides its strings. The shared table is static
+// and never cleared, so it keeps that type alive for the life of the process. One shape for
+// both tiers: a source's own entries cost one more reference comparison, and a lookup
+// allocates nothing.
 readonly struct ProcedureKey(
 	string? server,
 	string? database,
@@ -33,7 +37,9 @@ readonly struct ProcedureKey(
 	public string Database { get; } = database ?? string.Empty;
 	/// <summary>Gets the procedure name.</summary>
 	public string Procedure { get; } = procedure ?? string.Empty;
-	/// <summary>Gets the runtime type of the connection; <see langword="null"/> if none.</summary>
+	/// <summary>
+	/// Gets the runtime type of the connection; <see langword="null"/> if none.
+	/// </summary>
 	public Type? Provider { get; } = provider;
 
 	/// <inheritdoc />
@@ -56,7 +62,8 @@ readonly struct ProcedureKey(
 			int hash = comparer.GetHashCode(Server);
 			hash = (hash * 397) ^ comparer.GetHashCode(Database);
 			hash = (hash * 397) ^ StringComparer.Ordinal.GetHashCode(Procedure);
-			hash = (hash * 397) ^ System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(Provider);
+			hash = (hash * 397)
+				^ System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(Provider);
 			return hash;
 		}
 	}
@@ -72,21 +79,23 @@ readonly struct ProcedureKey(
 /// An entry is a <see cref="NameSet"/>: the names the database reported (none, when it reports none) and the real name each argument has matched.
 /// </para>
 /// <para>
-/// One kind of entry is kept apart from its source, in <see cref="Shared"/>: the names of a
-/// schema-qualified procedure, as answered for a server, a database and a kind of provider (the
-/// runtime type of the connection), found by every command and query of the library's own types
-/// that runs on a <see cref="DbConnection"/> that names both server and database. A
-/// schema-qualified name is the same procedure for every login of the database, so the answer
-/// does not depend on who asked. An unqualified name (the login's default schema picks the
-/// procedure), an answer of no names, and a connection that names no server or database stay
-/// with their source. The shared entries are never cleared or evicted and nothing expires them:
-/// at <see cref="MaxProcedures"/> of them, new sets go to their source, as before. A failure
-/// that forgets an entry removes the shared one for everyone, and the next call reads it again.
+/// One kind of entry is kept apart from its source, in <see cref="Shared"/>: the names of
+/// a schema-qualified procedure, as answered for a server, a database and a kind of
+/// provider (the runtime type of the connection), found by every command and query of the
+/// library's own types that runs on a <see cref="DbConnection"/> that names both server and
+/// database. A schema-qualified name is the same procedure for every login of the
+/// database, so the answer does not depend on who asked. An unqualified name (the login's
+/// default schema picks the procedure), an answer of no names, and a connection that names
+/// no server or database stay with their source. The shared entries are never cleared or
+/// evicted and nothing expires them: at <see cref="MaxProcedures"/> of them, new sets go to
+/// their source, as before. A failure that forgets an entry removes the shared one for
+/// everyone, and the next call reads it again.
 /// </para>
 /// <para>
-/// A command type of the user's own may answer names that are its own (it overrides how they are
-/// read), so what it remembers is kept in a table of its own for each source, apart from what the
-/// library's own types keep there: neither is ever given to the other, and none of it is shared.
+/// A command type of the user's own may answer names that are its own (it overrides how
+/// they are read), so what it remembers is kept in a table of its own for each source,
+/// apart from what the library's own types keep there: neither is ever given to the other,
+/// and none of it is shared.
 /// </para>
 /// <para>
 /// Which failures forget an entry, the one rule for every path: a call that fails while it is being built forgets, unless it was canceled;
@@ -98,13 +107,13 @@ readonly struct ProcedureKey(
 static class ProcedureParameterNames
 {
 	/// <summary>
-	/// How many procedures one source keeps; past it they are all dropped and read again as
-	/// they are called. The shared entries hold at most as many, and past it new sets go to
-	/// their source.
+	/// How many procedures one source keeps; past it they are all dropped and read again
+	/// as they are called. The shared entries hold at most as many, and past it new sets go
+	/// to their source.
 	/// </summary>
 	// A memory cap, for procedure names built at run time and for many databases behind one factory. A procedure with five parameters takes about
 	// 1.2 KB with its matches (measured on .NET 11, x64), so a full source holds about 1.2 MB.
-	const int MaxProcedures = 1024;
+	public const int MaxProcedures = 1024;
 
 	/// <summary>The entries of one source.</summary>
 	public sealed class Entries
@@ -132,28 +141,45 @@ static class ProcedureParameterNames
 	/// The entries shared by every source: schema-qualified procedures of a server and a
 	/// database.
 	/// </summary>
-	// Held for the life of the process, so the weak reference every entry holds back to it never
-	// goes: Forget works as for a source's entries.
+	// Held for the life of the process and never cleared, so the weak reference every entry
+	// holds back to it never goes: Forget works as for a source's entries. The keys'
+	// provider types are kept alive with it.
 	public static readonly Entries Shared = new();
 
 	/// <summary>
-	/// Gets the kept names of a procedure for a command of the library's own type, or for a
-	/// query: the shared entry first, then the source's.
+	/// Gets the kept names of a procedure for a command of the library's own type, or for
+	/// a query: the shared entry first, then the source's.
 	/// </summary>
 	/// <param name="source">The object commands take their connections from.</param>
 	/// <param name="key">The server, database and procedure.</param>
 	/// <returns>The set, or <see langword="null"/> when none is kept.</returns>
-	// Per call, beyond Find: two length checks on the key, and one lookup in the shared entries
-	// (which a key of an unqualified name misses). When the shared entries were full, the
-	// set of a qualified name may also sit in the source's entries, and when a slot is
-	// free again another source may share one beside it. If that shared set is forgotten,
-	// this falls through to the source's older one: one more call may use it and fail,
-	// and Forget then removes it too, so the call after reads the names again. Rare, loud
-	// and self-healing, so it is documented rather than guarded.
+	// Per call, beyond Find: two length checks on the key and a scan of the procedure text
+	// for a dot, and, only when it holds one, a lookup in the shared entries. When the
+	// shared entries were full, the set of a qualified name may also sit in the source's
+	// entries, and when a slot is free again another source may share one beside it. If
+	// that shared set is forgotten, this falls through to the source's older one: one more
+	// call may use it and fail, and Forget then removes it too, so the call after reads the
+	// names again. Rare, loud and self-healing, so it is documented rather than guarded.
 	public static NameSet? FindShared(object source, ProcedureKey key)
-		=> CanShare(key) && Shared.ByProcedure.TryGetValue(key, out NameSet? shared)
+		=> MayBeShared(key) && Shared.ByProcedure.TryGetValue(key, out NameSet? shared)
 			? shared
 			: Find(source, key);
+
+	/// <summary>
+	/// Gets whether a key can hold a shared set, so a lookup can skip the shared entries
+	/// when it cannot.
+	/// </summary>
+	/// <param name="key">The server, database and procedure.</param>
+	/// <returns>
+	/// <see langword="true"/> if the key names a server and a database and its procedure
+	/// text holds a dot; otherwise, <see langword="false"/>.
+	/// </returns>
+	// Only a schema-qualified name is shared, and a qualified name holds a dot (a bracketed
+	// "[dbo].[p]" does too), so a text without one is never in the shared entries. A dot
+	// that does not qualify just misses there, as before.
+	[SuppressMessage("Usage", "CA2249", Justification = "string.Contains(char) does not exist on netstandard2.0.")]
+	static bool MayBeShared(ProcedureKey key)
+		=> CanShare(key) && key.Procedure.IndexOf('.') >= 0;
 
 	/// <summary>
 	/// Gets whether a key names a server and a database: only then is its answer shared.
@@ -162,8 +188,8 @@ static class ProcedureParameterNames
 	/// <returns>
 	/// <see langword="true"/> if the key names both; otherwise, <see langword="false"/>.
 	/// </returns>
-	// A connection that is not a DbConnection has no server name, and one that does not know its
-	// database reports none: neither is told apart from another.
+	// A connection that is not a DbConnection has no server name, and one that does not know
+	// its database reports none: neither is told apart from another.
 	static bool CanShare(ProcedureKey key)
 		=> key.Server.Length != 0 && key.Database.Length != 0;
 
@@ -206,7 +232,9 @@ static class ProcedureParameterNames
 	static object OwnerOf(object source)
 		=> source is IConnectionIdentity identity ? identity.Identity : source;
 
-	/// <summary>Keeps what the lookup answered, for a command of the library's own type.</summary>
+	/// <summary>
+	/// Keeps what the lookup answered, for a command of the library's own type.
+	/// </summary>
 	/// <param name="source">The object commands take their connections from.</param>
 	/// <param name="key">The server, database and procedure the names belong to.</param>
 	/// <param name="names">The names as the database reported them; empty or the default array when it reported none.</param>
@@ -214,10 +242,14 @@ static class ProcedureParameterNames
 	public static NameSet Remember(object source, ProcedureKey key, ImmutableArray<string> names)
 		=> RememberIn(Sources, source, key, names);
 
-	/// <summary>Keeps what the lookup answered, for a command type of the user's own.</summary>
+	/// <summary>
+	/// Keeps what the lookup answered, for a command type of the user's own.
+	/// </summary>
 	/// <param name="source">The object commands take their connections from.</param>
 	/// <param name="key">The server, database and procedure the names belong to.</param>
-	/// <param name="names">The names the database reported; none when it reported none.</param>
+	/// <param name="names">
+	/// The names the database reported; none when it reported none.
+	/// </param>
 	/// <returns>The set kept for the procedure: this one, or the one kept first.</returns>
 	public static NameSet RememberUser(
 		object source,
@@ -238,18 +270,20 @@ static class ProcedureParameterNames
 	}
 
 	/// <summary>
-	/// Keeps what the lookup answered, for a command of the library's own type or for a query:
-	/// shared when it can be, else with its source.
+	/// Keeps what the lookup answered, for a command of the library's own type or for a
+	/// query: shared when it can be, else with its source.
 	/// </summary>
 	/// <param name="source">The object commands take their connections from.</param>
 	/// <param name="key">The server, database and procedure the names belong to.</param>
-	/// <param name="names">The names the database reported; none when it reported none.</param>
+	/// <param name="names">
+	/// The names the database reported; none when it reported none.
+	/// </param>
 	/// <returns>The set kept for the procedure: this one, or the one kept first.</returns>
 	// Shared only when the answer holds names, the key names a server and a database, the
-	// procedure name has a schema, and the shared entries have room. The name is parsed here,
-	// after the round trip, and never on a lookup. The room is checked without a lock, so calls
-	// that race may overshoot the bound by a few sets: the bound is a memory cap, not an exact
-	// count.
+	// procedure name has a schema, and the shared entries have room. The name is parsed
+	// here, after the round trip, and never on a lookup. The room is checked without a lock,
+	// so calls that race may overshoot the bound by a few sets: the bound is a memory cap,
+	// not an exact count.
 	public static NameSet RememberShared(
 		object source,
 		ProcedureKey key,
@@ -281,8 +315,8 @@ static class ProcedureParameterNames
 		if (names?.Home is { } home && home.TryGetTarget(out Entries? entries))
 		{
 			// Removes the pair only while this very instance is the value (NameSet compares by reference).
-			// A set of a source's own entries is removed from there only: see FindShared for the
-			// older set a forgotten shared one can fall through to.
+			// A set of a source's own entries is removed from there only: see FindShared for
+			// the older set a forgotten shared one can fall through to.
 			((ICollection<KeyValuePair<ProcedureKey, NameSet>>)entries.ByProcedure).Remove(new(names.Key, names));
 		}
 
