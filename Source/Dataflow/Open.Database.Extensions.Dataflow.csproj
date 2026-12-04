@@ -1,8 +1,8 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
 	<PropertyGroup>
-		<Description>Rows from a mapped query into a TPL Dataflow block.  Includes Open.Database.Extensions.Core.</Description>
-		<PackageTags>ado;ado extensions;dataflow;data;database</PackageTags>
+		<Description>Send a query's rows into a TPL Dataflow pipeline you build: your blocks and schedulers, with the connection closed when the read ends. Includes Open.Database.Extensions.Core.</Description>
+		<PackageTags>ado.net;sql;database;dataflow;tpl-dataflow;pipeline;async;data-access</PackageTags>
 	</PropertyGroup>
 
 	<ItemGroup>

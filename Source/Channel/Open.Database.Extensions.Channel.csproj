@@ -1,8 +1,8 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
 	<PropertyGroup>
-		<Description>Rows from a mapped query into a System.Threading.Channels channel.  Includes Open.Database.Extensions.Core.</Description>
-		<PackageTags>ado;ado extensions;sql;connection factory;extensions;channel;channels</PackageTags>
+		<Description>Read a query's rows into a System.Threading.Channels channel: the query fills it in the background and closes the connection when the last row is read. Includes Open.Database.Extensions.Core.</Description>
+		<PackageTags>ado.net;sql;database;channels;system.threading.channels;producer-consumer;async;data-access</PackageTags>
 	</PropertyGroup>
 	
 	<ItemGroup>

@@ -2,37 +2,30 @@
 
 [![Open.Database.Extensions.Core: You write the SQL. ODX writes the other twenty lines.](https://raw.githubusercontent.com/Open-NET-Libraries/Open.Database.Extensions/master/docsite/images/hero-core.svg)](https://open-net-libraries.github.io/Open.Database.Extensions/)
 
-Core is the foundation of Open.Database.Extensions: ADO.NET extension methods with best-practice defaults, expressive commands that open, run and dispose their own connection, and `Map<T>()` to turn rows into objects. It has no database dependency of its own. **Use it for any ADO.NET database;** most applications need only this package.
+You write the SQL. Open.Database.Extensions (ODX) writes the ADO.NET around it: the connection, the parameters, the read loop, the mapping to your types and the disposal. It works with any ADO.NET provider and holds a connection open only while a query needs it.
 
 ```sh
 dotnet add package Open.Database.Extensions.Core --prerelease
 dotnet add package Microsoft.Data.Sqlite   # your provider; SQLite is used below
 ```
 
+## Define a query once
+
 ```cs
-using Microsoft.Data.Sqlite;
+using System.Data.Common;
 using Open.Database.Extensions;
 
 public record Post(int Id, string Title);
 
-// connectionString is yours, for example "Data Source=blog.db"; the query assumes a posts table (id, author, title, ...).
-// Create the factory once per application. Use your provider's connection type.
-var connectionFactory = new DbConnectionFactory<SqliteConnection>(() => new SqliteConnection(connectionString));
-```
-
-A query an application runs again and again is declared once, in your data-access class, and bound where it runs:
-
-```cs
-using System.Data.Common;
-
 public class PostQueries(IDbConnectionFactory<DbConnection> connectionFactory)
 {
-    // Declared once: immutable, with no connection.
+    // Declared once: immutable, with no connection, safe in a static field.
+    // Assumes a table posts(id, author, title).
     static readonly MappedDbQuery<Post> ByAuthor
-        = DbQuery.Text("select * from posts where author = @author order by id")
+        = DbQuery.Text("select id, title from posts where author = @author")
             .Map<Post>();
 
-    // The call opens a connection when the terminal runs and disposes it afterwards.
+    // Opens a connection, reads every row, then disposes the connection.
     public ValueTask<Post[]> ByAuthorAsync(
         int author,
         CancellationToken cancellationToken)
@@ -42,71 +35,55 @@ public class PostQueries(IDbConnectionFactory<DbConnection> connectionFactory)
 }
 ```
 
-Or, simply expressive, with nothing to declare:
+Create the factory once per application, with your provider's connection type:
+
+```cs
+using Microsoft.Data.Sqlite;
+
+// connectionString, for example "Data Source=blog.db"
+var connectionFactory = new DbConnectionFactory<SqliteConnection>(
+    () => new SqliteConnection(connectionString));
+```
+
+## Or build it where you need it
 
 ```cs
 int author = 42;
 
 Post[] posts = await connectionFactory
-    .Command("select * from posts where author = @author order by id")
+    .Command("select id, title from posts where author = @author")
     .AddParam(author) // name and type inferred from the variable
     .Map<Post>()
-    .ToArrayAsync();
+    .ToArrayAsync(cancellationToken);
 ```
 
-`AddParam(author)` names the parameter `author` after the variable; `AddParam("author", 42)` names it yourself. Already have a connection? Start from it instead: `connection.Command("...")`. You own the connection; the command opens it only if it is closed and closes only what it opened.
+Already have a connection or a transaction? Pass it to `Using(...)`, or start from it with `connection.Command("...")`. The call opens a connection only if it is closed, and closes only what it opened.
 
-## Generated row readers
+## What else it does
 
-This package carries a source generator: a plain `Map<T>()` on a command, a reader or a `DbQuery` gets its row reader written at build time. What it needs, what it changes, when the runtime map reads the rows instead, and how to switch it off are in [Generated readers](https://open-net-libraries.github.io/Open.Database.Extensions/articles/mapping.html#generated-readers).
+- **Writes and single values** run the same way: `DbNonQuery.Text("...")` with `ExecuteNonQueryAsync`, and `DbQuery.Text("...").Scalar<T>()`. See [Writes and scalars](https://open-net-libraries.github.io/Open.Database.Extensions/articles/expressive-commands.html#writes-and-scalars).
+- **Stored procedures** with `DbQuery.Procedure("[dbo].[PostsByAuthor]")`: on SQL Server, `AddParam(titleContains)` finds `@title_contains`. A write that returns output parameters reads them, and the return code, into one model with `DbNonQuery.Procedure(...).Output<T>()`. See [Parameters](https://open-net-libraries.github.io/Open.Database.Extensions/articles/expressive-commands.html#parameters) and [Output parameters](https://open-net-libraries.github.io/Open.Database.Extensions/articles/expressive-commands.html#output-parameters).
+- **Mapping by name**: snake_case columns to PascalCase members, records and constructors, `required` and `init`, clear NULL rules, and a `RowMap<T>` for columns named differently. See [Mapping rows to objects](https://open-net-libraries.github.io/Open.Database.Extensions/articles/mapping.html).
+- **Row readers written at build time.** A plain `Map<T>()` gets its row reader from this package's source generator when you build; other cases use the runtime map. See [Generated readers](https://open-net-libraries.github.io/Open.Database.Extensions/articles/mapping.html#generated-readers).
+- **Terminals**: `ToArrayAsync` and `ToListAsync` (buffered, the usual choice), `FirstOrDefaultAsync`, `SingleOrDefaultAsync`, and `ToPooledStream` to work on rows while the query is read. See [Terminals](https://open-net-libraries.github.io/Open.Database.Extensions/articles/mapping.html#terminals).
 
-## Where to go next
+## Good to know
 
-- [Getting started](https://open-net-libraries.github.io/Open.Database.Extensions/articles/getting-started.html)
-- [Expressive commands](https://open-net-libraries.github.io/Open.Database.Extensions/articles/expressive-commands.html): parameters, stored procedures, timeouts, terminals
-- [Mapping rows to objects](https://open-net-libraries.github.io/Open.Database.Extensions/articles/mapping.html): the matching rules, `RowMap<T>`, NULL handling
-- [Coming from Dapper](https://open-net-libraries.github.io/Open.Database.Extensions/articles/coming-from-dapper.html): the same jobs side by side
-- [Performance](https://open-net-libraries.github.io/Open.Database.Extensions/articles/performance.html)
-
-## Trimming and native AOT
-
-Open.Database.Extensions is not marked trimmable, and native AOT is not supported in 11.0. `Map<T>()` and `AddParams(...)` read your types and the provider's data reader type by reflection, and build row readers as expression trees. Under native AOT, .NET interprets these expression trees instead of compiling them, so every row the runtime map reads is slower.
-
-If you publish with `PublishTrimmed=true`, keep what ODX reads: the public constructors, properties and fields of every type you pass to `Map<T>()` and of every object you pass to `AddParams`, and the public methods of the provider's data reader type. A model type that is not kept fails at the first query with `'Post' cannot be mapped: it has no public constructor.` A reader type that is not kept fails with `Value cannot be null. (Parameter 'method')`.
-
-This keeps all three. Call `TrimRoots.Keep()` once at startup. `Post` and `Args` stand for your own model type and your own `AddParams` object type:
-
-```cs
-using System.Diagnostics.CodeAnalysis;
-using Microsoft.Data.Sqlite;
-using static System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes;
-
-static class TrimRoots
-{
-    [DynamicDependency(
-        PublicConstructors | PublicProperties | PublicFields,
-        typeof(Post))]
-    [DynamicDependency(
-        PublicConstructors | PublicProperties | PublicFields,
-        typeof(Args))]
-    [DynamicDependency(PublicMethods, typeof(SqliteDataReader))]
-    public static void Keep() { }
-}
-```
-
-It was measured with a trimmed, self-contained publish on .NET 10 (win-x64) and `Microsoft.Data.Sqlite` 10.0.14, whose reader type is `SqliteDataReader`. Other providers and .NET 11 were not run.
-
-With these roots the trimmer reports a few IL2111 warnings; they are expected and the publish works.
+- **Give a stored procedure its schema** (`[dbo].[Name]`) and its parameter names are read once per server and database. Without one, keep one connection factory for the application (static or a singleton). See [Parameter names are read once](https://open-net-libraries.github.io/Open.Database.Extensions/articles/expressive-commands.html#parameter-names-are-read-once).
+- **`AddParams(source)` sends an object's public members** that the SQL or the procedure declares (every member, when the names are not known). Pass an object you trust, and add a value only the server should decide with `AddParam("name", value)`.
+- **Trimming and native AOT:** the library is not marked trimmable and native AOT is not supported in 11.0. A trimmed app keeps a few types: see [Trimming and native AOT](https://open-net-libraries.github.io/Open.Database.Extensions/articles/mapping.html#trimming-and-native-aot).
 
 ## The packages
 
 | Package | What it adds | Targets |
 |---|---|---|
-| **Open.Database.Extensions.Core** (this package) | The foundation, expressive commands and `Map<T>()`. Provider-agnostic: start here. | netstandard2.0, netstandard2.1, net10.0, net11.0 |
-| [Open.Database.Extensions.MSSqlClient](https://www.nuget.org/packages/Open.Database.Extensions.MSSqlClient/) | `SqlConnectionFactory` and stored procedures on `Microsoft.Data.SqlClient`. | net472, net10.0, net11.0 |
+| **Open.Database.Extensions.Core** (this package) | Expressive commands, `DbQuery` and `Map<T>()`, for any ADO.NET provider. Start here. | netstandard2.0, netstandard2.1, net10.0, net11.0 |
+| [Open.Database.Extensions.MSSqlClient](https://www.nuget.org/packages/Open.Database.Extensions.MSSqlClient/) | `SqlConnectionFactory` and SQL Server on `Microsoft.Data.SqlClient`. | net472, net10.0, net11.0 |
 | [Open.Database.Extensions.Channel](https://www.nuget.org/packages/Open.Database.Extensions.Channel/) | Rows into `System.Threading.Channels`. | netstandard2.0, netstandard2.1, net10.0, net11.0 |
 | [Open.Database.Extensions.Dataflow](https://www.nuget.org/packages/Open.Database.Extensions.Dataflow/) | Rows into TPL Dataflow blocks. | netstandard2.0, netstandard2.1, net10.0, net11.0 |
 
-Every other package depends on Core, so installing one brings Core with it.
+Each of the other packages brings Core with it. .NET 8 and .NET 9 use the netstandard2.1 build.
 
-[Documentation](https://open-net-libraries.github.io/Open.Database.Extensions/) · [API reference](https://open-net-libraries.github.io/Open.Database.Extensions/api/index.html) · [Source and issues](https://github.com/Open-NET-Libraries/Open.Database.Extensions) · MIT license
+**Coming from v10?** Version 11 is a significant break, mainly in how typed results are mapped and returned. See the [migration guide](https://open-net-libraries.github.io/Open.Database.Extensions/articles/whats-new-11.html).
+
+[Documentation](https://open-net-libraries.github.io/Open.Database.Extensions/) · [Getting started](https://open-net-libraries.github.io/Open.Database.Extensions/articles/getting-started.html) · [Coming from Dapper](https://open-net-libraries.github.io/Open.Database.Extensions/articles/coming-from-dapper.html) · [Performance](https://open-net-libraries.github.io/Open.Database.Extensions/articles/performance.html) · [API reference](https://open-net-libraries.github.io/Open.Database.Extensions/api/index.html) · [Source and issues](https://github.com/Open-NET-Libraries/Open.Database.Extensions) · MIT license
