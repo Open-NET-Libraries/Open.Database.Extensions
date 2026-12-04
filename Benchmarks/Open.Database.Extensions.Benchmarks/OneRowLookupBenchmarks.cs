@@ -1,4 +1,5 @@
 using System.Data;
+using System.Diagnostics.CodeAnalysis;
 using BenchmarkDotNet.Attributes;
 using BenchmarkDotNet.Configs;
 
@@ -124,6 +125,7 @@ public abstract class OneRowLookupBenchmarks<T>
 	// ---- asynchronous -----------------------------------------------------
 
 	[Benchmark(Baseline = true), BenchmarkCategory("Async")]
+	[SuppressMessage("Roslynator", "RCS1261:Resource can be disposed asynchronously", Justification = SuppressionReasons.SyncDispose)]
 	public async ValueTask<T> Async_Hand_One()
 	{
 		using DataTableReader reader = _one.CreateDataReader();
@@ -131,6 +133,7 @@ public abstract class OneRowLookupBenchmarks<T>
 	}
 
 	[Benchmark, BenchmarkCategory("Async")]
+	[SuppressMessage("Roslynator", "RCS1261:Resource can be disposed asynchronously", Justification = SuppressionReasons.SyncDispose)]
 	public async ValueTask<T> Async_Hand_Single_One()
 	{
 		using DataTableReader reader = _one.CreateDataReader();
@@ -141,6 +144,7 @@ public abstract class OneRowLookupBenchmarks<T>
 	}
 
 	[Benchmark, BenchmarkCategory("Async")]
+	[SuppressMessage("Roslynator", "RCS1261:Resource can be disposed asynchronously", Justification = SuppressionReasons.SyncDispose)]
 	public async ValueTask<T> Async_First_One()
 	{
 		using DataTableReader reader = _one.CreateDataReader();
@@ -148,6 +152,7 @@ public abstract class OneRowLookupBenchmarks<T>
 	}
 
 	[Benchmark, BenchmarkCategory("Async")]
+	[SuppressMessage("Roslynator", "RCS1261:Resource can be disposed asynchronously", Justification = SuppressionReasons.SyncDispose)]
 	public async ValueTask<T> Async_First_Many()
 	{
 		using DataTableReader reader = _many.CreateDataReader();
@@ -155,6 +160,7 @@ public abstract class OneRowLookupBenchmarks<T>
 	}
 
 	[Benchmark, BenchmarkCategory("Async")]
+	[SuppressMessage("Roslynator", "RCS1261:Resource can be disposed asynchronously", Justification = SuppressionReasons.SyncDispose)]
 	public async ValueTask<T?> Async_FirstOrDefault_One()
 	{
 		using DataTableReader reader = _one.CreateDataReader();
@@ -162,6 +168,7 @@ public abstract class OneRowLookupBenchmarks<T>
 	}
 
 	[Benchmark, BenchmarkCategory("Async")]
+	[SuppressMessage("Roslynator", "RCS1261:Resource can be disposed asynchronously", Justification = SuppressionReasons.SyncDispose)]
 	public async ValueTask<T?> Async_FirstOrDefault_Many()
 	{
 		using DataTableReader reader = _many.CreateDataReader();
@@ -169,6 +176,7 @@ public abstract class OneRowLookupBenchmarks<T>
 	}
 
 	[Benchmark, BenchmarkCategory("Async")]
+	[SuppressMessage("Roslynator", "RCS1261:Resource can be disposed asynchronously", Justification = SuppressionReasons.SyncDispose)]
 	public async ValueTask<T> Async_Single_One()
 	{
 		using DataTableReader reader = _one.CreateDataReader();
@@ -176,6 +184,7 @@ public abstract class OneRowLookupBenchmarks<T>
 	}
 
 	[Benchmark, BenchmarkCategory("Async")]
+	[SuppressMessage("Roslynator", "RCS1261:Resource can be disposed asynchronously", Justification = SuppressionReasons.SyncDispose)]
 	public async ValueTask<T?> Async_SingleOrDefault_One()
 	{
 		using DataTableReader reader = _one.CreateDataReader();
@@ -203,13 +212,29 @@ public abstract class OneRowLookupBenchmarks<T>
 		nameof(Async_SingleOrDefault_One) => Async_SingleOrDefault_One().AsTask().GetAwaiter().GetResult(),
 		_ => throw new ArgumentException(variant, nameof(variant)),
 	};
+}
 
-	internal static readonly string[] Variants =
+/// <summary>The names of every variant of the one-row benchmarks, for the checks.</summary>
+static class OneRowVariants
+{
+	public static readonly string[] Names =
 	[
-		nameof(Sync_Hand_One), nameof(Sync_Hand_Single_One), nameof(Sync_First_One), nameof(Sync_First_Many),
-		nameof(Sync_FirstOrDefault_One), nameof(Sync_FirstOrDefault_Many), nameof(Sync_Single_One), nameof(Sync_SingleOrDefault_One),
-		nameof(Async_Hand_One), nameof(Async_Hand_Single_One), nameof(Async_First_One), nameof(Async_First_Many),
-		nameof(Async_FirstOrDefault_One), nameof(Async_FirstOrDefault_Many), nameof(Async_Single_One), nameof(Async_SingleOrDefault_One),
+		nameof(OneRowLookupBenchmarks<>.Sync_Hand_One),
+		nameof(OneRowLookupBenchmarks<>.Sync_Hand_Single_One),
+		nameof(OneRowLookupBenchmarks<>.Sync_First_One),
+		nameof(OneRowLookupBenchmarks<>.Sync_First_Many),
+		nameof(OneRowLookupBenchmarks<>.Sync_FirstOrDefault_One),
+		nameof(OneRowLookupBenchmarks<>.Sync_FirstOrDefault_Many),
+		nameof(OneRowLookupBenchmarks<>.Sync_Single_One),
+		nameof(OneRowLookupBenchmarks<>.Sync_SingleOrDefault_One),
+		nameof(OneRowLookupBenchmarks<>.Async_Hand_One),
+		nameof(OneRowLookupBenchmarks<>.Async_Hand_Single_One),
+		nameof(OneRowLookupBenchmarks<>.Async_First_One),
+		nameof(OneRowLookupBenchmarks<>.Async_First_Many),
+		nameof(OneRowLookupBenchmarks<>.Async_FirstOrDefault_One),
+		nameof(OneRowLookupBenchmarks<>.Async_FirstOrDefault_Many),
+		nameof(OneRowLookupBenchmarks<>.Async_Single_One),
+		nameof(OneRowLookupBenchmarks<>.Async_SingleOrDefault_One),
 	];
 }
 

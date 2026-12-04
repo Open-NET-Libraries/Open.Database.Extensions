@@ -202,7 +202,9 @@ internal sealed class RetiredListPost
 internal sealed class RetiredParameterPost
 {
 	[Obsolete("Retired.")]
+#pragma warning disable RCS1163 // Unused parameter: the retired parameter is the case under test.
 	public RetiredParameterPost(int id, RetiredState state = default) => Id = id;
+#pragma warning restore RCS1163
 
 	public int Id { get; }
 }

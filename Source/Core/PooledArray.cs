@@ -1,5 +1,7 @@
 using System.Diagnostics;
+#if NET8_0_OR_GREATER
 using System.Runtime.InteropServices;
+#endif
 
 namespace Open.Database.Extensions;
 

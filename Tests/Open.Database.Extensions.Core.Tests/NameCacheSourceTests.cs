@@ -5,7 +5,6 @@ using Microsoft.Data.SqlClient;
 using MsCommand = mssql::Open.Database.Extensions.ExpressiveSqlCommand;
 using MsExtensions = mssql::Open.Database.Extensions.SqlConnectionExtensions;
 using LegacyCommand = global::Open.Database.Extensions.ExpressiveSqlCommand;
-using LegacyExtensions = global::Open.Database.Extensions.SqlConnectionExtensions;
 
 namespace Open.Database.Extensions.Tests;
 
@@ -367,12 +366,11 @@ public static class NameCacheSourceTests
 		var trips = new Trips();
 		Func<System.Data.SqlClient.SqlConnection> create = CountingLegacy(trips);
 
-		await RunAsync(LegacyExtensions.StoredProcedure(create, name));
+		await RunAsync(create.StoredProcedure(name));
 		long first = trips.Take();
-		await RunAsync(LegacyExtensions.StoredProcedure(create, name));
+		await RunAsync(create.StoredProcedure(name));
 		long second = trips.Take();
-		await RunAsync(
-			LegacyExtensions.Command(create, name, CommandType.StoredProcedure));
+		await RunAsync(create.Command(name, CommandType.StoredProcedure));
 		long third = trips.Take();
 
 		Assert.True(first > 0);
@@ -563,8 +561,13 @@ public static class NameCacheSourceTests
 		Assert.Equal("ArgumentNullException:factory", Refusal(() => MsExtensions.StoredProcedure((Func<SqlConnection>)null!, "proc")));
 		Assert.Equal("ArgumentNullException:factory", Refusal(() => MsExtensions.Command((Func<SqlConnection>)null!, "proc", CommandType.StoredProcedure)));
 #pragma warning disable CS0618 // System.Data.SqlClient is obsolete; it is one of the two packages under test
-		Assert.Equal("ArgumentNullException:factory", Refusal(() => LegacyExtensions.StoredProcedure((Func<System.Data.SqlClient.SqlConnection>)null!, "proc")));
-		Assert.Equal("ArgumentNullException:factory", Refusal(() => LegacyExtensions.Command((Func<System.Data.SqlClient.SqlConnection>)null!, "proc", CommandType.StoredProcedure)));
+		Func<System.Data.SqlClient.SqlConnection> none = null!;
+		Assert.Equal(
+			"ArgumentNullException:factory",
+			Refusal(() => none.StoredProcedure("proc")));
+		Assert.Equal(
+			"ArgumentNullException:factory",
+			Refusal(() => none.Command("proc", CommandType.StoredProcedure)));
 #pragma warning restore CS0618
 	}
 }

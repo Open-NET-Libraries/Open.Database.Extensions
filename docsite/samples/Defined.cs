@@ -1,4 +1,3 @@
-using System.Data.Common;
 using Microsoft.Data.Sqlite;
 using Open.Database.Extensions;
 using static Samples.Sql;
@@ -61,9 +60,8 @@ public static class DefinedTransactions
 		=> connectionFactory.UsingAsync(connection
 			=> connection.ExecuteTransactionAsync(async transaction =>
 			{
-				// The definition runs on the transaction. Using takes a
-				// DbTransaction; the callback's is an IDbTransaction.
-				await InsertTemporary.Using((DbTransaction)transaction)
+				// The definition runs on the transaction.
+				await InsertTemporary.Using(transaction)
 					.AddParam("id", 100)
 					.ExecuteNonQueryAsync(cancellationToken);
 			}, cancellationToken));
