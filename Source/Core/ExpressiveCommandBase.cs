@@ -853,8 +853,8 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		if (Type == CommandType.StoredProcedure)
 		{
 			ProcedureKey key = KeyOf(connection);
-			return ProcedureParameterNames.Find(NameCacheOwner, key)
-				?? ProcedureParameterNames.Remember(NameCacheOwner, key, GetProcedureParameterNames(connection, Command));
+			return ProcedureParameterNames.Find(_poolOrConnection, key)
+				?? ProcedureParameterNames.Remember(_poolOrConnection, key, GetProcedureParameterNames(connection, Command));
 		}
 
 		// The @name markers found in the text.
@@ -880,7 +880,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		if (Type == CommandType.StoredProcedure)
 		{
 			ProcedureKey key = KeyOf(connection);
-			return ProcedureParameterNames.Find(NameCacheOwner, key) is { } kept
+			return ProcedureParameterNames.Find(_poolOrConnection, key) is { } kept
 				? new(kept)
 				: ReadNamesAsync(connection, key, cancellationToken);
 		}
@@ -897,7 +897,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		ProcedureKey key,
 		CancellationToken cancellationToken)
 		=> ProcedureParameterNames.Remember(
-			NameCacheOwner,
+			_poolOrConnection,
 			key,
 			await GetProcedureParameterNamesAsync(
 					connection,
@@ -922,7 +922,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		if (Type == CommandType.StoredProcedure)
 		{
 			ProcedureKey key = KeyOf(connection);
-			return ProcedureParameterNames.Find(NameCacheOwner, key) is { } kept
+			return ProcedureParameterNames.Find(_poolOrConnection, key) is { } kept
 				? kept.NeedsMetadata
 					? NamesWithMetadataAsync(connection, kept, cancellationToken)
 					: new(kept)
@@ -1042,21 +1042,6 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 			_spareList = send;
 		}
 	}
-
-	/// <summary>
-	/// Gets the object that remembered names belong to: the object commands
-	/// take connections from.
-	/// </summary>
-	/// <remarks>
-	/// That is a factory (not the wrapper made around it for each command),
-	/// a pool, or the bare connection.
-	/// </remarks>
-	object NameCacheOwner => _poolOrConnection switch
-	{
-		DbConnectionFactoryExtensions.ConnectionFactoryToPoolAdapter<TConnection> typed => typed.Identity,
-		DbConnectionFactoryExtensions.ConnectionFactoryToPoolAdapter untyped => untyped.Identity,
-		_ => _poolOrConnection,
-	};
 
 	/// <summary>
 	/// Makes the key a procedure's names are remembered under.

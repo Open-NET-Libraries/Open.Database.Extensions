@@ -274,19 +274,15 @@ static partial class DbQueryRunner
 	/// connections come from.
 	/// </summary>
 	/// <remarks>
-	/// That is the factory or pool (not the adapter <c>AsPool</c> makes around
-	/// a factory), or the connection itself.
+	/// That is the factory or pool, or the connection itself for a
+	/// transaction. What a pool made around a factory stands for is found by
+	/// <see cref="ProcedureParameterNames"/>.
 	/// </remarks>
 	/// <param name="source">The connection, transaction, pool or factory.</param>
 	/// <param name="connection">The connection of the run.</param>
 	/// <returns>The owner of the remembered names.</returns>
 	static object NameCacheOwner(object source, DbConnection connection)
-		=> source switch
-		{
-			DbTransaction => connection,
-			IConnectionIdentity adapter => adapter.Identity,
-			_ => source,
-		};
+		=> source is DbTransaction ? connection : source;
 
 	/// <summary>
 	/// Makes the key a procedure's names are remembered under.

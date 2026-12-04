@@ -256,8 +256,8 @@ public static partial class ConnectionExtensions
 	public static ExpressiveCommand StoredProcedure(
 		this Func<IDbConnection> connectionSource,
 		string procedureName)
-		// DbConnectionFactory.Create throws ArgumentNullException for a null source.
-		=> StoredProcedure(DbConnectionFactory.Create(connectionSource), procedureName);
+		// AsPool throws ArgumentNullException for a null source.
+		=> StoredProcedure(connectionSource.AsPool(), procedureName);
 
 	/// <summary>
 	/// Creates an <see cref="ExpressiveDbCommand"/> that invokes a function to create a new connection for every execution.
