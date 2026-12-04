@@ -5,16 +5,16 @@ namespace Open.Database.Extensions;
 
 // One frame for every member of the package: the guards run at the
 // call (the members are not async), then this frame checks the target,
-// runs the feed, and completes or faults the target.
-// A feed is the only part that differs: where the rows come from.
+// runs the source, and completes or faults the target.
+// A source is the only part that differs: where the rows come from.
 internal static class BlockPump
 {
 	/// <summary>
-	/// Writes the rows of a feed to a block.
+	/// Writes the rows of a source to a block.
 	/// </summary>
 	/// <typeparam name="T">The type of each row.</typeparam>
-	/// <typeparam name="TFeed">The feed that supplies the rows.</typeparam>
-	/// <param name="feed">Where the rows come from.</param>
+	/// <typeparam name="TSource">The source that supplies the rows.</typeparam>
+	/// <param name="source">Where the rows come from.</param>
 	/// <param name="target">Where the rows are sent.</param>
 	/// <param name="complete">
 	/// <see langword="true"/> to complete the target when the pass ends,
@@ -22,12 +22,12 @@ internal static class BlockPump
 	/// </param>
 	/// <include file="../Core/Mapped.docs.xml" path="docs/members[@name='token-pass']/*" />
 	/// <returns>The number of rows the target accepted.</returns>
-	public static async ValueTask<long> Run<T, TFeed>(
-		TFeed feed,
+	public static async ValueTask<long> Run<T, TSource>(
+		TSource source,
 		ITargetBlock<T> target,
 		bool complete,
 		CancellationToken cancellationToken)
-		where TFeed : struct, IFeed<T>
+		where TSource : struct, IPumpSource<T>
 	{
 		Debug.Assert(target is not null);
 
@@ -36,9 +36,9 @@ internal static class BlockPump
 		Exception? error = null;
 		try
 		{
-			// Reached at the call: the feed takes the stream's enumerator
+			// Reached at the call: the source takes the stream's enumerator
 			// before its first await, then checks the block (Open).
-			return await feed
+			return await source
 				.WriteAsync(target, cancellationToken)
 				.ConfigureAwait(false);
 		}
@@ -58,7 +58,7 @@ internal static class BlockPump
 	}
 
 	/// <summary>
-	/// Takes the enumerator of a feed's stream, then checks the block.
+	/// Takes the enumerator of a source's stream, then checks the block.
 	/// </summary>
 	/// <remarks>
 	/// The enumerator is taken first, synchronously, so a stream that fills
@@ -89,7 +89,7 @@ internal static class BlockPump
 /// <summary>
 /// Where the rows of one pass come from.
 /// </summary>
-internal interface IFeed<T>
+internal interface IPumpSource<T>
 {
 	/// <summary>
 	/// Sends every row to the target.
@@ -101,16 +101,16 @@ internal interface IFeed<T>
 }
 
 /// <summary>
-/// The buffered feed: Core's chunk stream, read at full speed.
+/// The buffered source: Core's chunk stream, read at full speed.
 /// </summary>
 /// <remarks>
 /// The connection is closed when the read ends, however slowly the
 /// target takes the rows. A full target stalls only this loop:
 /// the rows wait in the stream's queue.
 /// </remarks>
-internal readonly struct ChunkFeed<T>(
+internal readonly struct ChunkSource<T>(
 	IAsyncEnumerable<ReadOnlyMemory<T>> chunks)
-	: IFeed<T>
+	: IPumpSource<T>
 {
 	public async ValueTask<long> WriteAsync(
 		ITargetBlock<T> target,
@@ -151,17 +151,17 @@ internal readonly struct ChunkFeed<T>(
 	}
 }
 
-// The stall timeout is Core's: this feed only learns of an expiry while it waits for the target,
+// The stall timeout is Core's: this source only learns of an expiry while it waits for the target,
 // because a loop that is not pulling cannot see it in MoveNextAsync.
 /// <summary>
-/// The streaming feed: Core's <c>StreamBuffered</c> with a channel of one row.
+/// The streaming source: Core's <c>StreamBuffered</c> with a channel of one row.
 /// </summary>
 /// <remarks>
 /// The next row is pulled only after the current one was accepted, so a
 /// full target holds the reader and the connection open.
 /// </remarks>
-internal readonly struct RowFeed<T>(IAsyncEnumerable<T> rows)
-	: IFeed<T>
+internal readonly struct RowSource<T>(IAsyncEnumerable<T> rows)
+	: IPumpSource<T>
 {
 	public async ValueTask<long> WriteAsync(
 		ITargetBlock<T> target,

@@ -362,7 +362,7 @@ public static class ToTargetBlockStreamingTests
 				.ToTargetBlockHoldingConnection(NewBlock(), Long, Ct)));
 	}
 
-	// The feed adds no timing of its own: the timeout and the token
+	// The source adds no timing of its own: the timeout and the token
 	// reach Stream untouched, on a source that is not ours.
 	[Theory]
 	[InlineData(false)]
