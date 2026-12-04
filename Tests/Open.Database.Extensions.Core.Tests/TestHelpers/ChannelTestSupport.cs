@@ -175,7 +175,7 @@ internal static class ChannelWait
 			when (ex.CancellationToken == cts.Token && !Ct.IsCancellationRequested)
 		{
 			// The wait here ran out: that is a failure of the test,
-			// not a cancel the feed reported.
+			// not a cancel the source reported.
 			throw new TimeoutException("the channel never ended", ex);
 		}
 		catch (Exception ex)

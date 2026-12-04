@@ -89,7 +89,7 @@ public static partial class DataflowExtensions
 		// A failure reaches the block through Fault: the task's own fault is
 		// read so that it is never reported as unobserved.
 		_ = BlockPump
-			.Run<T, ChunkFeed<T>>(
+			.Run<T, ChunkSource<T>>(
 				new(chunks),
 				block,
 				complete: true,
@@ -186,7 +186,7 @@ public static partial class DataflowExtensions
 		Contract.EndContractBlock();
 
 		cancellationToken.ThrowIfCancellationRequested();
-		return BlockPump.Run<T, ChunkFeed<T>>(
+		return BlockPump.Run<T, ChunkSource<T>>(
 			new(source.ToPooledBufferStream(cancellationToken)),
 			target,
 			complete,
@@ -283,7 +283,7 @@ public static partial class DataflowExtensions
 		Contract.EndContractBlock();
 
 		cancellationToken.ThrowIfCancellationRequested();
-		return BlockPump.Run<T, RowFeed<T>>(
+		return BlockPump.Run<T, RowSource<T>>(
 			new(source.StreamBuffered(stallTimeout, 1, cancellationToken)),
 			target,
 			complete,

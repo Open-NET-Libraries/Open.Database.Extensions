@@ -128,7 +128,7 @@ public static partial class ChannelDbExtensions
 		Contract.EndContractBlock();
 
 		cancellationToken.ThrowIfCancellationRequested();
-		return ChannelPump.Run<T, RowFeed<T>>(
+		return ChannelPump.Run<T, RowSource<T>>(
 			new(source.StreamBuffered(stallTimeout, 1, cancellationToken)),
 			writer,
 			complete,
