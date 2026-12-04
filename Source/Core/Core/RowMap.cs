@@ -1026,9 +1026,9 @@ public sealed class RowMap<T> : IEnumerable<KeyValuePair<string, string?>>, IRow
 		foreach (KeyValuePair<string, string?> pair in mappings)
 		{
 			if (pair.Key is null)
-		{
-			throw new ArgumentException(RowMapMessages.NoPropertyName, paramName);
-		}
+			{
+				throw new ArgumentException(RowMapMessages.NoPropertyName, paramName);
+			}
 
 			bool known = TryFindSlot(pair.Key, out int index);
 			if (known)

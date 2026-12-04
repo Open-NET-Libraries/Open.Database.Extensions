@@ -614,16 +614,38 @@ public static class DerivedNameCostTests
 	{
 		var rig = new ProcRig("@region");
 		const int region = 1, Region = 2;
-		string tail = $" The procedure '{rig.Procedure}' declares: @region. {ParameterNameMessages.NameOneExplicitly}";
+		string owner = $"The procedure '{rig.Procedure}'";
+		ImmutableArray<string> declared = ["@region"];
 
 		var twoArguments = Assert.Throws<InvalidOperationException>(() => rig.Run(c => c.AddParam(region).AddParam(Region)));
-		Assert.Equal(ParameterNameMessages.Collision("@region", ParameterNameMessages.WrittenAsArgument("region"), ParameterNameMessages.WrittenAsArgument("Region")) + tail, twoArguments.Message);
+		Assert.Equal(
+			ParameterNameMessages.Collision(
+				"@region",
+				ParameterNameMessages.WrittenAsArgument("region"),
+				ParameterNameMessages.WrittenAsArgument("Region"),
+				owner,
+				declared),
+			twoArguments.Message);
 
 		var named = Assert.Throws<InvalidOperationException>(() => rig.Run(c => c.AddParam("@REGION", 1).AddParam(region)));
-		Assert.Equal(ParameterNameMessages.Collision("@REGION", ParameterNameMessages.WrittenAsName("@REGION"), ParameterNameMessages.WrittenAsArgument("region")) + tail, named.Message);
+		Assert.Equal(
+			ParameterNameMessages.Collision(
+				"@REGION",
+				ParameterNameMessages.WrittenAsName("@REGION"),
+				ParameterNameMessages.WrittenAsArgument("region"),
+				owner,
+				declared),
+			named.Message);
 
 		var member = Assert.Throws<InvalidOperationException>(() => rig.Run(c => c.AddParams(new Regional()).AddParams(new Regional())));
-		Assert.Equal(ParameterNameMessages.Collision("@region", ParameterNameMessages.WrittenAsMember("Region"), ParameterNameMessages.WrittenAsMember("Region")) + tail, member.Message);
+		Assert.Equal(
+			ParameterNameMessages.Collision(
+				"@region",
+				ParameterNameMessages.WrittenAsMember("Region"),
+				ParameterNameMessages.WrittenAsMember("Region"),
+				owner,
+				declared),
+			member.Message);
 	}
 
 	// The message of an argument that matches nothing.
@@ -679,10 +701,9 @@ public static class DerivedNameCostTests
 			ParameterNameMessages.Collision(
 				"region",
 				ParameterNameMessages.WrittenAsArgument("region"),
-				ParameterNameMessages.WrittenAsArgument("Region"))
-			+ " "
-			+ ParameterNameMessages.NotKnown + " "
-			+ ParameterNameMessages.NameOneExplicitly,
+				ParameterNameMessages.WrittenAsArgument("Region"),
+				"The command",
+				default),
 			ex.Message);
 	}
 

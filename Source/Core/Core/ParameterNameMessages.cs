@@ -115,6 +115,39 @@ internal static class ParameterNameMessages
 	public static string Collision(string name, string first, string second)
 		=> $"{TwoParametersResolveTo} '{name}': {first} and {second}.";
 
+	/// <summary>
+	/// Two parameters resolve to one name: the whole message, with what the
+	/// owner declares or that the names are not known, and the fix.
+	/// </summary>
+	/// <param name="name">The name.</param>
+	/// <param name="first">
+	/// What was written for the first parameter, or <see langword="null"/>
+	/// when the message does not say.
+	/// </param>
+	/// <param name="second">
+	/// What was written for the second parameter, or <see langword="null"/>
+	/// when the message does not say.
+	/// </param>
+	/// <param name="owner">What declares the names, as the message starts.</param>
+	/// <param name="declared">
+	/// The names the owner declares; empty when they are not known.
+	/// </param>
+	/// <returns>The message.</returns>
+	public static string Collision(
+		string name,
+		string? first,
+		string? second,
+		string owner,
+		ImmutableArray<string> declared)
+		=> (first is not null && second is not null
+			? Collision(name, first, second)
+			: Collision(name))
+		+ " "
+		+ (declared.IsDefaultOrEmpty
+			? NotKnown
+			: $"{owner} declares: {string.Join(", ", declared)}.")
+		+ " " + NameOneExplicitly;
+
 	/// <summary>What was written for a parameter: an argument.</summary>
 	/// <param name="expression">The text of the argument.</param>
 	/// <returns>The description.</returns>

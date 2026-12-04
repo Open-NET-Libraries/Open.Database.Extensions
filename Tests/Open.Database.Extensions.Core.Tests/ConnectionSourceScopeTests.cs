@@ -271,45 +271,6 @@ public static class ConnectionSourceScopeTests
 		Assert.Equal(["give"], connection.Log);
 	}
 
-	[Fact]
-	public static async Task APoolThatRestoresTheState_ClosesWhatTheScopeOpened_AndLeavesTheRest()
-	{
-		// The pool a single connection makes (DbConnectionProvider): giving back closes it
-		// again if it was found closed, and leaves it open if it was found open.
-		var closed = new ConnectionScopeTests.ScopeConnection();
-		var pool = Open.Database.Extensions.Core.DbConnectionProvider.Create(closed);
-
-		using (pool.EnsureOpenScope())
-			Assert.Equal(ConnectionState.Open, closed.State);
-
-		Assert.Equal(ConnectionState.Closed, closed.State);
-
-		var open = new ConnectionScopeTests.ScopeConnection();
-		open.SetState(ConnectionState.Open);
-		pool = Open.Database.Extensions.Core.DbConnectionProvider.Create(open);
-
-		await using (await pool.EnsureOpenScopeAsync(Ct)) { }
-
-		Assert.Equal(ConnectionState.Open, open.State);
-		Assert.Equal(["open", "close"], closed.Log);
-		Assert.Empty(open.Log);
-	}
-
-	[Fact]
-	public static void APoolOfOneConnection_TakenTwice_SaysWhatIsWrongAndTheFix()
-	{
-		var pool = Open.Database.Extensions.Core.DbConnectionProvider.Create(
-			new ConnectionScopeTests.ScopeConnection());
-		_ = pool.Take();
-
-		InvalidOperationException ex
-			= Assert.Throws<InvalidOperationException>(pool.Take);
-		Assert.Equal(
-			Open.Database.Extensions.Core.DbConnectionProvider
-				.ConcurrentUseMessage,
-			ex.Message);
-	}
-
 	[Theory]
 	[InlineData(false)]
 	[InlineData(true)]

@@ -1219,14 +1219,11 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 
 	InvalidOperationException Collision(string name, Param first, Param second, ImmutableArray<string> real)
 		=> new(ParameterNameMessages.Collision(
-				name,
-				Written(first),
-				Written(second))
-			+ " "
-			+ (real.IsDefaultOrEmpty
-				? ParameterNameMessages.NotKnown
-				: $"The procedure '{Command}' declares: {string.Join(", ", real)}.")
-			+ " " + ParameterNameMessages.NameOneExplicitly);
+			name,
+			Written(first),
+			Written(second),
+			$"The procedure '{Command}'",
+			real));
 
 	InvalidOperationException NoMatch(string expression, ImmutableArray<string> real)
 		=> DbQueryBinding.NoMatch(
@@ -1496,6 +1493,16 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		return ExecuteOn(single, direct.PriorState, state, func);
 	}
 
+	/// <summary>
+	/// The message of the exception for a single connection that another run
+	/// holds.
+	/// </summary>
+	const string ConcurrentUseMessage
+		= "Concurrent use of a single connection is not supported. "
+		+ "Wait for the running call to finish, "
+		+ "or create the command from a connection factory or pool "
+		+ "so each call gets its own connection.";
+
 	// The guard is what the run holds while it uses the connection, and disposing it lets the next run in; a connection that was closed when the run began is closed again by its own scope, before this lets go.
 	/// <summary>
 	/// Takes the guard of a single connection, which is for one run at a time.
@@ -1506,8 +1513,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	{
 		if (Interlocked.CompareExchange(ref _busy, 1, 0) != 0)
 		{
-			throw new InvalidOperationException(
-				DbConnectionProvider.ConcurrentUseMessage);
+			throw new InvalidOperationException(ConcurrentUseMessage);
 		}
 
 		return new Busy(this);

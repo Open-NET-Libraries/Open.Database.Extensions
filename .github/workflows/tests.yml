@@ -120,11 +120,14 @@ jobs:
           foreach ($framework in $frameworks) {
             dotnet test $project -c Release --no-build -f $framework --logger "trx;LogFilePrefix=legacy-compiler-$framework" --results-directory TestResults/legacy-compiler
             $exitCode = $LASTEXITCODE
-            # `dotnet test --no-build -f` exits 0 without running anything for a target framework that was not built, so a missing TRX file is a failure too.
+            # `dotnet test --no-build -f` exits 0 without running anything for a target framework that was not built, so a missing TRX file is a failure too,
+            # and so is a TRX file that counts no tests.
             $results = @(Get-ChildItem TestResults/legacy-compiler -Filter "legacy-compiler-${framework}_*.trx" -ErrorAction SilentlyContinue | Where-Object LastWriteTime -ge $started)
-            if ($exitCode -ne 0 -or -not $results) {
+            $total = 0
+            foreach ($result in $results) { $total += [int]([xml](Get-Content -Raw $result.FullName)).TestRun.ResultSummary.Counters.total }
+            if ($exitCode -ne 0 -or -not $results -or $total -eq 0) {
               $failed += $framework
-              Write-Host "::error::The LegacyCompiler tests failed on $framework (exit code $exitCode, $($results.Count) result file(s))."
+              Write-Host "::error::The LegacyCompiler tests failed on $framework (exit code $exitCode, $($results.Count) result file(s), $total test(s))."
             }
           }
           if ($failed) { throw "The LegacyCompiler tests failed on: $($failed -join ', ')." }

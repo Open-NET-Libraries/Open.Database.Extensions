@@ -294,11 +294,12 @@ static class DbQueryBinding
 		string name,
 		DbQuery definition,
 		NameSet? names)
-		=> new(ParameterNameMessages.Collision(name) + " "
-			+ (Known(names)
-				? $"'{definition.CommandText}' declares: {string.Join(", ", names!.Names)}."
-				: ParameterNameMessages.NotKnown)
-			+ " " + ParameterNameMessages.NameOneExplicitly);
+		=> new(ParameterNameMessages.Collision(
+			name,
+			null,
+			null,
+			$"'{definition.CommandText}'",
+			Known(names) ? names!.Names : default));
 
 	// The one text of "matches none", for a command and for a query: the owner
 	// is the command text or procedure name, declares the words before the names.

@@ -18,7 +18,6 @@ public static partial class TransactionExtensions
 		CommandType type, string commandText, int secondsTimeout = CommandTimeout.DEFAULT_SECONDS)
 	{
 		if (transaction is null) throw new ArgumentNullException(nameof(transaction));
-		ConnectionExtensions.CheckCommandText(commandText);
 		if (transaction.Connection is null) throw new InvalidOperationException(TransactionMessages.NoConnection);
 		Contract.EndContractBlock();
 
@@ -71,7 +70,6 @@ public static partial class TransactionExtensions
 		CommandType type, string commandText, int secondsTimeout = CommandTimeout.DEFAULT_SECONDS)
 	{
 		if (transaction is null) throw new ArgumentNullException(nameof(transaction));
-		ConnectionExtensions.CheckCommandText(commandText);
 		if (transaction.Connection is null) throw new InvalidOperationException(TransactionMessages.NoConnection);
 		Contract.EndContractBlock();
 
