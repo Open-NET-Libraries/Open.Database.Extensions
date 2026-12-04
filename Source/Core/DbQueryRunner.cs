@@ -292,17 +292,22 @@ static partial class DbQueryRunner
 	/// <returns>The key.</returns>
 	// The server and the database are part of the key: one connection can be
 	// switched to another database, and one factory can hand out connections to
-	// different servers.
+	// different servers. So is the kind of provider: two kinds can report the same
+	// server and database.
 	static ProcedureKey KeyOf(DbConnection connection, DbQuery definition)
-		=> new(connection.DataSource, connection.Database, definition.CommandText);
+		=> new(
+			connection.DataSource, connection.Database,
+			definition.CommandText, connection.GetType());
 
 	/// <summary>
 	/// Finds the real names that the derived parameters are matched to.
 	/// </summary>
 	/// <remarks>
 	/// A text definition has the <c>@name</c> markers it found when it was made;
-	/// a procedure's names are read once per source and kept until a call that used
-	/// them cannot be built or the database rejects it.
+	/// a procedure's names are read once and kept until a call that used them
+	/// cannot be built or the database rejects it: once per server and database
+	/// for a schema-qualified name on a connection that reports both, else once
+	/// per source.
 	/// </remarks>
 	/// <param name="definition">The query definition.</param>
 	/// <param name="source">The connection, transaction, pool or factory.</param>
@@ -319,8 +324,11 @@ static partial class DbQueryRunner
 
 		object owner = NameCacheOwner(source, connection);
 		ProcedureKey key = KeyOf(connection, definition);
-		return ProcedureParameterNames.Find(owner, key)
-			?? ProcedureParameterNames.Remember(owner, key, ProcedureSchemaNames.Get(connection, definition.CommandText));
+		return ProcedureParameterNames.FindShared(owner, key)
+			?? ProcedureParameterNames.RememberShared(
+				owner,
+				key,
+				ProcedureSchemaNames.Get(connection, definition.CommandText));
 	}
 
 	/// <summary>
@@ -346,7 +354,7 @@ static partial class DbQueryRunner
 
 		object owner = NameCacheOwner(source, connection);
 		ProcedureKey key = KeyOf(connection, definition);
-		return ProcedureParameterNames.Find(owner, key) is { } kept
+		return ProcedureParameterNames.FindShared(owner, key) is { } kept
 			? new(kept)
 			: ReadNamesAsync(owner, key, connection, definition, cancellationToken);
 	}
@@ -357,7 +365,7 @@ static partial class DbQueryRunner
 		DbConnection connection,
 		DbQuery definition,
 		CancellationToken cancellationToken)
-		=> ProcedureParameterNames.Remember(
+		=> ProcedureParameterNames.RememberShared(
 			owner,
 			key,
 			await ProcedureSchemaNames
