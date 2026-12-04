@@ -29,6 +29,9 @@ internal sealed class TokenRig
 	public List<CancellationToken> Execute { get; } = [];
 	public List<CancellationToken> Read { get; } = [];
 
+	/// <summary>Gets the server name every connection of this rig reports; no other test's connections report it.</summary>
+	public string Server { get; } = NameServer.Unique();
+
 	/// <summary>What was done to the connection and the command, in order.</summary>
 	public List<string> Log { get; } = [];
 
@@ -77,7 +80,7 @@ internal sealed class TokenConnection(TokenRig rig, ConnectionState initial = Co
 	[AllowNull]
 	public override string ConnectionString { get; set; } = "";
 	public override string Database => "fake";
-	public override string DataSource => "fake";
+	public override string DataSource => rig.Server;
 	public override string ServerVersion => "1.0";
 	public override ConnectionState State => _state;
 	public override void ChangeDatabase(string databaseName) { }

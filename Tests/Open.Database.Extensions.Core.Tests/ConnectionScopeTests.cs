@@ -33,7 +33,7 @@ public static class ConnectionScopeTests
 		[AllowNull]
 		public override string ConnectionString { get; set; } = "";
 		public override string Database => "scope";
-		public override string DataSource => "scope";
+		public override string DataSource { get; } = NameServer.Unique();
 		public override string ServerVersion => "1.0";
 		public override ConnectionState State => _state;
 		public override void ChangeDatabase(string databaseName) { }
