@@ -123,6 +123,7 @@ public abstract class OneRowLookupBenchmarks<T>
 
 	// ---- asynchronous -----------------------------------------------------
 
+#pragma warning disable RCS1261 // The synchronous dispose of the reader is part of what these benchmarks measure; await using would change the published numbers.
 	[Benchmark(Baseline = true), BenchmarkCategory("Async")]
 	public async ValueTask<T> Async_Hand_One()
 	{
@@ -181,6 +182,7 @@ public abstract class OneRowLookupBenchmarks<T>
 		using DataTableReader reader = _one.CreateDataReader();
 		return await reader.Map(_read).SingleOrDefaultAsync().ConfigureAwait(false);
 	}
+#pragma warning restore RCS1261
 
 	// The same calls, for the checks: every variant by name.
 	internal object? Run(string variant) => variant switch
@@ -204,6 +206,7 @@ public abstract class OneRowLookupBenchmarks<T>
 		_ => throw new ArgumentException(variant, nameof(variant)),
 	};
 
+#pragma warning disable RCS1158 // The checks read the variant names of every T from one place, beside the benchmarks they name.
 	internal static readonly string[] Variants =
 	[
 		nameof(Sync_Hand_One), nameof(Sync_Hand_Single_One), nameof(Sync_First_One), nameof(Sync_First_Many),
@@ -211,6 +214,7 @@ public abstract class OneRowLookupBenchmarks<T>
 		nameof(Async_Hand_One), nameof(Async_Hand_Single_One), nameof(Async_First_One), nameof(Async_First_Many),
 		nameof(Async_FirstOrDefault_One), nameof(Async_FirstOrDefault_Many), nameof(Async_Single_One), nameof(Async_SingleOrDefault_One),
 	];
+#pragma warning restore RCS1158
 }
 
 /// <summary>A row that is a class with a string.</summary>

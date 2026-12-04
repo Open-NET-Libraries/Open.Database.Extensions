@@ -40,6 +40,7 @@ public abstract class CopyOutCollectorBenchmarks<T>
 	[ParamsSource(nameof(RowsValues))]
 	public int Rows { get; set; }
 
+#pragma warning disable RCS1158 // BenchmarkDotNet reads the ParamsSource member from the benchmark class itself, by name.
 	public static IEnumerable<int> RowsValues()
 	{
 		string? value = Environment.GetEnvironmentVariable("ODX_COPYOUT_ROWS");
@@ -47,6 +48,7 @@ public abstract class CopyOutCollectorBenchmarks<T>
 			? [0, 1, 5, 10, 100, 1000, 100_000]
 			: value.Split(',').Select(static s => int.Parse(s.Trim()));
 	}
+#pragma warning restore RCS1158
 
 	DataTable _table = null!;
 	Func<IDataRecord, T> _read = null!;
@@ -203,6 +205,7 @@ public abstract class CopyOutCollectorBenchmarks<T>
 		return Finish(reader, reader.Map(_read).ToImmutableArrayAsync());
 	}
 
+#pragma warning disable RCS1261 // The synchronous dispose of the reader is part of what these benchmarks measure; await using would change the published numbers.
 	[Benchmark(Baseline = true), BenchmarkCategory("Async")]
 	public async ValueTask<List<T>> Async_List_Grow()
 	{
@@ -238,6 +241,7 @@ public abstract class CopyOutCollectorBenchmarks<T>
 		while (await reader.ReadAsync().ConfigureAwait(false)) chain.Add(_read(reader));
 		return chain.ToList();
 	}
+#pragma warning restore RCS1261
 
 	// The reader is the caller's: disposed when the terminal is done.
 	static async ValueTask<TResult> Finish<TResult>(DataTableReader reader, ValueTask<TResult> terminal)
@@ -269,6 +273,7 @@ public abstract class CopyOutCollectorBenchmarks<T>
 		_ => throw new ArgumentException(variant, nameof(variant)),
 	};
 
+#pragma warning disable RCS1158 // The checks read the variant names of every T from one place, beside the benchmarks they name.
 	internal static readonly string[] Variants =
 	[
 		nameof(Sync_Chain_ToList), nameof(Sync_Chain_ToArray), nameof(Sync_Chain_ToImmutableArray),
@@ -279,6 +284,7 @@ public abstract class CopyOutCollectorBenchmarks<T>
 		nameof(Async_Chain_ToList), nameof(Async_Chain_ToArray), nameof(Async_Chain_ToImmutableArray),
 		nameof(Async_List_Grow), nameof(Async_List_ToArray), nameof(Async_Builder_ToImmutable),
 	];
+#pragma warning restore RCS1158
 }
 
 /// <summary>A row with no references: 16 bytes.</summary>
@@ -314,14 +320,18 @@ public class CopyOutClass : CopyOutCollectorBenchmarks<CopyOutClassRow>
 [InlineArray(8)]
 public struct Scratch8<T>
 {
+#pragma warning disable RCS1213 // An inline array has exactly one field, its element: the compiler indexes it.
 	T _element0;
+#pragma warning restore RCS1213
 }
 
 /// <summary>Up to 27 segments, held inline, so the builder allocates no array of arrays.</summary>
 [InlineArray(27)]
 public struct Segments<T>
 {
+#pragma warning disable RCS1169, RCS1213 // An inline array has exactly one field, its element: the compiler indexes and writes it.
 	T[] _element0;
+#pragma warning restore RCS1169, RCS1213
 }
 
 // A prototype for the question "would a small stack scratch in front of the chain win at small counts?".
