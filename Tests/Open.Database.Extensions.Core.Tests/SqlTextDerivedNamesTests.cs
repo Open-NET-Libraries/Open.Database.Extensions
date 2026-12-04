@@ -96,7 +96,7 @@ public static class SqlTextDerivedNamesTests
 	{
 		foreach (InvalidOperationException ex in await AllFail("select 1 where a = @customer_id and b = @customer__id", "order.Customer.Id"))
 		{
-			Assert.StartsWith("The argument 'order.Customer.Id' matches both '@customer_id' and '@customer__id' of '", ex.Message);
+			Assert.StartsWith(ParameterNameMessages.TheArgument("order.Customer.Id") + " matches both '@customer_id' and '@customer__id' of '", ex.Message);
 			Assert.Contains("Its candidate name 'CustomerId' fits each of them ignoring case and underscores.", ex.Message);
 		}
 	}
@@ -123,7 +123,7 @@ public static class SqlTextDerivedNamesTests
 	public static async Task TwoArgumentsThatFindTheSameToken_Collide()
 	{
 		foreach (InvalidOperationException ex in await AllFail("select 1 where a = @region_id", "filter.RegionId", "other.RegionId"))
-			Assert.StartsWith("Two parameters resolve to '@region_id': the argument 'filter.RegionId' and the argument 'other.RegionId'.", ex.Message);
+			Assert.StartsWith(ParameterNameMessages.Collision("@region_id", ParameterNameMessages.WrittenAsArgument("filter.RegionId"), ParameterNameMessages.WrittenAsArgument("other.RegionId")), ex.Message);
 	}
 
 	// ---- no token: nothing that works today changes ----

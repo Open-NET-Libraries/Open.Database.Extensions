@@ -15,7 +15,7 @@ internal static class CancellationTokens
 	/// <returns>
 	/// <see langword="default"/> when neither token can be canceled, the one that can when only one can (or when both are the same), and the linked source's token otherwise.
 	/// </returns>
-	[SuppressMessage("Design", "CA1068:CancellationToken parameters must come last")]
+	[SuppressMessage("Design", AnalyzerIds.CA1068)]
 	public static CancellationToken Combine(CancellationToken commandToken, CancellationToken callToken, out CancellationTokenSource? linked)
 	{
 		linked = null;
@@ -52,7 +52,7 @@ internal static class CancellationTokens
 	/// its result is the result of <paramref name="start"/>.
 	/// </returns>
 	[SuppressMessage(
-		"Design", "CA1068:CancellationToken parameters must come last")]
+		"Design", AnalyzerIds.CA1068)]
 	public static ValueTask<TResult> RunAsync<TState, TResult>(
 		CancellationToken commandToken,
 		CancellationToken callToken,

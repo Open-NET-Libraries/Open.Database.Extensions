@@ -222,7 +222,7 @@ public static class ParameterNameMatrixTests
 		Assert.Contains("matches both", ex.Message);
 		Assert.Contains($"'{first}'", ex.Message);
 		Assert.Contains($"'{second}'", ex.Message);
-		Assert.Contains("AddParam(\"name\", value)", ex.Message);
+		Assert.Contains(ParameterNameMessages.AddParamWithName, ex.Message);
 
 		// The order the provider lists them in does not matter.
 		var reversed = Assert.Throws<InvalidOperationException>(() => new SyncNameRun(second, first).Add(expression));
@@ -270,7 +270,7 @@ public static class ParameterNameMatrixTests
 
 		var ex = Assert.Throws<InvalidOperationException>(() => run.Run(c => c.AddParam(value: 1, expression: first).AddParam(value: 2, expression: second)));
 
-		Assert.Contains($"Two parameters resolve to '{real}'", ex.Message);
+		Assert.Contains($"{ParameterNameMessages.TwoParametersResolveTo} '{real}'", ex.Message);
 		Assert.Empty(run.Probe.Parameters);
 	}
 
@@ -282,7 +282,7 @@ public static class ParameterNameMatrixTests
 
 		var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => run.RunAsync(c => c.AddParam(value: 1, expression: first).AddParam(value: 2, expression: second)));
 
-		Assert.Contains($"Two parameters resolve to '{real}'", ex.Message);
+		Assert.Contains($"{ParameterNameMessages.TwoParametersResolveTo} '{real}'", ex.Message);
 	}
 
 	// ---- optional parameters the call does not mention stay unsent ----

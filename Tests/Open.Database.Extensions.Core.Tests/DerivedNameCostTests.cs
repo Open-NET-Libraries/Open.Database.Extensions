@@ -561,8 +561,13 @@ public static class DerivedNameCostTests
 		{
 			var ex = Assert.Throws<InvalidOperationException>(() => rig.Run(c => c.AddParam(companySerialNum)));
 			Assert.Equal(
-				$"The argument 'companySerialNum' matches both '@company_serial_num' and '@companyserial_num' of '{rig.Procedure}'. Its candidate name 'companySerialNum' fits each of them ignoring case and underscores. "
-				+ "The procedure declares: @company_serial_num, @companyserial_num. Name the parameter explicitly: AddParam(\"name\", value).",
+				ParameterNameMessages.Ambiguous(
+					ParameterNameMessages.TheArgument("companySerialNum"),
+					"@company_serial_num", "@companyserial_num",
+					rig.Procedure, "companySerialNum",
+					ParameterNameMessages.TierIgnoringCaseAndUnderscores,
+					"@company_serial_num, @companyserial_num",
+					ParameterNameMessages.NameParameterExplicitly),
 				ex.Message);
 		}
 	}
@@ -607,16 +612,35 @@ public static class DerivedNameCostTests
 	{
 		var rig = new ProcRig("@region");
 		const int region = 1, Region = 2;
-		string tail = $" The procedure '{rig.Procedure}' declares: @region. Name one of them explicitly: AddParam(\"name\", value).";
+		string owner = $"The procedure '{rig.Procedure}'";
+		ImmutableArray<string> declared = ["@region"];
 
 		var twoArguments = Assert.Throws<InvalidOperationException>(() => rig.Run(c => c.AddParam(region).AddParam(Region)));
-		Assert.Equal("Two parameters resolve to '@region': the argument 'region' and the argument 'Region'." + tail, twoArguments.Message);
+		Assert.Equal(
+			ParameterNameMessages.Collision(
+				"@region",
+				ParameterNameMessages.WrittenAsArgument("region"),
+				ParameterNameMessages.WrittenAsArgument("Region"),
+				owner, declared),
+			twoArguments.Message);
 
 		var named = Assert.Throws<InvalidOperationException>(() => rig.Run(c => c.AddParam("@REGION", 1).AddParam(region)));
-		Assert.Equal("Two parameters resolve to '@REGION': the name '@REGION' you passed and the argument 'region'." + tail, named.Message);
+		Assert.Equal(
+			ParameterNameMessages.Collision(
+				"@REGION",
+				ParameterNameMessages.WrittenAsName("@REGION"),
+				ParameterNameMessages.WrittenAsArgument("region"),
+				owner, declared),
+			named.Message);
 
 		var member = Assert.Throws<InvalidOperationException>(() => rig.Run(c => c.AddParams(new Regional()).AddParams(new Regional())));
-		Assert.Equal("Two parameters resolve to '@region': the member 'Region' of the AddParams object and the member 'Region' of the AddParams object." + tail, member.Message);
+		Assert.Equal(
+			ParameterNameMessages.Collision(
+				"@region",
+				ParameterNameMessages.WrittenAsMember("Region"),
+				ParameterNameMessages.WrittenAsMember("Region"),
+				owner, declared),
+			member.Message);
 	}
 
 	// The message of an argument that matches nothing.
@@ -627,7 +651,12 @@ public static class DerivedNameCostTests
 		const int orderId = 1;
 
 		var ex = Assert.Throws<InvalidOperationException>(() => rig.Run(c => c.AddParam(orderId)));
-		Assert.Equal($"The argument 'orderId' matches none of the parameters of '{rig.Procedure}' (tried orderId). The procedure declares: @a, @b. Name the parameter explicitly: AddParam(\"name\", value).", ex.Message);
+		Assert.Equal(
+			ParameterNameMessages.NoMatch(
+				"orderId", rig.Procedure, "orderId",
+				ParameterNameMessages.ProcedureDeclares,
+				"@a, @b"),
+			ex.Message);
 	}
 
 	sealed class Keyword
@@ -647,7 +676,7 @@ public static class DerivedNameCostTests
 		{
 			var ex = Assert.Throws<ArgumentException>(() => rig.Run(c => c.AddParams(item)));
 			Assert.Equal("expression", ex.ParamName);
-			Assert.Equal("Cannot derive a parameter name from the expression 'default'. (Parameter 'expression')", ex.Message);
+			Assert.Equal(ParameterNameMessages.CannotDerive("default") + " (Parameter 'expression')", ex.Message);
 		}
 	}
 
@@ -662,9 +691,11 @@ public static class DerivedNameCostTests
 		var ex = Assert.Throws<InvalidOperationException>(
 			() => new ExpressiveDbCommand(connection, CommandType.Text, "select 1").AddParam(region).AddParam(Region).ExecuteNonQuery());
 		Assert.Equal(
-			"Two parameters resolve to 'region': the argument 'region' and the argument 'Region'. "
-			+ "The parameter names are not known, so each argument is used under its last member as written. "
-			+ "Name one of them explicitly: AddParam(\"name\", value).",
+			ParameterNameMessages.Collision(
+				"region",
+				ParameterNameMessages.WrittenAsArgument("region"),
+				ParameterNameMessages.WrittenAsArgument("Region"),
+				"The command", default),
 			ex.Message);
 	}
 

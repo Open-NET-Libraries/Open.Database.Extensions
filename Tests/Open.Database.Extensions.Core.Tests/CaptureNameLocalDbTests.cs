@@ -238,10 +238,10 @@ public static class CaptureNameLocalDbTests
 				.CaptureOutput(out DbCapture<int> nothing)
 				.ToListAsync(Token));
 
-		Assert.Contains("the command text", onCommand.Message);
-		Assert.Contains("of the command text", onCommand.Message);
-		Assert.Contains("the command text", onDefinition.Message);
-		Assert.Contains("of the command text", onDefinition.Message);
+		Assert.Contains(OutputBinding.TextCommandName, onCommand.Message);
+		Assert.Contains("of " + OutputBinding.TextCommandName, onCommand.Message);
+		Assert.Contains(OutputBinding.TextCommandName, onDefinition.Message);
+		Assert.Contains("of " + OutputBinding.TextCommandName, onDefinition.Message);
 	}
 
 	[Fact]

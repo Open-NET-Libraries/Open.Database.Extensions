@@ -17,6 +17,18 @@ static class ProcedureSchemaNames
 	public const string Collection = "ProcedureParameters";
 
 	/// <summary>
+	/// The query of the two SQL Server packages for the parameter names of a
+	/// procedure, in ordinal order: it takes the procedure's name as
+	/// <c>@procedure</c> and answers nothing for a name that has a database part.
+	/// </summary>
+	public const string SqlServerQuery
+		= "select name from sys.all_parameters "
+		+ "where object_id = object_id(@procedure) "
+		+ "and parsename(@procedure, 3) is null "
+		+ "and parameter_id > 0 "
+		+ "order by parameter_id";
+
+	/// <summary>
 	/// The column of the collection with a parameter's name.
 	/// </summary>
 	public const string ParameterNameColumn

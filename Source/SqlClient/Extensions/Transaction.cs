@@ -7,7 +7,7 @@
 /// <summary>
 /// System.Data.SqlClient specific extensions for database transactions.
 /// </summary>
-[SuppressMessage("Design", "CA1068:CancellationToken parameters must come last", Justification = "Overload for easier consumption.")]
+[SuppressMessage("Design", AnalyzerIds.CA1068, Justification = SuppressionJustifications.OverloadForEasierConsumption)]
 [Obsolete(SqlClientObsolete._message)]
 public static partial class SqlTransactionExtensions
 {

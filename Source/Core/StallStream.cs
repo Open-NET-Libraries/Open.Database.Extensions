@@ -219,7 +219,7 @@ internal sealed class StallStream<T> : IAsyncEnumerable<T>, IStallSignal
 		}
 	}
 
-	[SuppressMessage("Roslynator", "RCS1229:Use async/await when necessary")]
+	[SuppressMessage("Roslynator", AnalyzerIds.RCS1229)]
 	Task StartProducer(ChannelWriter<T> writer)
 	{
 		// StartNew plus Unwrap, not Task.Run: it keeps TaskScheduler.Current, as the buffered reads do.

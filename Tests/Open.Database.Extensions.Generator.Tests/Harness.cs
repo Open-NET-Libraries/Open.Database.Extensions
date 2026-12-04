@@ -236,7 +236,7 @@ internal sealed class FaultReader(DbDataReader inner, int faultRow, int faultOrd
 }
 
 /// <summary>A provider's own failure: a <see cref="DbException"/>, which the runtime map lets through untouched.</summary>
-[System.Diagnostics.CodeAnalysis.SuppressMessage("Roslynator", "RCS1194:Implement exception constructors")]
+[System.Diagnostics.CodeAnalysis.SuppressMessage("Roslynator", AnalyzerIds.RCS1194)]
 internal sealed class TestDbException(string message) : DbException(message);
 
 /// <summary>A reader that forwards to another and calls <see cref="Touch"/> before each cell is read.</summary>

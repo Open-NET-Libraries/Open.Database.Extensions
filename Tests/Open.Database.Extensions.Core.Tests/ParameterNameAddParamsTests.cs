@@ -214,10 +214,10 @@ public static class ParameterNameAddParamsTests
 	public static void TwoObjectsWithTheSameMember_Collide_AndTheMessageSaysSo()
 	{
 		var named = Assert.Throws<InvalidOperationException>(() => new SyncNameRun("@id").Run(c => c.AddParams(new { Id = 1 }).AddParams(new { Id = 2 })));
-		Assert.StartsWith("Two parameters resolve to '@id': the member 'Id' of the AddParams object and the member 'Id' of the AddParams object.", named.Message);
+		Assert.StartsWith(ParameterNameMessages.Collision("@id", ParameterNameMessages.WrittenAsMember("Id"), ParameterNameMessages.WrittenAsMember("Id")), named.Message);
 
 		var written = Assert.Throws<InvalidOperationException>(() => TextCommand().Run(c => c.AddParams(new { Id = 1 }).AddParams(new { Id = 2 })));
-		Assert.StartsWith("Two parameters resolve to 'Id': the member 'Id' of the AddParams object and the member 'Id' of the AddParams object.", written.Message);
+		Assert.StartsWith(ParameterNameMessages.Collision("Id", ParameterNameMessages.WrittenAsMember("Id"), ParameterNameMessages.WrittenAsMember("Id")), written.Message);
 	}
 
 	// ---- what a caller can see of the names that were sent ----
@@ -380,9 +380,13 @@ public static class ParameterNameAddParamsTests
 		var ex = Assert.Throws<InvalidOperationException>(() => Match(["orderCustomerId", "CustomerId"], ["@customer_id", "@customer__id"], "order.Customer.Id", "dbo.p"));
 
 		Assert.Equal(
-			"The argument 'order.Customer.Id' matches both '@customer_id' and '@customer__id' of 'dbo.p'. "
-			+ "Its candidate name 'CustomerId' fits each of them ignoring case and underscores. "
-			+ "The procedure declares: @customer_id, @customer__id. Name the parameter explicitly: AddParam(\"name\", value).",
+			ParameterNameMessages.Ambiguous(
+				ParameterNameMessages.TheArgument("order.Customer.Id"),
+				"@customer_id", "@customer__id",
+				"dbo.p", "CustomerId",
+				ParameterNameMessages.TierIgnoringCaseAndUnderscores,
+				"@customer_id, @customer__id",
+				ParameterNameMessages.NameParameterExplicitly),
 			ex.Message);
 	}
 }

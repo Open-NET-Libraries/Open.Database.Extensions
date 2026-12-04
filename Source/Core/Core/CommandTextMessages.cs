@@ -6,6 +6,7 @@ namespace Open.Database.Extensions;
 /// </summary>
 internal static class CommandTextMessages
 {
+
 	/// <summary>A command's text is empty or white space.</summary>
 	public const string Blank
 		= "The command cannot be empty or white space. "

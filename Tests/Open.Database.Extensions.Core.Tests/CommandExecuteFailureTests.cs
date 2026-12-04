@@ -10,7 +10,7 @@ namespace Open.Database.Extensions.Tests;
 [ExcludeFromCodeCoverage]
 public static class CommandExecuteFailureTests
 {
-	[SuppressMessage("Roslynator", "RCS1194:Implement exception constructors", Justification = "Test Only")]
+	[SuppressMessage("Roslynator", AnalyzerIds.RCS1194, Justification = "Test Only")]
 	sealed class ProviderFailed : Exception;
 
 	// An IDbCommand that is not a DbCommand: the extensions take their synchronous path with it.

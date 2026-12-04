@@ -15,8 +15,7 @@ public static partial class SqlTransactionExtensions
 		CommandType type, string commandText, int secondsTimeout = CommandTimeout.DEFAULT_SECONDS)
 	{
 		if (transaction is null) throw new ArgumentNullException(nameof(transaction));
-		ConnectionExtensions.CheckCommandText(commandText);
-		if (transaction.Connection is null) throw new InvalidOperationException("Transaction has no connection, for example after it completed. Create the command before the transaction commits or rolls back, from a transaction that was begun on a connection.");
+		if (transaction.Connection is null) throw new InvalidOperationException(TransactionMessages.NoConnection);
 		Contract.EndContractBlock();
 
 		SqlCommand command = transaction

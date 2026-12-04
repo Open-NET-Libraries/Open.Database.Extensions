@@ -5,7 +5,7 @@ namespace Open.Database.Extensions.Synchronous;
 /// <summary>
 /// Blocking transaction helpers on a <see cref="DbConnection"/>: they hold the calling thread until the transaction ends.
 /// </summary>
-[SuppressMessage("Design", "CA1068:CancellationToken parameters must come last", Justification = "Overload for easier consumption.")]
+[SuppressMessage("Design", AnalyzerIds.CA1068, Justification = SuppressionJustifications.OverloadForEasierConsumption)]
 public static class SyncTransactionExtensions
 {
 	/// <summary>

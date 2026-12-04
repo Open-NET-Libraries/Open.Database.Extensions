@@ -186,8 +186,8 @@ public static class CaptureTests
 		var ex = Assert.Throws<InvalidOperationException>(
 			() => command.ExecuteNonQuery());
 		Contains(ex,
-			"captures only work with async terminals",
-			"ExecuteNonQueryAsync instead of ExecuteNonQuery");
+			CaptureMessages.OnlyAsyncTerminals,
+			CaptureMessages.ExecuteNonQueryInstead);
 		Assert.Equal(0, c.Executed);
 
 		// Not armed: awaiting it would wait forever, so it throws.
@@ -619,7 +619,7 @@ public static class CaptureTests
 		Contains(
 			Assert.Throws<InvalidOperationException>(() => query.ToList()),
 			"This query has CaptureOutput(out DbCapture<Int32> total)",
-			"ToListAsync instead of ToList");
+			CaptureMessages.ToListInstead);
 		Assert.Throws<InvalidOperationException>(() => { _ = total.AsTask(); });
 
 		// Still unused: the async terminal runs it.

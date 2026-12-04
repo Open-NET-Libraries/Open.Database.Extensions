@@ -167,11 +167,11 @@ public static class ParameterNameExplicitTests
 		var run = new SyncNameRun(real);
 
 		var first = Assert.Throws<InvalidOperationException>(() => run.Run(c => c.AddParam(explicitName, 1).AddParam(value: 2, expression: expression)));
-		Assert.Contains("Two parameters resolve to", first.Message);
-		Assert.Contains("Name one of them explicitly", first.Message);
+		Assert.Contains(ParameterNameMessages.TwoParametersResolveTo, first.Message);
+		Assert.Contains(ParameterNameMessages.NameOneExplicitly, first.Message);
 
 		var second = Assert.Throws<InvalidOperationException>(() => run.Run(c => c.AddParam(value: 2, expression: expression).AddParam(explicitName, 1)));
-		Assert.Contains("Two parameters resolve to", second.Message);
+		Assert.Contains(ParameterNameMessages.TwoParametersResolveTo, second.Message);
 		Assert.Empty(run.Probe.Parameters);
 	}
 
@@ -182,10 +182,10 @@ public static class ParameterNameExplicitTests
 		var run = new AsyncNameRun(real);
 
 		var first = await Assert.ThrowsAsync<InvalidOperationException>(() => run.RunAsync(c => c.AddParam(explicitName, 1).AddParam(value: 2, expression: expression)));
-		Assert.Contains("Two parameters resolve to", first.Message);
+		Assert.Contains(ParameterNameMessages.TwoParametersResolveTo, first.Message);
 
 		var second = await Assert.ThrowsAsync<InvalidOperationException>(() => run.RunAsync(c => c.AddParam(value: 2, expression: expression).AddParam(explicitName, 1)));
-		Assert.Contains("Two parameters resolve to", second.Message);
+		Assert.Contains(ParameterNameMessages.TwoParametersResolveTo, second.Message);
 	}
 
 	[Fact]

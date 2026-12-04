@@ -29,7 +29,7 @@
 /// <param name="innerException">
 /// The provider's or the conversion's error, if any.
 /// </param>
-[SuppressMessage("Roslynator", "RCS1194:Implement exception constructors")]
+[SuppressMessage("Roslynator", AnalyzerIds.RCS1194)]
 public sealed class ValueMappingException(string message, string propertyName, string columnName, Type targetType, Exception? innerException = null) : DataException(message, innerException)
 {
 	/// <summary>

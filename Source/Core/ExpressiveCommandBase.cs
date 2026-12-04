@@ -26,17 +26,6 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 {
 
 	/// <summary>
-	/// Gets the pool that connections are taken from.
-	/// </summary>
-	/// <value>The pool that connections are taken from.</value>
-	/// <remarks>
-	/// A command built on a bare connection gets a provider around that
-	/// connection, made on first use.
-	/// </remarks>
-	protected IDbConnectionPool<TConnection> ConnectionProvider
-		=> _poolOrConnection as IDbConnectionPool<TConnection> ?? (EnsureOptions().Provider ??= DbConnectionProvider.Create((TConnection)_poolOrConnection));
-
-	/// <summary>
 	/// The pool to take connections from or, for a command built from a bare
 	/// connection, the connection itself.
 	/// </summary>
@@ -96,7 +85,6 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	private protected sealed class CommandOptions
 	{
 		public IDbTransaction? Transaction;
-		public IDbConnectionPool<TConnection>? Provider;
 		public CancellationToken CancellationToken;
 		public ushort Timeout = CommandTimeout.DEFAULT_SECONDS;
 		public bool AsyncReads;
@@ -282,17 +270,6 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 			EnsureOptions().Timeout = value;
 		}
 	}
-
-	/// <summary>
-	/// Creates the expected command type from the connection provided.
-	/// </summary>
-	/// <param name="connection">The connection to create the command from.</param>
-	/// <returns>The new command to use.</returns>
-	/// <exception cref="InvalidCastException">
-	/// The connection creates a command that is not a <typeparamref name="TCommand"/>.
-	/// </exception>
-	protected TCommand PrepareCommand(TConnection connection)
-		=> PrepareCommand(connection, null);
 
 	/// <summary>
 	/// Creates the command from the connection, with its parameters and, for a call that reads output parameters, those.
@@ -624,11 +601,11 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		return (TThis)this;
 	}
 
-	[SuppressMessage("Usage", "CA2208:Instantiate argument exceptions correctly")]
+	[SuppressMessage("Usage", AnalyzerIds.CA2208)]
 	static ArgumentException NotDerivable(string? expression)
 		=> expression is null
-			? new("The compiler did not supply the argument's text (deriving a name needs C# 10 or newer). Pass the name explicitly: AddParam(\"name\", value).", "value")
-			: new($"Cannot derive a parameter name from the argument '{expression}'. Pass a variable or a chain of members such as filter.CompanySerialNum, or name the parameter: AddParam(\"name\", value).", "value");
+			? new(ParameterNameMessages.NotSupplied, "value")
+			: new(ParameterNameMessages.CannotDerive(expression), "value");
 
 	/// <summary>
 	/// Conditionally adds a parameter to the params list.
@@ -1001,7 +978,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	TCommand PrepareWritten(TConnection connection)
 		=> WrittenNames() is { } text
 			? PrepareDerived(connection, text, written: true)
-			: PrepareCommand(connection);
+			: PrepareCommand(connection, null);
 
 	/// <summary>
 	/// Builds the send list, sets up the command and resets, in one
@@ -1235,19 +1212,22 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// <returns>The description.</returns>
 	static string Written(Param original)
 		=> original.Expression is { } expression
-			? original.FromObject ? $"the member '{expression}' of the AddParams object" : $"the argument '{expression}'"
-			: $"the name '{original.Name}' you passed";
+			? original.FromObject
+				? ParameterNameMessages.WrittenAsMember(expression)
+				: ParameterNameMessages.WrittenAsArgument(expression)
+			: ParameterNameMessages.WrittenAsName(original.Name);
 
 	InvalidOperationException Collision(string name, Param first, Param second, ImmutableArray<string> real)
-		=> new($"Two parameters resolve to '{name}': {Written(first)} and {Written(second)}. "
-			+ (real.IsDefaultOrEmpty
-				? "The parameter names are not known, so each argument is used under its last member as written."
-				: $"The procedure '{Command}' declares: {string.Join(", ", real)}.")
-			+ " Name one of them explicitly: AddParam(\"name\", value).");
+		=> new(ParameterNameMessages.Collision(
+			name,
+			Written(first),
+			Written(second),
+			$"The procedure '{Command}'",
+			real));
 
 	InvalidOperationException NoMatch(string expression, ImmutableArray<string> real)
 		=> DbQueryBinding.NoMatch(
-			expression, Command, "The procedure declares", real);
+			expression, Command, ParameterNameMessages.ProcedureDeclares, real);
 
 	#endregion
 
@@ -1328,7 +1308,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// <param name="func">The function to run.</param>
 	/// <returns>A task that represents the asynchronous operation; its result is the result of <paramref name="func"/>.</returns>
 	[SuppressMessage(
-		"Design", "CA1068:CancellationToken parameters must come last")]
+		"Design", AnalyzerIds.CA1068)]
 	private protected ValueTask<TResult> ExecuteCombinedAsync<TResult>(
 		CancellationToken callToken,
 		Func<TCommand, ConnectionState, CancellationToken, ValueTask<TResult>> func)
@@ -1513,6 +1493,16 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		return ExecuteOn(single, direct.PriorState, state, func);
 	}
 
+	/// <summary>
+	/// The message of the exception for a single connection that another run
+	/// holds.
+	/// </summary>
+	const string ConcurrentUseMessage
+		= "Concurrent use of a single connection is not supported. "
+		+ "Wait for the running call to finish, "
+		+ "or create the command from a connection factory or pool "
+		+ "so each call gets its own connection.";
+
 	// The guard is what the run holds while it uses the connection, and disposing it lets the next run in; a connection that was closed when the run began is closed again by its own scope, before this lets go.
 	/// <summary>
 	/// Takes the guard of a single connection, which is for one run at a time.
@@ -1523,8 +1513,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	{
 		if (Interlocked.CompareExchange(ref _busy, 1, 0) != 0)
 		{
-			throw new InvalidOperationException(
-				DbConnectionProvider.ConcurrentUseMessage);
+			throw new InvalidOperationException(ConcurrentUseMessage);
 		}
 
 		return new Busy(this);
