@@ -65,6 +65,7 @@ public static partial class ChannelDbExtensions
 		bool complete,
 		CancellationToken cancellationToken = default)
 	{
+		if (source is null) throw new ArgumentNullException(nameof(source));
 		if (channel is null) throw new ArgumentNullException(nameof(channel));
 		Contract.EndContractBlock();
 

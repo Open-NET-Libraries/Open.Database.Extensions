@@ -64,11 +64,14 @@ public static partial class SqlCommandExtensions
 	/// </summary>
 	/// <include file="MSSqlClient.docs.xml" path="docs/members[@name='param-target']/*" />
 	/// <include file="MSSqlClient.docs.xml" path="docs/members[@name='param-type']/*" />
-	/// <param name="name">The optional name of the parameter.</param>
+	/// <param name="name">The optional name of the parameter. It is ignored if it is <see langword="null"/>, empty, or white space.</param>
 	/// <returns>The created parameter, which has already been added to the command's parameter collection. Read its value after the command has executed.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="target"/> is <see langword="null"/>.</exception>
-	/// <include file="MSSqlClient.docs.xml" path="docs/members[@name='blank-name']/*" />
 	public static SqlParameter AddReturnParameter(this SqlCommand target,
 		SqlDbType type, string? name = null)
-		=> AddParameterType(target, name, type, ParameterDirection.ReturnValue);
+		=> AddParameterType(
+			target,
+			string.IsNullOrWhiteSpace(name) ? null : name,
+			type,
+			ParameterDirection.ReturnValue);
 }

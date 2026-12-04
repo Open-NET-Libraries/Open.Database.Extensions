@@ -849,8 +849,8 @@ public sealed class RowMap<T> : IEnumerable<KeyValuePair<string, string?>>, IRow
 		// A column a member declares by ordinal ([Column(Order = n)]) is its before any tier runs, so none gives it away; a column that is not its throws.
 		int claimed = HasDecorators ? ClaimOrdinals(names, feeds, filled) : 0;
 
-		int unmatched = names.Length - claimed - Feed(ColumnIndex(StringComparer.Ordinal), names, feeds, filled);
-		if (unmatched > 0) unmatched -= Feed(ColumnIndex(StringComparer.OrdinalIgnoreCase), names, feeds, filled);
+		int unmatched = names.Length - claimed - Feed(OrdinalsByName(StringComparer.Ordinal), names, feeds, filled);
+		if (unmatched > 0) unmatched -= Feed(OrdinalsByName(StringComparer.OrdinalIgnoreCase), names, feeds, filled);
 		if (unmatched > 0 && NameIndex(filled) is { } byName) Feed(byName, names, feeds, filled);
 
 		return feeds;
@@ -884,7 +884,7 @@ public sealed class RowMap<T> : IEnumerable<KeyValuePair<string, string?>>, IRow
 	/// <remarks>
 	/// A member that declares its column (<c>[Column(Name)]</c>) is asked first: another member reading the same name does not take it.
 	/// </remarks>
-	Dictionary<string, int> ColumnIndex(StringComparer comparer)
+	Dictionary<string, int> OrdinalsByName(StringComparer comparer)
 	{
 		var index = new Dictionary<string, int>(_columns.Length, comparer);
 

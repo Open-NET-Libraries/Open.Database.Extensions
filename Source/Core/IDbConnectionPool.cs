@@ -100,5 +100,10 @@ public static class ConnectionPoolExtensions
 	/// </returns>
 	/// <exception cref="ArgumentNullException"><paramref name="connectionPool"/> is <see langword="null"/>.</exception>
 	public static IDbConnectionPool<IDbConnection> AsGeneric(this IDbConnectionPool connectionPool)
-		=> connectionPool is IDbConnectionPool<IDbConnection> p ? p : new GenericPool(connectionPool);
+	{
+		if (connectionPool is null) throw new ArgumentNullException(nameof(connectionPool));
+		Contract.EndContractBlock();
+
+		return connectionPool is IDbConnectionPool<IDbConnection> p ? p : new GenericPool(connectionPool);
+	}
 }

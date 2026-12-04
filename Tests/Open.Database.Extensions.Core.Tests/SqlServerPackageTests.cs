@@ -157,6 +157,20 @@ public static class SqlServerPackageTests
 		Assert.StartsWith("Parameter", p.ParameterName); // the collection names a parameter that has no name
 	}
 
+	[Theory]
+	[InlineData("")]
+	[InlineData("  ")]
+	public static void AddReturnParameter_ABlankNameIsTheSameAsNone(string name)
+	{
+		using var command = new SqlCommand();
+
+		SqlParameter p = SqlCmd.AddReturnParameter(command, SqlDbType.Int, name);
+
+		Assert.Same(p, Assert.Single(command.Parameters));
+		Assert.Equal(ParameterDirection.ReturnValue, p.Direction);
+		Assert.StartsWith("Parameter", p.ParameterName); // the collection names a parameter that has no name
+	}
+
 	[Fact]
 	public static void AddParameterType_SetsTheTypeAndDirection_AndReturnsTheParameterInTheCollection()
 	{

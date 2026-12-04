@@ -51,6 +51,43 @@ public static class CommandParameterExtensionsTests
 		Assert.Equal(ParameterDirection.ReturnValue, param.Direction);
 	}
 
+	[Theory]
+	[InlineData(null)]
+	[InlineData("")]
+	[InlineData("  ")]
+	public static void AddReturnParameter_NullOrBlankName_AddsAnUnnamedParameter(
+		string? name)
+	{
+		(IDbCommand command, IDbDataParameter param, IDataParameterCollection parameters)
+			= NewCommand();
+		param.ParameterName = "unset";
+
+		command.AddReturnParameter(DbType.Int32, name);
+
+		Assert.Equal("unset", param.ParameterName);
+		Assert.Equal(DbType.Int32, param.DbType);
+		Assert.Equal(ParameterDirection.ReturnValue, param.Direction);
+		parameters.Received(1).Add(param);
+	}
+
+	[Theory]
+	[InlineData(null)]
+	[InlineData("")]
+	[InlineData("  ")]
+	public static void AddReturnParameter_Untyped_NullOrBlankName_AddsAnUnnamedParameter(
+		string? name)
+	{
+		(IDbCommand command, IDbDataParameter param, IDataParameterCollection parameters)
+			= NewCommand();
+		param.ParameterName = "unset";
+
+		command.AddReturnParameter(name);
+
+		Assert.Equal("unset", param.ParameterName);
+		Assert.Equal(ParameterDirection.ReturnValue, param.Direction);
+		parameters.Received(1).Add(param);
+	}
+
 	[Fact]
 	public static void AddParameter_BlankName_Throws()
 	{

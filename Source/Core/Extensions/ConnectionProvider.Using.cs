@@ -187,8 +187,9 @@ public static partial class ConnectionExtensions
 		if (action is null) throw new ArgumentNullException(nameof(action));
 		Contract.EndContractBlock();
 
-		using IDbConnection conn = connectionFactory.Create();
-		return await action(conn).ConfigureAwait(false);
+		var lease = Seal(connectionFactory.Create(), default, null);
+		await using var leaseDisposal = lease.ConfigureAwait(false);
+		return await action(lease.Connection).ConfigureAwait(false);
 	}
 
 	/// <summary>
@@ -203,8 +204,9 @@ public static partial class ConnectionExtensions
 		if (action is null) throw new ArgumentNullException(nameof(action));
 		Contract.EndContractBlock();
 
-		using IDbConnection conn = connectionFactory.Create();
-		await action(conn).ConfigureAwait(false);
+		var lease = Seal(connectionFactory.Create(), default, null);
+		await using var leaseDisposal = lease.ConfigureAwait(false);
+		await action(lease.Connection).ConfigureAwait(false);
 	}
 
 	/// <summary>
@@ -222,8 +224,9 @@ public static partial class ConnectionExtensions
 		if (action is null) throw new ArgumentNullException(nameof(action));
 		Contract.EndContractBlock();
 
-		using TConnection conn = connectionFactory.Create();
-		return await action(conn).ConfigureAwait(false);
+		var lease = Seal(connectionFactory.Create(), default, null);
+		await using var leaseDisposal = lease.ConfigureAwait(false);
+		return await action(lease.Connection).ConfigureAwait(false);
 	}
 
 	/// <summary>
@@ -240,8 +243,9 @@ public static partial class ConnectionExtensions
 		if (action is null) throw new ArgumentNullException(nameof(action));
 		Contract.EndContractBlock();
 
-		using TConnection conn = connectionFactory.Create();
-		await action(conn).ConfigureAwait(false);
+		var lease = Seal(connectionFactory.Create(), default, null);
+		await using var leaseDisposal = lease.ConfigureAwait(false);
+		await action(lease.Connection).ConfigureAwait(false);
 	}
 
 	/// <summary>
@@ -333,8 +337,9 @@ public static partial class ConnectionExtensions
 		if (action is null) throw new ArgumentNullException(nameof(action));
 		Contract.EndContractBlock();
 
-		using TConnection conn = connectionFactory();
-		return await action(conn).ConfigureAwait(false);
+		var lease = Seal(connectionFactory(), default, null);
+		await using var leaseDisposal = lease.ConfigureAwait(false);
+		return await action(lease.Connection).ConfigureAwait(false);
 	}
 
 	/// <summary>
@@ -351,7 +356,8 @@ public static partial class ConnectionExtensions
 		if (action is null) throw new ArgumentNullException(nameof(action));
 		Contract.EndContractBlock();
 
-		using TConnection conn = connectionFactory();
-		await action(conn).ConfigureAwait(false);
+		var lease = Seal(connectionFactory(), default, null);
+		await using var leaseDisposal = lease.ConfigureAwait(false);
+		await action(lease.Connection).ConfigureAwait(false);
 	}
 }

@@ -71,6 +71,15 @@ public static class NullGuardDefectTests
 	}
 
 	[Fact]
+	public static void AsGeneric_NullPool_NamesTheConnectionPool()
+	{
+		Assert.Equal("connectionPool", Assert.Throws<ArgumentNullException>(
+			() => ((IDbConnectionPool)null!).AsGeneric()).ParamName);
+		Assert.Equal("connectionFactory", Assert.Throws<ArgumentNullException>(
+			() => ((IDbConnectionFactory)null!).AsGeneric()).ParamName);
+	}
+
+	[Fact]
 	public static void AsPool_NullFactory_NamesTheFactory()
 	{
 		Assert.Equal("factory", Assert.Throws<ArgumentNullException>(
