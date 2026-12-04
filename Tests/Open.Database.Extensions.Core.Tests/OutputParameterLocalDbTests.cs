@@ -5,8 +5,6 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace Open.Database.Extensions.Tests;
 
-#pragma warning disable RCS1021 // A block body keeps the lambda an Action: an expression body binds Assert.Throws to its Func<Task> overload, which xUnit rejects.
-
 // ExecuteOutputAsync<TOut>() and its named form against SQL Server: one test per fact the design rests on (sizes, decimal scale,
 // datetime2, NULLs, the lost default, the return code, names known and forgotten, a text's markers, a later statement's error).
 // Skipped without LocalDB (see LocalDbFixture).
@@ -396,6 +394,7 @@ public static class OutputParameterLocalDbTests
 	// (1) Outputs only, one value by name: each type, and the nullable form of each value type.
 	// ExecuteOutputAsync<decimal>(name) throws (see TheDecimalForm_ReadsADecimal_ByItsPrecisionAndScale).
 	[Fact]
+	[SuppressMessage("Roslynator", "RCS1021:Use expression-bodied lambda", Justification = SuppressionReasons.DiscardLambda)]
 	public static async Task EachType_AsANamedValue_IsRead_ADecimalByItsPrecisionAndScale()
 	{
 		LocalDbFixture.SkipUnlessAvailable();
@@ -509,6 +508,7 @@ public static class OutputParameterLocalDbTests
 
 	// (5) Canceled before: nothing runs. Canceled during: the server stops the procedure and the call is canceled.
 	[Fact]
+	[SuppressMessage("Roslynator", "RCS1021:Use expression-bodied lambda", Justification = SuppressionReasons.DiscardLambda)]
 	public static async Task Cancel_BeforeAndDuring()
 	{
 		LocalDbFixture.SkipUnlessAvailable();
@@ -538,6 +538,7 @@ public static class OutputParameterLocalDbTests
 	// decimal(19,4) (bound with int literals); NULL is null in decimal? and an error in decimal; an InputOutput takes a value in and reads
 	// the changed one; a precision or scale out of range, a shape on another type, and a decimal without a shape throw before the run.
 	[Fact]
+	[SuppressMessage("Roslynator", "RCS1021:Use expression-bodied lambda", Justification = SuppressionReasons.DiscardLambda)]
 	public static async Task TheDecimalForms_ReadADecimal_ByItsPrecisionAndScale()
 	{
 		LocalDbFixture.SkipUnlessAvailable();

@@ -442,13 +442,12 @@ public static class OutputParameterTests
 	// ---- what throws before anything runs ----------------------------------------------
 
 	// Each message names the member, parameter or type, says what is wrong, and gives the fix: the phrases are asserted.
+	[SuppressMessage("Roslynator", "RCS1021:Use expression-bodied lambda", Justification = SuppressionReasons.DiscardLambda)]
 	static void ThrowsAtTheCall<TException>(Func<OutputConnection, Task> call, params string[] phrases)
 		where TException : Exception
 	{
 		var c = new OutputConnection();
-#pragma warning disable RCS1021 // A block body keeps the lambda an Action: an expression body binds Assert.Throws to its Func<Task> overload, which xUnit rejects.
 		var ex = Assert.Throws<TException>(() => { _ = call(c); });
-#pragma warning restore RCS1021
 		foreach (string phrase in phrases) Assert.Contains(phrase, ex.Message);
 		Assert.Null(c.Last);
 	}

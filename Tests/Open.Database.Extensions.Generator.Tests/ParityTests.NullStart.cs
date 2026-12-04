@@ -127,7 +127,7 @@ public sealed partial class NullStartPartial
 
 public sealed partial class NullStartPartial
 {
-#pragma warning disable IDE0032, RCS1085 // Use auto property: the initialized backing field is the case under test.
+#pragma warning disable IDE0032, RCS1085 // IDE0032 and RCS1085 ask for an auto-property: the initialized backing field is the case under test.
 	int? _qty = 5;
 
 	public partial int? Qty { get => _qty; set => _qty = value; }

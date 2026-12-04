@@ -1,4 +1,5 @@
 using System.Data;
+using System.Diagnostics.CodeAnalysis;
 using BenchmarkDotNet.Attributes;
 using BenchmarkDotNet.Configs;
 
@@ -123,8 +124,8 @@ public abstract class OneRowLookupBenchmarks<T>
 
 	// ---- asynchronous -----------------------------------------------------
 
-#pragma warning disable RCS1261 // The synchronous dispose of the reader is part of what these benchmarks measure; await using would change the published numbers.
 	[Benchmark(Baseline = true), BenchmarkCategory("Async")]
+	[SuppressMessage("Roslynator", "RCS1261:Resource can be disposed asynchronously", Justification = SuppressionReasons.SyncDispose)]
 	public async ValueTask<T> Async_Hand_One()
 	{
 		using DataTableReader reader = _one.CreateDataReader();
@@ -132,6 +133,7 @@ public abstract class OneRowLookupBenchmarks<T>
 	}
 
 	[Benchmark, BenchmarkCategory("Async")]
+	[SuppressMessage("Roslynator", "RCS1261:Resource can be disposed asynchronously", Justification = SuppressionReasons.SyncDispose)]
 	public async ValueTask<T> Async_Hand_Single_One()
 	{
 		using DataTableReader reader = _one.CreateDataReader();
@@ -142,6 +144,7 @@ public abstract class OneRowLookupBenchmarks<T>
 	}
 
 	[Benchmark, BenchmarkCategory("Async")]
+	[SuppressMessage("Roslynator", "RCS1261:Resource can be disposed asynchronously", Justification = SuppressionReasons.SyncDispose)]
 	public async ValueTask<T> Async_First_One()
 	{
 		using DataTableReader reader = _one.CreateDataReader();
@@ -149,6 +152,7 @@ public abstract class OneRowLookupBenchmarks<T>
 	}
 
 	[Benchmark, BenchmarkCategory("Async")]
+	[SuppressMessage("Roslynator", "RCS1261:Resource can be disposed asynchronously", Justification = SuppressionReasons.SyncDispose)]
 	public async ValueTask<T> Async_First_Many()
 	{
 		using DataTableReader reader = _many.CreateDataReader();
@@ -156,6 +160,7 @@ public abstract class OneRowLookupBenchmarks<T>
 	}
 
 	[Benchmark, BenchmarkCategory("Async")]
+	[SuppressMessage("Roslynator", "RCS1261:Resource can be disposed asynchronously", Justification = SuppressionReasons.SyncDispose)]
 	public async ValueTask<T?> Async_FirstOrDefault_One()
 	{
 		using DataTableReader reader = _one.CreateDataReader();
@@ -163,6 +168,7 @@ public abstract class OneRowLookupBenchmarks<T>
 	}
 
 	[Benchmark, BenchmarkCategory("Async")]
+	[SuppressMessage("Roslynator", "RCS1261:Resource can be disposed asynchronously", Justification = SuppressionReasons.SyncDispose)]
 	public async ValueTask<T?> Async_FirstOrDefault_Many()
 	{
 		using DataTableReader reader = _many.CreateDataReader();
@@ -170,6 +176,7 @@ public abstract class OneRowLookupBenchmarks<T>
 	}
 
 	[Benchmark, BenchmarkCategory("Async")]
+	[SuppressMessage("Roslynator", "RCS1261:Resource can be disposed asynchronously", Justification = SuppressionReasons.SyncDispose)]
 	public async ValueTask<T> Async_Single_One()
 	{
 		using DataTableReader reader = _one.CreateDataReader();
@@ -177,12 +184,12 @@ public abstract class OneRowLookupBenchmarks<T>
 	}
 
 	[Benchmark, BenchmarkCategory("Async")]
+	[SuppressMessage("Roslynator", "RCS1261:Resource can be disposed asynchronously", Justification = SuppressionReasons.SyncDispose)]
 	public async ValueTask<T?> Async_SingleOrDefault_One()
 	{
 		using DataTableReader reader = _one.CreateDataReader();
 		return await reader.Map(_read).SingleOrDefaultAsync().ConfigureAwait(false);
 	}
-#pragma warning restore RCS1261
 
 	// The same calls, for the checks: every variant by name.
 	internal object? Run(string variant) => variant switch
@@ -205,16 +212,30 @@ public abstract class OneRowLookupBenchmarks<T>
 		nameof(Async_SingleOrDefault_One) => Async_SingleOrDefault_One().AsTask().GetAwaiter().GetResult(),
 		_ => throw new ArgumentException(variant, nameof(variant)),
 	};
+}
 
-#pragma warning disable RCS1158 // The checks read the variant names of every T from one place, beside the benchmarks they name.
-	internal static readonly string[] Variants =
+/// <summary>The names of every variant of the one-row benchmarks, for the checks.</summary>
+static class OneRowVariants
+{
+	public static readonly string[] Names =
 	[
-		nameof(Sync_Hand_One), nameof(Sync_Hand_Single_One), nameof(Sync_First_One), nameof(Sync_First_Many),
-		nameof(Sync_FirstOrDefault_One), nameof(Sync_FirstOrDefault_Many), nameof(Sync_Single_One), nameof(Sync_SingleOrDefault_One),
-		nameof(Async_Hand_One), nameof(Async_Hand_Single_One), nameof(Async_First_One), nameof(Async_First_Many),
-		nameof(Async_FirstOrDefault_One), nameof(Async_FirstOrDefault_Many), nameof(Async_Single_One), nameof(Async_SingleOrDefault_One),
+		nameof(OneRowLookupBenchmarks<>.Sync_Hand_One),
+		nameof(OneRowLookupBenchmarks<>.Sync_Hand_Single_One),
+		nameof(OneRowLookupBenchmarks<>.Sync_First_One),
+		nameof(OneRowLookupBenchmarks<>.Sync_First_Many),
+		nameof(OneRowLookupBenchmarks<>.Sync_FirstOrDefault_One),
+		nameof(OneRowLookupBenchmarks<>.Sync_FirstOrDefault_Many),
+		nameof(OneRowLookupBenchmarks<>.Sync_Single_One),
+		nameof(OneRowLookupBenchmarks<>.Sync_SingleOrDefault_One),
+		nameof(OneRowLookupBenchmarks<>.Async_Hand_One),
+		nameof(OneRowLookupBenchmarks<>.Async_Hand_Single_One),
+		nameof(OneRowLookupBenchmarks<>.Async_First_One),
+		nameof(OneRowLookupBenchmarks<>.Async_First_Many),
+		nameof(OneRowLookupBenchmarks<>.Async_FirstOrDefault_One),
+		nameof(OneRowLookupBenchmarks<>.Async_FirstOrDefault_Many),
+		nameof(OneRowLookupBenchmarks<>.Async_Single_One),
+		nameof(OneRowLookupBenchmarks<>.Async_SingleOrDefault_One),
 	];
-#pragma warning restore RCS1158
 }
 
 /// <summary>A row that is a class with a string.</summary>

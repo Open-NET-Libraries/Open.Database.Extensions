@@ -22,7 +22,7 @@ static class OneRowChecks
 		try
 		{
 			object expected = key((T)bench.Run(nameof(OneRowLookupBenchmarks<>.Sync_Hand_One))!);
-			foreach (string variant in OneRowLookupBenchmarks<T>.Variants)
+			foreach (string variant in OneRowVariants.Names)
 			{
 				for (int attempt = 0; attempt < 2; attempt++)
 				{

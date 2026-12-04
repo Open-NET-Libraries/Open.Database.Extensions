@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Collections.Immutable;
 using System.Data;
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using BenchmarkDotNet.Attributes;
@@ -40,15 +41,13 @@ public abstract class CopyOutCollectorBenchmarks<T>
 	[ParamsSource(nameof(RowsValues))]
 	public int Rows { get; set; }
 
-#pragma warning disable RCS1158 // BenchmarkDotNet reads the ParamsSource member from the benchmark class itself, by name.
-	public static IEnumerable<int> RowsValues()
+	public IEnumerable<int> RowsValues()
 	{
 		string? value = Environment.GetEnvironmentVariable("ODX_COPYOUT_ROWS");
 		return string.IsNullOrWhiteSpace(value)
 			? [0, 1, 5, 10, 100, 1000, 100_000]
 			: value.Split(',').Select(static s => int.Parse(s.Trim()));
 	}
-#pragma warning restore RCS1158
 
 	DataTable _table = null!;
 	Func<IDataRecord, T> _read = null!;
@@ -205,8 +204,8 @@ public abstract class CopyOutCollectorBenchmarks<T>
 		return Finish(reader, reader.Map(_read).ToImmutableArrayAsync());
 	}
 
-#pragma warning disable RCS1261 // The synchronous dispose of the reader is part of what these benchmarks measure; await using would change the published numbers.
 	[Benchmark(Baseline = true), BenchmarkCategory("Async")]
+	[SuppressMessage("Roslynator", "RCS1261:Resource can be disposed asynchronously", Justification = SuppressionReasons.SyncDispose)]
 	public async ValueTask<List<T>> Async_List_Grow()
 	{
 		using DataTableReader reader = _table.CreateDataReader();
@@ -216,6 +215,7 @@ public abstract class CopyOutCollectorBenchmarks<T>
 	}
 
 	[Benchmark, BenchmarkCategory("Async")]
+	[SuppressMessage("Roslynator", "RCS1261:Resource can be disposed asynchronously", Justification = SuppressionReasons.SyncDispose)]
 	public async ValueTask<T[]> Async_List_ToArray()
 	{
 		using DataTableReader reader = _table.CreateDataReader();
@@ -225,6 +225,7 @@ public abstract class CopyOutCollectorBenchmarks<T>
 	}
 
 	[Benchmark, BenchmarkCategory("Async")]
+	[SuppressMessage("Roslynator", "RCS1261:Resource can be disposed asynchronously", Justification = SuppressionReasons.SyncDispose)]
 	public async ValueTask<ImmutableArray<T>> Async_Builder_ToImmutable()
 	{
 		using DataTableReader reader = _table.CreateDataReader();
@@ -234,6 +235,7 @@ public abstract class CopyOutCollectorBenchmarks<T>
 	}
 
 	[Benchmark, BenchmarkCategory("Async")]
+	[SuppressMessage("Roslynator", "RCS1261:Resource can be disposed asynchronously", Justification = SuppressionReasons.SyncDispose)]
 	public async ValueTask<List<T>> Async_RawChain_ToList()
 	{
 		using DataTableReader reader = _table.CreateDataReader();
@@ -241,7 +243,6 @@ public abstract class CopyOutCollectorBenchmarks<T>
 		while (await reader.ReadAsync().ConfigureAwait(false)) chain.Add(_read(reader));
 		return chain.ToList();
 	}
-#pragma warning restore RCS1261
 
 	// The reader is the caller's: disposed when the terminal is done.
 	static async ValueTask<TResult> Finish<TResult>(DataTableReader reader, ValueTask<TResult> terminal)
@@ -272,19 +273,32 @@ public abstract class CopyOutCollectorBenchmarks<T>
 		nameof(Async_Builder_ToImmutable) => Async_Builder_ToImmutable().AsTask().GetAwaiter().GetResult(),
 		_ => throw new ArgumentException(variant, nameof(variant)),
 	};
+}
 
-#pragma warning disable RCS1158 // The checks read the variant names of every T from one place, beside the benchmarks they name.
-	internal static readonly string[] Variants =
+/// <summary>The names of every variant of the copy-out benchmarks, for the checks.</summary>
+static class CopyOutVariants
+{
+	public static readonly string[] Names =
 	[
-		nameof(Sync_Chain_ToList), nameof(Sync_Chain_ToArray), nameof(Sync_Chain_ToImmutableArray),
-		nameof(Sync_List_Grow), nameof(Sync_List_ToArray), nameof(Sync_Builder_ToImmutable),
-		nameof(Sync_RawChain_ToList), nameof(Sync_RawChain_ToArray), nameof(Sync_RawChain_ToImmutableArray),
-		nameof(Sync_Scratch_ToList), nameof(Sync_Scratch_ToArray),
-		nameof(Async_RawChain_ToList),
-		nameof(Async_Chain_ToList), nameof(Async_Chain_ToArray), nameof(Async_Chain_ToImmutableArray),
-		nameof(Async_List_Grow), nameof(Async_List_ToArray), nameof(Async_Builder_ToImmutable),
+		nameof(CopyOutCollectorBenchmarks<>.Sync_Chain_ToList),
+		nameof(CopyOutCollectorBenchmarks<>.Sync_Chain_ToArray),
+		nameof(CopyOutCollectorBenchmarks<>.Sync_Chain_ToImmutableArray),
+		nameof(CopyOutCollectorBenchmarks<>.Sync_List_Grow),
+		nameof(CopyOutCollectorBenchmarks<>.Sync_List_ToArray),
+		nameof(CopyOutCollectorBenchmarks<>.Sync_Builder_ToImmutable),
+		nameof(CopyOutCollectorBenchmarks<>.Sync_RawChain_ToList),
+		nameof(CopyOutCollectorBenchmarks<>.Sync_RawChain_ToArray),
+		nameof(CopyOutCollectorBenchmarks<>.Sync_RawChain_ToImmutableArray),
+		nameof(CopyOutCollectorBenchmarks<>.Sync_Scratch_ToList),
+		nameof(CopyOutCollectorBenchmarks<>.Sync_Scratch_ToArray),
+		nameof(CopyOutCollectorBenchmarks<>.Async_RawChain_ToList),
+		nameof(CopyOutCollectorBenchmarks<>.Async_Chain_ToList),
+		nameof(CopyOutCollectorBenchmarks<>.Async_Chain_ToArray),
+		nameof(CopyOutCollectorBenchmarks<>.Async_Chain_ToImmutableArray),
+		nameof(CopyOutCollectorBenchmarks<>.Async_List_Grow),
+		nameof(CopyOutCollectorBenchmarks<>.Async_List_ToArray),
+		nameof(CopyOutCollectorBenchmarks<>.Async_Builder_ToImmutable),
 	];
-#pragma warning restore RCS1158
 }
 
 /// <summary>A row with no references: 16 bytes.</summary>

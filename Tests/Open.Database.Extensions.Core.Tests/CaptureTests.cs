@@ -5,8 +5,6 @@ using System.Data.Common;
 
 namespace Open.Database.Extensions.Tests;
 
-#pragma warning disable RCS1021 // A block body keeps the lambda an Action: an expression body binds Assert.Throws to its Func<Task> overload, which xUnit rejects.
-
 // The captures (CaptureOutput, CaptureOutputDecimal, CaptureReturn) on a
 // command and on a mapped query, over a provider that records its
 // parameters, fills the outputs when it executes, and can hold an execution
@@ -177,6 +175,7 @@ public static class CaptureTests
 	}
 
 	[Fact]
+	[SuppressMessage("Roslynator", "RCS1021:Use expression-bodied lambda", Justification = SuppressionReasons.DiscardLambda)]
 	public static void ASynchronousTerminal_Throws_AndArmsNothing()
 	{
 		var c = new CaptureConnection(("total", 5));
@@ -246,6 +245,7 @@ public static class CaptureTests
 	// Its argument and shape guards throw at the call, before the refusal:
 	// nothing is armed, and the capture says it has not started.
 	[Fact]
+	[SuppressMessage("Roslynator", "RCS1021:Use expression-bodied lambda", Justification = SuppressionReasons.DiscardLambda)]
 	public static async Task ExecuteOutputAsync_WithABadArgument_ArmsNothing()
 	{
 		var c = new CaptureConnection(("total", 5));
@@ -279,6 +279,7 @@ public static class CaptureTests
 	// A guard inside an async method faults the task and arms nothing: the
 	// capture says it has not started, and never waits.
 	[Fact]
+	[SuppressMessage("Roslynator", "RCS1021:Use expression-bodied lambda", Justification = SuppressionReasons.DiscardLambda)]
 	public static async Task ExecuteScalarAsync_WithANullTransform_ArmsNothing()
 	{
 		var c = new CaptureConnection(("total", 5));
@@ -606,6 +607,7 @@ public static class CaptureTests
 	}
 
 	[Fact]
+	[SuppressMessage("Roslynator", "RCS1021:Use expression-bodied lambda", Justification = SuppressionReasons.DiscardLambda)]
 	public static async Task ASynchronousTerminal_OnAQuery_Throws_AndArmsNothing()
 	{
 		var c = new CaptureConnection(("total", 9));
@@ -690,6 +692,7 @@ public static class CaptureTests
 	}
 
 	[Fact]
+	[SuppressMessage("Roslynator", "RCS1021:Use expression-bodied lambda", Justification = SuppressionReasons.DiscardLambda)]
 	public static void BeforeTheTerminal_EveryMemberThrows()
 	{
 		var c = new CaptureConnection();
@@ -706,6 +709,7 @@ public static class CaptureTests
 	}
 
 	[Fact]
+	[SuppressMessage("Roslynator", "RCS1021:Use expression-bodied lambda", Justification = SuppressionReasons.DiscardLambda)]
 	public static void ADefaultValue_EveryMemberThrows()
 	{
 		DbCapture<int> none = default;
@@ -1042,6 +1046,7 @@ public static class CaptureTests
 	}
 
 	[Fact]
+	[SuppressMessage("Roslynator", "RCS1021:Use expression-bodied lambda", Justification = SuppressionReasons.DiscardLambda)]
 	public static async Task ALateCommandCapture_ThatConflicts_ThrowsAtTheTerminal()
 	{
 		var c = new CaptureConnection(("total", 9));
@@ -1131,6 +1136,7 @@ public static class CaptureTests
 		Assert.Equal(9, await total);
 	}
 
+	[SuppressMessage("Roslynator", "RCS1021:Use expression-bodied lambda", Justification = SuppressionReasons.DiscardLambda)]
 	static void AssertNotFilled(CaptureConnection c, DbCapture<int> late)
 	{
 		Assert.DoesNotContain(

@@ -5,8 +5,6 @@ using Open.Database.Extensions.Core;
 
 namespace Open.Database.Extensions.Tests;
 
-#pragma warning disable RCS1021 // A block body keeps the lambda an Action: an expression body binds Assert.Throws to its Func<Task> overload, which xUnit rejects.
-
 // The captures on the stream paths (Stream, StreamBuffered, the pooled
 // streams and buffer), on the Channel and Dataflow members, and on the edges:
 // a failed run, a stall, a cancel mid-read, a command that re-implements its
@@ -547,6 +545,7 @@ public static class CaptureStreamTests
 	// A canceled token throws at the call, before the stream exists: nothing
 	// is armed, and awaiting the capture throws instead of waiting.
 	[Fact]
+	[SuppressMessage("Roslynator", "RCS1021:Use expression-bodied lambda", Justification = SuppressionReasons.DiscardLambda)]
 	public static async Task ACanceledToken_ThrowsAtTheCall_AndArmsNothing()
 	{
 		var c = new CaptureConnection(("total", 9));
@@ -776,6 +775,7 @@ public static class CaptureStreamTests
 
 	// The synchronous refusal comes first, so it keeps its message.
 	[Fact]
+	[SuppressMessage("Roslynator", "RCS1021:Use expression-bodied lambda", Justification = SuppressionReasons.DiscardLambda)]
 	public static void ACommandCapture_OnAReimplementingCommand_RefusesSync()
 	{
 		var c = new CaptureConnection(("total", 9));

@@ -39,7 +39,7 @@ static class CopyOutChecks
 					continue;
 				}
 
-				foreach (string variant in CopyOutCollectorBenchmarks<T>.Variants)
+				foreach (string variant in CopyOutVariants.Names)
 				{
 					// Twice: the second call rents the parked chain and pooled arrays of the first.
 					for (int attempt = 0; attempt < 2; attempt++)
