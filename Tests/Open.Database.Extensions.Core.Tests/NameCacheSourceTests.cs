@@ -27,6 +27,10 @@ public static class NameCacheSourceTests
 	{
 		public int Count { get; set; }
 
+		// A server name of its own, so what a test shares under a procedure name with a
+		// schema is not found by another test.
+		public string DataSource { get; } = NameServer.Unique();
+
 		// What every command run on a connection of this source throws, when set.
 		public Exception? Failure { get; set; }
 	}
@@ -42,7 +46,7 @@ public static class NameCacheSourceTests
 		public override string Database
 			=> "fake";
 		public override string DataSource
-			=> "fake";
+			=> reads.DataSource;
 		public override string ServerVersion
 			=> "1.0";
 		public override ConnectionState State
@@ -58,11 +62,7 @@ public static class NameCacheSourceTests
 		public override DataTable GetSchema(string collectionName, string?[] restrictionValues)
 		{
 			reads.Count++;
-			var table = new DataTable("ProcedureParameters");
-			table.Columns.Add("SPECIFIC_SCHEMA", typeof(string));
-			table.Columns.Add("SPECIFIC_NAME", typeof(string));
-			table.Columns.Add("ORDINAL_POSITION", typeof(int));
-			table.Columns.Add("PARAMETER_NAME", typeof(string));
+			DataTable table = ProcedureParametersTable.Create();
 			table.Rows.Add("dbo", "proc", 1, "@region");
 			return table;
 		}
@@ -139,6 +139,12 @@ public static class NameCacheSourceTests
 
 	static string Procedure()
 		=> ParameterNameHarness.NewProcedure();
+
+	// A name with a schema is shared by server and database whatever its source is
+	// (NameCacheSharedTierTests); one without stays with its source, which is what the
+	// tests of distinct sources need.
+	static string Unqualified()
+		=> Procedure()["dbo.".Length..];
 
 	// ---- a non-generic factory ----
 
@@ -375,13 +381,13 @@ public static class NameCacheSourceTests
 	}
 #pragma warning restore CS0618
 
-	// ---- distinct sources stay distinct ----
+	// ---- distinct sources stay distinct (for a name without a schema) ----
 
 	[Fact]
 	public static void CommandsFromDifferentNonGenericFactories_DoNotShareTheirNames()
 	{
 		var reads = new Reads();
-		string procedure = Procedure();
+		string procedure = Unqualified();
 
 		Run(new ExpressiveCommand(new PlainFactory(reads), CommandType.StoredProcedure, procedure));
 		Run(new ExpressiveCommand(new PlainFactory(reads), CommandType.StoredProcedure, procedure));
@@ -393,7 +399,7 @@ public static class NameCacheSourceTests
 	public static void CommandsFromDifferentNonGenericPools_DoNotShareTheirNames()
 	{
 		var reads = new Reads();
-		string procedure = Procedure();
+		string procedure = Unqualified();
 
 		Run(new ExpressiveCommand(new PlainPool(reads), CommandType.StoredProcedure, procedure));
 		Run(new ExpressiveCommand(new PlainPool(reads), CommandType.StoredProcedure, procedure));
@@ -405,7 +411,7 @@ public static class NameCacheSourceTests
 	public static void CommandsFromDifferentFunctions_DoNotShareTheirNames()
 	{
 		var reads = new Reads();
-		string procedure = Procedure();
+		string procedure = Unqualified();
 
 		Run(Capturing(reads).StoredProcedure(procedure));
 		Run(Capturing(reads).StoredProcedure(procedure));
@@ -421,7 +427,7 @@ public static class NameCacheSourceTests
 	public static void ACapturingLambdaBuiltTwice_IsTwoSources()
 	{
 		var reads = new Reads();
-		string procedure = Procedure();
+		string procedure = Unqualified();
 
 		Run(Capturing(reads).StoredProcedure(procedure));
 		Run(Capturing(reads).StoredProcedure(procedure));

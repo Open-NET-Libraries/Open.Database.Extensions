@@ -523,8 +523,12 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// when the names are known, what the procedure declares.
 	/// </para>
 	/// <para>
-	/// A stored procedure's names are read once per connection factory, pool or connection, and again after a call that cannot be built (other than by
-	/// cancellation) or that the database rejects.
+	/// A stored procedure's names are read once per server and database when its name has a
+	/// schema (<c>dbo.get_author</c>), the connection is a <see cref="DbConnection"/> that
+	/// reports its server and its database, and this is one of the library's own command
+	/// types; otherwise once per connection factory, pool or connection. They are read again
+	/// after a call that cannot be built (other than by cancellation) or that the database
+	/// rejects.
 	/// </para>
 	/// <para>
 	/// Where the real names are not available (a text command with no
@@ -853,8 +857,8 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		if (Type == CommandType.StoredProcedure)
 		{
 			ProcedureKey key = KeyOf(connection);
-			return ProcedureParameterNames.Find(_poolOrConnection, key)
-				?? ProcedureParameterNames.Remember(_poolOrConnection, key, GetProcedureParameterNames(connection, Command));
+			return FindNames(key)
+				?? RememberNames(key, GetProcedureParameterNames(connection, Command));
 		}
 
 		// The @name markers found in the text.
@@ -880,7 +884,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		if (Type == CommandType.StoredProcedure)
 		{
 			ProcedureKey key = KeyOf(connection);
-			return ProcedureParameterNames.Find(_poolOrConnection, key) is { } kept
+			return FindNames(key) is { } kept
 				? new(kept)
 				: ReadNamesAsync(connection, key, cancellationToken);
 		}
@@ -896,8 +900,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		TConnection connection,
 		ProcedureKey key,
 		CancellationToken cancellationToken)
-		=> ProcedureParameterNames.Remember(
-			_poolOrConnection,
+		=> RememberNames(
 			key,
 			await GetProcedureParameterNamesAsync(
 					connection,
@@ -922,7 +925,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		if (Type == CommandType.StoredProcedure)
 		{
 			ProcedureKey key = KeyOf(connection);
-			return ProcedureParameterNames.Find(_poolOrConnection, key) is { } kept
+			return FindNames(key) is { } kept
 				? kept.NeedsMetadata
 					? NamesWithMetadataAsync(connection, kept, cancellationToken)
 					: new(kept)
@@ -1052,12 +1055,42 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	// switched to another database, and one factory can hand out connections to
 	// different servers, where the same procedure name may be a different
 	// procedure. IDbConnection has no server name, so a connection that is not
-	// a DbConnection contributes none. The key is a struct of the three parts,
-	// so no string is built.
+	// a DbConnection contributes none. The kind of provider (the connection's
+	// runtime type) is part of it too: two kinds can report the same server and
+	// database. The key is a struct of the four parts, so no string is built.
 	ProcedureKey KeyOf(TConnection connection)
 		=> new(
-			(connection as DbConnection)?.DataSource,
-			connection.Database, Command);
+			(connection as DbConnection)?.DataSource, connection.Database,
+			Command, connection.GetType());
+
+	/// <summary>
+	/// Finds the names kept for a procedure: for a command of the library's own
+	/// type, the ones shared by server and database first, then the source's;
+	/// for a command type of the user's own, the ones it kept for the source.
+	/// </summary>
+	/// <param name="key">The key made by <see cref="KeyOf"/>.</param>
+	/// <returns>The set, or <see langword="null"/> when none is kept.</returns>
+	// A command type of the user's own may answer names that are its own (it
+	// overrides how they are read), so what it keeps lives in a table of its
+	// own: never given to the library's commands, nor theirs to it. Per call:
+	// one virtual type test.
+	NameSet? FindNames(ProcedureKey key)
+		=> IsLibraryCommand
+			? ProcedureParameterNames.FindShared(_poolOrConnection, key)
+			: ProcedureParameterNames.FindUser(_poolOrConnection, key);
+
+	/// <summary>
+	/// Keeps the names a lookup answered, where <see cref="FindNames"/> finds them.
+	/// </summary>
+	/// <param name="key">The key made by <see cref="KeyOf"/>.</param>
+	/// <param name="names">
+	/// The names the provider reported; none when it reported none.
+	/// </param>
+	/// <returns>The set kept for the procedure.</returns>
+	NameSet RememberNames(ProcedureKey key, ImmutableArray<string> names)
+		=> IsLibraryCommand
+			? ProcedureParameterNames.RememberShared(_poolOrConnection, key, names)
+			: ProcedureParameterNames.RememberUser(_poolOrConnection, key, names);
 
 	/// <summary>
 	/// Builds, in <paramref name="send"/>, what one run of a command with written names sends: each name that the text declares

@@ -35,7 +35,9 @@ public static class OutputMetadataTests
 		[AllowNull]
 		public override string ConnectionString { get; set; } = "meta";
 		public override string Database => "meta";
-		public override string DataSource => "meta";
+		// A server name of its own: names of a procedure with a schema are shared by server
+		// and database.
+		public override string DataSource { get; } = NameServer.Unique();
 		public override string ServerVersion => "1.0";
 		public override ConnectionState State => ConnectionState.Open;
 		public override void ChangeDatabase(string databaseName) { }
