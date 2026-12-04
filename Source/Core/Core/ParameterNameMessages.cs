@@ -24,6 +24,13 @@ internal static class ParameterNameMessages
 		= "The procedure declares";
 
 	/// <summary>
+	/// The words before the names that a command or a query declares, when
+	/// it is not said to be a procedure.
+	/// </summary>
+	public const string ItDeclares
+		= "It declares";
+
+	/// <summary>
 	/// The call that names a parameter, as the fix of a message writes it.
 	/// </summary>
 	public const string AddParamWithName
@@ -189,10 +196,11 @@ internal static class ParameterNameMessages
 	/// <param name="subject">What was written, as the message starts.</param>
 	/// <param name="first">The first parameter it fits.</param>
 	/// <param name="second">The second parameter it fits.</param>
-	/// <param name="procedure">The procedure.</param>
+	/// <param name="procedure">The procedure or the command text.</param>
 	/// <param name="candidate">The candidate name that fits both.</param>
 	/// <param name="tier">How the candidate fits them.</param>
-	/// <param name="declared">The parameters the procedure declares.</param>
+	/// <param name="declares">The words before the declared names.</param>
+	/// <param name="declared">The parameters the owner declares.</param>
 	/// <param name="fix">What to do.</param>
 	/// <returns>The message.</returns>
 	public static string Ambiguous(
@@ -202,11 +210,12 @@ internal static class ParameterNameMessages
 		string procedure,
 		string candidate,
 		string tier,
+		string declares,
 		string declared,
 		string fix)
 		=> $"{subject} matches both '{first}' and '{second}' of '{procedure}'. "
 		+ $"Its candidate name '{candidate}' fits each of them {tier}. "
-		+ $"The procedure declares: {declared}. {fix}";
+		+ $"{declares}: {declared}. {fix}";
 
 	/// <summary>An argument fits none of the parameters.</summary>
 	/// <param name="expression">The text of the argument.</param>

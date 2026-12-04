@@ -321,16 +321,16 @@ public static class ParameterNameAddParamsTests
 		.GetMethod("Candidates", BindingFlags.Static | BindingFlags.NonPublic)!
 		.CreateDelegate<Func<string, ImmutableArray<string>>>();
 
-	static readonly Func<ImmutableArray<string>, ImmutableArray<string>, ImmutableArray<string>, string, string, string?, string?, string?> MatchBare = Names
+	static readonly Func<ImmutableArray<string>, ImmutableArray<string>, ImmutableArray<string>, string, string, string?, string?, string, string?> MatchBare = Names
 		.GetMethod("MatchBareAs", BindingFlags.Static | BindingFlags.NonPublic)!
-		.CreateDelegate<Func<ImmutableArray<string>, ImmutableArray<string>, ImmutableArray<string>, string, string, string?, string?, string?>>();
+		.CreateDelegate<Func<ImmutableArray<string>, ImmutableArray<string>, ImmutableArray<string>, string, string, string?, string?, string, string?>>();
 
 	static readonly Func<ImmutableArray<string>, ImmutableArray<string>> BareNames = Names
 		.GetMethod("BareNames", BindingFlags.Static | BindingFlags.NonPublic)!
 		.CreateDelegate<Func<ImmutableArray<string>, ImmutableArray<string>>>();
 
 	static string? Match(ImmutableArray<string> candidates, ImmutableArray<string> parameterNames, string expression, string procedure)
-		=> MatchBare(candidates, parameterNames, BareNames(parameterNames), expression, procedure, null, null);
+		=> MatchBare(candidates, parameterNames, BareNames(parameterNames), expression, procedure, null, null, ParameterNameMessages.ProcedureDeclares);
 
 	[Theory]
 	[InlineData("x", "x")]
@@ -385,6 +385,7 @@ public static class ParameterNameAddParamsTests
 				"@customer_id", "@customer__id",
 				"dbo.p", "CustomerId",
 				ParameterNameMessages.TierIgnoringCaseAndUnderscores,
+				ParameterNameMessages.ProcedureDeclares,
 				"@customer_id, @customer__id",
 				ParameterNameMessages.NameParameterExplicitly),
 			ex.Message);

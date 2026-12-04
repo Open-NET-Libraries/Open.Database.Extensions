@@ -185,10 +185,15 @@ sealed class NameSet
 	/// <param name="expression">The text of the argument, or the name of a member of an <c>AddParams</c> object.</param>
 	/// <param name="procedure">The procedure's name or the command text, for the message of an ambiguity.</param>
 	/// <param name="subject">What matches, for the message of an ambiguity; <see langword="null"/> names the argument.</param>
+	/// <param name="declares">The words before the declared names in the message of an ambiguity.</param>
 	/// <returns>The real name, or <see langword="null"/> when the expression matches none.</returns>
 	/// <exception cref="ArgumentException">The expression is not derivable.</exception>
 	/// <exception cref="InvalidOperationException">The expression fits more than one name equally well.</exception>
-	public string? Match(string expression, string procedure, string? subject = null)
+	public string? Match(
+		string expression,
+		string procedure,
+		string? subject = null,
+		string declares = ParameterNameMessages.ProcedureDeclares)
 	{
 		if (_matches.TryGetValue(expression, out string? remembered)) return remembered;
 
@@ -196,7 +201,9 @@ sealed class NameSet
 		ImmutableArray<string> candidates = ParameterNames.Describe(expression)?.Candidates ?? ParameterNames.Candidates(expression);
 
 		// Two threads may both match and store: the answer is the same.
-		string? found = ParameterNames.MatchBareAs(candidates, Names, BareNames, expression, procedure, subject);
+		string? found = ParameterNames.MatchBareAs(
+			candidates, Names, BareNames, expression, procedure, subject,
+			declares: declares);
 		if (_matches.Count < MaxMatches) _matches[expression] = found;
 
 		return found;

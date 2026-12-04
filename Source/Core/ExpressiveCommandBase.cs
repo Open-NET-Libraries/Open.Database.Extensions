@@ -1157,7 +1157,12 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 				? p.Name
 				: scan
 					? TextNameCache.Scan(Command, expression)
-					: real!.Match(expression, Command);
+					: real!.Match(
+						expression,
+						Command,
+						declares: Type == CommandType.Text
+							? ParameterNameMessages.ItDeclares
+							: ParameterNameMessages.ProcedureDeclares);
 			if (name is null)
 			{
 				// A member of an object that the procedure does not take is simply not sent; an argument named by the caller must match.
