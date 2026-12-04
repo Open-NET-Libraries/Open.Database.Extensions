@@ -36,7 +36,7 @@ internal sealed class TestBin : RecycleBin
 	/// for a test of the bin itself.
 	/// </summary>
 	public static Work Item(IRunner runner)
-		=> new(runner, Array.Empty<object>(), 0, new object());
+		=> new(runner, Array.Empty<object>(), 0);
 
 	/// <summary>A runner that blocks the bin's one loop until the gate opens.</summary>
 	public sealed class GateRunner(
@@ -44,7 +44,7 @@ internal sealed class TestBin : RecycleBin
 		ManualResetEventSlim gate)
 		: IRunner
 	{
-		public void Run(Array array, int used, object config)
+		public void Run(Array array, int used)
 		{
 			started.Set();
 			gate.Wait(TimeSpan.FromSeconds(30));
@@ -54,7 +54,7 @@ internal sealed class TestBin : RecycleBin
 	/// <summary>A runner that runs an action.</summary>
 	public sealed class ActionRunner(Action action) : IRunner
 	{
-		public void Run(Array array, int used, object config)
+		public void Run(Array array, int used)
 			=> action();
 	}
 }

@@ -8,6 +8,7 @@ How code gets into Open.Database.Extensions (ODX): the code rules a reviewer che
 
 - **Chains.** The first call stays on the line of what it is called on; from the second call on, one call per line. A single call stays on one line. Never leave a bare receiver alone on a line.
 - **Line width.** About 80 columns, a soft limit. An expression body's `=>` goes on the next line.
+- **Wrapped initializers.** When an initializer or assignment wraps, its `=` starts the next indented line, as `=>` does, and a joined literal continues with `+` under it. A constant beside it takes the same shape even if it would fit on one line, and each constant has a blank line above it.
 - **Arguments.** Keep a call on one line when it fits. When it does not, break the arguments into groups that belong together, one group per line. A long run of one-argument lines is a sign to regroup.
 - **Braces.** A header that wraps over two or more lines always gets braces, even for one statement. A one-line header with one short statement may skip them (`csharp_prefer_braces = when_multiline`).
 
@@ -22,6 +23,7 @@ How code gets into Open.Database.Extensions (ODX): the code rules a reviewer che
 
 - **Every exception says what is wrong and what to do.** Name the object or parameter, the cause, and the fix ("Call the query's terminal first, then await the capture.").
 - **Guard once, at the public entry point,** with the right parameter name. Internal code trusts it and uses `Debug.Assert`. Our code never throws `NullReferenceException`.
+- **One text for each fact.** A message that says the same thing in more than one place is one `const` in Core (an `internal` class is visible to the provider packages), referenced everywhere, and a message passed as an argument is that named constant, not an inline concatenation. Messages that differ on purpose, because each names its own call site, stay separate. A name or message of production code is never copied, either: a test does not put one into a constant of its own, it references the `internal` constant (the test project sees the internals of Core).
 - **A misuse the compiler can catch is a compile error,** not a runtime throw, when that costs little API.
 
 ### Performance

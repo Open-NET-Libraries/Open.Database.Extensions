@@ -129,15 +129,18 @@ public static class OutputMetadataTests
 	// The columns of the collection that matter. A row: schema, ordinal, mode, name, scale.
 	static DataTable Table(params (string Schema, int Ordinal, string? Mode, string Name, object? Scale)[] rows)
 	{
-		var table = new DataTable("ProcedureParameters");
-		table.Columns.Add("SPECIFIC_SCHEMA", typeof(string));
-		table.Columns.Add("ORDINAL_POSITION", typeof(int));
-		table.Columns.Add("PARAMETER_MODE", typeof(string));
-		table.Columns.Add("PARAMETER_NAME", typeof(string));
-		table.Columns.Add("NUMERIC_SCALE", typeof(object));
+		DataTable table = ProcedureParametersTable.Create();
+		table.Columns.Add(
+			ProcedureSchemaNames.ParameterModeColumn,
+			typeof(string));
+		table.Columns.Add(
+			ProcedureSchemaNames.NumericScaleColumn,
+			typeof(object));
 		foreach ((string schema, int ordinal, string? mode, string name, object? scale) in rows)
 		{
-			table.Rows.Add(schema, ordinal, mode ?? (object)DBNull.Value, name, scale ?? DBNull.Value);
+			table.Rows.Add(
+				schema, "proc", ordinal, name,
+				mode ?? (object)DBNull.Value, scale ?? DBNull.Value);
 		}
 
 		return table;
@@ -537,14 +540,14 @@ public static class OutputMetadataTests
 	public static async Task AMissingScaleColumn_StillGivesTheMode_AndAMissingModeColumn_StillGivesTheScale()
 	{
 		DataTable noScale = One("IN");
-		noScale.Columns.Remove("NUMERIC_SCALE");
+		noScale.Columns.Remove(ProcedureSchemaNames.NumericScaleColumn);
 		ParameterMetadata mode = await Read(noScale, "@total");
 		Assert.True(mode.IsKnown);
 		Assert.True(mode.IsModeIn(0));
 		Assert.Equal(ParameterMetadata.NoScale, mode.Scale(0));
 
 		DataTable noMode = One("IN", 3);
-		noMode.Columns.Remove("PARAMETER_MODE");
+		noMode.Columns.Remove(ProcedureSchemaNames.ParameterModeColumn);
 		ParameterMetadata scale = await Read(noMode, "@total");
 		Assert.True(scale.IsKnown);
 		Assert.False(scale.IsModeIn(0));
@@ -555,7 +558,7 @@ public static class OutputMetadataTests
 	public static async Task AMissingOrdinalColumn_MatchesByNameOnly()
 	{
 		DataTable table = One("IN", 2);
-		table.Columns.Remove("ORDINAL_POSITION");
+		table.Columns.Remove(ProcedureSchemaNames.OrdinalPositionColumn);
 
 		ParameterMetadata metadata = await Read(table, "@total");
 
@@ -566,10 +569,10 @@ public static class OutputMetadataTests
 	public static async Task NothingUsable_IsUnknown_AndKept()
 	{
 		DataTable noMode = One("IN", 3);
-		noMode.Columns.Remove("PARAMETER_MODE");
-		noMode.Columns.Remove("NUMERIC_SCALE");
+		noMode.Columns.Remove(ProcedureSchemaNames.ParameterModeColumn);
+		noMode.Columns.Remove(ProcedureSchemaNames.NumericScaleColumn);
 		DataTable noName = One("IN", 3);
-		noName.Columns.Remove("PARAMETER_NAME");
+		noName.Columns.Remove(ProcedureSchemaNames.ParameterNameColumn);
 
 		Assert.Same(ParameterMetadata.Unknown, await Read(noMode, "@total"));
 		Assert.Same(ParameterMetadata.Unknown, await Read(noName, "@total"));

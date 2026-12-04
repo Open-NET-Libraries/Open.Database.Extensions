@@ -93,11 +93,8 @@ internal readonly struct ArrayLease<T>(
 				// keep dirty rows: the clear runs here instead. Never a dirty
 				// array to a pool, and no one waits on the loop.
 				if (config.Bin.Post(
-					new RecycleBin.Work(
-						ChunkRunner<T>.Instance,
-						Array,
-						Used,
-						config)) == RecycleBin.PostResult.Full)
+					new RecycleBin.Work(config, Array, Used))
+					== RecycleBin.PostResult.Full)
 				{
 					config.ClearAndReturn(Array, Used);
 				}
@@ -112,20 +109,4 @@ internal readonly struct ArrayLease<T>(
 	/// </summary>
 	public void Dispose()
 		=> Release();
-}
-
-/// <summary>The one runner of each row type.</summary>
-/// <include file="Internals.docs.xml" path="docs/members[@name='row']/*" />
-// One cached instance for each row type: no allocation per post.
-internal sealed class ChunkRunner<T> : RecycleBin.IRunner
-{
-	/// <summary>The one runner of this <typeparamref name="T"/>.</summary>
-	public static readonly ChunkRunner<T> Instance = new();
-
-	/// <summary>Clears the first <paramref name="used"/> rows and gives the array back.</summary>
-	/// <param name="array">The array to clear and return.</param>
-	/// <include file="Internals.docs.xml" path="docs/members[@name='used']/*" />
-	/// <param name="config">The <see cref="ChunkConfig{T}"/> the array came from.</param>
-	public void Run(Array array, int used, object config)
-		=> ((ChunkConfig<T>)config).ClearAndReturn((T[])array, used);
 }

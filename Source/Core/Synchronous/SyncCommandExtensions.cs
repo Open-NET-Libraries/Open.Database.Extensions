@@ -18,13 +18,7 @@ public static class SyncCommandExtensions
 	/// <returns>A <see cref="DataTable"/> that holds the result set.</returns>
 	/// <include file="../Extensions/Readers.docs.xml" path="docs/members[@name='null-command']/*" />
 	public static DataTable ToDataTable(this IDbCommand command, CommandBehavior behavior = CommandBehavior.Default)
-	{
-		if (command is null) throw new ArgumentNullException(nameof(command));
-		Contract.EndContractBlock();
-
-		using IDataReader reader = command.OpenAndExecuteReader(behavior);
-		return reader.ToDataTable();
-	}
+		=> command.ExecuteReader(static r => r.ToDataTable(), behavior);
 
 	/// <summary>
 	/// Executes a reader and loads each result set into its own <see cref="DataTable"/>.
@@ -43,13 +37,7 @@ public static class SyncCommandExtensions
 	/// <returns>A list of tables, one for each result set.</returns>
 	/// <include file="../Extensions/Readers.docs.xml" path="docs/members[@name='null-command']/*" />
 	public static List<DataTable> ToDataTables(this IDbCommand command, CommandBehavior behavior = CommandBehavior.Default)
-	{
-		if (command is null) throw new ArgumentNullException(nameof(command));
-		Contract.EndContractBlock();
-
-		using IDataReader reader = command.OpenAndExecuteReader(behavior);
-		return reader.ToDataTables();
-	}
+		=> command.ExecuteReader(static r => r.ToDataTables(), behavior);
 
 	/// <summary>
 	/// Executes a reader and passes it to a handler.
