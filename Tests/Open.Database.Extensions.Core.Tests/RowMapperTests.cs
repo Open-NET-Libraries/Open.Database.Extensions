@@ -269,7 +269,7 @@ public static class RowMapperTests
 
 	sealed class ThrowingReader() : TypedReader([("Id", typeof(int)), ("Name", typeof(string))], [[1, "x"]])
 	{
-		[SuppressMessage("Roslynator", "RCS1194:Implement exception constructors", Justification = "Test Only")]
+		[SuppressMessage("Roslynator", AnalyzerIds.RCS1194, Justification = "Test Only")]
 		internal sealed class ProviderFailure : System.Data.Common.DbException;
 		public override int GetInt32(int ordinal) => throw new ProviderFailure();
 	}

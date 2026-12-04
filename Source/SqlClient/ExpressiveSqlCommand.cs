@@ -176,7 +176,7 @@ public class ExpressiveSqlCommand : ExpressiveDbCommandBase<SqlConnection, SqlCo
 	SqlCommand ProcedureNamesCommand(SqlConnection connection, string procedure)
 	{
 		SqlCommand command = connection.CreateCommand();
-		command.CommandText = "select name from sys.all_parameters where object_id = object_id(@procedure) and parsename(@procedure, 3) is null and parameter_id > 0 order by parameter_id";
+		command.CommandText = ProcedureSchemaNames.SqlServerQuery;
 		command.CommandTimeout = Timeout; // the command's own timeout (SetTimeout), not the provider's default
 		command.Parameters.Add("@procedure", SqlDbType.NVarChar, 776).Value = procedure;
 		if (Transaction is SqlTransaction transaction) command.Transaction = transaction;

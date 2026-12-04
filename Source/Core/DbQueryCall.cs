@@ -204,13 +204,13 @@ public readonly struct DbQueryCall
 	// stands for is settled when the query runs.
 	[SuppressMessage(
 		"Usage",
-		"CA2208:Instantiate argument exceptions correctly")]
+		AnalyzerIds.CA2208)]
 	internal static ParameterNames.DerivedExpression CheckedExpression(
 		string? expression)
 		=> ParameterNames.Describe(expression)
 			?? throw (expression is null
 				? new ArgumentException(
-					"The compiler did not supply the argument's text (deriving a name needs C# 10 or newer). Pass the name explicitly: AddParam(\"name\", value).",
+					ParameterNameMessages.NotSupplied,
 					"value")
 				: new ArgumentException(
 					$"Cannot derive a parameter name from the argument '{expression}'. Pass a variable or a chain of members such as filter.AuthorId, or name the parameter: AddParam(\"name\", value).",

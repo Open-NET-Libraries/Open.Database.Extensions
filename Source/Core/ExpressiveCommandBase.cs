@@ -601,10 +601,10 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		return (TThis)this;
 	}
 
-	[SuppressMessage("Usage", "CA2208:Instantiate argument exceptions correctly")]
+	[SuppressMessage("Usage", AnalyzerIds.CA2208)]
 	static ArgumentException NotDerivable(string? expression)
 		=> expression is null
-			? new("The compiler did not supply the argument's text (deriving a name needs C# 10 or newer). Pass the name explicitly: AddParam(\"name\", value).", "value")
+			? new(ParameterNameMessages.NotSupplied, "value")
 			: new($"Cannot derive a parameter name from the argument '{expression}'. Pass a variable or a chain of members such as filter.CompanySerialNum, or name the parameter: AddParam(\"name\", value).", "value");
 
 	/// <summary>
@@ -1218,9 +1218,9 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	InvalidOperationException Collision(string name, Param first, Param second, ImmutableArray<string> real)
 		=> new($"Two parameters resolve to '{name}': {Written(first)} and {Written(second)}. "
 			+ (real.IsDefaultOrEmpty
-				? "The parameter names are not known, so each argument is used under its last member as written."
+				? ParameterNameMessages.NotKnown
 				: $"The procedure '{Command}' declares: {string.Join(", ", real)}.")
-			+ " Name one of them explicitly: AddParam(\"name\", value).");
+			+ " " + ParameterNameMessages.NameOneExplicitly);
 
 	InvalidOperationException NoMatch(string expression, ImmutableArray<string> real)
 		=> DbQueryBinding.NoMatch(
@@ -1305,7 +1305,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// <param name="func">The function to run.</param>
 	/// <returns>A task that represents the asynchronous operation; its result is the result of <paramref name="func"/>.</returns>
 	[SuppressMessage(
-		"Design", "CA1068:CancellationToken parameters must come last")]
+		"Design", AnalyzerIds.CA1068)]
 	private protected ValueTask<TResult> ExecuteCombinedAsync<TResult>(
 		CancellationToken callToken,
 		Func<TCommand, ConnectionState, CancellationToken, ValueTask<TResult>> func)

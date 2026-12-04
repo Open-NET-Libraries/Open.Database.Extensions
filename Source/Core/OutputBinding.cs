@@ -30,6 +30,13 @@ interface IInputLookup
 /// </summary>
 static class OutputBinding
 {
+	/// <summary>How the messages name a command that is not a stored procedure.</summary>
+	public const string TextCommandName
+		= "the command text";
+
+	const string PrecisionAndScale
+		= "precision, scale";
+
 	/// <summary>
 	/// Names the command for the messages: a procedure's name, or <c>the command text</c>.
 	/// </summary>
@@ -39,7 +46,7 @@ static class OutputBinding
 	public static string Where(CommandType type, string commandText)
 		=> type == CommandType.StoredProcedure
 			? commandText
-			: "the command text";
+			: TextCommandName;
 
 	/// <summary>
 	/// Resolves the parameter each output member stands for, while the call is
@@ -267,9 +274,9 @@ static class OutputBinding
 				? (member.Form == OutputForm.Capture
 					? "Pass one of those names last to "
 					: "Pass one of those names to ")
-				+ OutputArguments.ShapedCall(member.Form, "name", "precision, scale")
+				+ OutputArguments.ShapedCall(member.Form, "name", PrecisionAndScale)
 				+ " or "
-				+ OutputArguments.DecimalCall(member.Form, "name", "precision, scale")
+				+ OutputArguments.DecimalCall(member.Form, "name", PrecisionAndScale)
 				: $"Pass one of those names to {OutputArguments.NamedCall(member.Form, "T", "name")}";
 
 			return new(
@@ -284,19 +291,20 @@ static class OutputBinding
 				+ "Change the [Column] name to one it declares, or add the parameter.");
 		}
 
+		string noMatch = $"{member.Display} has no matching parameter on {where} (tried {string.Join(", ", ParameterNames.Candidates(member.Name))}; it declares: {declared}). ";
 		if (member.ReceivedName is { } received)
 		{
 			// A model capture maps by its members: the name it was given (typed,
 			// or its variable's) is not used.
 			return new(
-				$"{member.Display} has no matching parameter on {where} (tried {string.Join(", ", ParameterNames.Candidates(member.Name))}; it declares: {declared}). "
+				noMatch
 				+ $"The name '{received}' was not used: a model is read by its members, not by a name. "
 				+ $"To read one value into that name, use a single-value type (CaptureOutput(out DbCapture<int> x, \"{received}\")); "
 				+ "otherwise give the model members named after the parameters, or [Column(\"name\")].");
 		}
 
 		return new(
-			$"{member.Display} has no matching parameter on {where} (tried {string.Join(", ", ParameterNames.Candidates(member.Name))}; it declares: {declared}). "
+			noMatch
 			+ $"Add a parameter named {member.Name} to {where}, or name the member's parameter with [Column(\"name\")].");
 	}
 

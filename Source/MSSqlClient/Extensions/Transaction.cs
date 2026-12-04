@@ -8,7 +8,7 @@
 /// <summary>
 /// Provides Microsoft.Data.SqlClient specific extension methods that run work in a database transaction on a <see cref="SqlConnection"/>.
 /// </summary>
-[SuppressMessage("Design", "CA1068:CancellationToken parameters must come last", Justification = "Overload for easier consumption.")]
+[SuppressMessage("Design", AnalyzerIds.CA1068, Justification = SuppressionJustifications.OverloadForEasierConsumption)]
 public static partial class SqlTransactionExtensions
 {
 	/// <summary>

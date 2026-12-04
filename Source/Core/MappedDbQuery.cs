@@ -454,13 +454,10 @@ public readonly struct UnboundCall<TParams, T>
 /// </remarks>
 public static class MappedDbQueryExtensions
 {
-	const string NotFromADefinition
-		= "AddParam after Map applies only to a query made from a DbQuery definition; for a command, call AddParam before Map.";
-
 	static DbQueryCall CallOf<T>(MappedQuery<T> query)
 		=> query.TryGetCall(out DbQueryCall call)
 			? call
-			: throw new InvalidOperationException(NotFromADefinition);
+			: throw new InvalidOperationException(MappedDbQueryMessages.NotFromADefinition);
 
 	/// <summary>Adds a named parameter to the query.</summary>
 	/// <typeparam name="T">The type each row is mapped to.</typeparam>

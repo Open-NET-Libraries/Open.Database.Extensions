@@ -479,7 +479,7 @@ public sealed class RowMap<T> : IEnumerable<KeyValuePair<string, string?>>, IRow
 	/// (none for a model built as it always was), then one per settable public instance property no parameter covers,
 	/// in declaration order (a property hidden by name keeps the first).
 	/// </summary>
-	[SuppressMessage("Roslynator", "RCS1158:Static member in generic type should use a type parameter", Justification = "They are this T's slots: the type parameter names which T (RowMap<T>.MappedSlots).")]
+	[SuppressMessage("Roslynator", AnalyzerIds.RCS1158, Justification = "They are this T's slots: the type parameter names which T (RowMap<T>.MappedSlots).")]
 	internal static ImmutableArray<Slot> MappedSlots { get; } = Model.Slots;
 
 	/// <summary>
@@ -790,7 +790,7 @@ public sealed class RowMap<T> : IEnumerable<KeyValuePair<string, string?>>, IRow
 	/// </remarks>
 	/// <exception cref="InvalidOperationException"><typeparamref name="T"/> cannot be mapped (see <see cref="RowMap{T}"/>).</exception>
 	/// <exception cref="ArgumentException">A <see cref="NullValueAttribute"/> of <typeparamref name="T"/> cannot be honoured.</exception>
-	[SuppressMessage("Roslynator", "RCS1158:Static member in generic type should use a type parameter", Justification = "It checks this T's shape: the type parameter is how a caller names which T to check (RowMap<T>.ThrowIfUnmappable()).")]
+	[SuppressMessage("Roslynator", AnalyzerIds.RCS1158, Justification = "It checks this T's shape: the type parameter is how a caller names which T to check (RowMap<T>.ThrowIfUnmappable()).")]
 	internal static void ThrowIfUnmappable()
 	{
 		if (TypeError is not null) throw new InvalidOperationException(TypeError);
@@ -1025,7 +1025,7 @@ public sealed class RowMap<T> : IEnumerable<KeyValuePair<string, string?>>, IRow
 		bool[] named = new bool[columns.Length];
 		foreach (KeyValuePair<string, string?> pair in mappings)
 		{
-			if (pair.Key is null) throw new ArgumentException("A mapping has no property name.", paramName);
+			if (pair.Key is null) throw new ArgumentException(RowMapMessages.NoPropertyName, paramName);
 
 			bool known = TryFindSlot(pair.Key, out int index);
 			if (known)
@@ -2731,8 +2731,8 @@ readonly struct NullDeclaration(NullAction? policy, bool hasValue, object? value
 /// </remarks>
 sealed class Shape
 {
-	const string RequiredMemberAttributeName = "System.Runtime.CompilerServices.RequiredMemberAttribute";
-	const string SetsRequiredMembersAttributeName = "System.Diagnostics.CodeAnalysis.SetsRequiredMembersAttribute";
+	public const string RequiredMemberAttributeName = "System.Runtime.CompilerServices.RequiredMemberAttribute";
+	public const string SetsRequiredMembersAttributeName = "System.Diagnostics.CodeAnalysis.SetsRequiredMembersAttribute";
 
 	Shape(string? error, ConstructorInfo? constructor, bool setsRequiredMembers)
 	{
@@ -2773,9 +2773,9 @@ sealed class Shape
 		setsRequiredMembers = false;
 		string name = TypeName(type);
 
-		if (IsScalar(type)) return $"'{name}' is a single value, not a row model. On a command use Map<T>(), which reads the first column; else ExecuteScalar<T>().";
-		if (NotConcrete(type) is { } kind) return $"'{name}' cannot be mapped: it is {kind}. Map to a class or struct, or use Map(selector).";
-		if (IsDictionaryOrDynamic(type)) return $"'{name}' cannot be mapped: it is a dictionary or a dynamic object, which has no properties to set from the columns. Map to a class or record, use AsDictionaryRows() for the values with their column names, or use Map(selector).";
+		if (IsScalar(type)) return RowMapMessages.Single(name);
+		if (NotConcrete(type) is { } kind) return RowMapMessages.NotConcrete(name, kind);
+		if (IsDictionaryOrDynamic(type)) return RowMapMessages.Bag(name);
 
 		return Choose(type, name, out constructor, out setsRequiredMembers) ?? (setsRequiredMembers ? null : RequiredField(type, name));
 	}
@@ -2820,10 +2820,10 @@ sealed class Shape
 
 	/// <summary>Returns what the type is when it cannot be created at all, else <see langword="null"/>.</summary>
 	static string? NotConcrete(Type type)
-		=> type.IsInterface ? "an interface"
+		=> type.IsInterface ? RowMapMessages.Interface
 		: type.ContainsGenericParameters ? "an open generic type"
 		: typeof(Delegate).IsAssignableFrom(type) ? "a delegate"
-		: type.IsAbstract ? "an abstract class"
+		: type.IsAbstract ? RowMapMessages.AbstractClass
 		: null;
 
 	/// <summary>
@@ -2846,18 +2846,18 @@ sealed class Shape
 
 		// A struct always can be created, as its default value, whatever non-public constructors it declares.
 		if (type.IsValueType && constructors.Length == 0) return null;
-		if (constructors.Length == 0) return $"'{name}' cannot be mapped: it has no public constructor.";
+		if (constructors.Length == 0) return RowMapMessages.NoConstructor(name);
 
 		if (constructors.Length > 1)
 		{
 			string[] signatures = [.. constructors.Select(c => Signature(name, c)).OrderBy(s => s, StringComparer.Ordinal)];
-			return $"'{name}' cannot be mapped: it has {constructors.Length} public constructors, {string.Join(", ", signatures, 0, signatures.Length - 1)} and {signatures[^1]}, and none without parameters. Make one of them non-public, or use Map(selector).";
+			return RowMapMessages.Ambiguous(name, constructors.Length, $"{string.Join(", ", signatures, 0, signatures.Length - 1)} and {signatures[^1]}");
 		}
 
 		foreach (ParameterInfo parameter in constructors[0].GetParameters())
 		{
 			if (parameter.ParameterType.IsByRef || parameter.ParameterType.IsPointer)
-				return $"'{name}' cannot be mapped: its constructor parameter '{parameter.Name}' is passed by reference or is a pointer. Use Map(selector).";
+				return RowMapMessages.ByReference(name, parameter.Name);
 		}
 
 		constructor = constructors[0];
@@ -2876,7 +2876,7 @@ sealed class Shape
 	{
 		foreach (FieldInfo field in type.GetFields(BindingFlags.Public | BindingFlags.Instance))
 		{
-			if (IsRequired(field)) return $"'{name}' cannot be mapped: its required field '{field.Name}' cannot be set. Make it a property.";
+			if (IsRequired(field)) return RowMapMessages.RequiredField(name, field.Name);
 		}
 
 		return null;

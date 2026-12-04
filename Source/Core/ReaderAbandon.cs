@@ -23,7 +23,8 @@ namespace Open.Database.Extensions.Core;
 /// </summary>
 internal sealed class ReaderAbandon
 {
-	const string Option = "CancelOnEarlyStop()";
+	/// <summary>The name of the option, as the messages write it.</summary>
+	public const string Option = "CancelOnEarlyStop()";
 
 	// Read when this is made: a TransactionScope without async flow is not seen after an await or on another thread.
 	readonly bool _ambient = System.Transactions.Transaction.Current is not null;

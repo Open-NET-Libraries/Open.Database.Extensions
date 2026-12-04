@@ -305,14 +305,18 @@ sealed class NamedCapture<TValue>(
 /// <typeparam name="TValue">The type of the value.</typeparam>
 sealed class ReturnCapture<TValue>()
 	: CaptureSource<TValue>(
-		$"CaptureReturn<{Shape.TypeName(typeof(TValue))}>",
+		Call(),
 		CaptureKind.Return)
 {
 	public override ImmutableArray<OutputMember> Members { get; }
 		= [new OutputMember(
 			OutputLayout.ReturnValue,
-			$"CaptureReturn<{Shape.TypeName(typeof(TValue))}>",
+			Call(),
 			named: true)];
+
+	// How the messages name the call.
+	static string Call()
+		=> $"CaptureReturn<{Shape.TypeName(typeof(TValue))}>";
 
 	// As ExecuteReturnAsync<T>().
 	protected override TValue Read(OutputRun call, int start)
@@ -1010,6 +1014,14 @@ static class Captures
 /// </summary>
 static class CaptureMessages
 {
+	/// <summary>The async form of a query terminal, named in the message of a sync call.</summary>
+	public const string ToListInstead
+		= "ToListAsync instead of ToList";
+
+	/// <summary>The async form of a command terminal, named in the message of a sync call.</summary>
+	public const string ExecuteNonQueryInstead
+		= "ExecuteNonQueryAsync instead of ExecuteNonQuery";
+
 	public static string NotStarted(string display)
 		=> $"{display} has not started: "
 		+ "the query it belongs to has not been run, "
@@ -1039,8 +1051,8 @@ static class CaptureMessages
 		=> $"This {set.Noun} has {set.Displays}, "
 		+ "and captures only work with async terminals. "
 		+ $"Use the async form of this call (for example {(set.OnQuery
-			? "ToListAsync instead of ToList"
-			: "ExecuteNonQueryAsync instead of ExecuteNonQuery")}), "
+			? ToListInstead
+			: ExecuteNonQueryInstead)}), "
 		+ "or remove the capture.";
 
 	public static string SecondRun(CaptureSet set)
@@ -1057,7 +1069,7 @@ static class CaptureMessages
 			+ "to run it again.";
 	}
 
-	[SuppressMessage("Roslynator", "RCS1047:Non-asynchronous method name should not end with 'Async'")]
+	[SuppressMessage("Roslynator", AnalyzerIds.RCS1047)]
 	public static string ExecuteAsync(CaptureSet set)
 		=> $"{set.Displays} cannot be filled by ExecuteAsync(command => ...), "
 		+ "because your code runs the command. "

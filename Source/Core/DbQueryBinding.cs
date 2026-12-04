@@ -297,8 +297,8 @@ static class DbQueryBinding
 		=> new($"Two parameters resolve to '{name}'. "
 			+ (Known(names)
 				? $"'{definition.CommandText}' declares: {string.Join(", ", names!.Names)}."
-				: "The parameter names are not known, so each argument is used under its last member as written.")
-			+ " Name one of them explicitly: AddParam(\"name\", value).");
+				: ParameterNameMessages.NotKnown)
+			+ " " + ParameterNameMessages.NameOneExplicitly);
 
 	// The one text of "matches none", for a command and for a query: the owner
 	// is the command text or procedure name, declares the words before the names.

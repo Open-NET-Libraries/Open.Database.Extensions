@@ -305,10 +305,10 @@ public static class CancelOnEarlyStopStreamTests
 			: table.Map<CancelRow>().Skip(0).CancelOnEarlyStop();
 
 		InvalidOperationException thrown = await Assert.ThrowsAsync<InvalidOperationException>(async () => await query.FirstOrDefaultAsync(Ct));
-		Assert.StartsWith("CancelOnEarlyStop()", thrown.Message, StringComparison.Ordinal);
+		Assert.StartsWith(global::Open.Database.Extensions.Core.ReaderAbandon.Option, thrown.Message, StringComparison.Ordinal);
 		Assert.Contains(view == "reader" ? "a data reader" : "a DataTable", thrown.Message, StringComparison.Ordinal);
 		thrown = Assert.Throws<InvalidOperationException>(() => query.FirstOrDefault());
-		Assert.StartsWith("CancelOnEarlyStop()", thrown.Message, StringComparison.Ordinal);
+		Assert.StartsWith(global::Open.Database.Extensions.Core.ReaderAbandon.Option, thrown.Message, StringComparison.Ordinal);
 
 		// The caller's reader was not touched.
 		Assert.True(reader.Read());

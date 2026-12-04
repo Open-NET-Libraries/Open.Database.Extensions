@@ -337,8 +337,8 @@ public static class RequiredMemberTests
 	// The test project is net11.0, whose framework has both attributes, so these models are built at run time with attributes of the same full names that are NOT the framework's types
 	// (declared in a dynamic assembly), the way a consumer's polyfill on netstandard2.0 would be.
 
-	const string RequiredName = "System.Runtime.CompilerServices.RequiredMemberAttribute";
-	const string SetsName = "System.Diagnostics.CodeAnalysis.SetsRequiredMembersAttribute";
+	const string RequiredName = Shape.RequiredMemberAttributeName;
+	const string SetsName = Shape.SetsRequiredMembersAttributeName;
 
 	static Type Polyfilled(string requiredAttribute, string? setsAttribute = null)
 	{

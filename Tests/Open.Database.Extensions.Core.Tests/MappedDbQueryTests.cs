@@ -473,7 +473,7 @@ public static class MappedDbQueryTests
 		MappedQuery<int> classic = c.Command("select 1").Map<int>();
 
 		const string expected
-			= "AddParam after Map applies only to a query made from a DbQuery definition; for a command, call AddParam before Map.";
+			= MappedDbQueryMessages.NotFromADefinition;
 		const int a = 1;
 
 		Assert.Equal(expected, Assert.Throws<InvalidOperationException>(() => classic.AddParam("a", 1)).Message);

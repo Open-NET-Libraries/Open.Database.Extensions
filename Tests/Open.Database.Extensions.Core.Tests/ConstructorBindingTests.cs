@@ -604,7 +604,7 @@ public static class ConstructorBindingTests
 		NullAssert.Check<ThrowingSetter, NotSupportedException>("Unable to map row 0 to 'ThrowingSetter'.", ex);
 	}
 
-	[SuppressMessage("Roslynator", "RCS1194:Implement exception constructors")]
+	[SuppressMessage("Roslynator", AnalyzerIds.RCS1194)]
 	sealed class ProviderFailure : DbException
 	{
 		public ProviderFailure() : base("the provider failed") { }

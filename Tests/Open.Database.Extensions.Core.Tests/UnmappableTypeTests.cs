@@ -115,13 +115,13 @@ public static class UnmappableTypeTests
 	}
 
 	static string Single(string name)
-		=> $"'{name}' is a single value, not a row model. On a command use Map<T>(), which reads the first column; else ExecuteScalar<T>().";
-	static string NotConcrete(string name, string kind) => $"'{name}' cannot be mapped: it is {kind}. Map to a class or struct, or use Map(selector).";
-	static string NoConstructor(string name) => $"'{name}' cannot be mapped: it has no public constructor.";
-	static string Ambiguous(string name, int count, string signatures) => $"'{name}' cannot be mapped: it has {count} public constructors, {signatures}, and none without parameters. Make one of them non-public, or use Map(selector).";
-	static string ByReference(string name, string parameter) => $"'{name}' cannot be mapped: its constructor parameter '{parameter}' is passed by reference or is a pointer. Use Map(selector).";
-	static string RequiredField(string name, string field) => $"'{name}' cannot be mapped: its required field '{field}' cannot be set. Make it a property.";
-	static string Bag(string name) => $"'{name}' cannot be mapped: it is a dictionary or a dynamic object, which has no properties to set from the columns. Map to a class or record, use AsDictionaryRows() for the values with their column names, or use Map(selector).";
+		=> RowMapMessages.Single(name);
+	static string NotConcrete(string name, string kind) => RowMapMessages.NotConcrete(name, kind);
+	static string NoConstructor(string name) => RowMapMessages.NoConstructor(name);
+	static string Ambiguous(string name, int count, string signatures) => RowMapMessages.Ambiguous(name, count, signatures);
+	static string ByReference(string name, string parameter) => RowMapMessages.ByReference(name, parameter);
+	static string RequiredField(string name, string field) => RowMapMessages.RequiredField(name, field);
+	static string Bag(string name) => RowMapMessages.Bag(name);
 
 	// A dictionary or a dynamic object is not a row model: it has no properties to set, so a map of it used to build one empty row and say nothing. Each of these kinds is reached by a different interface.
 	public sealed class DictionaryOfMine : Dictionary<string, object?>;
@@ -184,10 +184,10 @@ public static class UnmappableTypeTests
 	// ---- the type-shape rules ----
 
 	[Fact]
-	public static void Interface_IsRejected() => AssertUnmappable<IShapeless>(NotConcrete("IShapeless", "an interface"));
+	public static void Interface_IsRejected() => AssertUnmappable<IShapeless>(NotConcrete("IShapeless", RowMapMessages.Interface));
 
 	[Fact]
-	public static void AbstractClass_IsRejected() => AssertUnmappable<AbstractShape>(NotConcrete("AbstractShape", "an abstract class"));
+	public static void AbstractClass_IsRejected() => AssertUnmappable<AbstractShape>(NotConcrete("AbstractShape", RowMapMessages.AbstractClass));
 
 	[Fact]
 	public static void Delegate_IsRejected() => AssertUnmappable<ShapeCallback>(NotConcrete("ShapeCallback", "a delegate"));
@@ -293,9 +293,9 @@ public static class UnmappableTypeTests
 	[Fact]
 	public static void AnInterfaceOrAbstractDictionaryType_KeepsItsOwnReason()
 	{
-		AssertUnmappable<IDictionary<string, object?>>(NotConcrete("IDictionary`2", "an interface"));
-		AssertUnmappable<IReadOnlyDictionary<string, object?>>(NotConcrete("IReadOnlyDictionary`2", "an interface"));
-		AssertUnmappable<IDynamicMetaObjectProvider>(NotConcrete("IDynamicMetaObjectProvider", "an interface"));
+		AssertUnmappable<IDictionary<string, object?>>(NotConcrete("IDictionary`2", RowMapMessages.Interface));
+		AssertUnmappable<IReadOnlyDictionary<string, object?>>(NotConcrete("IReadOnlyDictionary`2", RowMapMessages.Interface));
+		AssertUnmappable<IDynamicMetaObjectProvider>(NotConcrete("IDynamicMetaObjectProvider", RowMapMessages.Interface));
 	}
 
 	[Fact]
@@ -349,7 +349,7 @@ public static class UnmappableTypeTests
 	public static async Task EveryEntryPoint_Throws_ForAnUnmappableType_WithAnEmptyResult(string name)
 	{
 		InvalidOperationException ex = await Assert.ThrowsAsync<InvalidOperationException>(() => Calls[name]().WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
-		Assert.Equal(NotConcrete("IShapeless", "an interface"), ex.Message);
+		Assert.Equal(NotConcrete("IShapeless", RowMapMessages.Interface), ex.Message);
 	}
 
 	// T17: a required public field, over the same entry points, with an empty result: the same exception at the call.
@@ -429,7 +429,7 @@ public static class UnmappableTypeTests
 	{
 		var touched = new Touched();
 		InvalidOperationException ex = await Assert.ThrowsAsync<InvalidOperationException>(() => BeforeExecution[name](touched).WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
-		Assert.Equal(NotConcrete("IShapeless", "an interface"), ex.Message);
+		Assert.Equal(NotConcrete("IShapeless", RowMapMessages.Interface), ex.Message);
 		Assert.Equal(0, touched.Count()); // No command was executed, no connection opened, no reader read: the failure had no side effect.
 	}
 

@@ -17,7 +17,7 @@ public static partial class SqlTransactionExtensions
 	{
 		if (transaction is null) throw new ArgumentNullException(nameof(transaction));
 		if (commandText is null) throw new ArgumentNullException(nameof(commandText));
-		if (string.IsNullOrWhiteSpace(commandText)) throw new ArgumentException("Command is empty or whitespace.", nameof(commandText));
+		if (string.IsNullOrWhiteSpace(commandText)) throw new ArgumentException(CommandTextMessages.EmptyOrWhiteSpace, nameof(commandText));
 		Contract.EndContractBlock();
 
 		SqlCommand command = transaction

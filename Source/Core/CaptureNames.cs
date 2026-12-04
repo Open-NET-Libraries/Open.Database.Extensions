@@ -123,7 +123,7 @@ static class CaptureNames
 	// last argument of every capture call.
 	[SuppressMessage(
 		"Usage",
-		"CA2208:Instantiate argument exceptions correctly")]
+		AnalyzerIds.CA2208)]
 	static ArgumentException NoName(string? text)
 		=> new(
 			(text is null

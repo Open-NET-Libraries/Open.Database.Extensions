@@ -62,8 +62,7 @@ internal static class NullAssert
 
 	static ValueMappingException CheckNoRows<T>(string method, ValueMappingException ex)
 	{
-		string type = Shape.TypeName(typeof(T));
-		Assert.Equal($"The query returned no rows; {method}<{type}> needs a value. Ask for {type}? and use ?? for a default.", ex.Message);
+		Assert.Equal(RowErrors.NoRowsScalar(typeof(T), method), ex.Message);
 		Assert.Equal(typeof(T), ex.TargetType);
 		Assert.Equal("", ex.PropertyName);
 		Assert.Equal("", ex.ColumnName);

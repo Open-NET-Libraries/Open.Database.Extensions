@@ -354,7 +354,7 @@ readonly partial struct MappedQueryCore<T>(
 			? Checked(new(
 				_command, _call, _source,
 				_skip + count, _take, Options, Config, _captures))
-			: throw new ArgumentOutOfRangeException(nameof(count), count, "Cannot be negative.");
+			: throw new ArgumentOutOfRangeException(nameof(count), count, ArgumentMessages.NotNegative);
 
 	/// <summary>
 	/// Returns the query limited to at most <paramref name="count"/> rows.
@@ -369,7 +369,7 @@ readonly partial struct MappedQueryCore<T>(
 			? Checked(new(
 				_command, _call, _source,
 				_skip, count, Options, Config, _captures))
-			: throw new ArgumentOutOfRangeException(nameof(count), count, "Cannot be negative.");
+			: throw new ArgumentOutOfRangeException(nameof(count), count, ArgumentMessages.NotNegative);
 
 	/// <summary>
 	/// Combines the token passed to a terminal with the command's own.

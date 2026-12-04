@@ -115,7 +115,7 @@ static class ParameterNames
 	internal static string LastMember(string expression)
 		=> TryScan(expression, null, out int start, out int length)
 			? expression.Substring(start, length)
-			: throw new ArgumentException($"Cannot derive a parameter name from the expression '{expression}'.", nameof(expression));
+			: throw new ArgumentException(ParameterNameMessages.CannotDerive(expression), nameof(expression));
 
 	/// <summary>
 	/// Gets the candidate names of a derivable expression, most specific (longest) first, then the final member name as written.
@@ -130,7 +130,7 @@ static class ParameterNames
 	{
 		var segments = new List<Segment>(4);
 		if (!TryScan(expression, segments, out int lastStart, out int lastLength))
-			throw new ArgumentException($"Cannot derive a parameter name from the expression '{expression}'.", nameof(expression));
+			throw new ArgumentException(ParameterNameMessages.CannotDerive(expression), nameof(expression));
 
 		string[] names = new string[segments.Count];
 		for (int i = 0; i < names.Length; i++)
@@ -329,10 +329,10 @@ static class ParameterNames
 	/// <returns>The description.</returns>
 	static string TierText(int tier) => tier switch
 	{
-		1 => "exactly",
-		2 => "ignoring case",
-		3 => "ignoring case and underscores",
-		_ => "ignoring case and underscores once one parameter prefix (p_, in_, i_, prm_, par_, v_ or a lone p) is removed from the real name",
+		1 => ParameterNameMessages.TierExactly,
+		2 => ParameterNameMessages.TierIgnoringCase,
+		3 => ParameterNameMessages.TierIgnoringCaseAndUnderscores,
+		_ => ParameterNameMessages.TierWithoutPrefix,
 	};
 
 	static string? Find(string expression, string procedure, string candidate, ImmutableArray<string> parameterNames, ImmutableArray<string> bareNames, string? subject, string? fix = null)

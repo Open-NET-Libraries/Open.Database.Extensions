@@ -28,10 +28,10 @@ public static class ParameterNameMessageTests
 	}
 
 	[Theory]
-	[InlineData("exactly", new[] { "@x", "@x" }, "x")]
-	[InlineData("ignoring case", new[] { "@customerid", "@CUSTOMERID" }, "CustomerId")]
-	[InlineData("ignoring case and underscores", new[] { "@customer_id", "@customer__id" }, "CustomerId")]
-	[InlineData("ignoring case and underscores once one parameter prefix (p_, in_, i_, prm_, par_, v_ or a lone p) is removed from the real name", new[] { "@p_author", "@in_author" }, "Author")]
+	[InlineData(ParameterNameMessages.TierExactly, new[] { "@x", "@x" }, "x")]
+	[InlineData(ParameterNameMessages.TierIgnoringCase, new[] { "@customerid", "@CUSTOMERID" }, "CustomerId")]
+	[InlineData(ParameterNameMessages.TierIgnoringCaseAndUnderscores, new[] { "@customer_id", "@customer__id" }, "CustomerId")]
+	[InlineData(ParameterNameMessages.TierWithoutPrefix, new[] { "@p_author", "@in_author" }, "Author")]
 	public static void Ambiguity_NamesTheTierThatMatchedMoreThanOneParameter(string tier, string[] real, string expression)
 	{
 		var ex = Assert.Throws<InvalidOperationException>(() => new SyncNameRun(real).Add(expression));
@@ -62,7 +62,7 @@ public static class ParameterNameMessageTests
 		Assert.StartsWith("Two parameters resolve to '@region': the argument 'filter.Region' and the argument 'other.Region'.", ex.Message);
 		Assert.Contains("The procedure 'dbo.names", ex.Message);
 		Assert.Contains("declares: @region, @mode.", ex.Message);
-		Assert.Contains("Name one of them explicitly: AddParam(\"name\", value).", ex.Message);
+		Assert.Contains(ParameterNameMessages.NameOneExplicitly, ex.Message);
 	}
 
 	[Fact]
@@ -96,7 +96,7 @@ public static class ParameterNameMessageTests
 			.AddParam(value: 2, expression: "customer.Id")));
 
 		Assert.StartsWith("Two parameters resolve to 'Id': the argument 'order.Id' and the argument 'customer.Id'.", ex.Message);
-		Assert.Contains("The parameter names are not known, so each argument is used under its last member as written.", ex.Message);
+		Assert.Contains(ParameterNameMessages.NotKnown, ex.Message);
 		Assert.DoesNotContain("declares", ex.Message);
 		Assert.Equal(0, run.Lookups);
 	}

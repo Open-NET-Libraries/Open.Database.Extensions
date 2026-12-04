@@ -364,7 +364,7 @@ public static class OutputParameterTests
 		// On a text command the message names the command text.
 		c = new OutputConnection();
 		ex = await Assert.ThrowsAsync<InvalidOperationException>(async () => await c.Command("set @Count = 1").ExecuteOutputAsync<NotMappedOnly>(Token));
-		Assert.Contains("NotMappedOnly.Count has no value after the command text ran", ex.Message);
+		Assert.Contains($"NotMappedOnly.Count has no value after {OutputBinding.TextCommandName} ran", ex.Message);
 	}
 
 	// "Not delivered" is decided before any value is converted: the model is never half built from what did arrive.

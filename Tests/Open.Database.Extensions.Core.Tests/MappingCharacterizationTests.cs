@@ -217,7 +217,7 @@ public static class MappingCharacterizationTests
 	public static void ANullPropertyName_AndAnEmptyColumnName_Throw()
 	{
 		var noName = Assert.Throws<ArgumentException>(() => new RowMap<Post>([new(null!, "x")]));
-		Assert.StartsWith("A mapping has no property name.", noName.Message);
+		Assert.StartsWith(RowMapMessages.NoPropertyName, noName.Message);
 
 		var empty = Assert.Throws<ArgumentException>(() => new RowMap<Post>([new(nameof(Post.Title), "")]));
 		Assert.StartsWith("The property 'Title' is mapped to an empty column name. Use null to ignore it.", empty.Message);
@@ -404,7 +404,7 @@ public static class MappingCharacterizationTests
 		public ThrowingConstructor() => throw Failure!;
 	}
 
-	[SuppressMessage("Roslynator", "RCS1194:Implement exception constructors")]
+	[SuppressMessage("Roslynator", AnalyzerIds.RCS1194)]
 	sealed class ProviderFailure : DbException
 	{
 		public ProviderFailure() : base("the provider failed") { }

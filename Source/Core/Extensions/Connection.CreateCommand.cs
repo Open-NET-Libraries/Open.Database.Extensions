@@ -2,13 +2,11 @@
 
 public static partial class ConnectionExtensions
 {
-	const string EmptyOrWhiteSpace = "Command is empty or whitespace.";
-
 	// Shared by the Core and MSSqlClient CreateCommand overloads.
 	internal static void CheckCommandText(string commandText)
 	{
 		if (commandText is null) throw new ArgumentNullException(nameof(commandText));
-		if (string.IsNullOrWhiteSpace(commandText)) throw new ArgumentException(EmptyOrWhiteSpace, nameof(commandText));
+		if (string.IsNullOrWhiteSpace(commandText)) throw new ArgumentException(CommandTextMessages.EmptyOrWhiteSpace, nameof(commandText));
 	}
 
 	// A command that cannot be set up is never returned, so nobody else can dispose it: it is disposed here.

@@ -633,7 +633,7 @@ static class OutputValue<T>
 					form,
 					Shape.TypeName(typeof(T)),
 					$"\"{name}\""),
-			_ => $"The output parameter '{name}'",
+			_ => OutputArguments.OutputParameter(name),
 		};
 		OutputWire wire = Wire ?? throw new InvalidOperationException(
 			Message(name, display, form));
@@ -702,7 +702,7 @@ static class OutputValue<T>
 		ImmutableArray<string> candidates = default)
 	{
 		Debug.Assert(Reason == OutputValueRefusal.DecimalNeedsShape);
-		display ??= $"The output parameter '{name}'";
+		display ??= OutputArguments.OutputParameter(name);
 		return new(
 			new OutputMember(
 				name,
@@ -951,6 +951,14 @@ static class OutputArguments
 			OutputForm.Definition => $"Output<{model}>()",
 			_ => $"ExecuteOutputAsync<{model}>()",
 		};
+
+	/// <summary>
+	/// Names an output parameter for the messages.
+	/// </summary>
+	/// <param name="name">The parameter's name.</param>
+	/// <returns>The name, as the messages write it.</returns>
+	public static string OutputParameter(string name)
+		=> $"The output parameter '{name}'";
 
 	/// <summary>
 	/// Gets the call that reads one value by name, as a message tells the caller

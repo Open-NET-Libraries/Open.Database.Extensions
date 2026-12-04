@@ -399,7 +399,7 @@ public sealed class PooledArray<T>
 		if (arrayIndex < 0)
 		{
 			throw new ArgumentOutOfRangeException(
-				nameof(arrayIndex), arrayIndex, "Cannot be negative.");
+				nameof(arrayIndex), arrayIndex, ArgumentMessages.NotNegative);
 		}
 
 		if (array.Length - arrayIndex < count)
