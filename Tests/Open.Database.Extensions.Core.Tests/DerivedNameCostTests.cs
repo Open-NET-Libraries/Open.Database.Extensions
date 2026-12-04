@@ -607,7 +607,7 @@ public static class DerivedNameCostTests
 	{
 		var rig = new ProcRig("@region");
 		const int region = 1, Region = 2;
-		string tail = $" The procedure '{rig.Procedure}' declares: @region. Name one of them explicitly: AddParam(\"name\", value).";
+		string tail = $" The procedure '{rig.Procedure}' declares: @region. {ParameterNameMessages.NameOneExplicitly}";
 
 		var twoArguments = Assert.Throws<InvalidOperationException>(() => rig.Run(c => c.AddParam(region).AddParam(Region)));
 		Assert.Equal("Two parameters resolve to '@region': the argument 'region' and the argument 'Region'." + tail, twoArguments.Message);
@@ -647,7 +647,7 @@ public static class DerivedNameCostTests
 		{
 			var ex = Assert.Throws<ArgumentException>(() => rig.Run(c => c.AddParams(item)));
 			Assert.Equal("expression", ex.ParamName);
-			Assert.Equal("Cannot derive a parameter name from the expression 'default'. (Parameter 'expression')", ex.Message);
+			Assert.Equal(ParameterNameMessages.CannotDerive("default") + " (Parameter 'expression')", ex.Message);
 		}
 	}
 
@@ -663,8 +663,8 @@ public static class DerivedNameCostTests
 			() => new ExpressiveDbCommand(connection, CommandType.Text, "select 1").AddParam(region).AddParam(Region).ExecuteNonQuery());
 		Assert.Equal(
 			"Two parameters resolve to 'region': the argument 'region' and the argument 'Region'. "
-			+ "The parameter names are not known, so each argument is used under its last member as written. "
-			+ "Name one of them explicitly: AddParam(\"name\", value).",
+			+ ParameterNameMessages.NotKnown + " "
+			+ ParameterNameMessages.NameOneExplicitly,
 			ex.Message);
 	}
 

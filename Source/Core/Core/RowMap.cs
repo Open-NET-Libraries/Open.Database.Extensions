@@ -1025,7 +1025,10 @@ public sealed class RowMap<T> : IEnumerable<KeyValuePair<string, string?>>, IRow
 		bool[] named = new bool[columns.Length];
 		foreach (KeyValuePair<string, string?> pair in mappings)
 		{
-			if (pair.Key is null) throw new ArgumentException(RowMapMessages.NoPropertyName, paramName);
+			if (pair.Key is null)
+		{
+			throw new ArgumentException(RowMapMessages.NoPropertyName, paramName);
+		}
 
 			bool known = TryFindSlot(pair.Key, out int index);
 			if (known)
@@ -2731,8 +2734,12 @@ readonly struct NullDeclaration(NullAction? policy, bool hasValue, object? value
 /// </remarks>
 sealed class Shape
 {
-	public const string RequiredMemberAttributeName = "System.Runtime.CompilerServices.RequiredMemberAttribute";
-	public const string SetsRequiredMembersAttributeName = "System.Diagnostics.CodeAnalysis.SetsRequiredMembersAttribute";
+
+	public const string RequiredMemberAttributeName
+		= "System.Runtime.CompilerServices.RequiredMemberAttribute";
+
+	public const string SetsRequiredMembersAttributeName
+		= "System.Diagnostics.CodeAnalysis.SetsRequiredMembersAttribute";
 
 	Shape(string? error, ConstructorInfo? constructor, bool setsRequiredMembers)
 	{
@@ -2775,7 +2782,7 @@ sealed class Shape
 
 		if (IsScalar(type)) return RowMapMessages.Single(name);
 		if (NotConcrete(type) is { } kind) return RowMapMessages.NotConcrete(name, kind);
-		if (IsDictionaryOrDynamic(type)) return RowMapMessages.Bag(name);
+		if (IsDictionaryOrDynamic(type)) return RowMapMessages.DictionaryOrDynamic(name);
 
 		return Choose(type, name, out constructor, out setsRequiredMembers) ?? (setsRequiredMembers ? null : RequiredField(type, name));
 	}
@@ -2851,7 +2858,8 @@ sealed class Shape
 		if (constructors.Length > 1)
 		{
 			string[] signatures = [.. constructors.Select(c => Signature(name, c)).OrderBy(s => s, StringComparer.Ordinal)];
-			return RowMapMessages.Ambiguous(name, constructors.Length, $"{string.Join(", ", signatures, 0, signatures.Length - 1)} and {signatures[^1]}");
+			string listed = $"{string.Join(", ", signatures, 0, signatures.Length - 1)} and {signatures[^1]}";
+			return RowMapMessages.Ambiguous(name, constructors.Length, listed);
 		}
 
 		foreach (ParameterInfo parameter in constructors[0].GetParameters())

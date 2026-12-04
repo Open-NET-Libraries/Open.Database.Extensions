@@ -18,8 +18,8 @@ static class ProcedureSchemaNames
 
 	/// <summary>
 	/// The query of the two SQL Server packages for the parameter names of a
-	/// procedure, in ordinal order: it takes the procedure's name as <c>@procedure</c>
-	/// and answers nothing for a name that has a database part.
+	/// procedure, in ordinal order: it takes the procedure's name as
+	/// <c>@procedure</c> and answers nothing for a name that has a database part.
 	/// </summary>
 	public const string SqlServerQuery
 		= "select name from sys.all_parameters "

@@ -30,7 +30,10 @@ interface IInputLookup
 /// </summary>
 static class OutputBinding
 {
-	/// <summary>How the messages name a command that is not a stored procedure.</summary>
+
+	/// <summary>
+	/// How the messages name a command that is not a stored procedure.
+	/// </summary>
 	public const string TextCommandName
 		= "the command text";
 
@@ -291,7 +294,9 @@ static class OutputBinding
 				+ "Change the [Column] name to one it declares, or add the parameter.");
 		}
 
-		string noMatch = $"{member.Display} has no matching parameter on {where} (tried {string.Join(", ", ParameterNames.Candidates(member.Name))}; it declares: {declared}). ";
+		string noMatch = $"{member.Display} has no matching parameter on {where} "
+			+ $"(tried {string.Join(", ", ParameterNames.Candidates(member.Name))}; "
+			+ $"it declares: {declared}). ";
 		if (member.ReceivedName is { } received)
 		{
 			// A model capture maps by its members: the name it was given (typed,

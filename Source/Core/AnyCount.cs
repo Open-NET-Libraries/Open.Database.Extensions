@@ -22,7 +22,8 @@ public static partial class CoreExtensions
 	public static ValueTask<bool> AnyAsync(
 		this IExecuteReader command,
 		CancellationToken cancellationToken = default)
-		=> command.AsObjectArrays().AnyAsync(cancellationToken);
+		=> command.AsObjectArrays()
+			.AnyAsync(cancellationToken);
 
 	/// <summary>
 	/// Asynchronously counts the rows the query returns, with no model to map them to.
@@ -44,5 +45,6 @@ public static partial class CoreExtensions
 	public static ValueTask<int> CountAsync(
 		this IExecuteReader command,
 		CancellationToken cancellationToken = default)
-		=> command.AsObjectArrays().CountAsync(cancellationToken);
+		=> command.AsObjectArrays()
+			.CountAsync(cancellationToken);
 }

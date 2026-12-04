@@ -473,7 +473,7 @@ public static class MappedDbQueryTests
 		MappedQuery<int> classic = c.Command("select 1").Map<int>();
 
 		const string expected
-			= MappedDbQueryMessages.NotFromADefinition;
+			= MappedDbQueryExtensions._notFromADefinition;
 		const int a = 1;
 
 		Assert.Equal(expected, Assert.Throws<InvalidOperationException>(() => classic.AddParam("a", 1)).Message);

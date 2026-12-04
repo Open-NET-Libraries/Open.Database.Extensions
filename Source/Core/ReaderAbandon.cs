@@ -23,6 +23,7 @@ namespace Open.Database.Extensions.Core;
 /// </summary>
 internal sealed class ReaderAbandon
 {
+
 	/// <summary>The name of the option, as the messages write it.</summary>
 	public const string Option = "CancelOnEarlyStop()";
 

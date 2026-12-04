@@ -6,7 +6,10 @@ namespace Open.Database.Extensions;
 /// </summary>
 internal static class TransactionMessages
 {
-	/// <summary>A transaction has no connection, for example because it completed.</summary>
+
+	/// <summary>
+	/// A transaction has no connection, for example because it completed.
+	/// </summary>
 	public const string NoConnection
 		= "Transaction has no connection, for example after it completed. "
 		+ "Create the command before the transaction commits or rolls back, "

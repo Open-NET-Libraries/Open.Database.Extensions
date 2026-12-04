@@ -6,6 +6,7 @@ namespace Open.Database.Extensions;
 /// </summary>
 internal static class ArgumentMessages
 {
+
 	/// <summary>A count or an index is below zero.</summary>
 	public const string NotNegative
 		= "Cannot be negative.";

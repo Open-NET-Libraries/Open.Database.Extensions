@@ -15,7 +15,10 @@ internal static class ParameterNameMessages
 	public const string NullOnlyForReturn
 		= "Parameter names can only be null for a return parameter.";
 
-	/// <summary>The names of a procedure's parameters are not known, so a collision is explained without them.</summary>
+	/// <summary>
+	/// The names of a procedure's parameters are not known, so a collision is
+	/// explained without them.
+	/// </summary>
 	public const string NotKnown
 		= "The parameter names are not known, "
 		+ "so each argument is used under its last member as written.";
@@ -34,22 +37,34 @@ internal static class ParameterNameMessages
 	public const string TierExactly
 		= "exactly";
 
-	/// <summary>A tier of the name match: the names are the same ignoring case.</summary>
+	/// <summary>
+	/// A tier of the name match: the names are the same ignoring case.
+	/// </summary>
 	public const string TierIgnoringCase
 		= "ignoring case";
 
-	/// <summary>A tier of the name match: the names are the same ignoring case and underscores.</summary>
+	/// <summary>
+	/// A tier of the name match: the names are the same ignoring case and
+	/// underscores.
+	/// </summary>
 	public const string TierIgnoringCaseAndUnderscores
 		= "ignoring case and underscores";
 
-	/// <summary>A tier of the name match: the names are the same ignoring case and underscores, once a common prefix is removed.</summary>
+	/// <summary>
+	/// A tier of the name match: the names are the same ignoring case and
+	/// underscores, once a common prefix is removed.
+	/// </summary>
 	public const string TierWithoutPrefix
 		= "ignoring case and underscores once one parameter prefix "
-		+ "(p_, in_, i_, prm_, par_, v_ or a lone p) is removed from the real name";
+		+ "(p_, in_, i_, prm_, par_, v_ or a lone p) "
+		+ "is removed from the real name";
 
-	/// <summary>A parameter name cannot be derived from an expression.</summary>
+	/// <summary>
+	/// A parameter name cannot be derived from an expression.
+	/// </summary>
 	/// <param name="expression">The text of the expression.</param>
 	/// <returns>The message.</returns>
 	public static string CannotDerive(string expression)
-		=> $"Cannot derive a parameter name from the expression '{expression}'.";
+		=> $"Cannot derive a parameter name from the expression "
+		+ $"'{expression}'.";
 }

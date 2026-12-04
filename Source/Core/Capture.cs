@@ -1014,11 +1014,16 @@ static class Captures
 /// </summary>
 static class CaptureMessages
 {
-	/// <summary>The async form of a query terminal, named in the message of a sync call.</summary>
+
+	/// <summary>
+	/// The async form of a query terminal, named in the message of a sync call.
+	/// </summary>
 	public const string ToListInstead
 		= "ToListAsync instead of ToList";
 
-	/// <summary>The async form of a command terminal, named in the message of a sync call.</summary>
+	/// <summary>
+	/// The async form of a command terminal, named in the message of a sync call.
+	/// </summary>
 	public const string ExecuteNonQueryInstead
 		= "ExecuteNonQueryAsync instead of ExecuteNonQuery";
 

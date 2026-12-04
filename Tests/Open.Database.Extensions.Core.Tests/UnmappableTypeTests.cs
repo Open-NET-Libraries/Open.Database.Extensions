@@ -121,7 +121,7 @@ public static class UnmappableTypeTests
 	static string Ambiguous(string name, int count, string signatures) => RowMapMessages.Ambiguous(name, count, signatures);
 	static string ByReference(string name, string parameter) => RowMapMessages.ByReference(name, parameter);
 	static string RequiredField(string name, string field) => RowMapMessages.RequiredField(name, field);
-	static string Bag(string name) => RowMapMessages.Bag(name);
+	static string DictionaryOrDynamic(string name) => RowMapMessages.DictionaryOrDynamic(name);
 
 	// A dictionary or a dynamic object is not a row model: it has no properties to set, so a map of it used to build one empty row and say nothing. Each of these kinds is reached by a different interface.
 	public sealed class DictionaryOfMine : Dictionary<string, object?>;
@@ -280,14 +280,14 @@ public static class UnmappableTypeTests
 	[Fact]
 	public static void ADictionaryOrADynamicObject_IsRejected_AtTheCall_WhateverInterfaceMakesItOne()
 	{
-		AssertUnmappable<Dictionary<string, object?>>(Bag("Dictionary`2"));
-		AssertUnmappable<ImmutableDictionary<string, object?>>(Bag("ImmutableDictionary`2")); // it has no public constructor either: this is the reason given
-		AssertUnmappable<System.Collections.Hashtable>(Bag("Hashtable")); // the non-generic IDictionary
-		AssertUnmappable<DictionaryOfMine>(Bag("DictionaryOfMine")); // a type derived from one
-		AssertUnmappable<OnlyReadOnlyDictionary>(Bag("OnlyReadOnlyDictionary")); // IReadOnlyDictionary<,> alone
-		AssertUnmappable<ExpandoObject>(Bag("ExpandoObject"));
-		AssertUnmappable<DynamicBag>(Bag("DynamicBag")); // a DynamicObject
-		AssertUnmappable<OnlyMetaObjectProvider>(Bag("OnlyMetaObjectProvider")); // IDynamicMetaObjectProvider alone
+		AssertUnmappable<Dictionary<string, object?>>(DictionaryOrDynamic("Dictionary`2"));
+		AssertUnmappable<ImmutableDictionary<string, object?>>(DictionaryOrDynamic("ImmutableDictionary`2")); // it has no public constructor either: this is the reason given
+		AssertUnmappable<System.Collections.Hashtable>(DictionaryOrDynamic("Hashtable")); // the non-generic IDictionary
+		AssertUnmappable<DictionaryOfMine>(DictionaryOrDynamic("DictionaryOfMine")); // a type derived from one
+		AssertUnmappable<OnlyReadOnlyDictionary>(DictionaryOrDynamic("OnlyReadOnlyDictionary")); // IReadOnlyDictionary<,> alone
+		AssertUnmappable<ExpandoObject>(DictionaryOrDynamic("ExpandoObject"));
+		AssertUnmappable<DynamicBag>(DictionaryOrDynamic("DynamicBag")); // a DynamicObject
+		AssertUnmappable<OnlyMetaObjectProvider>(DictionaryOrDynamic("OnlyMetaObjectProvider")); // IDynamicMetaObjectProvider alone
 	}
 
 	[Fact]
