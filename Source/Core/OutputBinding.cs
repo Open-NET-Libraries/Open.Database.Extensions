@@ -121,7 +121,7 @@ static class OutputBinding
 				continue;
 			}
 
-			resolved[i] = Find(member, real!, commandText)
+			resolved[i] = Find(member, real!, type, commandText)
 				?? throw NoOutputMatch(member, real!.Names, where);
 		}
 
@@ -229,10 +229,19 @@ static class OutputBinding
 	// An exact member ([Column]) names its parameter; the others go through
 	// the tiers of AddParam's names: a named output over the name it was given
 	// (or the candidates it carries), a model member over the member's name.
-	static string? Find(OutputMember member, NameSet real, string commandText)
+	static string? Find(
+		OutputMember member,
+		NameSet real,
+		CommandType type,
+		string commandText)
 	{
+		string declares = ParameterNameMessages.DeclaresWords(type);
 		if (member.Exact) return real.Find(member.Name)?.Real;
-		if (!member.Named) return real.Match(member.Name, commandText, member.Display);
+		if (!member.Named)
+		{
+			return real.Match(
+				member.Name, commandText, member.Display, declares);
+		}
 
 		string fix = OutputArguments.ExactNameFix(member.Form);
 
@@ -240,7 +249,8 @@ static class OutputBinding
 		// remembered by that name.
 		if (member.Form != OutputForm.Capture)
 		{
-			return real.MatchName(member.Name, commandText, member.Display, fix);
+			return real.MatchName(
+				member.Name, commandText, member.Display, fix, declares);
 		}
 
 		ImmutableArray<string> candidates = member.Candidates.IsDefault
@@ -253,7 +263,7 @@ static class OutputBinding
 		// by the name, answers for one candidate.
 		return ParameterNames.MatchBareAs(
 			candidates, real.Names, real.BareNames,
-			member.Name, commandText, member.Display, fix);
+			member.Name, commandText, member.Display, fix, declares);
 	}
 
 	/// <summary>

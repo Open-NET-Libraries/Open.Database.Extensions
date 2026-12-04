@@ -566,6 +566,7 @@ public static class DerivedNameCostTests
 					"@company_serial_num", "@companyserial_num",
 					rig.Procedure, "companySerialNum",
 					ParameterNameMessages.TierIgnoringCaseAndUnderscores,
+					ParameterNameMessages.ProcedureDeclares,
 					"@company_serial_num, @companyserial_num",
 					ParameterNameMessages.NameParameterExplicitly),
 				ex.Message);

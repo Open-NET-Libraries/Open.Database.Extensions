@@ -304,6 +304,7 @@ static class ParameterNames
 	/// <param name="procedure">The procedure's name, for the message of an ambiguity.</param>
 	/// <param name="subject">What matches, for the message of an ambiguity; <see langword="null"/> names the argument.</param>
 	/// <param name="fix">What to do about an ambiguity, ending its message; <see langword="null"/> advises <c>[Column]</c> on the subject, or an explicit <c>AddParam</c> name.</param>
+	/// <param name="declares">The words before the declared names in the message of an ambiguity.</param>
 	internal static string? MatchBareAs(
 		ImmutableArray<string> candidates,
 		ImmutableArray<string> parameterNames,
@@ -311,11 +312,12 @@ static class ParameterNames
 		string expression,
 		string procedure,
 		string? subject,
-		string? fix = null)
+		string? fix = null,
+		string declares = ParameterNameMessages.ProcedureDeclares)
 	{
 		foreach (string candidate in candidates)
 		{
-			if (Find(expression, procedure, candidate, parameterNames, bareNames, subject, fix) is { } found) return found;
+			if (Find(expression, procedure, candidate, parameterNames, bareNames, subject, fix, declares) is { } found) return found;
 		}
 
 		return null;
@@ -335,7 +337,7 @@ static class ParameterNames
 		_ => ParameterNameMessages.TierWithoutPrefix,
 	};
 
-	static string? Find(string expression, string procedure, string candidate, ImmutableArray<string> parameterNames, ImmutableArray<string> bareNames, string? subject, string? fix = null)
+	static string? Find(string expression, string procedure, string candidate, ImmutableArray<string> parameterNames, ImmutableArray<string> bareNames, string? subject, string? fix, string declares)
 	{
 		// Tier 1: exact. Tier 2: ignoring case. Tier 3: ignoring case and underscores. Tier 4: the same without one common parameter prefix.
 		for (int tier = 1; tier <= 4; tier++)
@@ -351,7 +353,8 @@ static class ParameterNames
 						ParameterNameMessages.Ambiguous(
 							subject ?? ParameterNameMessages.TheArgument(expression),
 							found, real, procedure, candidate,
-							TierText(tier), string.Join(", ", parameterNames),
+							TierText(tier), declares,
+							string.Join(", ", parameterNames),
 							fix ?? (subject is null
 								? ParameterNameMessages.NameParameterExplicitly
 								: ParameterNameMessages.NameWithColumn(subject))));

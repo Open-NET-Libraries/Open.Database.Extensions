@@ -44,10 +44,13 @@ static class DbQueryBinding
 		ParameterNames.DerivedExpression.Resolution? last = derived.Last;
 		if (last is null || !ReferenceEquals(last.Names, names))
 		{
-			string real = names!.Match(derived.Expression, definition.CommandText)
+			string real = names!.Match(
+				derived.Expression,
+				definition.CommandText,
+				declares: ParameterNameMessages.ItDeclares)
 				?? throw NoMatch(
 					derived.Expression, definition.CommandText,
-					"It declares", names!.Names);
+					ParameterNameMessages.ItDeclares, names!.Names);
 			last = new(names!, real, names!.Find(real));
 			derived.Last = last;
 		}
@@ -119,7 +122,10 @@ static class DbQueryBinding
 			for (int i = 0; i < members.Names.Length; i++)
 			{
 				string? name = known
-					? names!.Match(members.Names[i], definition.CommandText)
+					? names!.Match(
+						members.Names[i],
+						definition.CommandText,
+						declares: ParameterNameMessages.ItDeclares)
 					: members.Names[i];
 				if (name is null || whole.Claims(name, names, definition)) continue;
 
@@ -182,7 +188,10 @@ static class DbQueryBinding
 		var entries = new NameSet.Entry?[members.Length];
 		for (int i = 0; i < members.Length; i++)
 		{
-			resolved[i] = names.Match(members[i], definition.CommandText);
+			resolved[i] = names.Match(
+				members[i],
+				definition.CommandText,
+				declares: ParameterNameMessages.ItDeclares);
 			if (resolved[i] is { } real) entries[i] = names.Find(real);
 		}
 

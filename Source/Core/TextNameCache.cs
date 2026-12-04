@@ -67,5 +67,6 @@ static class TextNameCache
 	}
 
 	static string? Slow(string text, string expression)
-		=> new NameSet(SqlTextParameters.Parse(text)).Match(expression, text);
+		=> new NameSet(SqlTextParameters.Parse(text))
+			.Match(expression, text, declares: ParameterNameMessages.ItDeclares);
 }

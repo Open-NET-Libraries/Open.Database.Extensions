@@ -98,6 +98,13 @@ public static class SqlTextDerivedNamesTests
 		{
 			Assert.StartsWith(ParameterNameMessages.TheArgument("order.Customer.Id") + " matches both '@customer_id' and '@customer__id' of '", ex.Message);
 			Assert.Contains("Its candidate name 'CustomerId' fits each of them ignoring case and underscores.", ex.Message);
+
+			// A text command declares parameters; it is not a procedure.
+			Assert.DoesNotContain(ParameterNameMessages.ProcedureDeclares, ex.Message);
+			Assert.EndsWith(
+				$"{ParameterNameMessages.ItDeclares}: @customer_id, @customer__id. "
+				+ ParameterNameMessages.NameParameterExplicitly,
+				ex.Message);
 		}
 	}
 
@@ -109,6 +116,13 @@ public static class SqlTextDerivedNamesTests
 			Assert.StartsWith("The argument 'order.Customer.Id' matches none of the parameters of '", ex.Message);
 			Assert.Contains("tried orderCustomerId, CustomerId, Id", ex.Message);
 			Assert.Contains("@a, @b", ex.Message);
+
+			// A text command declares parameters; it is not a procedure.
+			Assert.DoesNotContain(ParameterNameMessages.ProcedureDeclares, ex.Message);
+			Assert.EndsWith(
+				$"{ParameterNameMessages.ItDeclares}: @a, @b. "
+				+ ParameterNameMessages.NameParameterExplicitly,
+				ex.Message);
 		}
 	}
 
@@ -122,8 +136,22 @@ public static class SqlTextDerivedNamesTests
 	[Fact]
 	public static async Task TwoArgumentsThatFindTheSameToken_Collide()
 	{
-		foreach (InvalidOperationException ex in await AllFail("select 1 where a = @region_id", "filter.RegionId", "other.RegionId"))
-			Assert.StartsWith(ParameterNameMessages.Collision("@region_id", ParameterNameMessages.WrittenAsArgument("filter.RegionId"), ParameterNameMessages.WrittenAsArgument("other.RegionId")), ex.Message);
+		const string sql = "select 1 where a = @region_id";
+
+		foreach (InvalidOperationException ex in await AllFail(sql, "filter.RegionId", "other.RegionId"))
+		{
+			Assert.Equal(
+				ParameterNameMessages.Collision(
+					"@region_id",
+					ParameterNameMessages.WrittenAsArgument("filter.RegionId"),
+					ParameterNameMessages.WrittenAsArgument("other.RegionId"),
+					$"'{sql}'",
+					["@region_id"]),
+				ex.Message);
+
+			// A text command declares parameters; it is not a procedure.
+			Assert.DoesNotContain("The procedure", ex.Message);
+		}
 	}
 
 	// ---- no token: nothing that works today changes ----
