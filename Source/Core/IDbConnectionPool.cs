@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 namespace Open.Database.Extensions;
 
 /// <summary>
@@ -69,12 +71,20 @@ public static class ConnectionPoolExtensions
 	/// <summary>
 	/// Presents a non-generic pool as an <see cref="IDbConnectionPool{TConnection}"/> of <see cref="IDbConnection"/> by forwarding to it.
 	/// </summary>
-	/// <param name="source">The pool to forward to.</param>
-	/// <exception cref="ArgumentNullException"><paramref name="source"/> is <see langword="null"/>.</exception>
-	class GenericPool(IDbConnectionPool source) : IDbConnectionPool<IDbConnection>, IConnectionIdentity
+	class GenericPool : IDbConnectionPool<IDbConnection>, IConnectionIdentity
 	{
-		private readonly IDbConnectionPool _source
-			= source ?? throw new ArgumentNullException(nameof(source));
+		private readonly IDbConnectionPool _source;
+
+		/// <summary>
+		/// Initializes a new instance that forwards to the pool.
+		/// </summary>
+		/// <param name="source">The pool to forward to.</param>
+		public GenericPool(IDbConnectionPool source)
+		{
+			// Guarded by AsGeneric, the only place that makes one.
+			Debug.Assert(source is not null);
+			_source = source;
+		}
 
 		/// <inheritdoc />
 		public IDbConnection Take()

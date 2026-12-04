@@ -11,7 +11,6 @@ Version 11 is `11.0.0-rc.17`. For moving a 10.x codebase, read [Coming from earl
 - **Fixed: `UsingAsync` on a factory or a function disposes the connection asynchronously.** It called `Dispose`; a connection that implements `IAsyncDisposable` (every `DbConnection`) is now disposed with `DisposeAsync`, as the connection scopes do, and any other connection with `Dispose`.
 - **Changed: `AddReturnParameter` treats a blank name as no name.** The overload that takes a `DbType` (and the SQL Server one that takes a `SqlDbType`) threw `ArgumentException` for an empty or white-space name; like the overload without a type, it now adds an unnamed return parameter, as it does for `null`.
 - **Fixed: the name of the `ArgumentNullException` from `AsGeneric(IDbConnectionPool)`.** A `null` pool threw with the parameter name `source`; it is now `connectionPool`.
-- **Fixed: the name of the `ArgumentNullException` from `ToChannel(query, channel)` when both arguments are `null`.** It named `channel`; it now names `source`, the first parameter, as the `ChannelWriter` overload does.
 
 ### Changes since rc.16
 
