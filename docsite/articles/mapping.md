@@ -566,3 +566,33 @@ A result that ends where the terminal stops was seen to its end: it is not cance
 ## How it works
 
 The mapping from a result-set shape (column names and column types) to `T` is compiled once and cached, so a repeated query does no reflection and no compilation.
+
+## Trimming and native AOT
+
+Open.Database.Extensions is not marked trimmable, and native AOT is not supported in 11.0. `Map<T>()` and `AddParams(...)` read your types and the provider's data reader type by reflection, and build row readers as expression trees. Under native AOT, .NET interprets these expression trees instead of compiling them, so every row the runtime map reads is slower.
+
+If you publish with `PublishTrimmed=true`, keep what ODX reads: the public constructors, properties and fields of every type you pass to `Map<T>()` and of every object you pass to `AddParams`, and the public methods of the provider's data reader type. A model type that is not kept fails at the first query with `'Post' cannot be mapped: it has no public constructor.` A reader type that is not kept fails with `Value cannot be null. (Parameter 'method')`.
+
+This keeps all three. Call `TrimRoots.Keep()` once at startup. `Post` and `Args` stand for your own model type and your own `AddParams` object type:
+
+```cs
+using System.Diagnostics.CodeAnalysis;
+using Microsoft.Data.Sqlite;
+using static System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes;
+
+static class TrimRoots
+{
+    [DynamicDependency(
+        PublicConstructors | PublicProperties | PublicFields,
+        typeof(Post))]
+    [DynamicDependency(
+        PublicConstructors | PublicProperties | PublicFields,
+        typeof(Args))]
+    [DynamicDependency(PublicMethods, typeof(SqliteDataReader))]
+    public static void Keep() { }
+}
+```
+
+It was measured with a trimmed, self-contained publish on .NET 10 (win-x64) and `Microsoft.Data.Sqlite` 10.0.14, whose reader type is `SqliteDataReader`. Other providers and .NET 11 were not run.
+
+With these roots the trimmer reports a few IL2111 warnings; they are expected and the publish works.
