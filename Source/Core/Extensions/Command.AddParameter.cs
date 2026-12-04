@@ -128,12 +128,12 @@ public static partial class CommandExtensions
 	/// Adds a typed parameter with the given name, value, and direction to the command.
 	/// </summary>
 	/// <include file="Readers.docs.xml" path="docs/members[@name='param-target']/*" />
-	/// <include file="Readers.docs.xml" path="docs/members[@name='param-name']/*" />
+	/// <param name="name">The name of the parameter. It can be <see langword="null"/> only when <paramref name="direction"/> is <see cref="ParameterDirection.ReturnValue"/>.</param>
 	/// <param name="value">The value of the parameter. It is assigned as given: a <see langword="null"/> is not converted to <see cref="DBNull.Value"/>, so pass <see cref="DBNull.Value"/> to send a database null.</param>
 	/// <include file="Readers.docs.xml" path="docs/members[@name='param-type']/*" />
 	/// <include file="Readers.docs.xml" path="docs/members[@name='param-direction']/*" />
 	/// <include file="Readers.docs.xml" path="docs/members[@name='param-created']/*" />
-	/// <include file="Readers.docs.xml" path="docs/members[@name='null-target-name']/*" />
+	/// <exception cref="ArgumentNullException"><paramref name="target"/> is <see langword="null"/>, or <paramref name="name"/> is <see langword="null"/> and <paramref name="direction"/> is not <see cref="ParameterDirection.ReturnValue"/>.</exception>
 	/// <include file="Readers.docs.xml" path="docs/members[@name='blank-name']/*" />
 	public static IDbDataParameter AddParameter(
 		this IDbCommand target,
@@ -142,9 +142,8 @@ public static partial class CommandExtensions
 		DbType type,
 		ParameterDirection direction = ParameterDirection.Input)
 	{
-		IDbDataParameter p = target.AddParameterType(name, type);
+		IDbDataParameter p = target.AddParameterType(name, type, direction);
 		p.Value = value;
-		p.Direction = direction;
 		return p;
 	}
 
