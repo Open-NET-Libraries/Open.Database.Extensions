@@ -2,8 +2,8 @@
 
 	<PropertyGroup>
 		<TargetFrameworks>net472;net10.0;net11.0</TargetFrameworks>
-		<Description>Useful set of utilities and abstractions for simplifying modern SQL Client data-access operations and ensuring DI compatibility.</Description>
-		<PackageTags>ado;ado extensions;sql;connection factory;extensions;</PackageTags>
+		<Description>SQL Server for Open.Database.Extensions on Microsoft.Data.SqlClient: SqlConnectionFactory, stored procedures with parameters named from your arguments, and output parameters read into a model. Includes Open.Database.Extensions.Core.</Description>
+		<PackageTags>ado.net;sql-server;sqlserver;mssql;microsoft.data.sqlclient;stored-procedure;output-parameters;data-access;connection-factory</PackageTags>
 	</PropertyGroup>
 
 	<ItemGroup>

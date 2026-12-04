@@ -2,7 +2,7 @@
 
 [![Open.Database.Extensions.Dataflow: You write the SQL. ODX writes the other twenty lines.](https://raw.githubusercontent.com/Open-NET-Libraries/Open.Database.Extensions/master/docsite/images/hero-dataflow.svg)](https://open-net-libraries.github.io/Open.Database.Extensions/)
 
-Rows from a mapped query into a TPL Dataflow pipeline you build. `ToTargetBlock` sends the rows to a block you own, so its scheduler and priorities stay yours; `AsSourceBlock` makes a block for you. The connection is closed when the read ends. This package depends only on [Open.Database.Extensions.Core](https://www.nuget.org/packages/Open.Database.Extensions.Core/) and `System.Threading.Tasks.Dataflow`.
+Send a query's rows into a TPL Dataflow pipeline you build. The blocks, their schedulers and their priorities stay yours; the query is read at the provider's pace, and the connection is closed when the read ends.
 
 ```sh
 dotnet add package Open.Database.Extensions.Dataflow --prerelease
@@ -15,50 +15,54 @@ using Open.Database.Extensions;
 
 public record Post(int Id, string Title);
 
-// connectionFactory is a DbConnectionFactory<TConnection>, created once per application (see the Core package page, which also names the provider to install).
 public class PostPipeline(IDbConnectionFactory<DbConnection> connectionFactory)
 {
     // Declared once: immutable, with no connection.
     static readonly MappedDbQuery<Post> Latest
-        = DbQuery.Text("select * from posts order by id").Map<Post>();
+        = DbQuery.Text("select id, title from posts order by id")
+            .Map<Post>();
 
-    // complete: true completes the block after the last row, or faults it with the exception that ended the pass, a cancel included.
-    public ValueTask<long> SendLatestAsync(ITargetBlock<Post> block)
+    // complete: true completes the block after the last row,
+    // or faults it with the exception that ended the read.
+    public ValueTask<long> SendLatestAsync(
+        ITargetBlock<Post> block,
+        CancellationToken cancellationToken)
         => Latest.Using(connectionFactory)
-            .ToTargetBlock(block, complete: true);
+            .ToTargetBlock(block, complete: true, cancellationToken);
 }
 ```
 
-Then, where you need the rows:
+Then, with a pipeline of your own:
 
 ```cs
-var block = new BufferBlock<Post>();
-long count = await new PostPipeline(connectionFactory).SendLatestAsync(block);
+var format = new TransformBlock<Post, string>(
+    static post => $"#{post.Id} {post.Title}",
+    new ExecutionDataflowBlockOptions { BoundedCapacity = 100 });
 
-// The block completes once every row has been received.
-var received = new List<Post>();
-while (await block.OutputAvailableAsync())
-    received.Add(await block.ReceiveAsync());
+var sink = new ActionBlock<string>(static text => Console.WriteLine(text));
+format.LinkTo(sink, new DataflowLinkOptions { PropagateCompletion = true });
+
+// The count is the rows the block accepted.
+long sent = await postPipeline.SendLatestAsync(format, cancellationToken);
 ```
 
-Or, simply expressive, with nothing to declare:
+Or build the call where you need it:
 
 ```cs
-long count = await connectionFactory
-    .Command("select * from posts order by id")
+long sent = await connectionFactory
+    .Command("select id, title from posts order by id")
     .Map<Post>()
-    .ToTargetBlock(block, complete: true);
+    .ToTargetBlock(format, complete: true, cancellationToken);
 ```
 
-Each row is sent with `SendAsync`, so a bounded block that is full makes the pass wait. See [Channels and Dataflow](https://open-net-libraries.github.io/Open.Database.Extensions/articles/channels-and-dataflow.html).
+## Which one
 
-## The packages
+- `ToTargetBlock(block)` sends the rows to a block you own and leaves it open, so several queries can send to it; the returned count is the rows the block accepted.
+- `AsSourceBlock()` makes the block for you (an unbounded `BufferBlock<T>`, or one from the `DataflowBlockOptions` you pass) and starts reading at the call.
+- `ToTargetBlockHoldingConnection(..., stallTimeout)` pulls the rows one at a time, so a full block limits memory. It holds the connection until the last row is read, so a slow block keeps it open: use it only when memory matters more. `stallTimeout` is required.
 
-| Package | What it adds | Targets |
-|---|---|---|
-| [Open.Database.Extensions.Core](https://www.nuget.org/packages/Open.Database.Extensions.Core/) | The foundation, expressive commands and `Map<T>()`. Provider-agnostic: start here. | netstandard2.0, netstandard2.1, net10.0, net11.0 |
-| [Open.Database.Extensions.MSSqlClient](https://www.nuget.org/packages/Open.Database.Extensions.MSSqlClient/) | `SqlConnectionFactory` and stored procedures on `Microsoft.Data.SqlClient`. | net472, net10.0, net11.0 |
-| [Open.Database.Extensions.Channel](https://www.nuget.org/packages/Open.Database.Extensions.Channel/) | Rows into `System.Threading.Channels`. | netstandard2.0, netstandard2.1, net10.0, net11.0 |
-| **Open.Database.Extensions.Dataflow** (this package) | Rows into TPL Dataflow blocks. | netstandard2.0, netstandard2.1, net10.0, net11.0 |
+**Good to know:** each row is sent with `SendAsync`, so a full bounded block makes the pass wait and no row is dropped; the rows wait in memory meanwhile. A block that declines a row for good (completed or faulted) stops the pass without an exception: check the returned count. A block faulted by `complete: true` drops the rows it holds that were not received yet. See [Channels and Dataflow](https://open-net-libraries.github.io/Open.Database.Extensions/articles/channels-and-dataflow.html#dataflow).
+
+Brings [Open.Database.Extensions.Core](https://www.nuget.org/packages/Open.Database.Extensions.Core/) with it; install your ADO.NET provider beside it.
 
 [Documentation](https://open-net-libraries.github.io/Open.Database.Extensions/) · [API reference](https://open-net-libraries.github.io/Open.Database.Extensions/api/index.html) · [Source and issues](https://github.com/Open-NET-Libraries/Open.Database.Extensions) · MIT license
