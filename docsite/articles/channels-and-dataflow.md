@@ -54,7 +54,7 @@ The producer is unbounded. It never waits for the consumer, so the read finishes
 
 ![Open.Database.Extensions.Channel: You write the SQL. ODX writes the other twenty lines.](../images/hero-channel.svg)
 
-**Import [Open.ChannelExtensions](https://www.nuget.org/packages/Open.ChannelExtensions/) alongside `Open.Database.Extensions.Channel`.** The Channel package depends only on Core and `System.Threading.Channels`, and does one job: it puts the rows of a mapped query into a channel as fast as it can. Everything after the dump (`Transform`, `Batch`, `Join`, `ReadAll`) is what Open.ChannelExtensions is for.
+**[Open.ChannelExtensions](https://www.nuget.org/packages/Open.ChannelExtensions/) is an optional companion to `Open.Database.Extensions.Channel`.** The Channel package depends only on Core and `System.Threading.Channels`, and does one job: it puts the rows of a mapped query into a channel as fast as it can. Everything after the dump (`Transform`, `Batch`, `Join`, `ReadAll`) is what Open.ChannelExtensions is for.
 
 `ToChannelReader()` and `ToChannel()` make an unbounded channel and start reading at the call:
 
