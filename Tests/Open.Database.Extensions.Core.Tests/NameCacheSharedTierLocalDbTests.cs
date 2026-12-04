@@ -13,7 +13,7 @@ namespace Open.Database.Extensions.Tests;
 // user's permissions, whichever way the user got in. In the collection of the shared tier,
 // which runs alone, so its DDL meets no other. Skipped without LocalDB (see LocalDbFixture).
 [ExcludeFromCodeCoverage]
-[Collection("Shared name tier")]
+[Collection(SharedNameTierCollection.Name)]
 public static class NameCacheSharedTierLocalDbTests
 {
 	static CancellationToken Token
@@ -169,7 +169,7 @@ public static class NameCacheSharedTierLocalDbTests
 
 		await using SqlConnection connection = await OpenAs(user);
 		using DataTable table = connection.GetSchema(
-			"ProcedureParameters",
+			ProcedureSchemaNames.Collection,
 			[null, scene.Shared, scene.Procedure, null]);
 
 		// SQL Server reports both parameters to a user whose only right is EXECUTE.
@@ -178,8 +178,8 @@ public static class NameCacheSharedTierLocalDbTests
 			["@region", "@other"],
 			table.Rows.Cast<DataRow>()
 				.OrderBy(row => Convert.ToInt32(
-					row["ORDINAL_POSITION"],
+					row[ProcedureSchemaNames.OrdinalPositionColumn],
 					System.Globalization.CultureInfo.InvariantCulture))
-				.Select(row => (string)row["PARAMETER_NAME"]));
+				.Select(row => (string)row[ProcedureSchemaNames.ParameterNameColumn]));
 	}
 }

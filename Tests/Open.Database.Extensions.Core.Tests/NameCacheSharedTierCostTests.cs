@@ -6,7 +6,7 @@ namespace Open.Database.Extensions.Tests;
 
 // What a repeat run costs when the names come from the shared tier. They run in the collection
 // of the shared tier (see NameCacheSharedTierTests), where no other test touches it meanwhile.
-[Collection("Shared name tier")]
+[Collection(SharedNameTierCollection.Name)]
 [ExcludeFromCodeCoverage]
 public static class NameCacheSharedTierCostTests
 {

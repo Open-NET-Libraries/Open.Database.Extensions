@@ -53,11 +53,7 @@ internal sealed class NameServer(string? dataSource, string? database = "db")
 	DataTable Answer()
 	{
 		Interlocked.Increment(ref _reads);
-		var table = new DataTable("ProcedureParameters");
-		table.Columns.Add("SPECIFIC_SCHEMA", typeof(string));
-		table.Columns.Add("SPECIFIC_NAME", typeof(string));
-		table.Columns.Add("ORDINAL_POSITION", typeof(int));
-		table.Columns.Add("PARAMETER_NAME", typeof(string));
+		DataTable table = ProcedureParametersTable.Create();
 		for (int i = 0; i < Names.Length; i++)
 		{
 			table.Rows.Add("dbo", "proc", i + 1, Names[i]);

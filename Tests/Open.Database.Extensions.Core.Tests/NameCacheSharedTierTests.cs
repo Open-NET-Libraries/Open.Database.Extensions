@@ -17,10 +17,15 @@ namespace Open.Database.Extensions.Tests;
 // server name of its own (NameServer.Unique), so what another test shared is never found.
 // Tests in other collections that use a qualified name on a fake give it a server name of its
 // own too.
-[CollectionDefinition("Shared name tier", DisableParallelization = true)]
-public sealed class SharedNameTierCollection;
+[CollectionDefinition(Name, DisableParallelization = true)]
+public sealed class SharedNameTierCollection
+{
+	/// <summary>The name of the collection.</summary>
+	public const string Name
+		= "Shared name tier";
+}
 
-[Collection("Shared name tier")]
+[Collection(SharedNameTierCollection.Name)]
 [ExcludeFromCodeCoverage]
 public static class NameCacheSharedTierTests
 {
@@ -31,9 +36,6 @@ public static class NameCacheSharedTierTests
 
 	// The most procedures the shared tier holds.
 	const int Bound = 1024;
-
-	sealed class FakeServerError(string message = "rejected by the server")
-		: DbException(message);
 
 	// What a user's own command type answers for the parameter names of any procedure: the
 	// same argument matches it as matches the server's names, under another spelling.
@@ -427,16 +429,16 @@ public static class NameCacheSharedTierTests
 			Assert.Equal(2, server.Reads);
 
 			// A failure forgets the shared set.
-			server.Failure = new FakeServerError();
-			Assert.Throws<FakeServerError>(() => RunSync(newer, procedure));
+			server.Failure = new DerivedParameterNameTests.ServerError();
+			Assert.Throws<DerivedParameterNameTests.ServerError>(() => RunSync(newer, procedure));
 			server.Failure = null;
 			Assert.Equal(2, server.Reads);
 
 			// The older connection finds its own set once more: no read, and it can fail.
 			RunSync(older, procedure);
 			Assert.Equal(2, server.Reads);
-			server.Failure = new FakeServerError();
-			Assert.Throws<FakeServerError>(() => RunSync(older, procedure));
+			server.Failure = new DerivedParameterNameTests.ServerError();
+			Assert.Throws<DerivedParameterNameTests.ServerError>(() => RunSync(older, procedure));
 			server.Failure = null;
 
 			// It was forgotten too: the next call reads the names again.
@@ -460,9 +462,9 @@ public static class NameCacheSharedTierTests
 		await run(server.Connect(), procedure);
 		Assert.Equal(1, server.Reads);
 
-		server.Failure = new FakeServerError();
+		server.Failure = new DerivedParameterNameTests.ServerError();
 		NameServer.NameConnection failing = server.Connect();
-		await Assert.ThrowsAsync<FakeServerError>(() => run(failing, procedure));
+		await Assert.ThrowsAsync<DerivedParameterNameTests.ServerError>(() => run(failing, procedure));
 		Assert.Equal(1, server.Reads); // it used what was shared, and did not read
 
 		server.Failure = null;
@@ -491,7 +493,9 @@ public static class NameCacheSharedTierTests
 
 		for (int i = 0; i < 3; i++)
 		{
-			await write.Using(server.Connect()).AddParam(OrderId).ExecuteNonQueryAsync(Token);
+			await write.Using(server.Connect())
+				.AddParam(OrderId)
+				.ExecuteNonQueryAsync(Token);
 		}
 
 		Assert.Equal(1, server.Reads);
@@ -506,8 +510,11 @@ public static class NameCacheSharedTierTests
 
 		for (int i = 0; i < 3; i++)
 		{
-			using DbTransaction transaction = server.Connect().BeginTransaction();
-			await write.Using(transaction).AddParam(OrderId).ExecuteNonQueryAsync(Token);
+			NameServer.NameConnection connection = server.Connect();
+			using DbTransaction transaction = connection.BeginTransaction();
+			await write.Using(transaction)
+				.AddParam(OrderId)
+				.ExecuteNonQueryAsync(Token);
 		}
 
 		Assert.Equal(1, server.Reads);
@@ -523,14 +530,18 @@ public static class NameCacheSharedTierTests
 
 		for (int i = 0; i < 3; i++)
 		{
-			await shared.Using(server.Connect()).AddParam(OrderId).ExecuteNonQueryAsync(Token);
+			await shared.Using(server.Connect())
+				.AddParam(OrderId)
+				.ExecuteNonQueryAsync(Token);
 		}
 
 		Assert.Equal(1, server.Reads);
 
 		for (int i = 0; i < 3; i++)
 		{
-			await own.Using(server.Connect()).AddParam(OrderId).ExecuteNonQueryAsync(Token);
+			await own.Using(server.Connect())
+				.AddParam(OrderId)
+				.ExecuteNonQueryAsync(Token);
 		}
 
 		Assert.Equal(4, server.Reads);
