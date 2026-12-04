@@ -116,6 +116,13 @@ public static class SqlTextDerivedNamesTests
 			Assert.StartsWith("The argument 'order.Customer.Id' matches none of the parameters of '", ex.Message);
 			Assert.Contains("tried orderCustomerId, CustomerId, Id", ex.Message);
 			Assert.Contains("@a, @b", ex.Message);
+
+			// A text command declares parameters; it is not a procedure.
+			Assert.DoesNotContain(ParameterNameMessages.ProcedureDeclares, ex.Message);
+			Assert.EndsWith(
+				$"{ParameterNameMessages.ItDeclares}: @a, @b. "
+				+ ParameterNameMessages.NameParameterExplicitly,
+				ex.Message);
 		}
 	}
 

@@ -1160,9 +1160,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 					: real!.Match(
 						expression,
 						Command,
-						declares: Type == CommandType.Text
-							? ParameterNameMessages.ItDeclares
-							: ParameterNameMessages.ProcedureDeclares);
+						declares: DeclaresWords);
 			if (name is null)
 			{
 				// A member of an object that the procedure does not take is simply not sent; an argument named by the caller must match.
@@ -1231,8 +1229,14 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 			real));
 
 	InvalidOperationException NoMatch(string expression, ImmutableArray<string> real)
-		=> DbQueryBinding.NoMatch(
-			expression, Command, ParameterNameMessages.ProcedureDeclares, real);
+		=> DbQueryBinding.NoMatch(expression, Command, DeclaresWords, real);
+
+	// What a message says before the names the command declares: a text
+	// command is not a procedure.
+	string DeclaresWords
+		=> Type == CommandType.Text
+			? ParameterNameMessages.ItDeclares
+			: ParameterNameMessages.ProcedureDeclares;
 
 	#endregion
 
