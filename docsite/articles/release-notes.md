@@ -4,6 +4,8 @@ Version 11 is `11.0.0`. For moving a 10.x codebase, read [Coming from earlier ve
 
 ## Version 11.0.0
 
+There is no version 11 of the `Open.Database.Extensions.SqlClient` package (`System.Data.SqlClient`): use `Open.Database.Extensions.MSSqlClient` for SQL Server. The last release of the old package, 10.3.0, works with Core 10.x only, not with Core 11.
+
 ### Changes since rc.18
 
 - **Changed: a return code read on a text command or a text definition no longer throws.** `ExecuteReturnAsync<T>()` on a call of a `DbNonQuery.Text` definition, a `ReturnValue` member in `ExecuteOutputAsync<TOut>()` on a text command or in `Output<TOut>()` on a text definition, and `CaptureReturn` (or a captured model with a `ReturnValue` member) on a text command or a text definition threw `InvalidOperationException` ("needs a stored procedure"); they now run and give what the provider reports for a text command (SQL Server: 0, and `RETURN n` in text is a server error). A return code comes from a stored procedure called by name; from text, read it with `EXEC @r = dbo.p` and an output parameter. The command of the SQL Server package is the exception: the next item.

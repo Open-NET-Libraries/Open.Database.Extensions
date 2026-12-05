@@ -18,16 +18,6 @@ public static class ParameterByteZeroCompileTests
 		{
 			foreach (string path in tpa.Split(Path.PathSeparator))
 			{
-				// The legacy adapter defines types of the same name as the SQL
-				// Server package (CS0433): only the package is referenced.
-				string file = Path.GetFileName(path);
-				if (file.Equals(
-						"Open.Database.Extensions.SqlClient.dll",
-						StringComparison.OrdinalIgnoreCase))
-				{
-					continue;
-				}
-
 				paths.Add(path);
 			}
 		}

@@ -16,11 +16,6 @@ public static class AddParamIfConditionTests
 	static ExpressiveDbCommand Db()
 		=> new ConnectionProbe(ConnectionState.Open, dbConnection: true).Db!.Command("select 1");
 
-#pragma warning disable CS0618 // System.Data.SqlClient is obsolete; it is one of the two packages under test
-	static ExpressiveSqlCommand Legacy()
-		=> new(new System.Data.SqlClient.SqlConnection(), CommandType.Text, "select 1");
-#pragma warning restore CS0618
-
 	static mssql::Open.Database.Extensions.ExpressiveSqlCommand Microsoft()
 		=> new(new Microsoft.Data.SqlClient.SqlConnection(), CommandType.Text, "select 1");
 
@@ -31,18 +26,15 @@ public static class AddParamIfConditionTests
 	{
 		var classic = Classic();
 		var db = Db();
-		var legacy = Legacy();
 		var microsoft = Microsoft();
 
 		// The literal 1 has no derivable name: a true condition would throw (see the next test).
 		Assert.Same(classic, classic.AddParamIf(false, 1));
 		Assert.Same(db, db.AddParamIf(false, 1));
-		Assert.Same(legacy, legacy.AddParamIf(false, 1));
 		Assert.Same(microsoft, microsoft.AddParamIf(false, 1));
 
 		AssertNone(classic.Params);
 		AssertNone(db.Params);
-		AssertNone(legacy.Params);
 		AssertNone(microsoft.Params);
 	}
 
@@ -51,18 +43,15 @@ public static class AddParamIfConditionTests
 	{
 		var classic = Classic();
 		var db = Db();
-		var legacy = Legacy();
 		var microsoft = Microsoft();
 
 		// A compiler before C# 10 passes no text; with a false condition that is no error either.
 		classic.AddParamIf(false, value: 1, expression: null);
 		db.AddParamIf(false, value: 1, expression: null);
-		legacy.AddParamIf(false, value: 1, expression: null);
 		microsoft.AddParamIf(false, value: 1, expression: null);
 
 		AssertNone(classic.Params);
 		AssertNone(db.Params);
-		AssertNone(legacy.Params);
 		AssertNone(microsoft.Params);
 	}
 
@@ -71,7 +60,6 @@ public static class AddParamIfConditionTests
 	{
 		var classic = Classic();
 		var db = Db();
-		var legacy = Legacy();
 		var microsoft = Microsoft();
 
 		static void Throws(Action add)
@@ -83,13 +71,11 @@ public static class AddParamIfConditionTests
 
 		Throws(() => classic.AddParamIf(true, 1));
 		Throws(() => db.AddParamIf(true, 1));
-		Throws(() => legacy.AddParamIf(true, 1));
 		Throws(() => microsoft.AddParamIf(true, 1));
 		Throws(() => classic.AddParamIf(true, value: 1, expression: null));
 
 		AssertNone(classic.Params);
 		AssertNone(db.Params);
-		AssertNone(legacy.Params);
 		AssertNone(microsoft.Params);
 	}
 
@@ -99,21 +85,17 @@ public static class AddParamIfConditionTests
 		const int author = 42;
 		var classic = Classic();
 		var db = Db();
-		var legacy = Legacy();
 		var microsoft = Microsoft();
 
 		classic.AddParamIf(true, author);
 		db.AddParamIf(true, author);
-		legacy.AddParamIf(true, author);
 		microsoft.AddParamIf(true, author);
 
 		Assert.Equal("author", Assert.Single(classic.Params).Name);
 		Assert.Equal("author", Assert.Single(db.Params).Name);
-		Assert.Equal("author", Assert.Single(legacy.Params).Name);
 		Assert.Equal("author", Assert.Single(microsoft.Params).Name);
 		Assert.Equal(42, classic.Params[0].Value);
 		Assert.Equal(42, db.Params[0].Value);
-		Assert.Equal(42, legacy.Params[0].Value);
 		Assert.Equal(42, microsoft.Params[0].Value);
 	}
 
@@ -123,17 +105,14 @@ public static class AddParamIfConditionTests
 		const int author = 42;
 		var classic = Classic();
 		var db = Db();
-		var legacy = Legacy();
 		var microsoft = Microsoft();
 
 		classic.AddParamIf(false, author);
 		db.AddParamIf(false, author);
-		legacy.AddParamIf(false, author);
 		microsoft.AddParamIf(false, author);
 
 		AssertNone(classic.Params);
 		AssertNone(db.Params);
-		AssertNone(legacy.Params);
 		AssertNone(microsoft.Params);
 	}
 }
