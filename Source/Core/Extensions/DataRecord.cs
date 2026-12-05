@@ -244,6 +244,9 @@ public static class DataRecordExtensions
 	/// <returns>An enumerable of mappings, where each name is the column's actual name in the record.</returns>
 	/// <remarks>
 	/// Use <see cref="OrdinalMapping(IDataRecord, IEnumerable{string})"/> or <see cref="GetOrdinalMapping(IDataRecord, IEnumerable{string}, bool)"/> instead when a missing column should be an error.
+	/// <para>
+	/// A name that more than one column has gets the first of those columns, as <see cref="IDataRecord.GetOrdinal(string)"/> does. Alias the column in SQL to read another.
+	/// </para>
 	/// </remarks>
 	/// <exception cref="ArgumentNullException"><paramref name="record"/> or <paramref name="columnNames"/> is <see langword="null"/>.</exception>
 	/// <exception cref="ArgumentException">A requested name is <see langword="null"/>, empty, or white space. It can be thrown when the result is enumerated rather than when this method is called.</exception>
@@ -260,18 +263,33 @@ public static class DataRecordExtensions
 		if (sort)
 		{
 			var requested = new HashSet<string>(requestedNames, StringComparer.OrdinalIgnoreCase);
-			// Return the actual columns, in record order, whose names were requested.
-			return actual.Where(m => requested.Contains(m.Name));
+			// Return the first actual column, in record order, of each requested name.
+			return FirstColumnOfEachRequestedName(actual, requested);
 		}
 		else
 		{
 			// Map actual columns case-insensitively so the requested order can be preserved.
+			// The first column of a name stays; a later column of the same name is skipped.
 			var actualColumns = new Dictionary<string, ColumnOrdinal>(StringComparer.OrdinalIgnoreCase);
 			foreach (ColumnOrdinal m in actual)
-				actualColumns[m.Name] = m;
+				actualColumns.TryAdd(m.Name, m);
 			return requestedNames
 				.Where(actualColumns.ContainsKey)
 				.Select(c => actualColumns[c]);
+		}
+
+		static IEnumerable<ColumnOrdinal> FirstColumnOfEachRequestedName(
+			IEnumerable<ColumnOrdinal> actual,
+			HashSet<string> requested)
+		{
+			var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+			foreach (ColumnOrdinal m in actual)
+			{
+				if (requested.Contains(m.Name) && seen.Add(m.Name))
+				{
+					yield return m;
+				}
+			}
 		}
 
 		static IEnumerable<string> ValidateColumnNames(IEnumerable<string> names)

@@ -910,11 +910,7 @@ public sealed class RowMap<T> : IEnumerable<KeyValuePair<string, string?>>, IRow
 			if (filled[p] || _named[p] || _slots[p].ColumnName is not null || _slots[p].NotMapped) continue;
 
 			index ??= new(_columns.Length, new IgnoreCaseAndUnderscores());
-#if NETSTANDARD2_0
-			if (!index.ContainsKey(name)) index.Add(name, p);
-#else
 			index.TryAdd(name, p);
-#endif
 		}
 
 		return index;
