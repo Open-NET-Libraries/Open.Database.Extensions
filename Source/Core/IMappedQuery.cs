@@ -1,7 +1,7 @@
 namespace Open.Database.Extensions;
 
 /// <summary>
-/// A query that reads its rows into a channel or a block feed, or one at a time.
+/// A query whose rows can be read into a channel or a dataflow block, or one at a time.
 /// </summary>
 /// <remarks>
 /// <see cref="MappedQuery{T}"/>, <see cref="MappedQueryWithSkip{T}"/>, <see cref="MappedQueryWithTake{T}"/> and <see cref="MappedCommand{T}"/> implement it.
@@ -11,7 +11,7 @@ namespace Open.Database.Extensions;
 public interface IMappedQuery<T>
 {
 	/// <summary>
-	/// Reads the rows into pooled chunks, one chunk at a time, and frees the connection before the consumer sees a row.
+	/// Reads the rows into pooled chunks, one chunk at a time, while the consumer reads; the connection is released when the read ends.
 	/// </summary>
 	/// <include file="Mapped.docs.xml" path="docs/members[@name='token-read']/*" />
 	/// <returns>The chunks, in order. A chunk is valid until the enumeration moves on, so copy what you keep. The enumeration can be taken once.</returns>
@@ -22,15 +22,12 @@ public interface IMappedQuery<T>
 	/// Reads the rows one at a time off the open reader, lazily, as you pull them: on your own thread, with nothing read ahead.
 	/// </summary>
 	/// <remarks>
-	/// While you pull rows, this holds the reader and the connection open, and each row is read when you pull it, on your own thread: there is no producer task and no channel.
-	/// That is not the best way to read rows: to read all of them use <c>ToArrayAsync</c> or <c>ToListAsync</c>; to read while the query runs use <c>StreamBuffered</c> or <c>ToPooledStream</c>.
-	/// To read the rows as a list or an array, use <see cref="MappedQuery{T}.ToListAsync(CancellationToken)"/>
-	/// or <see cref="MappedQuery{T}.ToArrayAsync(CancellationToken)"/>: they release the connection before the task completes.
-	/// To read while the query runs, use <see cref="ToPooledBufferStream(CancellationToken)"/>, which releases it when the read ends.
+	/// Reads each row as you pull it, on your thread, with nothing read ahead; the connection is held until you pull past the last row.
+	/// To read all rows use <see cref="MappedQuery{T}.ToListAsync(CancellationToken)"/> or <see cref="MappedQuery{T}.ToArrayAsync(CancellationToken)"/>: they release the connection before the task completes.
 	/// If you go <paramref name="stallTimeout"/> without pulling the next row, the read stops, the command is cancelled,
 	/// the connection this library opened is closed, and your next pull throws <see cref="TimeoutException"/>.
 	/// <include file="Mapped.docs.xml" path="docs/members[@name='stream-your-thread']/*" />
-	/// <include file="Mapped.docs.xml" path="docs/members[@name='stream-models']/*" />
+	/// Which to use: <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/mapping.html#terminals">Terminals</see>.
 	/// </remarks>
 	/// <param name="stallTimeout">
 	/// The longest you may go without pulling the next row. Required; there is no default.
@@ -46,15 +43,14 @@ public interface IMappedQuery<T>
 	/// Reads the rows lazily through a bounded channel that buffers up to 1,024 rows (the read holds one more while it waits for room), stopping the read when you stop pulling once the buffer is full.
 	/// </summary>
 	/// <remarks>
-	/// The buffer is a ceiling, not a target, and it counts rows, not bytes: wide rows (blobs) cost memory, for each stream running at once.
-	/// A consumer that keeps up leaves it nearly empty; a larger buffer lets the read ride out a slow consumer instead of waiting on every row.
-	/// A result that fits is read whole, the later result sets included, and the connection released before you have pulled every row.
+	/// Reads ahead into a buffer of up to 1,024 rows on a producer task; the connection is held until the read ends, or, once the buffer is full, until <paramref name="stallTimeout"/> passes without a pull.
+	/// The buffer counts rows, not bytes, so wide rows (blobs) cost memory for each stream running at once.
 	/// Breaking out early never throws for rows or result sets you did not reach.
 	/// If the buffer is full and you go <paramref name="stallTimeout"/> without pulling the next row, the read stops, the command is cancelled,
 	/// the connection this library opened is closed, and your next pull throws <see cref="TimeoutException"/>.
 	/// Rows still waiting in the buffer when the stall trips are discarded, not delivered.
 	/// <include file="Mapped.docs.xml" path="docs/members[@name='stream-your-thread']/*" />
-	/// <include file="Mapped.docs.xml" path="docs/members[@name='stream-models']/*" />
+	/// Which to use: <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/mapping.html#terminals">Terminals</see>.
 	/// </remarks>
 	/// <param name="stallTimeout">
 	/// The longest you may go without pulling the next row once the buffer is full. Required; there is no default.

@@ -12,81 +12,21 @@ namespace Open.Database.Extensions;
 /// <remarks>
 /// <para>
 /// Use a map when the columns are named differently from the members.
-/// Declare it once and pass it as the <c>map</c> argument of the query methods (<c>Map&lt;T&gt;</c>, <c>ToChannel&lt;T&gt;</c>, …).
-/// A map is immutable and thread-safe, and caches its compiled row readers. One built at a call site is rebuilt on every call, so declare it once.
-/// Declare it with the collection syntax, <c>RowMap&lt;Post&gt; map = [new(nameof(Post.Id), "post_id")];</c>, or with the constructor, from one pair or several; a map enumerates the pairs it was declared with.
+/// Pass it as the <c>map</c> argument of the query methods (<c>Map&lt;T&gt;</c>, <c>ToChannel&lt;T&gt;</c>, …).
+/// A map is immutable and thread-safe, and caches its compiled row readers. One built in a call is rebuilt on every call, so declare it once.
+/// Declare it with the collection syntax, <c>RowMap&lt;Post&gt; map = [new(nameof(Post.Id), "post_id")];</c>, or with the constructor.
 /// </para>
 /// <para>
-/// Properties the map does not mention still map by name: a column feeds the property of that name exactly, else ignoring case, else ignoring case and underscores (<c>q_type</c> feeds <c>QType</c>).
-/// A property with a pair is only matched by its column, exactly or ignoring case; a <see langword="null"/> column means "do not map this property".
+/// The pairs are validated when the map is constructed, and a type that cannot be mapped throws <see cref="InvalidOperationException"/> when the map is constructed or <see cref="Default"/> is read.
+/// A NULL into a member the C# type declares non-nullable throws <see cref="ValueMappingException"/>, and a <see langword="required"/> property no column feeds throws it too.
 /// </para>
 /// <para>
-/// A type with no public parameterless constructor is built through its one public constructor (a positional record, a record struct, a class with one constructor), and each parameter is fed like a property.
-/// A parameter and a public property whose names differ only in case are one member, fed once, through the constructor, and a pair names it by the property's name (exactly) or by the parameter's name (ignoring case).
-/// A parameter no column feeds, or a <see langword="null"/> column ignores, receives its declared default value, else <see langword="default"/>; a parameter a column feeds receives the column's value, under the NULL rules below.
-/// </para>
-/// <para>
-/// A <see langword="required"/> property must be fed by a column in every result shape, and a constructor parameter's default never feeds it:
-/// when none does, building the row reader throws <see cref="ValueMappingException"/> (<see cref="ValueMappingException.ColumnName"/> is the column looked for),
-/// which happens when the first row of that shape is mapped, so a query with no rows never reports it
-/// (the buffered routes and the Channel and Dataflow methods know the columns before any row, and report it as soon as they have them).
-/// A constructor marked <c>SetsRequiredMembers</c> promises to set them: nothing is enforced then, and they map like any other property.
-/// </para>
-/// <para>
-/// The pairs are validated when the map is constructed: an unknown or unsettable property or constructor parameter, a member named twice, an empty column name, a <see langword="null"/> column for a required property,
-/// or two members reading one column throw <see cref="ArgumentException"/>.
-/// </para>
-/// <para>
-/// A type that cannot be mapped throws <see cref="InvalidOperationException"/> when the map is constructed or <see cref="Default"/> is read, which every query method does at the call, even when the result is empty:
-/// </para>
-/// <list type="bullet">
-/// <item><description>an interface, an abstract class or a delegate;</description></item>
-/// <item><description>a single value such as <see cref="int"/> or <see cref="string"/> (use <c>Map&lt;T&gt;()</c> on a command to read one column);</description></item>
-/// <item><description>a dictionary or a dynamic object (<c>Dictionary&lt;string, object?&gt;</c>, <see cref="System.Dynamic.ExpandoObject"/>: they have no properties to set, so use <c>AsDictionaryRows()</c> or <c>Map(selector)</c>);</description></item>
-/// <item><description>a type with two or more public constructors and none without parameters;</description></item>
-/// <item><description>a class with no public constructor;</description></item>
-/// <item><description>a type with a <see langword="required"/> public field (a field is never mapped, so it cannot be set), unless the constructor it is built through is marked <c>[SetsRequiredMembers]</c>;</description></item>
-/// <item><description>a type whose <c>[Column]</c> and <c>[NotMapped]</c> declarations cannot all be honoured (see below).</description></item>
-/// </list>
-/// <para>
-/// A NULL into a member the C# type declares non-nullable is an error: a value type other than <see cref="Nullable{T}"/> (an enum counts), or a reference type with nullable annotations on (<c>string</c>, not <c>string?</c>).
-/// The row throws <see cref="ValueMappingException"/> naming the model type and the 0-based row, with the provider's error, if it raised one, as the inner exception.
-/// A member that takes NULL receives <see langword="null"/>: <see cref="Nullable{T}"/>, a reference type declared nullable (<c>string?</c>, or <c>[AllowNull]</c> on a property), a reference type in code with nullable annotations off, and a member declared as a type parameter.
-/// A <see cref="NullPolicyAttribute"/> on a member or on <typeparamref name="T"/> says what a NULL does instead, whatever the member's type,
-/// and a <see cref="NullValueAttribute"/> on a member replaces a NULL with its value, over any policy;
-/// a pair or a converter of this map that names a member overrides the member's own declarations (the type's policy still covers it).
-/// </para>
-/// <para>
-/// A member that declares its column is a hard instruction, and a result that does not say the same throws.
-/// The attributes are those of <c>System.ComponentModel.DataAnnotations.Schema</c>, read by full name:
-/// </para>
-/// <list type="bullet">
-/// <item><description><c>[Column("name")]</c> reads that column (exactly, else ignoring case; never inferred), and none in the result throws <see cref="ValueMappingException"/>;</description></item>
-/// <item><description><c>[Column(Order = n)]</c> says column <c>n</c> is the member's (its declared name, else its own name, exactly or ignoring case, never ignoring underscores), and another column there, or too few columns, throws <see cref="ValueMappingException"/> naming the member, the ordinal and what is there;</description></item>
-/// <item><description><c>[NotMapped]</c> leaves the member out: no column feeds it, whatever its name, unless a pair names it.</description></item>
-/// </list>
-/// <para>
-/// These are checked once per result set, when the row reader is built, and a result set that fails is checked again the next time it comes back.
-/// A <c>[NotMapped]</c> member that is also <c>[Column]</c>, required, or set by a constructor parameter, two members that declare the same ordinal or name, and a declaration with an empty name or a negative ordinal are a type error (<see cref="InvalidOperationException"/>).
-/// A pair that names a declared member overrides its declarations for that map:
-/// it reads the pair's column, a <see langword="null"/> column leaves it unread, and a <c>[NotMapped]</c> member it names is mapped; its own <c>Name</c> and <c>Order</c> checks do not apply.
-/// A type error above still throws whatever the map says, and the other members keep their declarations.
-/// A NULL follows the NULL rules above, declared or not.
-/// </para>
-/// <para>
-/// A column that needs a trim, a parse or a format on its way to a member has a converter:
-/// <c>map.Convert&lt;long, string&gt;(nameof(Order.Number), n =&gt; n.ToString("D6"))</c> returns a new map (this one is unchanged)
-/// in which the member receives what the delegate makes of its column, and every other member still maps by name.
-/// The delegate receives the column's own value when the column is a <c>TColumn</c>,
-/// else the value read the way <c>Map&lt;int&gt;()</c> reads a single value: an integer converts only within the range of <c>TColumn</c>, else the row throws <see cref="ValueMappingException"/>.
-/// </para>
-/// <para>
-/// A converter is not called for a NULL cell, and the member follows the NULL rules above:
-/// <see langword="null"/> for a nullable member, <see cref="ValueMappingException"/> for a non-nullable one.
-/// A converter that must see NULL names a <see cref="Nullable{T}"/> as <c>TColumn</c> (<c>int?</c>, <c>DateTime?</c>): it is called with <see langword="null"/>,
-/// and what it returns is the member's value, a non-nullable member's included.
-/// A converter of a reference-type column (text included) is never called with <see langword="null"/>, whatever its parameter is annotated as.
-/// A converter is not a pair: a map enumerates the pairs it was declared with and the columns <c>Convert</c> was given, never the delegates.
+/// See <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/mapping.html#records-and-constructors">Records and constructors</see>,
+/// <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/mapping.html#columns-named-differently">Columns named differently</see>,
+/// <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/mapping.html#null-policy">Null policy</see>,
+/// <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/mapping.html#null-in-a-non-nullable-column">NULL in a non-nullable column</see>,
+/// <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/mapping.html#converting-a-column">Converting a column</see>
+/// and <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/mapping.html#errors">Errors</see>.
 /// </para>
 /// </remarks>
 /// <example>
@@ -326,16 +266,15 @@ public sealed class RowMap<T> : IEnumerable<KeyValuePair<string, string?>>, IRow
 	/// </summary>
 	/// <remarks>
 	/// The column is the one the map already names for the member (a pair),
-	/// else the one the member matches by name
-	/// (exactly, ignoring case, then ignoring case and underscores).
+	/// else the one the member matches by name.
 	/// To name the column here, use
 	/// <see cref="Convert{TColumn, TMember}(string, string, Func{TColumn, TMember})"/>.
-	/// The delegate is not called for a NULL cell,
-	/// unless <typeparamref name="TColumn"/> is a <see cref="Nullable{T}"/>
-	/// (see <see cref="RowMap{T}"/>).
+	/// The delegate runs once per row; a NULL cell is not passed to it,
+	/// unless <typeparamref name="TColumn"/> is a <see cref="Nullable{T}"/>.
 	/// A lambda does not say what the column is read as:
 	/// name the types, <c>Convert&lt;long, string&gt;(...)</c>,
 	/// or type the parameter of the lambda.
+	/// See <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/mapping.html#converting-a-column">Converting a column</see>.
 	/// </remarks>
 	/// <typeparam name="TColumn">The type the column is read as and the delegate receives: the column's own type, else any type a single value can be read as (<c>Map&lt;TColumn&gt;()</c>); an integer converts only within its range.</typeparam>
 	/// <typeparam name="TMember">The type the delegate returns: the member's type, or one assignable to it.</typeparam>

@@ -1,5 +1,7 @@
 ﻿namespace Open.Database.Extensions;
 
+// On netstandard2.0 the provider base types have no BeginTransactionAsync, DisposeAsync, CommitAsync or CloseAsync,
+// so those paths begin, commit, dispose and close the transaction and connection synchronously.
 [SuppressMessage("Design", AnalyzerIds.CA1068, Justification = SuppressionJustifications.OverloadForEasierConsumption)]
 public static partial class TransactionExtensions
 {

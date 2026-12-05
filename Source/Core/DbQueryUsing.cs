@@ -98,7 +98,8 @@ public readonly struct DbQueryUsing
 
 	/// <summary>
 	/// Adds the public properties and fields of <paramref name="values"/>
-	/// as parameters, each under its own name.
+	/// as parameters, matched to the names the procedure or the text declares
+	/// (each under its own name where those are not known).
 	/// </summary>
 	/// <typeparam name="T">The type of the values.</typeparam>
 	/// <param name="values">The object to read the values from.</param>
@@ -108,16 +109,13 @@ public readonly struct DbQueryUsing
 	/// <remarks>
 	/// Declare the type with <see cref="DbQuery.Params{TParams}"/>
 	/// to have it checked at compile time.
-	/// For the lightest call, use a typed <see cref="DbQuery.Params{TParams}"/> definition with a <see langword="readonly"/> <see langword="record"/> <see langword="struct"/>.
+	/// The members are read when the query runs, not when this is called.
 	/// </remarks>
 	public DbQueryCall AddParams<T>(T values)
 		where T : notnull
 		=> ToCall().AddParams(values);
 
 	/// <summary>Adds an input parameter named as you write it.</summary>
-	/// <remarks>
-	/// For the lightest call, declare the values with <see cref="DbQuery.Params{TParams}"/> and a <see langword="readonly"/> <see langword="record"/> <see langword="struct"/>.
-	/// </remarks>
 	/// <typeparam name="T">The type of the value.</typeparam>
 	/// <param name="name">The name of the parameter.</param>
 	/// <param name="value">
@@ -284,7 +282,8 @@ public readonly struct DbQueryUsing<TParams>
 
 	/// <summary>
 	/// Adds the public properties and fields of <paramref name="values"/>
-	/// as parameters, each under its own name.
+	/// as parameters, matched to the names the procedure or the text declares
+	/// (each under its own name where those are not known).
 	/// </summary>
 	/// <param name="values">The values.</param>
 	/// <returns>

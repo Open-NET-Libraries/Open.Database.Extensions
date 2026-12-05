@@ -10,9 +10,9 @@ public static partial class ChannelDbExtensions
 	/// </summary>
 	/// <remarks>
 	/// <para>
-	/// The task is the done signal: it completes with the number of rows
-	/// handed to the channel after the last result set was read through.
-	/// A failure or a cancel comes back through the task, and the channel
+	/// The returned <c>ValueTask&lt;long&gt;</c> completes with the number of
+	/// rows written after the last result set was read through.
+	/// A failure or a cancel is thrown by the await, and the channel
 	/// is left as it was.
 	/// </para>
 	/// <para>
@@ -20,14 +20,13 @@ public static partial class ChannelDbExtensions
 	/// Pass <c>complete: true</c> to complete it when the pass ends.
 	/// </para>
 	/// <para>
-	/// The query is read at full speed and the connection is closed when the
-	/// read ends. When the channel is full, the write waits for room,
-	/// before the command runs and then between rows, while the rows wait in
-	/// an internal queue: the connection is free, but your channel does not
-	/// limit memory.
-	/// When the channel is closed, the pass stops without an exception and
-	/// returns the rows written so far.
-	/// A channel completed with an error throws that error.
+	/// The connection is closed when the read ends.
+	/// A full channel makes the write wait, before the command runs and then
+	/// between rows; the rows wait in memory meanwhile, so the channel does
+	/// not limit memory.
+	/// A closed channel ends the pass without an exception and returns the
+	/// rows written so far; a channel completed with an error throws that error.
+	/// <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/channels-and-dataflow.html#a-channel-you-own">A channel you own</see>.
 	/// </para>
 	/// </remarks>
 	/// <typeparam name="T">The type of each row.</typeparam>
@@ -47,8 +46,17 @@ public static partial class ChannelDbExtensions
 			false,
 			cancellationToken);
 
-	/// <inheritdoc cref="ToChannel{T}(IMappedQuery{T}, Channel{T}, CancellationToken)" path="/summary"/>
-	/// <inheritdoc cref="ToChannel{T}(IMappedQuery{T}, Channel{T}, CancellationToken)" path="/remarks"/>
+	/// <summary>
+	/// Reads the query and writes each row to a channel you own,
+	/// completing the channel when the pass ends if <paramref name="complete"/> is
+	/// <see langword="true"/>.
+	/// </summary>
+	/// <remarks>
+	/// With <c>complete: false</c> it is
+	/// <see cref="ToChannel{T}(IMappedQuery{T}, Channel{T}, CancellationToken)"/>.
+	/// With <c>complete: true</c> the channel is completed when the pass ends,
+	/// or completed with the exception that ended it, a cancel included.
+	/// </remarks>
 	/// <inheritdoc cref="ToChannel{T}(IMappedQuery{T}, Channel{T}, CancellationToken)" path="/typeparam"/>
 	/// <inheritdoc cref="ToChannel{T}(IMappedQuery{T}, Channel{T}, CancellationToken)" path="/returns"/>
 	/// <inheritdoc cref="ToChannel{T}(IMappedQuery{T}, Channel{T}, CancellationToken)" path="/exception"/>

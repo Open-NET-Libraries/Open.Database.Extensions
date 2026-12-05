@@ -10,18 +10,18 @@ public static partial class ChannelDbExtensions
 	/// </summary>
 	/// <remarks>
 	/// Holds the reader and the connection open for each row: while the channel is full,
-	/// the next row is not pulled and the connection stays open until
+	/// the read waits and the connection stays open until
 	/// <paramref name="stallTimeout"/> expires (never, with <see cref="Timeout.InfiniteTimeSpan"/>).
 	/// Use <see cref="ToChannel{T}(IMappedQuery{T}, Channel{T}, CancellationToken)"/>,
 	/// which frees the connection first, unless the rows must be pulled one at a time;
-	/// otherwise it behaves as that member.
-	/// See <see cref="IMappedQuery{T}.StreamBuffered(TimeSpan, int, CancellationToken)"/> (with a buffer of one row) for the stall rules.
+	/// otherwise it behaves the same, apart from the stall timeout.
+	/// See <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/mapping.html#terminals">Terminals</see> for the stall rules.
 	/// </remarks>
 	/// <typeparam name="T">The type of each row.</typeparam>
 	/// <param name="source">The mapped query to read.</param>
 	/// <param name="channel">The channel to write to.</param>
 	/// <param name="stallTimeout">
-	/// The longest the channel may make no room while the reader is held. Required; passed to <c>Stream</c>.
+	/// The longest the channel may make no room while the reader is held. Required; passed to <see cref="IMappedQuery{T}.StreamBuffered(TimeSpan, int, CancellationToken)"/> with a buffer of one row.
 	/// The wait for room before the command runs is not timed.
 	/// </param>
 	/// <include file="../Core/Mapped.docs.xml" path="docs/members[@name='token-pass']/*" />
@@ -42,7 +42,11 @@ public static partial class ChannelDbExtensions
 			false,
 			cancellationToken);
 
-	/// <inheritdoc cref="ToChannelHoldingConnection{T}(IMappedQuery{T}, Channel{T}, TimeSpan, CancellationToken)" path="/summary"/>
+	/// <summary>
+	/// Reads the query one row at a time and writes each row to a channel
+	/// you own, completing the channel when the pass ends if
+	/// <paramref name="complete"/> is <see langword="true"/>.
+	/// </summary>
 	/// <inheritdoc cref="ToChannelHoldingConnection{T}(IMappedQuery{T}, Channel{T}, TimeSpan, CancellationToken)" path="/remarks"/>
 	/// <inheritdoc cref="ToChannelHoldingConnection{T}(IMappedQuery{T}, Channel{T}, TimeSpan, CancellationToken)" path="/typeparam"/>
 	/// <inheritdoc cref="ToChannelHoldingConnection{T}(IMappedQuery{T}, Channel{T}, TimeSpan, CancellationToken)" path="/returns"/>
@@ -53,7 +57,7 @@ public static partial class ChannelDbExtensions
 	/// </param>
 	/// <param name="source">The mapped query to read.</param>
 	/// <param name="channel">The channel to write to.</param>
-	/// <param name="stallTimeout">The longest the channel may make no room while the reader is held. Required; passed to <c>Stream</c>.
+	/// <param name="stallTimeout">The longest the channel may make no room while the reader is held. Required; passed to <see cref="IMappedQuery{T}.StreamBuffered(TimeSpan, int, CancellationToken)"/> with a buffer of one row.
 	/// The wait for room before the command runs is not timed.</param>
 	/// <include file="../Core/Mapped.docs.xml" path="docs/members[@name='token-pass']/*" />
 	public static ValueTask<long> ToChannelHoldingConnection<T>(
@@ -85,7 +89,7 @@ public static partial class ChannelDbExtensions
 	/// <inheritdoc cref="ToChannelHoldingConnection{T}(IMappedQuery{T}, Channel{T}, TimeSpan, CancellationToken)" path="/exception"/>
 	/// <param name="writer">The writer to write to.</param>
 	/// <param name="source">The mapped query to read.</param>
-	/// <param name="stallTimeout">The longest the writer may make no room while the reader is held. Required; passed to <c>Stream</c>.
+	/// <param name="stallTimeout">The longest the writer may make no room while the reader is held. Required; passed to <see cref="IMappedQuery{T}.StreamBuffered(TimeSpan, int, CancellationToken)"/> with a buffer of one row.
 	/// The wait for room before the command runs is not timed.</param>
 	/// <include file="../Core/Mapped.docs.xml" path="docs/members[@name='token-pass']/*" />
 	public static ValueTask<long> ToChannelHoldingConnection<T>(
@@ -107,7 +111,7 @@ public static partial class ChannelDbExtensions
 	/// <inheritdoc cref="ToChannelHoldingConnection{T}(IMappedQuery{T}, Channel{T}, TimeSpan, bool, CancellationToken)" path="/exception"/>
 	/// <param name="writer">The writer to write to.</param>
 	/// <param name="source">The mapped query to read.</param>
-	/// <param name="stallTimeout">The longest the writer may make no room while the reader is held. Required; passed to <c>Stream</c>.
+	/// <param name="stallTimeout">The longest the writer may make no room while the reader is held. Required; passed to <see cref="IMappedQuery{T}.StreamBuffered(TimeSpan, int, CancellationToken)"/> with a buffer of one row.
 	/// The wait for room before the command runs is not timed.</param>
 	/// <param name="complete">
 	/// <see langword="true"/> to complete the writer when the pass ends,
