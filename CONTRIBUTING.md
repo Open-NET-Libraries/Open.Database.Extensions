@@ -49,7 +49,7 @@ How code gets into Open.Database.Extensions (ODX): the code rules a reviewer che
 
 - **One topic, small enough to review.** Plan the split before building: one part of a feature per pull request. A pull request that keeps growing is split, not finished.
 - **The description is the commit message.** Pull requests are squash-merged, so the description says what the change does now, its decisions, and the checks that ran, never "follow-up commits on this branch".
-- **Checks before review:** a Release build with no warnings; tests in Release and Debug; the docs samples; `dotnet format` style and analyzers at `--severity info`; the docs build; a Visual Studio MSBuild build.
+- **Checks before review:** a Release build with no warnings; tests in Release and Debug; the docs samples; `dotnet format` style and analyzers at `--severity info`; the docs build; a Visual Studio MSBuild build of `Open.Database.Extensions.slnx` (a solution in the XML format: Visual Studio 17.13 or later, or a .NET SDK from 9.0.200; the repository pins 11.0.100).
 - **No local details** in code, commits or descriptions: no machine paths, user names or private notes.
 
 ## Habits
