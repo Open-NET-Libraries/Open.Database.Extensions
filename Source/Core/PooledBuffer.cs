@@ -416,6 +416,26 @@ public sealed class PooledBuffer<T>
 	}
 
 	/// <summary>
+	/// Converts the buffer to its <see cref="Items"/> task, a task that completes with the rows, once the read is done.
+	/// </summary>
+	/// <param name="buffer">The buffer to convert.</param>
+	/// <returns>The <see cref="Items"/> task of <paramref name="buffer"/>: the same task on every conversion.</returns>
+	/// <remarks>
+	/// Lets a method that declares a <c>Task&lt;PooledArray&lt;T&gt;&gt;</c> return the buffer itself.
+	/// Disposing the <see cref="PooledArray{T}"/> the task returns disposes the buffer.
+	/// When the read faults or is cancelled, the task faults or is cancelled and returns no <see cref="PooledArray{T}"/> to dispose, so nothing disposes the buffer: dispose it yourself or register it for disposal.
+	/// </remarks>
+	/// <exception cref="ArgumentNullException"><paramref name="buffer"/> is <see langword="null"/>.</exception>
+	/// <exception cref="ObjectDisposedException">The buffer is disposed.</exception>
+	public static implicit operator Task<PooledArray<T>>(PooledBuffer<T> buffer)
+		=> buffer is null
+			? throw new ArgumentNullException(nameof(buffer), _nullBuffer)
+			: buffer.Items;
+
+	[SuppressMessage("Roslynator", AnalyzerIds.RCS1158, Justification = "The text is one message for every T: one const that the tests and the operator both name.")]
+	internal const string _nullBuffer ="A null buffer has no rows to wait for. Convert the PooledBuffer<T> that a read returned, or await its Items.";
+
+	/// <summary>
 	/// Cancels the read if it is still running, and releases
 	/// the buffer.
 	/// </summary>

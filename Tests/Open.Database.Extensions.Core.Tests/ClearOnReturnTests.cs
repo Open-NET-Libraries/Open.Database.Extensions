@@ -570,7 +570,7 @@ public static class ClearOnReturnTests
 	{
 		var v = Rows(100);
 
-		Assert.Throws<ArgumentNullException>(() => v.UsePool(null!, clearOnReturn: false).ToPooledBuffer(Ct));
+		Assert.Throws<ArgumentNullException>((Action)(() => v.UsePool(null!, clearOnReturn: false).ToPooledBuffer(Ct)));
 		Assert.Throws<ArgumentNullException>(
 			() => v.UsePool(null!, clearOnReturn: false).ToPooledBufferStream(Ct));
 		Assert.Throws<ArgumentNullException>(

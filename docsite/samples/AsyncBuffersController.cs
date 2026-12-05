@@ -26,10 +26,10 @@ public class PostsController(
 		// The framework disposes it when the request is over.
 		Response.RegisterForDispose(buffer);
 
-		// The framework awaits the rows, then writes them.
-		// A PooledArray<Post> is an IReadOnlyList<Post>:
-		// System.Text.Json writes it as a JSON array.
-		return buffer.Items;
+		// The buffer converts to its Items task: the framework awaits the
+		// rows, then writes them. A PooledArray<Post> is an
+		// IReadOnlyList<Post>: System.Text.Json writes it as a JSON array.
+		return buffer;
 	}
 }
 #endregion

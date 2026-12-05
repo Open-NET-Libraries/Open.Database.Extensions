@@ -190,7 +190,7 @@ public static class PooledBufferTests
 		MappedCommand<ChannelRow> view = default;
 
 		Assert.Throws<InvalidOperationException>(
-			() => view.ToPooledBuffer(Ct));
+			(Action)(() => view.ToPooledBuffer(Ct)));
 		await Task.CompletedTask;
 	}
 
