@@ -1,7 +1,6 @@
 extern alias mssql;
 using Microsoft.Data.SqlClient;
 using System.Data.Common;
-using LegacyCommand = global::Open.Database.Extensions.ExpressiveSqlCommand;
 using MsCommand = mssql::Open.Database.Extensions.ExpressiveSqlCommand;
 using MsExtensions = mssql::Open.Database.Extensions.SqlConnectionExtensions;
 
@@ -129,12 +128,6 @@ public static class NameCacheSourceTests
 	static async Task RunAsync(MsCommand command)
 		=> await command.AddParam(value: 1, expression: "filter.Region")
 			.ExecuteNonQueryAsync(Token);
-
-#pragma warning disable CS0618 // System.Data.SqlClient is obsolete; it is one of the two packages under test
-	static async Task RunAsync(LegacyCommand command)
-		=> await command.AddParam(value: 1, expression: "filter.Region")
-			.ExecuteNonQueryAsync(Token);
-#pragma warning restore CS0618
 
 	static string Procedure()
 		=> ParameterNameHarness.NewProcedure();
@@ -315,25 +308,6 @@ public static class NameCacheSourceTests
 			return connection;
 		};
 
-#pragma warning disable CS0618 // System.Data.SqlClient is obsolete; it is one of the two packages under test
-	static Func<System.Data.SqlClient.SqlConnection> CountingLegacy(Trips trips)
-		=> () =>
-		{
-			var connection = new System.Data.SqlClient.SqlConnection(LocalDbFixture.ConnectionString)
-			{
-				StatisticsEnabled = true,
-			};
-			connection.StateChange += (_, e) =>
-			{
-				if (e.CurrentState == ConnectionState.Closed)
-				{
-					trips.Add((long)connection.RetrieveStatistics()["ServerRoundtrips"]!);
-				}
-			};
-			return connection;
-		};
-#pragma warning restore CS0618
-
 	[Fact]
 	public static async Task TwoCommands_FromOneSqlServerFunction_ReadTheNamesOnce()
 	{
@@ -355,29 +329,6 @@ public static class NameCacheSourceTests
 		Assert.True(second < first, $"The second command paid for the names again: {first} round trips, then {second}.");
 		Assert.Equal(second, third);
 	}
-
-#pragma warning disable CS0618 // System.Data.SqlClient is obsolete; it is one of the two packages under test
-	[Fact]
-	public static async Task TwoCommands_FromOneLegacySqlServerFunction_ReadTheNamesOnce()
-	{
-		LocalDbFixture.SkipUnlessAvailable();
-		using LocalDbFixture.Scratch procedure = LocalDbFixture.CreateProcedure("@region int");
-		string name = "dbo." + procedure.Name;
-		var trips = new Trips();
-		Func<System.Data.SqlClient.SqlConnection> create = CountingLegacy(trips);
-
-		await RunAsync(create.StoredProcedure(name));
-		long first = trips.Take();
-		await RunAsync(create.StoredProcedure(name));
-		long second = trips.Take();
-		await RunAsync(create.Command(name, CommandType.StoredProcedure));
-		long third = trips.Take();
-
-		Assert.True(first > 0);
-		Assert.True(second < first, $"The second command paid for the names again: {first} round trips, then {second}.");
-		Assert.Equal(second, third);
-	}
-#pragma warning restore CS0618
 
 	// ---- distinct sources stay distinct (for a name without a schema) ----
 
@@ -560,14 +511,5 @@ public static class NameCacheSourceTests
 	{
 		Assert.Equal("ArgumentNullException:factory", Refusal(() => MsExtensions.StoredProcedure((Func<SqlConnection>)null!, "proc")));
 		Assert.Equal("ArgumentNullException:factory", Refusal(() => MsExtensions.Command((Func<SqlConnection>)null!, "proc", CommandType.StoredProcedure)));
-#pragma warning disable CS0618 // System.Data.SqlClient is obsolete; it is one of the two packages under test
-		Func<System.Data.SqlClient.SqlConnection> none = null!;
-		Assert.Equal(
-			"ArgumentNullException:factory",
-			Refusal(() => none.StoredProcedure("proc")));
-		Assert.Equal(
-			"ArgumentNullException:factory",
-			Refusal(() => none.Command("proc", CommandType.StoredProcedure)));
-#pragma warning restore CS0618
 	}
 }

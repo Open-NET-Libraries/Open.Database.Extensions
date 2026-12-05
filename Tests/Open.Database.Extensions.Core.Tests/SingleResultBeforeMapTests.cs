@@ -732,11 +732,6 @@ public static class SingleResultBeforeMapTests
 	[Fact]
 	public static void TheLibrarysCommandTypes_BindToTheRightMap()
 	{
-#pragma warning disable CS0618 // System.Data.SqlClient is obsolete; it is one of the two packages under test
-		using var legacyConnection = new System.Data.SqlClient.SqlConnection();
-		using var legacyCommand = new System.Data.SqlClient.SqlCommand();
-		var legacyExpressive = new ExpressiveSqlCommand(legacyConnection, CommandType.Text, "select 1");
-#pragma warning restore CS0618
 		using var connection = new Microsoft.Data.SqlClient.SqlConnection();
 		using var sqlCommand = new Microsoft.Data.SqlClient.SqlCommand();
 		var expressiveSql = new mssql::Open.Database.Extensions.ExpressiveSqlCommand(connection, CommandType.Text, "select 1");
@@ -744,7 +739,6 @@ public static class SingleResultBeforeMapTests
 		var expressiveDb = new ExpressiveDbCommand(new FakeDbConnection(), CommandType.Text, "select 1");
 
 		// The expressive commands implement IExecuteReader only.
-		Is(legacyExpressive.SingleResult().Map<int>());
 		Is(expressiveSql.SingleResult().Map<int>());
 		Is(expressive.SingleResult().Map<int>());
 		Is(expressiveDb.SingleResult().Map<int>());
@@ -752,7 +746,6 @@ public static class SingleResultBeforeMapTests
 		Is(expressiveDb.SingleResult().Map(r => r.GetInt32(0)));
 
 		// Raw commands are IDbCommand only.
-		Is(legacyCommand.SingleResult().Map<int>());
 		Is(sqlCommand.SingleResult().Map<int>());
 		Is(sqlCommand.SingleResult().Map(RowMap<IdRow>.Default));
 
