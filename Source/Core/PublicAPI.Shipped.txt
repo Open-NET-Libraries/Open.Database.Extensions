@@ -1020,3 +1020,50 @@ Open.Database.Extensions.MappedQueryWithSkip<T>.CaptureOutputDecimal(out Open.Da
 Open.Database.Extensions.MappedQueryWithTake<T>.CaptureOutput<TOut>(out Open.Database.Extensions.DbCapture<TOut> output, string? name = null) -> Open.Database.Extensions.MappedQueryWithTake<T>
 Open.Database.Extensions.MappedQueryWithTake<T>.CaptureOutput(out Open.Database.Extensions.DbCapture<decimal> value, byte precision, byte scale, string? name = null) -> Open.Database.Extensions.MappedQueryWithTake<T>
 Open.Database.Extensions.MappedQueryWithTake<T>.CaptureOutputDecimal(out Open.Database.Extensions.DbCapture<decimal?> value, byte precision, byte scale, string? name = null) -> Open.Database.Extensions.MappedQueryWithTake<T>
+~Open.Database.Extensions.ExpressiveCommandBase<TConnection, TCommand, TReader, TDbType, TThis>.Param.Equals(Open.Database.Extensions.ExpressiveCommandBase<TConnection, TCommand, TReader, TDbType, TThis>.Param other) -> bool
+~override Open.Database.Extensions.ColumnOrdinal.Equals(object obj) -> bool
+~override Open.Database.Extensions.ExpressiveCommandBase<TConnection, TCommand, TReader, TDbType, TThis>.Param.Equals(object obj) -> bool
+~override Open.Database.Extensions.ExpressiveCommandBase<TConnection, TCommand, TReader, TDbType, TThis>.Param.ToString() -> string
+~override Open.Database.Extensions.MappedCommand<T>.Equals(object obj) -> bool
+~override Open.Database.Extensions.MappedCommand<T>.ToString() -> string
+~override Open.Database.Extensions.MappedQuery<T>.Equals(object obj) -> bool
+~override Open.Database.Extensions.MappedQuery<T>.ToString() -> string
+~override Open.Database.Extensions.MappedQueryWithSkip<T>.Equals(object obj) -> bool
+~override Open.Database.Extensions.MappedQueryWithSkip<T>.ToString() -> string
+~override Open.Database.Extensions.MappedQueryWithTake<T>.Equals(object obj) -> bool
+~override Open.Database.Extensions.MappedQueryWithTake<T>.ToString() -> string
+~override Open.Database.Extensions.MappedReader<T>.Equals(object obj) -> bool
+~override Open.Database.Extensions.MappedReader<T>.ToString() -> string
+~override Open.Database.Extensions.MappedTable<T>.Equals(object obj) -> bool
+~override Open.Database.Extensions.MappedTable<T>.ToString() -> string
+~static Open.Database.Extensions.ExpressiveCommandBase<TConnection, TCommand, TReader, TDbType, TThis>.Param.operator !=(Open.Database.Extensions.ExpressiveCommandBase<TConnection, TCommand, TReader, TDbType, TThis>.Param left, Open.Database.Extensions.ExpressiveCommandBase<TConnection, TCommand, TReader, TDbType, TThis>.Param right) -> bool
+~static Open.Database.Extensions.ExpressiveCommandBase<TConnection, TCommand, TReader, TDbType, TThis>.Param.operator ==(Open.Database.Extensions.ExpressiveCommandBase<TConnection, TCommand, TReader, TDbType, TThis>.Param left, Open.Database.Extensions.ExpressiveCommandBase<TConnection, TCommand, TReader, TDbType, TThis>.Param right) -> bool
+Open.Database.Extensions.ColumnOrdinal.Equals(Open.Database.Extensions.ColumnOrdinal other) -> bool
+Open.Database.Extensions.MappedCommand<T>.Equals(Open.Database.Extensions.MappedCommand<T> other) -> bool
+Open.Database.Extensions.MappedQuery<T>.Equals(Open.Database.Extensions.MappedQuery<T> other) -> bool
+Open.Database.Extensions.MappedQueryWithSkip<T>.Equals(Open.Database.Extensions.MappedQueryWithSkip<T> other) -> bool
+Open.Database.Extensions.MappedQueryWithTake<T>.Equals(Open.Database.Extensions.MappedQueryWithTake<T> other) -> bool
+Open.Database.Extensions.MappedReader<T>.Equals(Open.Database.Extensions.MappedReader<T> other) -> bool
+Open.Database.Extensions.MappedTable<T>.Equals(Open.Database.Extensions.MappedTable<T> other) -> bool
+override Open.Database.Extensions.ColumnOrdinal.GetHashCode() -> int
+override Open.Database.Extensions.ExpressiveCommandBase<TConnection, TCommand, TReader, TDbType, TThis>.Param.GetHashCode() -> int
+override Open.Database.Extensions.MappedCommand<T>.GetHashCode() -> int
+override Open.Database.Extensions.MappedQuery<T>.GetHashCode() -> int
+override Open.Database.Extensions.MappedQueryWithSkip<T>.GetHashCode() -> int
+override Open.Database.Extensions.MappedQueryWithTake<T>.GetHashCode() -> int
+override Open.Database.Extensions.MappedReader<T>.GetHashCode() -> int
+override Open.Database.Extensions.MappedTable<T>.GetHashCode() -> int
+static Open.Database.Extensions.ColumnOrdinal.operator !=(Open.Database.Extensions.ColumnOrdinal left, Open.Database.Extensions.ColumnOrdinal right) -> bool
+static Open.Database.Extensions.ColumnOrdinal.operator ==(Open.Database.Extensions.ColumnOrdinal left, Open.Database.Extensions.ColumnOrdinal right) -> bool
+static Open.Database.Extensions.MappedCommand<T>.operator !=(Open.Database.Extensions.MappedCommand<T> left, Open.Database.Extensions.MappedCommand<T> right) -> bool
+static Open.Database.Extensions.MappedCommand<T>.operator ==(Open.Database.Extensions.MappedCommand<T> left, Open.Database.Extensions.MappedCommand<T> right) -> bool
+static Open.Database.Extensions.MappedQuery<T>.operator !=(Open.Database.Extensions.MappedQuery<T> left, Open.Database.Extensions.MappedQuery<T> right) -> bool
+static Open.Database.Extensions.MappedQuery<T>.operator ==(Open.Database.Extensions.MappedQuery<T> left, Open.Database.Extensions.MappedQuery<T> right) -> bool
+static Open.Database.Extensions.MappedQueryWithSkip<T>.operator !=(Open.Database.Extensions.MappedQueryWithSkip<T> left, Open.Database.Extensions.MappedQueryWithSkip<T> right) -> bool
+static Open.Database.Extensions.MappedQueryWithSkip<T>.operator ==(Open.Database.Extensions.MappedQueryWithSkip<T> left, Open.Database.Extensions.MappedQueryWithSkip<T> right) -> bool
+static Open.Database.Extensions.MappedQueryWithTake<T>.operator !=(Open.Database.Extensions.MappedQueryWithTake<T> left, Open.Database.Extensions.MappedQueryWithTake<T> right) -> bool
+static Open.Database.Extensions.MappedQueryWithTake<T>.operator ==(Open.Database.Extensions.MappedQueryWithTake<T> left, Open.Database.Extensions.MappedQueryWithTake<T> right) -> bool
+static Open.Database.Extensions.MappedReader<T>.operator !=(Open.Database.Extensions.MappedReader<T> left, Open.Database.Extensions.MappedReader<T> right) -> bool
+static Open.Database.Extensions.MappedReader<T>.operator ==(Open.Database.Extensions.MappedReader<T> left, Open.Database.Extensions.MappedReader<T> right) -> bool
+static Open.Database.Extensions.MappedTable<T>.operator !=(Open.Database.Extensions.MappedTable<T> left, Open.Database.Extensions.MappedTable<T> right) -> bool
+static Open.Database.Extensions.MappedTable<T>.operator ==(Open.Database.Extensions.MappedTable<T> left, Open.Database.Extensions.MappedTable<T> right) -> bool
