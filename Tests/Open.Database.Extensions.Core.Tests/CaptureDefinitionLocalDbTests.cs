@@ -406,22 +406,6 @@ public static class CaptureDefinitionLocalDbTests
 	}
 
 	[Fact]
-	public static void CaptureReturn_OnATextDefinition_ThrowsAtTheCaptureCall()
-	{
-		var connection = new SqlConnection("Server=nowhere");
-		BoundCall<NonQueryKind> call = DbNonQuery.Text("select 1").Using(connection);
-		MappedQuery<Row> query = DbQuery.Text("select 1").Map<Row>().Using(connection);
-
-		var onWrite = Assert.Throws<InvalidOperationException>(
-			() => call.CaptureReturn(out DbCapture<int> _));
-		var onQuery = Assert.Throws<InvalidOperationException>(
-			() => query.CaptureReturn(out DbCapture<int> _));
-
-		Assert.Contains("needs a stored procedure", onWrite.Message);
-		Assert.Contains("needs a stored procedure", onQuery.Message);
-	}
-
-	[Fact]
 	public static void TheCaptureSet_IsPartOfTheEquality_ByReference_AndNoCaptureEqualityIsUnchanged()
 	{
 		var connection = new SqlConnection("Server=nowhere");

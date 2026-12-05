@@ -538,13 +538,6 @@ public static class OutputParameterTests
 	}
 
 	[Fact]
-	public static void AReturnValueMember_OnATextCommand_ThrowsAtTheCall()
-		=> ThrowsAtTheCall<InvalidOperationException>(
-			c => c.Command("exec dbo.Touch @Count output").ExecuteOutputAsync<Touched>(Token).AsTask(),
-			"Touched.ReturnValue reads a stored procedure's return code, but the command is not a stored procedure (it is Text)",
-			"Set CommandType.StoredProcedure to call a procedure");
-
-	[Fact]
 	public static void TheNamedForm_TakesOneValueOfAType_ThatNeedsNoDeclaration()
 	{
 		ThrowsAtTheCall<InvalidOperationException>(

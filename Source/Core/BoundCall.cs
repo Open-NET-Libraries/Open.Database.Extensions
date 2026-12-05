@@ -339,8 +339,8 @@ public static class BoundCallExtensions
 			call.Call.Params, cancellationToken);
 
 	/// <summary>
-	/// Runs the write and returns the stored procedure's return code, converted
-	/// to <typeparamref name="T"/>.
+	/// Runs the write and returns its return code, converted to
+	/// <typeparamref name="T"/>.
 	/// </summary>
 	/// <remarks>
 	/// <include file="Output.docs.xml" path="docs/members[@name='def-return']/*" />
@@ -349,7 +349,7 @@ public static class BoundCallExtensions
 	/// <param name="call">The bound call.</param>
 	/// <include file="Mapped.docs.xml" path="docs/members[@name='token-call']/*" />
 	/// <returns>A task that represents the asynchronous operation; its result is the return code.</returns>
-	/// <exception cref="InvalidOperationException">Before any connection is used: <typeparamref name="T"/> is a model, the call's definition is text (it has no return code), <paramref name="call"/> is a <see langword="default"/> value, or a capture on the call reads the return code too.</exception>
+	/// <exception cref="InvalidOperationException">Before any connection is used: <typeparamref name="T"/> is a model, <paramref name="call"/> is a <see langword="default"/> value, or a capture on the call reads the return code too.</exception>
 	/// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> is canceled.</exception>
 	public static ValueTask<T> ExecuteReturnAsync<T>(
 		this BoundCall<NonQueryKind> call,
@@ -357,19 +357,12 @@ public static class BoundCallExtensions
 	{
 		// All checked at the call, before a task exists or a connection is used.
 		ReturnCode<T>.ThrowUnlessScalar();
-		DbQuery definition = call.Call.Definition;
-		if (definition.Kind != CommandType.StoredProcedure)
-		{
-			throw new InvalidOperationException(
-				$"ExecuteReturnAsync<{Shape.TypeName(typeof(T))}>() reads a stored procedure's return code, but this call's definition is {OutputDefinitions.Describe(definition)}, and a text definition has no return code: the provider reports 0. "
-				+ "Declare the definition with DbNonQuery.Procedure(name) to read the return code.");
-		}
 
 		// A capture of the return code and this would read it twice.
 		call.Captures?.ThrowIfReturnBeside(cancellationToken);
 
 		return DbQueryRunner.ReturnAsync<T>(
-			definition,
+			call.Call.Definition,
 			call.Call.SourceCore,
 			call.Call.Params,
 			call.Captures,
@@ -378,15 +371,11 @@ public static class BoundCallExtensions
 
 	// ---- captures: per kind, so a call made from Output has none ----
 
-	// Returns the call with one more capture, checked at the call. A
-	// definition's kind never changes, so the return code is checked here.
+	// Returns the call with one more capture, checked at the call.
 	static BoundCall<TKind> WithCapture<TKind>(
 		BoundCall<TKind> call,
 		ICaptureSource source)
-		=> new(
-			call.Call,
-			CaptureSet.WithOnDefinition(
-				call.Captures, source, call.Call.Definition.Kind));
+		=> new(call.Call, CaptureSet.WithOnQuery(call.Captures, source));
 
 	// The call with the capture, and the capture's handle for the caller.
 	static BoundCall<TKind> WithCapture<TKind, TValue>(

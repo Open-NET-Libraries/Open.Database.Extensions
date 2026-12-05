@@ -464,37 +464,6 @@ sealed class CaptureSet : CaptureHolder
 	}
 
 	/// <summary>
-	/// Returns the captures of a definition's call with one more, as
-	/// <see cref="WithOnQuery"/> does.
-	/// </summary>
-	/// <remarks>
-	/// A definition's kind never changes, so a capture of the return code is
-	/// checked here, at the call; a command's type can, so a command checks
-	/// it when the run starts.
-	/// </remarks>
-	/// <param name="set">The captures so far, or
-	/// <see langword="null"/>.</param>
-	/// <param name="source">The new capture.</param>
-	/// <param name="kind">The definition's kind.</param>
-	/// <returns>The new set.</returns>
-	/// <exception cref="InvalidOperationException">The capture reads the
-	/// return code of a definition that is not a stored procedure, or reads
-	/// what another capture reads.</exception>
-	public static CaptureSet WithOnDefinition(
-		CaptureSet? set,
-		ICaptureSource source,
-		CommandType kind)
-	{
-		if (source.ReadsReturn && kind != CommandType.StoredProcedure)
-		{
-			throw new InvalidOperationException(
-				CaptureMessages.NotProcedure(source));
-		}
-
-		return WithOnQuery(set, source);
-	}
-
-	/// <summary>
 	/// Returns what a run of a query fills when the query has captures of its
 	/// own and its command has some too: the command's, then the query's.
 	/// </summary>
@@ -621,12 +590,6 @@ sealed class CaptureSet : CaptureHolder
 		Claim(cancellationToken).Fail(exception);
 		return exception;
 	}
-
-	/// <summary>Makes the exception for a capture that reads the return code of
-	/// a command that is not a stored procedure.</summary>
-	/// <returns>The exception.</returns>
-	public InvalidOperationException NotProcedure()
-		=> new(CaptureMessages.NotProcedure(ReturnReader!));
 
 	/// <summary>Refuses a call that reads the return code itself when a capture
 	/// reads it too: the capture is completed with the refusal.</summary>
@@ -1027,18 +990,6 @@ static class CaptureMessages
 	public const string ExecuteNonQueryInstead
 		= "ExecuteNonQueryAsync instead of ExecuteNonQuery";
 
-	/// <summary>
-	/// Why a text command cannot give a return code, in the messages that
-	/// need a stored procedure.
-	/// </summary>
-	public const string NoReturnCodeInText
-		= "a text command has no return code, "
-		+ "and the provider would report 0. ";
-
-	/// <summary>The fix of a message that needs a stored procedure.</summary>
-	public const string CallByName
-		= "Call the procedure by name with StoredProcedure(…), ";
-
 	/// <summary>The last resort of a message about a capture.</summary>
 	public const string OrRemoveTheCapture
 		= "or remove the capture.";
@@ -1126,20 +1077,6 @@ static class CaptureMessages
 		=> $"{set.Displays} cannot be used with CancelOnEarlyStop(): "
 		+ "a canceled command does not give its output parameters. "
 		+ "Remove CancelOnEarlyStop(), or remove the capture.";
-
-	public static string NotProcedure(ICaptureSource source)
-		=> source.Kind == CaptureKind.Return
-			? $"{source.Display} needs a stored procedure: "
-			+ NoReturnCodeInText
-			+ CallByName
-			+ OrRemoveTheCapture
-			: $"{source.Display} reads the return code into the ReturnValue "
-			+ $"member of {source.Model}, "
-			+ "which needs a stored procedure: "
-			+ NoReturnCodeInText
-			+ CallByName
-			+ "or give the member [Column(\"name\")] to read an output "
-			+ "parameter instead.";
 
 	public static string NotDelivered(ICaptureSource source)
 		=> (source.Kind == CaptureKind.Return

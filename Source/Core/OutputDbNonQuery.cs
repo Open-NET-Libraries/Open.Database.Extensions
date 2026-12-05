@@ -39,14 +39,6 @@ static class OutputDefinitions
 			OutputArguments.ModelCall(OutputForm.Definition, model),
 			static () => OutputLayout<TOut>.Get(OutputForm.Definition));
 
-		if (layout.HasReturnValue && definition.Kind != CommandType.StoredProcedure)
-		{
-			string member = layout.Members.First(static m => m.IsReturnValue).Display;
-			throw new InvalidOperationException(
-				$"Output<{model}>() on {Describe(definition)} reads the return code through {member}, but a text definition has no return code: the provider reports 0. "
-				+ "Declare the definition with DbNonQuery.Procedure(name), or give the member [Column(\"name\")] to read an output parameter declared @name OUTPUT in the text.");
-		}
-
 		return definition.WithOutput(layout);
 	}
 

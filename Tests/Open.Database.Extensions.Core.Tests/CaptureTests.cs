@@ -1163,44 +1163,6 @@ public static class CaptureTests
 		Assert.Equal(7, await code);
 	}
 
-	[Fact]
-	public static async Task AReturnCode_OnATextCommand_IsRefusedAtTheRun()
-	{
-		var c = new CaptureConnection(("", 7));
-		var command = c.Command("select 1")
-			.CaptureReturn(out DbCapture<int> code);
-
-		Contains(
-			await Assert.ThrowsAsync<InvalidOperationException>(
-				async () => await command.ExecuteNonQueryAsync(Token)),
-			"CaptureReturn<Int32> needs a stored procedure",
-			"StoredProcedure(…)");
-		Contains(
-			await Assert.ThrowsAsync<InvalidOperationException>(
-				async () => await code),
-			"needs a stored procedure");
-		Assert.Equal(0, c.Executed);
-	}
-
-	[Fact]
-	public static async Task AModelWithAReturnValue_OnATextCommand_IsRefusedAtTheRun()
-	{
-		var c = new CaptureConnection(("Count", 1), ("", 7));
-		MappedQuery<Row> query = c.Command("select 1")
-			.Map<Row>()
-			.CaptureOutput(out DbCapture<Touched> touched);
-
-		Contains(
-			await Assert.ThrowsAsync<InvalidOperationException>(
-				async () => await query.ToListAsync(Token)),
-			"the ReturnValue member of Touched, which needs a stored procedure");
-		Contains(
-			await Assert.ThrowsAsync<InvalidOperationException>(
-				async () => await touched),
-			"which needs a stored procedure");
-		Assert.Equal(0, c.Executed);
-	}
-
 	// ---- ExecuteReturnAsync with a model ---------------------------------
 
 	// Takes the value task as an argument: the call under test must throw

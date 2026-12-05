@@ -60,15 +60,12 @@ readonly partial struct MappedQueryCore<T>
 		EnsureCommand();
 		if (_call.IsBound)
 		{
-			// A definition's kind is immutable, so the return code is checked
-			// here; a command's type can change, so its check is at the run.
 			// A query from a definition has no command: its captures are its
 			// own, with nothing to combine and no reader to refuse.
 			return new(
 				null, _call, _source,
 				_skip, _take, Options, Config,
-				CaptureSet.WithOnDefinition(
-					_captures as CaptureSet, source, _call.Definition.Kind));
+				CaptureSet.WithOnQuery(_captures as CaptureSet, source));
 		}
 
 		if (_command is not ICaptureRunner runner)

@@ -92,21 +92,32 @@ public static class SyncExpressiveExtensions
 	/// <see cref="IDbCommand.ExecuteNonQuery"/> does, and returns the value of
 	/// that parameter.
 	/// </summary>
+	/// <remarks>
+	/// <include file="Output.docs.xml" path="docs/members[@name='return-text']/*" />
+	/// </remarks>
 	/// <param name="command">The command to execute.</param>
 	/// <returns>The value from the return parameter.</returns>
 	public static object? ExecuteReturn(this IExecuteCommand command)
-		=> command.AsSync().Execute(static cmd =>
+	{
+		IExecuteCommandSync sync = command.AsSync();
+		sync.ThrowIfNoReturnCode();
+
+		return sync.Execute(static cmd =>
 		{
 			IDbDataParameter returnParameter = cmd.AddReturnParameter();
 			cmd.ExecuteNonQuery();
 			return returnParameter.Value;
 		});
+	}
 
 	/// <summary>
 	/// Executes the command with a return parameter, as
 	/// <see cref="IDbCommand.ExecuteNonQuery"/> does, and returns the value of
 	/// that parameter converted to <typeparamref name="T"/>.
 	/// </summary>
+	/// <remarks>
+	/// <include file="Output.docs.xml" path="docs/members[@name='return-text']/*" />
+	/// </remarks>
 	/// <typeparam name="T">The type to convert the value to.</typeparam>
 	/// <param name="command">The command to execute.</param>
 	/// <returns>

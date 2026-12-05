@@ -1613,6 +1613,9 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	T IExecuteCommandSync.Execute<T>(Func<IDbCommand, T> transform)
 		=> Execute(transform);
 
+	void IExecuteCommandSync.ThrowIfNoReturnCode()
+		=> ThrowIfNoReturnCodeAtCall();
+
 	ValueTask IExecuteCommand.ExecuteAsync(Func<IDbCommand, ValueTask> handler)
 		=> ExecuteAsync(handler);
 
@@ -2026,6 +2029,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		// A capture of the return code and this would read it twice: refused,
 		// and the capture completed with the refusal.
 		_captures?.ThrowIfReturnBeside(cancellationToken);
+		ThrowIfNoReturnCodeAtCall();
 
 		// Thrown synchronously, not through the returned task:
 		// both tokens are checked before anything is linked (a capture on the

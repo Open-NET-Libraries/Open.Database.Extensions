@@ -64,6 +64,14 @@
     </para>
   </members>
 
+  <members name="return-text">
+    <para>
+      A return code comes from a stored procedure called by name.
+      On a text command the provider reports what ADO.NET reports (SQL Server: 0, and <c>RETURN n</c> in text is a server error), and the SQL Server package refuses a text command with <see cref="InvalidOperationException"/>.
+      From text, read the code with <c>EXEC @r = dbo.p</c> and an output parameter.
+    </para>
+  </members>
+
   <members name="out-return-name">
     <para>
       A named form never reads the return code: <c>"ReturnValue"</c> there names a declared parameter,
@@ -183,7 +191,6 @@
     <exception cref="InvalidOperationException">
       At the call: <typeparamref name="TOut"/> is a <see cref="decimal"/> (use the form with a precision and scale) or a model that cannot be read from output parameters
       (no member to set);
-      or a <c>ReturnValue</c> member reads the return code of a definition that is not a stored procedure;
       or another capture reads the same outputs (a model reads them all: use one model capture, or named captures only)
       or the return code (remove one) (for a capture added to the command after the query was made, when the terminal or stream is called).
     </exception>
@@ -239,17 +246,14 @@
     <typeparam name="TValue">The type the return code converts to: <see cref="int"/>, a nullable or wider integer, or an enum.</typeparam>
     <param name="returnCode">The capture: await it after the terminal.</param>
     <exception cref="InvalidOperationException">
-      At the call: <typeparamref name="TValue"/> is a model; or the definition is text, which has no return code;
-      or another capture reads the return code.
+      At the call: <typeparamref name="TValue"/> is a model, or another capture reads the return code.
     </exception>
   </members>
 
   <members name="capture-returns-command">
     <returns>The command, which carries the capture; its next async terminal fills it.</returns>
     <remarks>
-      <para>
-        A capture of the return code (<c>CaptureReturn</c>, or a model with a <c>ReturnValue</c> member) is refused when the run starts if the command is not a stored procedure, which has no return code: the type can be set after the capture, so the run, not the call, decides.
-      </para>
+      <include file="Output.docs.xml" path="docs/members[@name='return-text']/*" />
       <para>
         The capture adds its output parameters when the terminal runs the command, and is complete when the terminal's task is.
         A query that <c>Map</c> made from this command uses the command's captures too; the first run, by either route, fills them.
@@ -269,8 +273,8 @@
   <members name="capture-query">
     <returns>A copy of the query that carries the capture; its async terminal fills it.</returns>
     <remarks>
+      <include file="Output.docs.xml" path="docs/members[@name='return-text']/*" />
       <para>
-        A capture of the return code is refused when the run starts if the command is not a stored procedure, and at the call on a text definition.
         The capture belongs to the copy, which also fills every capture its command has when the run starts, including one added to the command after this call; the first run fills them.
         A query made from a definition has no command: it fills its own captures.
         A stream or a buffer takes the command's captures when it is made: a capture added to the command after that is not part of its run.
@@ -407,8 +411,9 @@
 
   <members name="def-return">
     <para>
-      <typeparamref name="T"/> is checked when this is called, and so is the definition: a text definition has no return code, and a capture of the return code on the call would read it twice.
+      <typeparamref name="T"/> is checked when this is called, and so is a capture of the return code on the call, which would read it twice.
       A capture of output parameters beside it runs.
     </para>
+    <include file="Output.docs.xml" path="docs/members[@name='return-text']/*" />
   </members>
 </docs>
