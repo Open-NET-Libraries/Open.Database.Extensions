@@ -11,61 +11,11 @@ public static partial class CoreExtensions
 	/// <see cref="MappedQuery{T}.ToListAsync(CancellationToken)"/>, is invoked.
 	/// </summary>
 	/// <remarks>
-	/// <para>
-	/// The mapping is compiled once per result-set shape and cached.
-	/// </para>
-	/// <para>
-	/// A type with a public parameterless constructor is built with
-	/// <c>new T()</c>, and its public settable properties
-	/// (<see langword="init"/> and <see langword="required"/> ones too)
-	/// are set from the columns.
-	/// Any other type is built through its one public constructor
-	/// (a positional record, a record struct, a class with one constructor),
-	/// and the properties the constructor does not cover are set afterwards.
-	/// A <see langword="required"/> property needs a column.
-	/// A single value such as <see cref="int"/>
-	/// (a primitive, an enum, <see cref="string"/>, <see cref="decimal"/>,
-	/// a date or time, <see cref="Guid"/>, <c>byte[]</c>
-	/// or a <see cref="Nullable{T}"/> of one)
-	/// is read from the first column of each row,
-	/// converted as a property of that type is;
-	/// a NULL into a non-nullable value type throws <see cref="ValueMappingException"/> naming the type and the row,
-	/// so declare <c>int?</c> when a NULL is expected.
-	/// A <typeparamref name="T"/> that cannot be mapped
-	/// (an interface, an abstract class,
-	/// a type with two or more public constructors and none without parameters)
-	/// throws <see cref="InvalidOperationException"/> when the map is built or
-	/// <see cref="RowMap{T}.Default"/> is read,
-	/// which the overloads without a <see cref="RowMap{T}"/> do at the call.
-	/// See <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/mapping.html#records-and-constructors">Records and constructors</see>.
-	/// </para>
-	/// <para>
-	/// Pass a <see cref="RowMap{T}"/> to read columns whose names differ from the
-	/// properties; the overload without a map reads by column name.
-	/// Columns match a property exactly, else ignoring case, else ignoring case
-	/// and underscores (<c>author_id</c> feeds <c>AuthorId</c>).
-	/// Declare the <see cref="RowMap{T}"/> once and pass it: a map built in the
-	/// call (a <c>new RowMap&lt;T&gt;(...)</c> or a collection expression in the
-	/// argument) is rebuilt, and its row reader compiled, on every call; see
-	/// <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/mapping.html#columns-named-differently">Columns named differently</see>.
-	/// </para>
-	/// <para>
-	/// A terminal returns the rows of the first result set only
-	/// (a <em>result</em> here is one whole result set, what
-	/// <see cref="IDataReader.NextResult"/> moves between; never a row)
-	/// and never maps a later set.
-	/// It then reads through the later sets without reading their rows, so a
-	/// failure in a later statement is thrown as the provider raised it.
-	/// That is not done with <c>SingleResult()</c>, written before <c>Map</c>
-	/// (<c>command.SingleResult().Map&lt;T&gt;()</c>, see
-	/// <see cref="SingleResult(IExecuteReader)"/>) or after it
-	/// (<c>command.Map&lt;T&gt;().SingleResult()</c>, the same),
-	/// when the caller stops reading early,
-	/// when <c>CancelOnEarlyStop()</c> canceled the command,
-	/// or when the mapping, a selector or the caller's handler throws.
-	/// A later failure can follow a write that already committed, so a caller
-	/// that retries can repeat it, and the rows read are lost when it throws.
-	/// </para>
+	/// Reads each row into <typeparamref name="T"/>.
+	/// Declare a <see cref="RowMap{T}"/> once and pass it to read columns whose names differ; a map built in the call is rebuilt on every call.
+	/// See <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/mapping.html#records-and-constructors">Records and constructors</see>,
+	/// <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/mapping.html#columns-named-differently">Columns named differently</see>
+	/// and <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/mapping.html#results-and-a-failure-after-the-first-one">Results, and a failure after the first one</see>.
 	/// </remarks>
 	/// <param name="command">The command to read from.</param>
 	/// <include file="Mapped.docs.xml" path="docs/members[@name='map-overload']/*" />
@@ -1314,13 +1264,9 @@ public readonly partial record struct MappedQuery<T>
 
 	/// <summary>Stops after the first result set and does not read through the later ones.</summary>
 	/// <remarks>
-	/// A <em>result</em> here is one whole result set, what <see cref="IDataReader.NextResult"/> moves between; never a row.
-	/// By default a terminal returns the rows of the first result set only, then reads through the later ones without mapping them, so a failure in a later statement is thrown instead of lost.
-	/// A later failure can follow a write that already committed, so a caller that retries can repeat it, and the rows read are lost when it throws.
-	/// This call asserts nothing: it does not check that there is only one result set. It stops after the first, and a later failure goes unseen.
-	/// A read-through also does not happen when the caller stops reading early or the mapping, the selector or the caller's handler throws.
-	/// <c>FirstOrDefault</c>, <c>First</c> and <c>AnyAsync</c> with nothing skipped also ask the provider for a single row (not with <see cref="CancelOnEarlyStop"/>).
-	/// <c>command.SingleResult().Map&lt;T&gt;()</c> (see <see cref="CoreExtensions.SingleResult(IExecuteReader)"/>) is the same as <c>command.Map&lt;T&gt;().SingleResult()</c>.
+	/// Stops after the first result set, so a later failure is not seen. It does not check that there is only one result set.
+	/// A later failure can follow a write that already committed.
+	/// <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/mapping.html#results-and-a-failure-after-the-first-one">Results, and a failure after the first one</see>.
 	/// </remarks>
 	/// <returns>The same query, without the read-through.</returns>
 	/// <include file="Mapped.docs.xml" path="docs/members[@name='see-with-options']/*" />
@@ -1331,50 +1277,14 @@ public readonly partial record struct MappedQuery<T>
 	/// Cancels the command when a terminal stops before the last row, so the rows nobody asked for are discarded instead of being read off the wire. Off by default.
 	/// </summary>
 	/// <remarks>
-	/// <para>
-	/// Use it when the query can return far more rows than the terminal needs and the SQL cannot limit them:
-	/// on SQL Server LocalDB, <c>FirstOrDefaultAsync</c> over 3 million rows took 202 ms without it and 0.4 ms with it
-	/// (with <c>SingleResult()</c> too, in either order).
+	/// Use it when the query can return far more rows than the terminal needs and the SQL cannot limit them.
 	/// Do not use it for a <c>TOP 1</c> or key lookup: there is nothing to save.
-	/// A one-row lookup there took about 80 microseconds with or without it, and allocated a few hundred bytes more with it.
-	/// <c>SingleResult()</c> is not a substitute: alone it took the same 202 ms, because it does not avoid reading the unread rows.
-	/// The single row it asks the provider for is a hint, not a limit on what the server sends.
-	/// </para>
-	/// <para>The command is canceled at a stop that may leave rows unread:</para>
-	/// <list type="bullet">
-	/// <item><description><c>First</c>, <c>FirstOrDefault</c> and <c>AnyAsync</c> with a row;</description></item>
-	/// <item><description><c>Single</c> and <c>SingleOrDefault</c> on a second row;</description></item>
-	/// <item><description>a <c>Take</c> at its limit (<c>CountAsync</c> too), and a <c>Take(0)</c>;</description></item>
-	/// <item><description>a stream that is broken, disposed, stalled (its <c>stallTimeout</c> expired) or canceled by its token;</description></item>
-	/// <item><description>a read that ends in an exception.</description></item>
-	/// </list>
-	/// <para>
-	/// A result seen to its end is not canceled: <c>First</c>, <c>AnyAsync</c> and a <c>Take</c> at its limit read one more row first, and cancel only if there is one.
-	/// A terminal that reads every row (<c>ToListAsync</c>, <c>CountAsync</c>, a stream read to its end) cancels only if the read itself fails, or at a <c>Take</c> limit with rows left;
-	/// the refusals below apply to it too.
-	/// </para>
-	/// <para>Before you use it:</para>
-	/// <list type="bullet">
-	/// <item><description>
+	/// <c>SingleResult()</c> is not a substitute: it does not avoid reading the unread rows.
+	/// A terminal that stops with rows left cancels the command.
+	/// A terminal throws <see cref="InvalidOperationException"/> before the command runs (a stream at its first pull) if the command has a transaction,
+	/// an output, input-output or return-value parameter, an ambient <c>TransactionScope</c>, or if the source hands out no command.
 	/// After a cancel, a later statement of the batch may or may not run, and its error is not reported either way.
-	/// SQL Server does not run what it has not reached, but after a small result it may have run it already; SQLite runs it all the same.
-	/// </description></item>
-	/// <item><description>
-	/// A terminal throws <see cref="InvalidOperationException"/>, before the command runs, when the command has a <c>Transaction</c>
-	/// or an output, input-output or return-value parameter, inside a <c>TransactionScope</c> (<c>Transaction.Current</c> is set),
-	/// and when the source hands out no command (a data reader, a <see cref="DataTable"/>, your own <see cref="IExecuteReader"/>).
-	/// A stream throws it at its first pull, and <c>ToPooledBuffer</c> through the buffer.
-	/// </description></item>
-	/// <item><description>A <c>BEGIN TRAN</c> inside the SQL and <c>XACT_ABORT</c> are not detected: do not use it with them.</description></item>
-	/// <item><description>The reader's <see cref="IDataReader.RecordsAffected"/> is lost.</description></item>
-	/// <item><description>A command of your own (<c>Map</c> on an <see cref="IDbCommand"/>) is canceled too.</description></item>
-	/// <item><description>It is verified on SQL Server LocalDB, and with SQLite for usability only.</description></item>
-	/// </list>
-	/// <para>
-	/// A provider whose <c>Cancel</c> throws is treated as not canceled: the reader is closed and the later result sets read through as without this.
-	/// A provider that ignores <c>Cancel</c> but returns normally drains the rows as without this, and the later result sets are still skipped.
-	/// With this, the provider is not asked for <see cref="CommandBehavior.SingleRow"/>.
-	/// </para>
+	/// <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/mapping.html#stopping-early">Stopping early</see>.
 	/// </remarks>
 	/// <returns>The same query, canceling its command on an early stop.</returns>
 	/// <include file="Mapped.docs.xml" path="docs/members[@name='see-with-options']/*" />
@@ -1419,7 +1329,6 @@ public readonly partial record struct MappedQuery<T>
 	/// whether their rows are cleared when they go back.
 	/// </summary>
 	/// <remarks>
-	/// <para>
 	/// Call it after <c>Map</c> (the pool is typed by the row).
 	/// Both arguments are required: <c>.UsePool(ArrayPool&lt;Post&gt;.Shared, clearOnReturn: true)</c>.
 	/// <paramref name="clearOnReturn"/> controls the rows that hold no references;
@@ -1427,25 +1336,9 @@ public readonly partial record struct MappedQuery<T>
 	/// An explicit <c>clearOnReturn: false</c> wins over the app-wide switch for this
 	/// query, and an explicit <c>clearOnReturn: true</c> clears whatever the switch
 	/// says.
-	/// A query that does not call <c>UsePool</c> has no say, and its collecting terminals
-	/// (the ones that copy the rows out) clear the value rows too, whatever the switch says.
-	/// </para>
-	/// <para>
-	/// It applies to every terminal of this query that rents pooled arrays,
-	/// the synchronous ones of <see cref="SyncMappedViewExtensions"/> included:
-	/// </para>
-	/// <list type="bullet">
-	/// <item><description><see cref="ToArrayAsync(CancellationToken)"/></description></item>
-	/// <item><description><see cref="ToListAsync(CancellationToken)"/></description></item>
-	/// <item><description><see cref="ToImmutableArrayAsync(CancellationToken)"/></description></item>
-	/// <item><description><see cref="ToHashSetAsync(IEqualityComparer{T}, CancellationToken)"/></description></item>
-	/// <item><description><see cref="ToDictionaryAsync{TKey}(Func{T, TKey}, IEqualityComparer{TKey}, CancellationToken)"/></description></item>
-	/// <item><description><see cref="ToDictionaryAsync{TKey, TValue}(Func{T, TKey}, Func{T, TValue}, IEqualityComparer{TKey}, CancellationToken)"/></description></item>
-	/// <item><description><see cref="ToPooledBuffer(CancellationToken)"/></description></item>
-	/// <item><description><see cref="ToPooledBufferStream(CancellationToken)"/></description></item>
-	/// <item><description><see cref="ToPooledStream(CancellationToken)"/></description></item>
-	/// </list>
-	/// <include file="PooledMemory.docs.xml" path="docs/members[@name='pooled']/*" />
+	/// Applies to every pooling terminal of this query, including the synchronous ones.
+	/// A pool that hands out a shorter array than asked for makes the read throw <see cref="InvalidOperationException"/>.
+	/// <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/async-buffers.html#your-own-pool">Your own pool</see>.
 	/// </remarks>
 	/// <param name="pool">
 	/// The pool to rent from and give back to. It is yours: ODX never
@@ -1472,6 +1365,14 @@ public readonly partial record struct MappedQuery<T>
 	internal MappedQuery<T> WithCall(DbQueryCall call)
 		=> new(_core.WithCall(call));
 
+	/// <summary>
+	/// Reads every mapped row into a new <see cref="List{T}"/>; blocks the calling thread until all rows are read.
+	/// </summary>
+	/// <returns>A list of all the rows, in the order the database returned them.</returns>
+	/// <remarks>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='buffered']/*" />
+	/// <include file="PooledMemory.docs.xml" path="docs/members[@name='pooled']/*" />
+	/// </remarks>
 	internal List<T> ToList() => _core.ToList();
 	/// <summary>
 	/// Asynchronously reads every mapped row into a new <see cref="List{T}"/>.
@@ -1485,6 +1386,18 @@ public readonly partial record struct MappedQuery<T>
 	/// <seealso cref="SyncMappedViewExtensions.ToList{T}(MappedQuery{T})"/>
 	/// <seealso cref="MappedQuery{T}.ToArrayAsync(CancellationToken)"/>
 	public ValueTask<List<T>> ToListAsync(CancellationToken cancellationToken = default) => _core.ToListAsync(cancellationToken);
+	/// <summary>
+	/// Reads every mapped row into a new array; blocks the calling thread until all rows are read.
+	/// </summary>
+	/// <returns>An array of all the rows, in the order the database returned them.</returns>
+	/// <remarks>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='buffered']/*" />
+	/// <para>
+	/// A result with rows is a new array, exactly as long as the number of rows, and nothing else refers to it: keep it, change it or hand it on.
+	/// An empty result is the shared empty array, which has nothing to change.
+	/// </para>
+	/// <include file="PooledMemory.docs.xml" path="docs/members[@name='pooled']/*" />
+	/// </remarks>
 	internal T[] ToArray() => _core.ToArray();
 	/// <summary>
 	/// Asynchronously reads every mapped row into a new array.
@@ -1503,6 +1416,13 @@ public readonly partial record struct MappedQuery<T>
 	/// <seealso cref="SyncMappedViewExtensions.ToArray{T}(MappedQuery{T})"/>
 	/// <seealso cref="MappedQuery{T}.ToListAsync(CancellationToken)"/>
 	public ValueTask<T[]> ToArrayAsync(CancellationToken cancellationToken = default) => _core.ToArrayAsync(cancellationToken);
+	/// <summary>
+	/// Reads the first mapped row; blocks the calling thread until it is read.
+	/// </summary>
+	/// <returns>The first row, or <see langword="default"/> if the query returns no rows.</returns>
+	/// <remarks>
+	/// Rows after the first are not mapped. Add an <c>ORDER BY</c> to the SQL when "first" must be deterministic.
+	/// </remarks>
 	internal T? FirstOrDefault() => _core.FirstOrDefault();
 	/// <summary>
 	/// Asynchronously reads the first mapped row.
@@ -1517,6 +1437,11 @@ public readonly partial record struct MappedQuery<T>
 	/// <seealso cref="SyncMappedViewExtensions.FirstOrDefault{T}(MappedQuery{T})"/>
 	/// <seealso cref="MappedQuery{T}.SingleOrDefaultAsync(CancellationToken)"/>
 	public ValueTask<T?> FirstOrDefaultAsync(CancellationToken cancellationToken = default) => _core.FirstOrDefaultAsync(cancellationToken);
+	/// <summary>
+	/// Reads the only mapped row; blocks the calling thread until it is read.
+	/// </summary>
+	/// <returns>The single row, or <see langword="default"/> if the query returns no rows.</returns>
+	/// <exception cref="InvalidOperationException">The query returns more than one row.</exception>
 	internal T? SingleOrDefault() => _core.SingleOrDefault();
 	/// <summary>
 	/// Asynchronously reads the only mapped row.
@@ -1527,6 +1452,16 @@ public readonly partial record struct MappedQuery<T>
 	/// <seealso cref="SyncMappedViewExtensions.SingleOrDefault{T}(MappedQuery{T})"/>
 	/// <seealso cref="MappedQuery{T}.FirstOrDefaultAsync(CancellationToken)"/>
 	public ValueTask<T?> SingleOrDefaultAsync(CancellationToken cancellationToken = default) => _core.SingleOrDefaultAsync(cancellationToken);
+	/// <summary>
+	/// Reads the first mapped row; blocks the calling thread until it is read, and throws if the query returns no rows.
+	/// </summary>
+	/// <returns>The first row.</returns>
+	/// <exception cref="InvalidOperationException">The query returns no rows.</exception>
+	/// <remarks>
+	/// Rows after the first are not mapped. Add an <c>ORDER BY</c> to the SQL when "first" must be deterministic.
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='null-row']/*" />
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='no-rows']/*" />
+	/// </remarks>
 	internal T First()
 		=> _core.First();
 	/// <summary>
@@ -1548,6 +1483,16 @@ public readonly partial record struct MappedQuery<T>
 	public ValueTask<T> FirstAsync(
 		CancellationToken cancellationToken = default)
 		=> _core.FirstAsync(cancellationToken);
+	/// <summary>
+	/// Reads the only mapped row; blocks the calling thread until it is read, and throws if the query returns no rows or more than one.
+	/// </summary>
+	/// <returns>The single row.</returns>
+	/// <exception cref="InvalidOperationException">The query returns no rows, or more than one row.</exception>
+	/// <remarks>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='null-row']/*" />
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='no-rows']/*" />
+	/// The more-than-one error is thrown at the second row, before the later result sets are read, so it is never replaced by a later failure.
+	/// </remarks>
 	internal T Single()
 		=> _core.Single();
 	/// <summary>
@@ -1598,6 +1543,14 @@ public readonly partial record struct MappedQuery<T>
 	public ValueTask<int> CountAsync(
 		CancellationToken cancellationToken = default)
 		=> _core.CountAsync(cancellationToken);
+	/// <summary>
+	/// Reads every mapped row into a new <see cref="ImmutableArray{T}"/>; blocks the calling thread until all rows are read.
+	/// </summary>
+	/// <returns>An immutable array of all the rows, in the order the database returned them.</returns>
+	/// <remarks>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='buffered']/*" />
+	/// <include file="PooledMemory.docs.xml" path="docs/members[@name='pooled']/*" />
+	/// </remarks>
 	internal ImmutableArray<T> ToImmutableArray() => _core.ToImmutableArray();
 	/// <summary>
 	/// Asynchronously reads every mapped row into a new <see cref="ImmutableArray{T}"/>.
@@ -1612,6 +1565,23 @@ public readonly partial record struct MappedQuery<T>
 	/// <seealso cref="MappedQuery{T}.ToArrayAsync(CancellationToken)"/>
 	// ToImmutableArrayAsync wraps the array without copying it on .NET 8 and later (the netstandard builds copy it once).
 	public ValueTask<ImmutableArray<T>> ToImmutableArrayAsync(CancellationToken cancellationToken = default) => _core.ToImmutableArrayAsync(cancellationToken);
+	/// <summary>
+	/// Reads every mapped row into a new <see cref="Dictionary{TKey, TValue}"/>, keyed by <paramref name="keySelector"/>; blocks the calling thread until all rows are read.
+	/// </summary>
+	/// <typeparam name="TKey">The type of the dictionary key.</typeparam>
+	/// <param name="keySelector">Produces the key for each mapped row.</param>
+	/// <param name="comparer">The comparer for the keys, or <see langword="null"/> to use the default comparer.</param>
+	/// <returns>A dictionary of all the rows.</returns>
+	/// <exception cref="ArgumentNullException"><paramref name="keySelector"/> is <see langword="null"/>.</exception>
+	/// <exception cref="ArgumentNullException">A key is <see langword="null"/>.</exception>
+	/// <exception cref="ArgumentException">Two rows produce the same key.</exception>
+	/// <remarks>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='buffered']/*" />
+	/// <para>
+	/// The built-in queries read every row first and add them after the last one, so a duplicate key (or a <see langword="null"/> key) throws only after the whole read.
+	/// </para>
+	/// <include file="PooledMemory.docs.xml" path="docs/members[@name='pooled']/*" />
+	/// </remarks>
 	internal Dictionary<TKey, T> ToDictionary<TKey>(Func<T, TKey> keySelector, IEqualityComparer<TKey>? comparer = null) where TKey : notnull => _core.ToDictionary(keySelector, comparer);
 	/// <inheritdoc cref="ToDictionaryAsync{TKey}(Func{T, TKey}, IEqualityComparer{TKey}, CancellationToken)" path="/*[not(self::param[@name='comparer'])]"/>
 	public ValueTask<Dictionary<TKey, T>> ToDictionaryAsync<TKey>(Func<T, TKey> keySelector, CancellationToken cancellationToken = default) where TKey : notnull
@@ -1626,6 +1596,7 @@ public readonly partial record struct MappedQuery<T>
 	/// <include file="Mapped.docs.xml" path="docs/members[@name='token']/*" />
 	/// <returns>A task that produces a dictionary of all the rows.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="keySelector"/> is <see langword="null"/>.</exception>
+	/// <exception cref="ArgumentNullException">A key is <see langword="null"/>.</exception>
 	/// <exception cref="ArgumentException">Two rows produce the same key.</exception>
 	/// <remarks>
 	/// <include file="Mapped.docs.xml" path="docs/members[@name='buffered']/*" />
@@ -1637,6 +1608,26 @@ public readonly partial record struct MappedQuery<T>
 	/// <seealso cref="SyncMappedViewExtensions.ToDictionary{T, TKey}(MappedQuery{T}, Func{T, TKey}, IEqualityComparer{TKey})"/>
 	/// <seealso cref="MappedQuery{T}.ToListAsync(CancellationToken)"/>
 	public ValueTask<Dictionary<TKey, T>> ToDictionaryAsync<TKey>(Func<T, TKey> keySelector, IEqualityComparer<TKey>? comparer, CancellationToken cancellationToken = default) where TKey : notnull => _core.ToDictionaryAsync(keySelector, comparer, cancellationToken);
+	/// <summary>
+	/// Reads every mapped row into a new <see cref="Dictionary{TKey, TValue}"/>,
+	/// keyed by <paramref name="keySelector"/>, with the value
+	/// <paramref name="valueSelector"/> returns for the row; blocks the calling thread until all rows are read.
+	/// </summary>
+	/// <typeparam name="TKey">The type of the dictionary key.</typeparam>
+	/// <typeparam name="TValue">The type of the dictionary value.</typeparam>
+	/// <param name="keySelector">Produces the key for each mapped row.</param>
+	/// <param name="valueSelector">Produces the value for each mapped row.</param>
+	/// <param name="comparer">The comparer for the keys, or <see langword="null"/> to use the default comparer.</param>
+	/// <returns>A dictionary of all the rows.</returns>
+	/// <exception cref="ArgumentNullException"><paramref name="keySelector"/> or <paramref name="valueSelector"/> is <see langword="null"/>.</exception>
+	/// <exception cref="ArgumentNullException">A key is <see langword="null"/>.</exception>
+	/// <exception cref="ArgumentException">Two rows produce the same key.</exception>
+	/// <remarks>
+	/// <para>
+	/// Each selector is called once per row, key first. The built-in queries read every row first and build the dictionary right after the last one, so a duplicate key (or a <see langword="null"/> key) throws, and the selectors run, only after the whole read.
+	/// </para>
+	/// <include file="PooledMemory.docs.xml" path="docs/members[@name='pooled']/*" />
+	/// </remarks>
 	internal Dictionary<TKey, TValue> ToDictionary<TKey, TValue>(
 		Func<T, TKey> keySelector,
 		Func<T, TValue> valueSelector,
@@ -1664,6 +1655,7 @@ public readonly partial record struct MappedQuery<T>
 	/// <include file="Mapped.docs.xml" path="docs/members[@name='token']/*" />
 	/// <returns>A task that produces a dictionary of all the rows.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="keySelector"/> or <paramref name="valueSelector"/> is <see langword="null"/>.</exception>
+	/// <exception cref="ArgumentNullException">A key is <see langword="null"/>.</exception>
 	/// <exception cref="ArgumentException">Two rows produce the same key.</exception>
 	/// <remarks>
 	/// <para>
@@ -1682,6 +1674,15 @@ public readonly partial record struct MappedQuery<T>
 		where TKey : notnull
 		=> _core.ToDictionaryAsync(
 			keySelector, valueSelector, comparer, cancellationToken);
+	/// <summary>
+	/// Reads every mapped row into a new <see cref="HashSet{T}"/>; blocks the calling thread until all rows are read.
+	/// </summary>
+	/// <param name="comparer">The comparer for the rows, or <see langword="null"/> to use the default comparer.</param>
+	/// <returns>A set of the distinct rows.</returns>
+	/// <remarks>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='buffered']/*" />
+	/// <include file="PooledMemory.docs.xml" path="docs/members[@name='pooled']/*" />
+	/// </remarks>
 	internal HashSet<T> ToHashSet(IEqualityComparer<T>? comparer = null) => _core.ToHashSet(comparer);
 	/// <inheritdoc cref="ToHashSetAsync(IEqualityComparer{T}, CancellationToken)" path="/*[not(self::param[@name='comparer'])]"/>
 	public ValueTask<HashSet<T>> ToHashSetAsync(CancellationToken cancellationToken = default)
@@ -1708,42 +1709,11 @@ public readonly partial record struct MappedQuery<T>
 	/// returned buffer is disposed.
 	/// </summary>
 	/// <remarks>
-	/// <para>
-	/// The call returns at once and starts the read on a background
-	/// producer, once, even if nobody reads the buffer yet
-	/// (it may finish before any read happens).
-	/// Loop over <see cref="PooledBuffer{T}.AsAsyncEnumerable"/> to get rows
-	/// while the query is still running, as often as you like until the
-	/// buffer is disposed, or await
-	/// <see cref="PooledBuffer{T}.Items"/> for the complete result.
-	/// </para>
-	/// <para>
-	/// The rows stay valid until the buffer is disposed:
-	/// dispose it (<see langword="await"/> <see langword="using"/>) when you are done.
-	/// Disposing it while the read is still running cancels the
-	/// query; after the read finished it only releases the arrays.
-	/// A buffer that is never disposed holds its arrays until the
-	/// garbage collector takes it (there is no finalizer).
-	/// The connection ODX opened is closed when the read ends,
-	/// however slowly the buffer is read.
-	/// The producer is unbounded: it never waits for a reader, so a
-	/// slow reader lets rows pile up in memory (the read finishes at
-	/// full speed and frees the connection, while memory grows with
-	/// the backlog), as with an unbounded channel.
-	/// </para>
-	/// <para>
-	/// Use it when the rows are looped over more than once, or wanted
-	/// as a list with an indexer, and so must be kept.
-	/// To read them once and keep none,
-	/// <see cref="ToPooledBufferStream(CancellationToken)"/> gives them
-	/// an array at a time and
-	/// <see cref="ToPooledStream(CancellationToken)"/> one at a time.
-	/// </para>
+	/// Starts the read at the call.
+	/// Loop over <see cref="PooledBuffer{T}.AsAsyncEnumerable"/> to get rows while the query is still running, or await <see cref="PooledBuffer{T}.Items"/> for the complete result.
+	/// Dispose the buffer when you are done: the rows stay valid until then, and disposing it while the read is still running cancels the query.
+	/// <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/async-buffers.html#lifetime-and-ownership">Lifetime and ownership</see>.
 	/// <include file="PooledMemory.docs.xml" path="docs/members[@name='pooled']/*" />
-	/// <para>
-	/// Here the clearing happens when the buffer, or the
-	/// <see cref="PooledArray{T}"/> view of it, is disposed.
-	/// </para>
 	/// </remarks>
 	/// <include file="Mapped.docs.xml" path="docs/members[@name='buffer-token']/*" />
 	/// <returns>The buffer, already reading.</returns>
@@ -1759,47 +1729,12 @@ public readonly partial record struct MappedQuery<T>
 	/// once, for one consumer: it buffers the result in pooled arrays (from an array pool), not a channel of rows.
 	/// </summary>
 	/// <remarks>
-	/// <para>
-	/// Lazy: nothing executes until the first
-	/// <see cref="IAsyncEnumerator{T}.MoveNextAsync"/>.
-	/// The stream can be enumerated once:
-	/// a second <see cref="IAsyncEnumerable{T}.GetAsyncEnumerator(CancellationToken)"/> throws
-	/// <see cref="InvalidOperationException"/>.
-	/// </para>
-	/// <para>
-	/// Each <see cref="ReadOnlyMemory{T}"/> holds exactly the rows of
-	/// one chunk and is valid until the next
-	/// <see cref="IAsyncEnumerator{T}.MoveNextAsync"/> or the end of the enumeration,
-	/// when its array goes back to the pool:
-	/// copy what you keep.
-	/// Nothing guards a memory held longer (it then reads rows
-	/// that were reused), so do not buffer the chunks themselves, for
-	/// example with <c>ToListAsync</c> or <c>Buffer</c>.
-	/// An enumerator that is never disposed never returns its arrays
-	/// (there is no finalizer): they go to the garbage collector.
-	/// A producer reads ahead without waiting for the consumer
-	/// (the queue is unbounded), so the connection ODX opened is
-	/// closed when the read ends, not when the consumer is done,
-	/// while memory grows with the backlog: a slow consumer lets
-	/// chunks pile up, as with an unbounded channel.
-	/// </para>
-	/// <para>
-	/// Disposing the enumerator, which a <see langword="break"/> out of
-	/// <see langword="await"/> <see langword="foreach"/> always does, cancels the query and
-	/// returns every array still queued.
-	/// </para>
-	/// <para>
-	/// Use it for sequential, read-only access to the elements through the buffers.
-	/// <see cref="ToPooledStream(CancellationToken)"/> is
-	/// the same without buffers;
-	/// <see cref="ToPooledBuffer(CancellationToken)"/> keeps the
-	/// rows as a list.
-	/// </para>
+	/// Lazy: nothing runs until the first <see cref="IAsyncEnumerator{T}.MoveNextAsync"/>; the stream can be enumerated once.
+	/// Each <see cref="ReadOnlyMemory{T}"/> is valid until the next <see cref="IAsyncEnumerator{T}.MoveNextAsync"/>; copy what you keep.
+	/// Nothing guards a memory held longer (it then reads rows that were reused), so do not collect the chunks themselves, for example with <c>ToListAsync</c>.
+	/// Disposing the enumerator (a <see langword="break"/> does) cancels the query and returns every queued array.
+	/// <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/async-buffers.html#the-streams">The streams</see>.
 	/// <include file="PooledMemory.docs.xml" path="docs/members[@name='pooled']/*" />
-	/// <para>
-	/// Here the clearing happens as each chunk goes back, once the consumer
-	/// is done with it.
-	/// </para>
 	/// </remarks>
 	/// <include file="Mapped.docs.xml" path="docs/members[@name='buffer-token']/*" />
 	/// <returns>The lazy, single-use stream.</returns>
@@ -1814,15 +1749,12 @@ public readonly partial record struct MappedQuery<T>
 	/// Reads the rows one at a time off the open reader, lazily, as you pull them: on your own thread, with nothing read ahead.
 	/// </summary>
 	/// <remarks>
-	/// While you pull rows, this holds the reader and the connection open, and each row is read when you pull it, on your own thread: there is no producer task and no channel.
-	/// That is not the best way to read rows: to read all of them use <c>ToArrayAsync</c> or <c>ToListAsync</c>; to read while the query runs use <c>StreamBuffered</c> or <c>ToPooledStream</c>.
-	/// To read the rows as a list or an array, use <see cref="MappedQuery{T}.ToListAsync(CancellationToken)"/>
-	/// or <see cref="MappedQuery{T}.ToArrayAsync(CancellationToken)"/>: they release the connection before the task completes.
-	/// To read while the query runs, use <see cref="MappedQuery{T}.ToPooledBufferStream(CancellationToken)"/>, which releases it when the read ends.
+	/// Reads each row as you pull it, on your thread, with nothing read ahead; the connection is held until you pull past the last row.
+	/// To read all rows use <see cref="MappedQuery{T}.ToListAsync(CancellationToken)"/> or <see cref="MappedQuery{T}.ToArrayAsync(CancellationToken)"/>: they release the connection before the task completes.
 	/// If you go <paramref name="stallTimeout"/> without pulling the next row, the read stops, the command is cancelled,
 	/// the connection this library opened is closed, and your next pull throws <see cref="TimeoutException"/>.
 	/// <include file="Mapped.docs.xml" path="docs/members[@name='stream-your-thread']/*" />
-	/// <include file="Mapped.docs.xml" path="docs/members[@name='stream-models']/*" />
+	/// Which to use: <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/mapping.html#terminals">Terminals</see>.
 	/// </remarks>
 	/// <param name="stallTimeout">
 	/// The longest you may go without pulling the next row. Required; there is no default.
@@ -1842,16 +1774,14 @@ public readonly partial record struct MappedQuery<T>
 	/// Reads the rows lazily through a bounded channel that buffers up to 1,024 rows (the read holds one more while it waits for room), stopping the read when you stop pulling once the buffer is full.
 	/// </summary>
 	/// <remarks>
-	/// The buffer is a ceiling that keeps a read from outrunning its consumer without bound, not a target.
-	/// It counts rows, not bytes: narrow rows cost little, wide rows (blobs) cost memory, for each stream running at once.
-	/// A consumer that keeps up leaves it nearly empty; a larger buffer lets the read ride out a slow consumer instead of waiting on every row.
-	/// A result that fits is read whole, the later result sets included, and the connection released before you have pulled every row; while rows remain unread, this holds the reader and the connection open.
+	/// Reads ahead into a buffer of up to 1,024 rows on a producer task; the connection is held until the read ends, or, once the buffer is full, until <paramref name="stallTimeout"/> passes without a pull.
+	/// The buffer counts rows, not bytes, so wide rows (blobs) cost memory for each stream running at once.
 	/// Breaking out early never throws for rows or result sets you did not reach.
 	/// If the buffer is full and you go <paramref name="stallTimeout"/> without pulling the next row, the read stops, the command is cancelled,
 	/// the connection this library opened is closed, and your next pull throws <see cref="TimeoutException"/>.
 	/// Rows still waiting in the buffer when the stall trips are discarded, not delivered.
 	/// <include file="Mapped.docs.xml" path="docs/members[@name='stream-your-thread']/*" />
-	/// <include file="Mapped.docs.xml" path="docs/members[@name='stream-models']/*" />
+	/// Which to use: <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/mapping.html#terminals">Terminals</see>.
 	/// </remarks>
 	/// <param name="stallTimeout">
 	/// The longest you may go without pulling the next row once the buffer is full. Required; there is no default.
@@ -1890,37 +1820,11 @@ public readonly partial record struct MappedQuery<T>
 	/// once, and yields the elements one by one: it buffers the result in pooled arrays (from an array pool), not a channel of rows.
 	/// </summary>
 	/// <remarks>
-	/// <para>
-	/// The same pipeline as
-	/// <see cref="ToPooledBufferStream(CancellationToken)"/>
-	/// (lazy, one consumer, a background producer, rolling pooled
-	/// chunks, a <see langword="break"/> or a dispose cancels the query),
-	/// but each chunk is flattened into its elements,
-	/// so there is no buffer to handle and the stream works with
-	/// <c>System.Linq.Async</c>.
-	/// Each element is copied out before it is yielded, so it has
-	/// no lifetime to mind.
-	/// The producer is unbounded, as for that stream: a slow consumer
-	/// lets chunks pile up in memory.
-	/// A second enumeration throws
-	/// <see cref="InvalidOperationException"/> at its first
-	/// <see cref="IAsyncEnumerator{T}.MoveNextAsync"/> (not at <see cref="IAsyncEnumerable{T}.GetAsyncEnumerator(CancellationToken)"/>).
-	/// </para>
-	/// <para>
-	/// Which one to use:
-	/// <see cref="ToPooledBufferStream(CancellationToken)"/> is
-	/// sequential, read-only access to the elements through the
-	/// buffers;
-	/// this method is the same, without buffers;
-	/// <see cref="ToPooledBuffer(CancellationToken)"/> is a
-	/// reusable, potentially indexable list to work with for a while.
-	/// </para>
+	/// Lazy and single use; disposing the enumerator cancels the query and returns every queued array.
+	/// A second enumeration throws <see cref="InvalidOperationException"/> at its first <see cref="IAsyncEnumerator{T}.MoveNextAsync"/>.
+	/// Reads on a producer task into an unbounded queue of pooled chunks; the connection is released when the read ends, however slowly you read.
+	/// Which to use: <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/async-buffers.html#the-three-terminals">The three terminals</see>.
 	/// <include file="PooledMemory.docs.xml" path="docs/members[@name='pooled']/*" />
-	/// <para>
-	/// Here the clearing happens as each chunk goes back, once the consumer
-	/// is done with its elements.
-	/// </para>
-	/// <include file="Mapped.docs.xml" path="docs/members[@name='stream-models']/*" />
 	/// </remarks>
 	/// <include file="Mapped.docs.xml" path="docs/members[@name='buffer-token']/*" />
 	/// <returns>The lazy, single-use stream of elements.</returns>

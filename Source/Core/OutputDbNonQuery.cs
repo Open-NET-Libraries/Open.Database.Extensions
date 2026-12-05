@@ -135,6 +135,8 @@ static class OutputDefinitions
 /// <see langword="static"/> field holds it:
 /// </para>
 /// <code language="csharp">
+/// record AddPostResult(int Id);
+///
 /// static readonly OutputDbNonQuery&lt;AddPostResult&gt; AddPost
 ///     = DbNonQuery.Procedure("[dbo].[AddPost]")
 ///         .Output&lt;AddPostResult&gt;();

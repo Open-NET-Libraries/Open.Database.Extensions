@@ -20,9 +20,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// <para>
 	/// Each member <c>Map&lt;TOut&gt;()</c> would read is an output parameter, built by the same rules (constructors, records,
 	/// <c>required</c>, conversion, <c>[NullPolicy]</c>, <c>[NullValue]</c>, <c>[NotMapped]</c>).
-	/// A member is matched to the parameter the way <c>AddParam(value)</c> is: when the names are known (a procedure's, or the
-	/// <c>@name</c> markers of a text) by the same tiers (exact, ignoring case, ignoring case and underscores, then after a common prefix such as <c>p_</c> is removed from the parameter's name), and a member that matches none throws; otherwise it is sent under its own name.
-	/// <c>[Column("name")]</c> names the parameter exactly.
+	/// A member is matched to a parameter the way <c>AddParam(value)</c> is; <c>[Column("name")]</c> names it exactly.
 	/// </para>
 	/// <para>
 	/// A member whose parameter was given a value (<c>AddParam</c>, <c>AddParams</c>) is sent as
@@ -34,16 +32,11 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// A member named <c>ReturnValue</c> reads a stored procedure's return code.
 	/// </para>
 	/// <include file="Output.docs.xml" path="docs/members[@name='out-return-name']/*" />
-	/// <include file="Output.docs.xml" path="docs/members[@name='out-datetime']/*" />
-	/// <para>
-	/// A <see cref="string"/> or <see cref="byte"/> array is sent with size -1 (the whole value).
-	/// </para>
-	/// <include file="Output.docs.xml" path="docs/members[@name='out-decimal-why']/*" />
 	/// <include file="Output.docs.xml" path="docs/members[@name='out-decimal-column']/*" />
 	/// <para>
 	/// To read one value instead of a model, name it: <see cref="ExecuteOutputAsync{T}(string, CancellationToken)"/>.
+	/// <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/expressive-commands.html#output-parameters">Output parameters</see>.
 	/// </para>
-	/// <include file="Output.docs.xml" path="docs/members[@name='out-decimal-forms']/*" />
 	/// </remarks>
 	/// <typeparam name="TOut">The model the output parameters are read into.</typeparam>
 	/// <include file="Commands.docs.xml" path="docs/members[@name='token']/*" />
@@ -143,7 +136,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// decimal total = await connection
 	///     .StoredProcedure("dbo.OrderTotal")
 	///     .AddParam(orderId)
-	///     .ExecuteOutputAsync&lt;decimal&gt;("total", 19, 4);
+	///     .ExecuteOutputAsync&lt;decimal&gt;("total", 19, 4, cancellationToken);
 	/// </code>
 	/// </example>
 	/// <typeparam name="T"><see cref="decimal"/>, or a <see cref="Nullable{T}"/> of it.</typeparam>
@@ -232,7 +225,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// decimal? total = await connection
 	///     .StoredProcedure("dbo.OrderTotal")
 	///     .AddParam(orderId)
-	///     .ExecuteOutputDecimalAsync("total", 19, 4);
+	///     .ExecuteOutputDecimalAsync("total", 19, 4, cancellationToken);
 	/// </code>
 	/// </example>
 	/// <include file="Output.docs.xml" path="docs/members[@name='out-name']/*" />

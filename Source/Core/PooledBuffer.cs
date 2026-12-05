@@ -7,65 +7,29 @@ namespace Open.Database.Extensions;
 /// <remarks>
 /// <para>
 /// Made by <c>ToPooledBuffer()</c> on a typed view.
-/// The read starts when that method is called,
-/// on a background producer, once,
-/// even if nobody reads the buffer yet; it may finish before anyone
-/// asks for the rows.
-/// The connection ODX opened is closed by the query when the read ends,
-/// which is before the result is complete: slow readers never hold it.
+/// The read starts when that method is called, on a background producer, even if nobody reads the buffer yet.
+/// The connection ODX opened is closed when the read ends, so slow readers never hold it.
 /// </para>
 /// <para>
-/// Loop over <see cref="AsAsyncEnumerable"/> to get rows while the read
-/// runs, or await <see cref="Items"/> for all of them as one list.
-/// Each loop starts at the first row. The rows can be looped over any
-/// number of times, by several readers at once, during the read and after it.
-/// Rows arrive an array at a time: an array is handed over when the next row
-/// no longer fits in it, or when the read ends. By default the first holds 16
-/// rows and each next one twice as many.
-/// If the read fails, a loop gets the rows read before the failure, then
-/// the exception.
-/// Leaving a loop early, or canceling the token of a loop, does not stop the
-/// read: disposing the buffer does.
+/// Loop over <see cref="AsAsyncEnumerable"/> to get rows while the read runs, or await <see cref="Items"/> for all of them as one list.
+/// Each loop starts at the first row, and the rows can be looped over any number of times, by several readers at once.
+/// If the read fails, a loop gets the rows read before the failure, then the exception.
+/// Leaving a loop early, or canceling the token of a loop, does not stop the read: disposing the buffer does.
 /// </para>
 /// <para>
-/// While the buffer is not disposed its rows stay reachable, and every
-/// <see cref="PooledArray{T}"/> it hands out is valid.
-/// The arrays go back to the pool when the buffer is disposed, and not
-/// before.
-/// Dispose the buffer (<see langword="await"/> <see langword="using"/>) when you are done,
-/// after your loops: a loop that is still running when the buffer is disposed
-/// throws <see cref="ObjectDisposedException"/> at its next step.
-/// It is not safe to dispose while another thread is taking a row.
-/// There is no finalizer: a buffer that is never disposed is not a leak, but
-/// it holds its arrays (and the finished read) until the garbage collector
-/// takes it, and the pool does not get them back.
+/// Dispose the buffer (<see langword="await"/> <see langword="using"/>) when you are done, after your loops:
+/// the arrays go back to the pool then, and a loop that is still running throws <see cref="ObjectDisposedException"/> at its next step.
+/// There is no finalizer: a buffer that is never disposed is not a leak, but it holds its arrays until the garbage collector takes it, and the pool does not get them back.
+/// Disposing while the read is still running cancels the query.
 /// </para>
 /// <para>
-/// Returning an array to a custom pool must not throw.
-/// If it does, every other array is still returned, and the first exception
-/// propagates from <see cref="DisposeAsync"/>, and from
-/// <see cref="Dispose"/> when the read had already finished;
-/// from <see cref="Dispose"/> while the read is still running it
-/// ends in the producer's task, which nobody observes.
-/// With clearing on, a large array is cleared and returned on an internal background queue,
-/// off the path of the caller that releases it; when that queue is full, the caller that
-/// releases it clears and returns it instead.
-/// A return that throws on the background queue is swallowed.
+/// See <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/async-buffers.html#lifetime-and-ownership">Lifetime and ownership</see>,
+/// <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/async-buffers.html#cancellation-and-disposal">Cancellation and disposal</see>,
+/// <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/async-buffers.html#memory-shape">Memory shape</see>,
+/// <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/async-buffers.html#pooled-memory">Pooled memory</see>,
+/// <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/async-buffers.html#your-own-pool">Your own pool</see>
+/// and <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/async-buffers.html#when-the-clear-happens">When the clear happens</see>.
 /// </para>
-/// <para>
-/// When the rows are to be cleared (see <c>UsePool</c>), they are cleared as
-/// the arrays go back to the pool, and that happens when the buffer, or the
-/// <see cref="PooledArray{T}"/> view of it, is disposed (not when the read
-/// completes).
-/// </para>
-/// <para>
-/// Disposing the buffer while it is still reading cancels the query,
-/// and waits (<see cref="DisposeAsync"/>) for the provider call in
-/// progress to return: a provider that ignores cancellation delays
-/// the dispose by that call.
-/// After the read finished, disposing only releases the arrays.
-/// </para>
-/// <include file="PooledMemory.docs.xml" path="docs/members[@name='pooled']/*" />
 /// </remarks>
 /// <include file="Internals.docs.xml" path="docs/members[@name='row']/*" />
 // Clearing: an array of 128 KB or more of rows (value rows included) is cleared and returned by an internal

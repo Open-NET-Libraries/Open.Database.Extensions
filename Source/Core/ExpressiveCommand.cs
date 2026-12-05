@@ -8,7 +8,7 @@
 /// Create one with the <c>Command</c> and <c>StoredProcedure</c> extension methods in <see cref="ConnectionExtensions"/>, add parameters with <c>AddParam</c>, optionally set a timeout and cancellation token, then run it with one of the execute methods (for example <c>ExecuteNonQuery</c>, <c>ExecuteScalar</c>, <c>ExecuteReader</c>, or <c>Map&lt;T&gt;()</c>).
 /// </para>
 /// <para>
-/// Connections follow a "get in, get out" model. Each execution takes a connection, opens it only if it is not already open, builds the database command, runs it, and releases the connection. A connection supplied directly is closed again only if this execution opened it and is never disposed. A connection that comes from a factory is disposed after the execution, and one that comes from a pool is given back to the pool.
+/// Each execution takes a connection, opens it only if it is not already open, builds the database command, runs it, and releases the connection. A connection supplied directly is closed again only if this execution opened it and is never disposed. A connection that comes from a factory is disposed after the execution, and one that comes from a pool is given back to the pool.
 /// </para>
 /// <para>
 /// A command built on a single connection supports one execution at a time; overlapping executions throw <see cref="InvalidOperationException"/>. Commands built on a factory or pool use a separate connection for each execution.
@@ -133,19 +133,13 @@ public class ExpressiveCommand : ExpressiveCommandBase<IDbConnection, IDbCommand
 		=> connection is DbConnection db ? ProcedureSchemaNames.Get(db, procedure) : default;
 
 	/// <summary>
-	/// Asynchronously gets the parameter names a stored procedure declares
-	/// through the ADO.NET schema collection <c>ProcedureParameters</c> when the
-	/// connection is a <see cref="DbConnection"/>. The lookup is asynchronous
-	/// on net10.0 and later (<c>GetSchemaAsync</c>). The netstandard targets have
-	/// no such method: there the lookup blocks the calling thread and returns a
-	/// task that is already complete.
+	/// Asynchronously gets the parameter names a stored procedure declares through the <c>ProcedureParameters</c> schema collection.
 	/// </summary>
 	/// <param name="connection">An open connection to run the lookup on.</param>
 	/// <param name="procedure">The procedure name as given to the command.</param>
 	/// <param name="cancellationToken">
-	/// On net10.0 and later the token is passed to <c>GetSchemaAsync</c> and can
-	/// cancel the lookup; on the netstandard targets it is only checked before
-	/// the lookup starts.
+	/// The token that cancels the lookup.
+	/// On the netstandard targets the lookup is synchronous and the token is only checked before it starts.
 	/// </param>
 	/// <exception cref="OperationCanceledException">
 	/// <paramref name="cancellationToken"/> is canceled.

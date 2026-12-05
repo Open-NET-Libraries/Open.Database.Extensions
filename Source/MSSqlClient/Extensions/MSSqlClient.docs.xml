@@ -344,8 +344,16 @@
     <param name="behavior">
       The behavior to use with the data reader.
       <see cref="CommandBehavior.CloseConnection"/> is added when the command
-      opens a closed connection.
+      opens the connection.
       The default is <see cref="CommandBehavior.Default"/>.
+    </param>
+  </members>
+
+  <members name="reader-behavior-required">
+    <param name="behavior">
+      The behavior to use with the data reader.
+      <see cref="CommandBehavior.CloseConnection"/> is added when the command
+      opens the connection.
     </param>
   </members>
 
@@ -395,31 +403,27 @@
   <members name="tx-paras">
     <para>
       If the connection is not open, it is opened first and closed (not
-      disposed) when the transaction completes, even if it fails.
-      A connection that was broken is closed and opened again, so it is closed
-      afterwards too.
+      disposed) when the transaction completes, even if it fails;
+      a broken connection is closed and opened again.
       A connection that was already open is left open.
-      A failure while closing is ignored, as by then the transaction has
-      already been committed or rolled back.
+      A failure while closing is ignored.
       To keep a connection open across several operations, open it before
       calling.
     </para>
     <para>
-      An exception thrown by the action, or a cancellation, rolls the
-      transaction back and propagates.
       The transaction is disposed before the connection is closed.
-      The action should not commit or roll back the transaction itself;
-      completion is handled here.
-      When no isolation level is given,
+      An exception or a cancellation rolls back and propagates.
+      The action must not commit or roll back the transaction itself.
+      With no isolation level given,
       <see cref="IsolationLevel.Unspecified"/> is used.
+      <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/foundation.html#transactions">Transactions</see>.
     </para>
   </members>
 
   <members name="tx-async-para">
     <para>
-      The transaction is disposed with <c>DisposeAsync</c>, committed with
-      <c>CommitAsync</c>, and the connection closed with <c>CloseAsync</c>,
-      except on .NET Framework (net472), which does all three synchronously.
+      The transaction is committed with <c>CommitAsync</c>, disposed with
+      <c>DisposeAsync</c>, and the connection closed with <c>CloseAsync</c>.
       The token is checked just before the commit; the commit is not
       canceled once it has begun.
     </para>

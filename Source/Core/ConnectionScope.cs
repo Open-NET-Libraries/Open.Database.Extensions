@@ -27,69 +27,15 @@ enum ScopeEnd : byte
 /// to do with it when the scope is disposed.
 /// </summary>
 /// <remarks>
-/// <para>
-/// One type for every source of a connection: the scope carries how it ends. What
-/// disposing does depends on what made it:
-/// </para>
-/// <list type="table">
-/// <listheader>
-/// <term>Made by</term>
-/// <description>The connection came from; disposing the scope</description>
-/// </listheader>
-/// <item>
-/// <term><see cref="ConnectionExtensions.EnsureOpenScope{TConnection}(TConnection)"/> /
-/// <see cref="ConnectionExtensions.EnsureOpenScopeAsync{TConnection}(TConnection, CancellationToken)"/></term>
-/// <description>You already hold it; closes it if the scope opened it, and leaves it open if it was already open.
-/// Never disposes it.</description>
-/// </item>
-/// <item>
-/// <term><see cref="ConnectionExtensions.EnsureOpenScope(IDbConnectionFactory)"/> /
-/// <see cref="ConnectionExtensions.EnsureOpenScopeAsync(IDbConnectionFactory, CancellationToken)"/> (on a factory)</term>
-/// <description>The factory created it, so it is yours; disposes it: <c>Dispose</c>, as
-/// <c>factory.Open(...)</c> does, and <c>DisposeAsync</c> from <see cref="DisposeAsync"/> when the connection has one.</description>
-/// </item>
-/// <item>
-/// <term><see cref="ConnectionExtensions.EnsureOpenScope(IDbConnectionPool)"/> /
-/// <see cref="ConnectionExtensions.EnsureOpenScopeAsync(IDbConnectionPool, CancellationToken)"/> (on a pool)</term>
-/// <description>The pool leased it; gives it back with <see cref="IDbConnectionPool.Give(IDbConnection)"/>, as
-/// <c>pool.Open(...)</c> does. What giving back means (close it, keep it, dispose it) is the pool's.</description>
-/// </item>
+/// What disposing the scope does depends on where the connection came from:
+/// <list type="bullet">
+/// <item><description>From <c>EnsureOpenScope</c> on a connection: closes it if the scope opened it; never disposes it.</description></item>
+/// <item><description>From <c>EnsureOpenScope</c> on a factory: disposes it (<c>DisposeAsync</c> when it has one).</description></item>
+/// <item><description>From <c>EnsureOpenScope</c> on a pool: gives it back with <see cref="IDbConnectionPool.Give(IDbConnection)"/>; what that means is the pool's.</description></item>
 /// </list>
-/// <para>
-/// When you already hold the connection the scope is usually only there to be disposed:
-/// </para>
-/// <code language="csharp">
-/// await using var _ = await connection.EnsureOpenScopeAsync(cancellationToken);
-/// // ... use the connection you already hold.
-/// </code>
-/// <para>
-/// When the connection came from a factory or a pool the scope is how you get it:
-/// </para>
-/// <code language="csharp">
-/// await using var scope = await factory.EnsureOpenScopeAsync(cancellationToken);
-/// var connection = scope.Connection;
-/// </code>
-/// <para>
-/// The scope keeps the type of the connection (a <c>SqlConnection</c> stays a
-/// <c>SqlConnection</c>), and deconstructs into the connection and the state it was found in:
-/// <c>var (sql, was) = scope;</c>.
-/// </para>
-/// <para>
-/// A connection that was broken is closed and opened again, so a scope that closes it closes it
-/// again afterwards; the broken state is not restored.
-/// </para>
-/// <para>
-/// Dispose the value you were given exactly once, and do not copy it: a second dispose of a copy
-/// disposes a factory's connection again, gives a pool's connection back again, or closes a connection
-/// that someone opened in between. Deconstruct a scope you hold, never the call itself:
-/// <c>var (c, s) = connection.EnsureOpenScope();</c> drops the scope, and the connection it opened
-/// stays open.
-/// </para>
-/// <para>
-/// A <see langword="default"/> scope holds nothing: disposing it does nothing, and
-/// reading <see cref="Connection"/> (or deconstructing it) throws
-/// <see cref="InvalidOperationException"/>.
-/// </para>
+/// Dispose the value exactly once; a copy disposes again.
+/// Deconstruct a scope you hold, never the call itself, which drops the scope and leaves a connection it opened open.
+/// <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/foundation.html#connection-scopes">Connection scopes</see>.
 /// </remarks>
 /// <typeparam name="TConnection">The type of the connection, as the caller holds it.</typeparam>
 public readonly struct ConnectionScope<TConnection> : IDisposable, IAsyncDisposable
@@ -169,7 +115,7 @@ public readonly struct ConnectionScope<TConnection> : IDisposable, IAsyncDisposa
 	/// <summary>
 	/// Lets go of the connection the way its source calls for: closes it if the scope opened it
 	/// (a connection the caller held), disposes it (a factory's), or gives it back to the pool
-	/// (a pool's). See the table in the remarks of the type.
+	/// (a pool's). See the remarks of the type.
 	/// </summary>
 	public void Dispose()
 	{
@@ -264,11 +210,6 @@ public readonly struct ConnectionScope<TConnection> : IDisposable, IAsyncDisposa
 	/// Configures how <see langword="await"/> <see langword="using"/> awaits the disposal of this scope.
 	/// </summary>
 	/// <remarks>
-	/// Library code takes the scope first, then hands it to <see langword="await"/> <see langword="using"/> on its own line:
-	/// <code language="csharp">
-	/// var scope = await connection.EnsureOpenScopeAsync(cancellationToken).ConfigureAwait(false);
-	/// await using var disposal = scope.ConfigureAwait(false);
-	/// </code>
 	/// The library never returns to a caller's context; whether to is the caller's choice at their own call site,
 	/// as with <see cref="Task.ConfigureAwait(bool)"/>.
 	/// </remarks>

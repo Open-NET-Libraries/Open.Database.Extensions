@@ -159,7 +159,7 @@ public static partial class CommandExtensions
 	/// it must already be open, and the caller owns and disposes the reader.
 	/// </remarks>
 	/// <include file="Readers.docs.xml" path="docs/members[@name='command']/*" />
-	/// <include file="Readers.docs.xml" path="docs/members[@name='behavior']/*" />
+	/// <include file="Readers.docs.xml" path="docs/members[@name='behavior-required']/*" />
 	/// <include file="Readers.docs.xml" path="docs/members[@name='cancellationToken']/*" />
 	/// <returns>
 	/// A task that represents the asynchronous operation.
@@ -192,7 +192,7 @@ public static partial class CommandExtensions
 	/// </remarks>
 	/// <include file="Readers.docs.xml" path="docs/members[@name='dbCommand']/*" />
 	/// <include file="Readers.docs.xml" path="docs/members[@name='reader-handler']/*" />
-	/// <include file="Readers.docs.xml" path="docs/members[@name='behavior']/*" />
+	/// <include file="Readers.docs.xml" path="docs/members[@name='behavior-required']/*" />
 	/// <include file="Readers.docs.xml" path="docs/members[@name='cancellationToken']/*" />
 	/// <returns>A task that represents the asynchronous operation.</returns>
 	/// <include file="Readers.docs.xml" path="docs/members[@name='null-command-handler']/*" />
@@ -222,7 +222,7 @@ public static partial class CommandExtensions
 	/// </remarks>
 	/// <include file="Readers.docs.xml" path="docs/members[@name='command']/*" />
 	/// <include file="Readers.docs.xml" path="docs/members[@name='reader-handler']/*" />
-	/// <include file="Readers.docs.xml" path="docs/members[@name='behavior']/*" />
+	/// <include file="Readers.docs.xml" path="docs/members[@name='behavior-required']/*" />
 	/// <include file="Readers.docs.xml" path="docs/members[@name='cancellationToken']/*" />
 	/// <returns>A task that represents the asynchronous operation.</returns>
 	/// <include file="Readers.docs.xml" path="docs/members[@name='null-command-handler']/*" />
@@ -263,7 +263,7 @@ public static partial class CommandExtensions
 	/// </remarks>
 	/// <include file="Readers.docs.xml" path="docs/members[@name='dbCommand']/*" />
 	/// <include file="Readers.docs.xml" path="docs/members[@name='reader-handler']/*" />
-	/// <include file="Readers.docs.xml" path="docs/members[@name='behavior']/*" />
+	/// <include file="Readers.docs.xml" path="docs/members[@name='behavior-required']/*" />
 	/// <include file="Readers.docs.xml" path="docs/members[@name='cancellationToken']/*" />
 	/// <returns>A task that represents the asynchronous operation.</returns>
 	/// <include file="Readers.docs.xml" path="docs/members[@name='null-command-handler']/*" />
@@ -290,7 +290,7 @@ public static partial class CommandExtensions
 	/// <include file="Readers.docs.xml" path="docs/members[@name='transform-T']/*" />
 	/// <include file="Readers.docs.xml" path="docs/members[@name='dbCommand']/*" />
 	/// <include file="Readers.docs.xml" path="docs/members[@name='reader-transform']/*" />
-	/// <include file="Readers.docs.xml" path="docs/members[@name='behavior']/*" />
+	/// <include file="Readers.docs.xml" path="docs/members[@name='behavior-required']/*" />
 	/// <include file="Readers.docs.xml" path="docs/members[@name='cancellationToken']/*" />
 	/// <returns>
 	/// A task that represents the asynchronous operation.
@@ -313,7 +313,7 @@ public static partial class CommandExtensions
 
 	/// <include file="Readers.docs.xml" path="docs/members[@name='command']/*" />
 	/// <include file="Readers.docs.xml" path="docs/members[@name='reader-transform']/*" />
-	/// <include file="Readers.docs.xml" path="docs/members[@name='behavior']/*" />
+	/// <include file="Readers.docs.xml" path="docs/members[@name='behavior-required']/*" />
 	/// <include file="Readers.docs.xml" path="docs/members[@name='cancellationToken']/*" />
 	/// <inheritdoc cref="ExecuteReaderAsync{T}(DbCommand, Func{DbDataReader, T}, CommandBehavior, CancellationToken)" path="/*[not(self::param)]"/>
 	public static ValueTask<T> ExecuteReaderAsync<T>(this IDbCommand command,

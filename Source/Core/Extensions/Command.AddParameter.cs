@@ -127,6 +127,10 @@ public static partial class CommandExtensions
 	/// <summary>
 	/// Adds a typed parameter with the given name, value, and direction to the command.
 	/// </summary>
+	/// <remarks>
+	/// A <see cref="ParameterDirection.ReturnValue"/> parameter needs no name.
+	/// To add an unnamed return value, use <see cref="AddParameterType(IDbCommand, string, DbType, ParameterDirection)"/>.
+	/// </remarks>
 	/// <include file="Readers.docs.xml" path="docs/members[@name='param-target']/*" />
 	/// <include file="Readers.docs.xml" path="docs/members[@name='param-name']/*" />
 	/// <param name="value">The value of the parameter. It is assigned as given: a <see langword="null"/> is not converted to <see cref="DBNull.Value"/>, so pass <see cref="DBNull.Value"/> to send a database null.</param>

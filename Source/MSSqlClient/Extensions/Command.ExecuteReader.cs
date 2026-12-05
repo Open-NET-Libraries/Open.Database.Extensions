@@ -81,7 +81,7 @@ public static partial class SqlCommandExtensions
 	/// </summary>
 	/// <include file="MSSqlClient.docs.xml" path="docs/members[@name='reader-command']/*" />
 	/// <include file="MSSqlClient.docs.xml" path="docs/members[@name='reader-handler']/*" />
-	/// <include file="MSSqlClient.docs.xml" path="docs/members[@name='reader-behavior']/*" />
+	/// <include file="MSSqlClient.docs.xml" path="docs/members[@name='reader-behavior-required']/*" />
 	/// <include file="MSSqlClient.docs.xml" path="docs/members[@name='reader-token']/*" />
 	/// <returns>A task that represents the asynchronous operation. It completes after <paramref name="handler"/> has completed and the reader has been disposed.</returns>
 	/// <include file="MSSqlClient.docs.xml" path="docs/members[@name='reader-remarks']/*" />
@@ -130,7 +130,7 @@ public static partial class SqlCommandExtensions
 	/// <include file="MSSqlClient.docs.xml" path="docs/members[@name='transform-T']/*" />
 	/// <include file="MSSqlClient.docs.xml" path="docs/members[@name='reader-command']/*" />
 	/// <include file="MSSqlClient.docs.xml" path="docs/members[@name='reader-transform']/*" />
-	/// <include file="MSSqlClient.docs.xml" path="docs/members[@name='reader-behavior']/*" />
+	/// <include file="MSSqlClient.docs.xml" path="docs/members[@name='reader-behavior-required']/*" />
 	/// <include file="MSSqlClient.docs.xml" path="docs/members[@name='reader-token']/*" />
 	/// <returns>A task that represents the asynchronous operation; its result is the value returned by <paramref name="transform"/>.</returns>
 	/// <include file="MSSqlClient.docs.xml" path="docs/members[@name='reader-remarks']/*" />

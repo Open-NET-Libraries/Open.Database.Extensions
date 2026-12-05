@@ -30,6 +30,7 @@ public class DbConnectionFactory : IDbConnectionFactory
 	/// <returns>The connection returned by the factory function. The caller owns it and is responsible for disposing it.</returns>
 	/// <remarks>
 	/// Exceptions thrown by the factory function propagate unchanged.
+	/// The function must return a connection; <see langword="null"/> is not supported.
 	/// </remarks>
 	public IDbConnection Create() => _factory();
 

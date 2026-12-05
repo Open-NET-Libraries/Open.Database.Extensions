@@ -60,7 +60,7 @@ public class PostQueries(IDbConnectionFactory<DbConnection> db)
 
 [!code-csharp[](../samples/MapFirst.cs#mapfirst_values_first)]
 
-What the definition fixes is what never changes from one call to the next: the command text, the map, and `SingleResult()`, `AsyncReads()` and `UsePool(pool, clearOnReturn)`, each of which returns a new definition. What each call chooses is the values and, on the view, `Skip` and `Take`:
+What the definition fixes is what never changes from one call to the next: the command text (and, on the `DbQuery` before `Map`, `SetTimeout`), the map, and `SingleResult()`, `CancelOnEarlyStop()`, `AsyncReads()`, `SequentialAccess()` and `UsePool(pool, clearOnReturn)`, each of which returns a new definition. A query made from the definition can still apply any of those five switches for one call. What each call chooses is the values and, on the view, `Skip` and `Take`:
 
 [!code-csharp[](../samples/MapFirst.cs#mapfirst_paged)]
 
@@ -255,7 +255,7 @@ There is no blocking form. Known limits:
 - The declared scale of a `decimal` also rounds a value sent in (`1.239` sent as `decimal(10,2)` arrives as `1.24`).
 - An InputOutput parameter whose outputs never arrive keeps the value sent: that case cannot be told from a real answer.
 - A parameter added with a null value (`AddParam(name, (int?)null, type)`) that is also an output member is sent as InputOutput too, so a lost output cannot be told from a NULL. For a pure output, add no value; add one only when the procedure reads it.
-- A member on a parameter the procedure does not declare `OUTPUT` throws before the run when the metadata is known, and is the provider's error when it is not (SQL Server: 8162).
+- A member on a parameter the procedure does not declare `OUTPUT` throws before the run when the metadata is known, and is the provider's error when it is not (SQL Server: 8162 for a procedure, 137 for text).
 - If the procedure was changed with `ALTER` while the process runs, the remembered metadata is out of date until it is dropped (by a failed call, or by eviction). A parameter changed from `IN` to an output gives one `InvalidOperationException`, and the next call passes; one changed from an output to `IN` reaches the provider's error, and the call after it is checked. If the procedure was changed, call again. A scale lowered by the change is not caught: the value rounds silently, as it does without metadata, until the remembered metadata is dropped.
 - A read of the metadata that the provider refuses (System.Data.SqlClient inside a pending transaction, for example) lets the call run, and is read again on every call. A call that keeps failing a check removes the remembered metadata for every caller of that procedure, so their next call reads it again.
 - SqlClient reports an error after the outputs are set, and a cancel while the command runs, with its own `SqlException`.

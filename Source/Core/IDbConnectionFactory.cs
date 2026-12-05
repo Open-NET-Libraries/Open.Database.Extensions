@@ -26,6 +26,7 @@ public interface IDbConnectionFactory
 	/// <returns>A new <see cref="IDbConnection"/>. The caller owns it and is responsible for disposing it.</returns>
 	/// <remarks>
 	/// The connection is not necessarily open. The expressive commands open it only if needed and dispose it when the command is finished.
+	/// The factory must return a connection; <see langword="null"/> is not supported.
 	/// </remarks>
 	IDbConnection Create();
 }

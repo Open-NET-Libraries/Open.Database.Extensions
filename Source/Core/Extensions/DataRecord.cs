@@ -125,7 +125,7 @@ public static class DataRecordExtensions
 	/// <param name="columnNames">The requested column names.</param>
 	/// <param name="sort"><see langword="true"/> to order the results by ordinal ascending; <see langword="false"/> to keep the requested order.</param>
 	/// <returns>An array of mappings. It is empty if <paramref name="columnNames"/> is an empty collection.</returns>
-	/// <exception cref="ArgumentNullException"><paramref name="record"/> or <paramref name="columnNames"/> is <see langword="null"/>.</exception>
+	/// <exception cref="ArgumentNullException"><paramref name="columnNames"/> is <see langword="null"/>, or <paramref name="record"/> is <see langword="null"/> and <paramref name="columnNames"/> is not empty.</exception>
 	/// <exception cref="IndexOutOfRangeException">One or more requested columns do not exist. The message lists all the invalid names.</exception>
 	public static ColumnOrdinal[] GetOrdinalMapping(this IDataRecord record, IEnumerable<string> columnNames, bool sort = false)
 	{
