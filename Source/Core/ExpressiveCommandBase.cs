@@ -97,6 +97,16 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	static string CheckedCommand(string command)
 		=> DbQuery.Checked(command, nameof(command));
 
+	static TConnection ConnectionOf(IDbTransaction transaction)
+	{
+		if (transaction is null)
+			throw new ArgumentNullException(nameof(transaction));
+
+		return (TConnection)(transaction.Connection
+			?? throw new InvalidOperationException(
+				TransactionMessages.NoConnection));
+	}
+
 	/// <summary>
 	/// Gets the transaction the command runs in, or <see langword="null"/>
 	/// when it was not given one.
@@ -200,8 +210,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		string command,
 		IEnumerable<Param>? @params)
 		: this(
-			(TConnection)(transaction ?? throw new ArgumentNullException(nameof(transaction))).Connection!,
-			transaction, type, command, @params)
+			ConnectionOf(transaction), transaction, type, command, @params)
 	{
 	}
 

@@ -140,5 +140,8 @@
       <paramref name="transaction"/> or <paramref name="command"/> is
       <see langword="null"/>.
     </exception>
+    <exception cref="InvalidOperationException">
+      The transaction has no connection.
+    </exception>
   </members>
 </docs>
