@@ -78,7 +78,7 @@ public static class SqlServerReturnOnTextTests
 	[Fact]
 	public static async Task CaptureReturn_OnText_ThrowsAtTheRun_AndCompletesTheCapture()
 	{
-		using var connection = new SqlConnection(UnopenedConnectionString);
+		await using var connection = new SqlConnection(UnopenedConnectionString);
 		var command = Text(connection)
 			.CaptureReturn(out DbCapture<int> code);
 
@@ -95,7 +95,7 @@ public static class SqlServerReturnOnTextTests
 	[Fact]
 	public static async Task AnOutputCapture_ThenExecuteReturnAsync_OnText_IsCompletedWithTheRefusal()
 	{
-		using var connection = new SqlConnection(UnopenedConnectionString);
+		await using var connection = new SqlConnection(UnopenedConnectionString);
 		var command = Text(connection)
 			.CaptureOutput(out DbCapture<int> total, "total");
 
