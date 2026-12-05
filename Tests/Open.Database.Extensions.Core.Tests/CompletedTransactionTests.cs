@@ -14,8 +14,14 @@ public static class CompletedTransactionTests
 		var tally = new DbTally();
 		TrackedConnection connection = tally.NewOpenConnection();
 		var transaction = (TrackedTransaction)connection.BeginTransaction();
-		if (rollback) transaction.Rollback();
-		else transaction.Commit();
+		if (rollback)
+		{
+			transaction.Rollback();
+		}
+		else
+		{
+			transaction.Commit();
+		}
 
 		Assert.Null(transaction.Connection);
 		return transaction;
