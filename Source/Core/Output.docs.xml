@@ -67,7 +67,7 @@
   <members name="return-text">
     <para>
       A return code comes from a stored procedure called by name.
-      On a text command the provider reports what ADO.NET reports (SQL Server: 0, and <c>RETURN n</c> in text is a server error), and the SQL Server package refuses a text command with <see cref="InvalidOperationException"/>.
+      On a text command the provider reports what ADO.NET reports (SQL Server: 0, and <c>RETURN n</c> in text is a server error); the command of the SQL Server package refuses a text command with <see cref="InvalidOperationException"/>, a definition run on a <c>SqlConnection</c> does not.
       From text, read the code with <c>EXEC @r = dbo.p</c> and an output parameter.
     </para>
   </members>

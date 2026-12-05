@@ -93,7 +93,7 @@ public static class SqlServerReturnOnTextTests
 
 #pragma warning disable CA2012 // The call throws before it returns a ValueTask.
 	[Fact]
-	public static async Task ACaptureOfOutputs_BesideExecuteReturnAsync_OnText_IsCompletedWithTheRefusal()
+	public static async Task AnOutputCapture_ThenExecuteReturnAsync_OnText_IsCompletedWithTheRefusal()
 	{
 		using var connection = new SqlConnection(UnopenedConnectionString);
 		var command = Text(connection)
