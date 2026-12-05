@@ -2069,10 +2069,9 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	{
 		// A model cannot hold the return code: thrown at the call, before anything runs.
 		ReturnCode<T>.ThrowUnlessScalar();
-		return ReturnAsync<T>(cancellationToken);
+		return ReturnAsync<T>(ExecuteReturnAsync(cancellationToken));
 	}
 
-	async ValueTask<T> ReturnAsync<T>(CancellationToken cancellationToken)
-		=> RowMap<T>.ConvertScalar(
-			await ExecuteReturnAsync(cancellationToken).ConfigureAwait(false));
+	static async ValueTask<T> ReturnAsync<T>(ValueTask<object?> run)
+		=> RowMap<T>.ConvertScalar(await run.ConfigureAwait(false));
 }
