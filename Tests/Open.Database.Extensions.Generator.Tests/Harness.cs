@@ -5,7 +5,7 @@ using System.Data.Common;
 using System.Reflection;
 
 // The counters are process-wide: one test at a time, so each test's deltas are its own.
-[assembly: CollectionBehavior(DisableTestParallelization = true)]
+[assembly: Xunit.v3.Parallelization(Mode = Xunit.Sdk.ParallelMode.None)]
 
 namespace Open.Database.Extensions.Generator.Tests;
 

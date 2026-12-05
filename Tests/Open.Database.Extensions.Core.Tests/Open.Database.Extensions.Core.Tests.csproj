@@ -6,7 +6,8 @@
 		<OutputType>Exe</OutputType>
 		<IsPackable>false</IsPackable>
 		<ImplicitUsings>true</ImplicitUsings>
-		<NoWarn>$(NoWarn);IDE0079;CS8632</NoWarn>
+		<!-- xUnit1069 asks a test with a Timeout to reference TestContext.Current.CancellationToken in its own body. These tests read it through a file-level Ct property, which the analyzer does not follow, or bound each wait themselves (Within). -->
+		<NoWarn>$(NoWarn);IDE0079;CS8632;xUnit1069</NoWarn>
 	</PropertyGroup>
 
   <ItemGroup>
