@@ -178,7 +178,7 @@ A stream still reads ahead without waiting for the client, as [described above](
 
 ## The streams
 
-`ToPooledBufferStream` yields one chunk at a time as a `ReadOnlyMemory<T>`. A chunk holds exactly the rows of one chunk and is valid until the next step of the loop, when its array goes back to the pool. Copy what you keep, and do not collect the chunks themselves (with `ToListAsync` or `Buffer`, say): nothing guards a memory held longer.
+`ToPooledBufferStream` yields one chunk at a time as a `ReadOnlyMemory<T>`. A chunk holds exactly the rows of one chunk and is valid until the next step of the loop, when its array goes back to the pool. Copy what you keep, and do not collect the chunks themselves (with `ToListAsync`, say): nothing guards a memory held longer.
 
 [!code-csharp[](../samples/AsyncBuffers.cs#buffers_chunk_stream)]
 

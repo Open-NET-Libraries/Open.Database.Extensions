@@ -124,9 +124,8 @@
 
   <members name="out-datetime">
     <para>
-      A <see cref="DateTime"/> is sent as <see cref="DbType.DateTime2"/>.
-      One read from a legacy <c>datetime</c> can differ from a row's in the last digits of its fraction
-      (<c>.997</c> reads back as <c>.9966667</c>; see the article on expressive commands).
+      A <see cref="DateTime"/> is sent as <see cref="DbType.DateTime2"/>; a legacy <c>datetime</c> can read back differing in the last digits.
+      <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/expressive-commands.html#output-parameters">Output parameters</see>.
     </para>
   </members>
 
@@ -173,15 +172,10 @@
     <param name="output">The capture: await it after the terminal.</param>
     <remarks>
       <para>
-        <paramref name="name"/> is optional. A single value reads the parameter named after the variable (<c>out DbCapture&lt;int&gt; total</c>
-        reads <c>@total</c>; the last identifier of <c>out this.total</c> or <c>out state.total</c> is <c>total</c>), or the name passed last
-        (<c>CaptureOutput(out DbCapture&lt;int&gt; x, "total")</c>). One rule reads both: the last identifier, with a leading <c>@</c> or <c>:</c> dropped;
-        a field prefix (<c>m_</c> or <c>s_</c>) is also tried without it.
-        A model maps by its members and ignores the name: it never derives or refuses one, and a member that matches no parameter says so in its message.
-        Name the variable after the output parameter, or pass the name last; a variable named after an input parameter with a value is sent as
-        <see cref="ParameterDirection.InputOutput"/>, and a variable named after an input parameter without a default is refused by SQL Server (error 8162 for a procedure,
-        error 137 for a text command, before any data): the output path is not gated by provider, and is tested on SQL Server only.
-        A compiler older than C# 10 does not supply the variable's name: pass it last.
+        <paramref name="name"/> is optional: a single value reads the parameter named after the variable (<c>out DbCapture&lt;int&gt; total</c> reads <c>@total</c>), or the name passed last.
+        A model maps by its members and ignores the name.
+        A variable named after an input parameter with a value is sent as <see cref="ParameterDirection.InputOutput"/>.
+        <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/expressive-commands.html#output-parameters">Output parameters</see>; <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/expressive-commands.html#name-a-parameter-from-its-argument">Name a parameter from its argument</see>.
       </para>
     </remarks>
     <exception cref="ArgumentException">
@@ -206,10 +200,9 @@
     <remarks>
       <para>
         <paramref name="name"/> is optional, as for <c>CaptureOutput(out DbCapture&lt;int&gt; total)</c>: the variable's name, or the name passed last.
-        This form takes only <see cref="decimal"/>, so a wrong type with a shape is a compile error.
-        <c>CaptureOutput&lt;decimal&gt;(out DbCapture&lt;decimal&gt; x, 19, 4)</c> with an explicit type argument no longer compiles:
-        write <c>CaptureOutput(out DbCapture&lt;decimal&gt; x, 19, 4)</c>, or <c>CaptureOutputDecimal(out DbCapture&lt;decimal?&gt; x, 19, 4)</c>.
-        A NULL output faults the capture with a message that names the nullable form; when the parameter can be NULL, use the nullable form.
+        Write <c>CaptureOutput(out DbCapture&lt;decimal&gt; x, 19, 4)</c>, or <c>CaptureOutputDecimal(out DbCapture&lt;decimal?&gt; x, 19, 4)</c>; this form takes only <see cref="decimal"/>.
+        A NULL output faults the capture; when the parameter can be NULL, use the nullable form.
+        <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/expressive-commands.html#output-parameters">Output parameters</see>.
       </para>
     </remarks>
     <exception cref="ArgumentException">No name can be taken from the variable or the text passed last (a discard, an element access, <see langword="null"/>).</exception>
@@ -315,7 +308,7 @@
 
   <members name="capture-await">
     <para>
-      Call the terminal first, then await the capture: <c>var rows = await query.ToListAsync(); int total = await capture;</c>.
+      Call the terminal first, then await the capture: <c>var rows = await query.ToListAsync(cancellationToken); int total = await capture;</c>.
       Awaiting it before the terminal was called throws, and so does awaiting it in the loop of the stream it belongs to.
       A default value belongs to no call, and every member throws.
     </para>

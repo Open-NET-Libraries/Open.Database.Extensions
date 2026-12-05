@@ -193,8 +193,11 @@ public sealed class DbQuery : IEquatable<DbQuery>
 
 	/// <summary>
 	/// Returns a new definition with the command timeout set;
-	/// this one is not changed.
+	/// this one is not changed. Without it the provider's default timeout applies.
 	/// </summary>
+	/// <remarks>
+	/// The lookup of a stored procedure's parameter names is not bounded by this timeout.
+	/// </remarks>
 	/// <param name="seconds">
 	/// The number of seconds to wait for the command.
 	/// </param>
@@ -280,6 +283,7 @@ public sealed class DbQuery : IEquatable<DbQuery>
 	/// The values are then given in one call, which the compiler checks:
 	/// <c>.Using(db).AddParams(new(AuthorId: authorId, Day: day))</c>.
 	/// A class object that already exists (for example a deserialized request) is added with <c>AddParams</c> on the untyped definition.
+	/// For the lightest call, use a <see langword="readonly"/> <see langword="record"/> <see langword="struct"/>.
 	/// </remarks>
 	/// <typeparam name="TParams">The type of the values.</typeparam>
 	/// <returns>The typed definition.</returns>

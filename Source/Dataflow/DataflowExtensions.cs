@@ -115,9 +115,9 @@ public static partial class DataflowExtensions
 	/// </summary>
 	/// <remarks>
 	/// <para>
-	/// The task is the done signal: it completes with the number of rows
-	/// the block accepted after the last result set was read through.
-	/// A failure or a cancel comes back through the task, and the block
+	/// The returned <c>ValueTask&lt;long&gt;</c> completes with the number of
+	/// rows the block accepted after the last result set was read through.
+	/// A failure or a cancel is thrown by the await, and the block
 	/// is left as it was.
 	/// </para>
 	/// <para>
@@ -125,13 +125,14 @@ public static partial class DataflowExtensions
 	/// Pass <c>complete: true</c> to complete it when the pass ends.
 	/// </para>
 	/// <para>
-	/// The query is read at full speed and the connection is closed when
-	/// the read ends. Each row is sent with <c>SendAsync</c>, which waits
-	/// while a bounded block is full, so no row is dropped; the rows wait in
-	/// an internal queue meanwhile, so your block does not limit memory.
-	/// A block that is already finished stops the pass before the command runs.
-	/// When the block declines a row for good (completed or faulted), the
-	/// pass stops without an exception and returns the rows accepted so far.
+	/// The rows are sent in order as they are read, and the connection is
+	/// closed when the read ends.
+	/// <c>SendAsync</c> waits while a bounded block is full; the rows wait in
+	/// memory meanwhile, so the block does not limit memory.
+	/// A block that is already finished ends the pass before the command runs.
+	/// A block that declines a row (completed or faulted) ends the pass
+	/// without an exception and returns the rows accepted so far.
+	/// <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/channels-and-dataflow.html#dataflow">Dataflow</see>.
 	/// </para>
 	/// </remarks>
 	/// <typeparam name="T">The type of each row.</typeparam>
@@ -207,8 +208,9 @@ public static partial class DataflowExtensions
 	/// and while the block is full they stay held until it takes the row or <paramref name="stallTimeout"/> expires;
 	/// with <see cref="Timeout.InfiniteTimeSpan"/> nothing ends that wait.
 	/// To close the connection as soon as the rows are read, use
-	/// <see cref="ToTargetBlock{T}(IMappedQuery{T}, ITargetBlock{T}, CancellationToken)"/>, which this otherwise matches.
-	/// See <c>Stream</c> for when to use this and what <paramref name="stallTimeout"/> does.
+	/// <see cref="ToTargetBlock{T}(IMappedQuery{T}, ITargetBlock{T}, CancellationToken)"/>;
+	/// otherwise it behaves the same, apart from the stall timeout.
+	/// For when to use this and what <paramref name="stallTimeout"/> does, see <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/mapping.html#terminals">Terminals</see>.
 	/// </para>
 	/// </remarks>
 	/// <typeparam name="T">The type of each row.</typeparam>
@@ -216,7 +218,7 @@ public static partial class DataflowExtensions
 	/// <param name="target">The block to send to.</param>
 	/// <param name="stallTimeout">
 	/// The longest the block may take no row while the reader is held.
-	/// Required; passed to <c>Stream</c>.
+	/// Required; passed to <see cref="IMappedQuery{T}.StreamBuffered(TimeSpan, int, CancellationToken)"/> with a buffer of one row.
 	/// </param>
 	/// <include file="../Core/Mapped.docs.xml" path="docs/members[@name='token-pass']/*" />
 	/// <returns>The number of rows the block accepted.</returns>
@@ -247,9 +249,9 @@ public static partial class DataflowExtensions
 	/// and while the block is full they stay held until it takes the row or <paramref name="stallTimeout"/> expires;
 	/// with <see cref="Timeout.InfiniteTimeSpan"/> nothing ends that wait.
 	/// To close the connection as soon as the rows are read, use
-	/// <see cref="ToTargetBlock{T}(IMappedQuery{T}, ITargetBlock{T}, bool, CancellationToken)"/>.
-	/// See <c>Stream</c> for when to use this and what <paramref name="stallTimeout"/> does.
-	/// <paramref name="complete"/> works as for that member.
+	/// <see cref="ToTargetBlock{T}(IMappedQuery{T}, ITargetBlock{T}, bool, CancellationToken)"/>;
+	/// otherwise it behaves the same, apart from the stall timeout.
+	/// For when to use this and what <paramref name="stallTimeout"/> does, see <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/mapping.html#terminals">Terminals</see>.
 	/// </para>
 	/// </remarks>
 	/// <typeparam name="T">The type of each row.</typeparam>
@@ -257,7 +259,7 @@ public static partial class DataflowExtensions
 	/// <param name="target">The block to send to.</param>
 	/// <param name="stallTimeout">
 	/// The longest the block may take no row while the reader is held.
-	/// Required; passed to <c>Stream</c>.
+	/// Required; passed to <see cref="IMappedQuery{T}.StreamBuffered(TimeSpan, int, CancellationToken)"/> with a buffer of one row.
 	/// </param>
 	/// <param name="complete">
 	/// <see langword="true"/> to complete the block when the pass ends,

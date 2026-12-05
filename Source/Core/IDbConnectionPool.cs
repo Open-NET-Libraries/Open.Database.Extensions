@@ -32,6 +32,7 @@ public interface IDbConnectionPool
 	/// <returns>An <see cref="IDbConnection"/> that the caller hands back with <see cref="Give(IDbConnection)"/> when finished.</returns>
 	/// <remarks>
 	/// The connection is not necessarily open. Callers that execute commands open it only if needed (see <see cref="ConnectionExtensions.EnsureOpen(IDbConnection)"/>) and put it back in its original state when they are done.
+	/// The pool must return a connection; <see langword="null"/> is not supported.
 	/// </remarks>
 	/// <seealso cref="Give(IDbConnection)"/>
 	IDbConnection Take();
@@ -39,7 +40,7 @@ public interface IDbConnectionPool
 	/// <summary>
 	/// Gives a connection back to the pool.
 	/// </summary>
-	/// <param name="connection">The connection previously provided by <see cref="Take"/>.</param>
+	/// <param name="connection">The connection provided by <see cref="Take"/>.</param>
 	/// <remarks>
 	/// Depending on the implementation, the pool could be full and the connection disposed of immediately, or the pool could restore the connection to the state it was in when it was taken.
 	/// </remarks>

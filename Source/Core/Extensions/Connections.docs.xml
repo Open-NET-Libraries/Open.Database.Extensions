@@ -52,11 +52,6 @@
                       on rolling back.
   tx-async-para       The paragraph that applies to the asynchronous forms.
 
-  Obsolete overloads
-  configure-await-ignored
-                      The summary and the configureAwait parameter of the
-                      obsolete overloads that ignore it.
-
   Factories
   as-pool-remarks     The remarks of the AsPool methods.
 -->
@@ -125,7 +120,10 @@
   </members>
 
   <members name="func">
-    <param name="connectionFactory">The function that creates the connection.</param>
+    <param name="connectionFactory">
+      The function that creates the connection. It must return a connection;
+      <see langword="null"/> is not supported.
+    </param>
     <param name="action">The action to execute. It receives the connection.</param>
     <exception cref="ArgumentNullException">
       <paramref name="connectionFactory"/> or <paramref name="action"/> is
@@ -134,7 +132,10 @@
   </members>
 
   <members name="func-async">
-    <param name="connectionFactory">The function that creates the connection.</param>
+    <param name="connectionFactory">
+      The function that creates the connection. It must return a connection;
+      <see langword="null"/> is not supported.
+    </param>
     <param name="action">The asynchronous action to execute. It receives the connection.</param>
     <exception cref="ArgumentNullException">
       <paramref name="connectionFactory"/> or <paramref name="action"/> is
@@ -189,7 +190,6 @@
 
   <members name="open-disposed">
     <remarks>
-      Useful for single-line operations.
       Exceptions thrown by the action propagate after the connection has been
       disposed.
       If opening the connection throws, it is disposed before the exception
@@ -199,7 +199,6 @@
 
   <members name="open-given-back">
     <remarks>
-      Useful for single-line operations.
       Exceptions thrown by the action propagate after the connection has been
       given back to the pool.
       If opening the connection throws, it is given back before the exception
@@ -210,7 +209,6 @@
   <members name="using-disposed">
     <remarks>
       The connection is not opened by this method.
-      Useful for single-line operations.
       Exceptions thrown by the action propagate after the connection has been
       disposed.
     </remarks>
@@ -219,7 +217,6 @@
   <members name="using-given-back">
     <remarks>
       The connection is not opened by this method.
-      Useful for single-line operations.
       Exceptions thrown by the action propagate after the connection has been
       given back to the pool.
     </remarks>
@@ -386,63 +383,40 @@
   <members name="tx-paras">
     <para>
       If the connection is not open, it is opened first and closed (not
-      disposed) when the transaction completes, even if it fails.
-      A connection that was broken is closed and opened again, so it is closed
-      afterwards too.
+      disposed) when the transaction completes, even if it fails;
+      a broken connection is closed and opened again.
       A connection that was already open is left open.
-      A failure while closing is ignored, as by then the transaction has
-      already been committed or rolled back.
+      A failure while closing is ignored.
       To keep a connection open across several operations, open it before
       calling.
     </para>
     <para>
-      An exception thrown by the action, or a cancellation, rolls the
-      transaction back and propagates.
-      A transaction that is not committed is rolled back by disposing it,
-      which is the standard ADO.NET pattern; the .NET documentation for
-      <see cref="DbTransaction.Dispose()"/> notes that this is provider
-      specific.
-      The transaction is always disposed before the connection is closed, as
-      some providers (for example Microsoft.Data.Sqlite and MySqlConnector)
-      only roll back an uncommitted transaction on dispose while the
-      connection is still open.
-      The action should not commit or roll back the transaction itself;
-      completion is handled here.
-      When no isolation level is given,
+      The transaction is disposed before the connection is closed.
+      An exception or a cancellation rolls back and propagates.
+      The action must not commit or roll back the transaction itself.
+      With no isolation level given,
       <see cref="IsolationLevel.Unspecified"/> is used.
+      <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/foundation.html#transactions">Transactions</see>.
     </para>
   </members>
 
   <members name="tx-async-para">
     <para>
-      The transaction is disposed with <c>DisposeAsync</c>, and the connection
-      closed with <c>CloseAsync</c>, where the target has them (not
-      netstandard2.0, which does both synchronously).
-      The token is checked just before the commit, and the commit itself is not
-      canceled once it has begun: cancelling part-way through would leave the
-      outcome unknown.
+      The transaction is committed with <c>CommitAsync</c>, disposed with
+      <c>DisposeAsync</c>, and the connection closed with <c>CloseAsync</c>.
+      The token is checked just before the commit; the commit is not
+      canceled once it has begun.
     </para>
-  </members>
-
-  <!-- Obsolete overloads -->
-
-  <members name="configure-await-ignored">
-    <summary>
-      The <paramref name="configureAwait"/> argument is ignored: the library
-      always uses <c>ConfigureAwait(false)</c>.
-    </summary>
-    <param name="configureAwait">
-      Ignored. The library always uses <c>ConfigureAwait(false)</c>.
-    </param>
   </members>
 
   <!-- Factories -->
 
   <members name="as-pool-remarks">
     <remarks>
-      This is the "get in, get out" model: every command execution creates its
-      own connection, opens it only if needed, and disposes it when the command
-      is finished.
+      Each execution creates a connection from the factory, opens it only if
+      needed, and disposes it when the command is finished.
+      The factory must return a connection; <see langword="null"/> is not
+      supported.
     </remarks>
   </members>
 

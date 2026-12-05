@@ -671,8 +671,8 @@ sealed class TableExecutor(DataTable table) : ViewExecutor
 /// as an expressive command does by default.
 /// </para>
 /// <para>
-/// <see cref="Skip(int)"/> and <see cref="Take(int)"/> return the types of <see cref="MappedQuery{T}"/>;
-/// the <see cref="MappedQuery{T}.SingleResult"/> they carry changes nothing here, since a reader view never reads through later result sets.
+/// <see cref="Skip(int)"/> and <see cref="Take(int)"/> return <see cref="MappedQueryWithSkip{T}"/> and <see cref="MappedQueryWithTake{T}"/>;
+/// <c>SingleResult</c> on them changes nothing here, since a reader view never reads through later result sets.
 /// </para>
 /// </remarks>
 /// <seealso cref="MappedQuery{T}"/>
@@ -1133,8 +1133,8 @@ public readonly record struct MappedCommand<T>
 /// The asynchronous terminals complete synchronously: the rows are already in memory.
 /// </para>
 /// <para>
-/// <see cref="Skip(int)"/> and <see cref="Take(int)"/> return the types of <see cref="MappedQuery{T}"/>;
-/// the <see cref="MappedQuery{T}.SingleResult"/> they carry changes nothing here, since a table has one result set.
+/// <see cref="Skip(int)"/> and <see cref="Take(int)"/> return <see cref="MappedQueryWithSkip{T}"/> and <see cref="MappedQueryWithTake{T}"/>;
+/// <c>SingleResult</c> on them changes nothing here, since a table has one result set.
 /// </para>
 /// </remarks>
 /// <seealso cref="MappedQuery{T}"/>

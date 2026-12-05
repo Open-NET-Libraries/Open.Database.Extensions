@@ -16,7 +16,7 @@ public enum NullAction
 	/// <remarks>
 	/// The same as no policy. On a member it overrides the type's policy, so one hot member can opt out.
 	/// A NULL into a nullable member is <see langword="null"/>;
-	/// into a non-nullable one it surfaces as the provider's own exception inside a <see cref="ValueMappingException"/> that names the model type and, when the row is known, the row (the member and the column are not known).
+	/// into a non-nullable one it throws <see cref="ValueMappingException"/> naming the model type and the row, not the member or the column.
 	/// To find which member and column, use <see cref="Throw"/>.
 	/// </remarks>
 	/// <seealso cref="Throw"/>
@@ -50,21 +50,11 @@ public enum NullAction
 /// Declares what a NULL does to a member when a row is mapped: on the model type for every member, or on one member.
 /// </summary>
 /// <remarks>
-/// <para>
 /// A policy always applies, nullable members included.
-/// On the type it covers every member, and a member's own policy overrides it (<see cref="NullAction.None"/> included).
-/// A <see cref="NullValueAttribute"/> on a member overrides any policy, the member's own included.
-/// A positional record's parameter takes the policy on the parameter or on its property.
-/// A pair or a converter of a <see cref="RowMap{T}"/> that names the member is explicit and overrides the member's own declarations in that map (the type's policy still covers it);
-/// a converter whose column type is a <see cref="Nullable{T}"/> receives the NULL itself, and no policy applies.
-/// A converter whose column type is a reference type (<see cref="string"/>) is not called for a NULL; the member then follows the NULL rules and the type's policy.
-/// A policy on a base type covers a derived model's members. The nearest declaration wins: the derived type's own policy, then its base type's;
-/// a member's own policy beats both, and a <see cref="NullValueAttribute"/> beats all.
-/// The declarations are read once per type, when its slots are built.
-/// </para>
-/// <para>
-/// Every check costs one NULL test per covered member per row. A member with no policy is not checked (<see cref="NullAction.None"/>).
-/// </para>
+/// On the type it covers every member, and a policy on a base type covers a derived model's members.
+/// A member's own policy overrides the type's, and a <see cref="NullValueAttribute"/> on a member overrides any policy.
+/// A member with no policy is not checked (<see cref="NullAction.None"/>).
+/// See <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/mapping.html#null-policy">Null policy</see>.
 /// </remarks>
 /// <example>
 /// <code>

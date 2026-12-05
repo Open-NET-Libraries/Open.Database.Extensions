@@ -11,19 +11,12 @@ namespace Open.Database.Extensions;
 /// <para>
 /// It is immutable, so a static field holds it:
 /// <c>static readonly MappedDbQuery&lt;Post&gt; ByAuthor = DbQuery.Procedure("ByAuthor").Map&lt;Post&gt;();</c>.
+/// What is set here applies to every query made from it.
 /// </para>
 /// <para>
-/// From here the order is the caller's.
-/// <c>ByAuthor.Using(source).AddParam("authorId", id).ToListAsync(ct)</c> is the first way to write it;
-/// <c>ByAuthor.AddParam("authorId", id).Using(source).ToListAsync(ct)</c> gives the same command.
-/// <see cref="Using(DbConnection)"/> returns the ordinary <see cref="MappedQuery{T}"/> view, with the
-/// options of this definition applied, so every terminal, <c>Skip</c> and <c>Take</c> are the ones the view has.
-/// </para>
-/// <para>
-/// Set on the definition, for every query made from it: the map, <see cref="SingleResult"/>, <see cref="CancelOnEarlyStop"/>, <see cref="AsyncReads"/>,
-/// <see cref="SequentialAccess"/>, <see cref="UsePool(ArrayPool{T}, bool)"/> and (on the <see cref="DbQuery"/> before <c>Map</c>)
-/// <see cref="DbQuery.SetTimeout(ushort)"/>. A query made from it can still apply <c>SingleResult</c>, <c>CancelOnEarlyStop</c>, <c>AsyncReads</c>,
-/// <c>SequentialAccess</c> and <c>UsePool</c> for one call. Chosen per call: the parameters, <c>Skip</c> and <c>Take</c>.
+/// <see cref="Using(DbConnection)"/> returns the ordinary <see cref="MappedQuery{T}"/> view, with the options of this definition applied.
+/// The parameters can be added before or after <c>Using</c>; the command is the same.
+/// See <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/expressive-commands.html#map-the-definition-too">Map the definition too</see>.
 /// </para>
 /// </remarks>
 /// <typeparam name="T">The type each row is mapped to.</typeparam>

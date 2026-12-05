@@ -123,7 +123,8 @@ public abstract partial class ExpressiveCommandBase<
 
 	/// <summary>
 	/// Reads one <see cref="decimal"/> output parameter of the given precision
-	/// and scale when the next terminal runs the command.
+	/// and scale, as <see langword="null"/> when it is NULL, when the next
+	/// terminal runs the command.
 	/// </summary>
 	/// <include file="Output.docs.xml"
 	///          path="docs/members[@name='capture-decimal']/*" />

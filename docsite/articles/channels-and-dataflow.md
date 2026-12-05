@@ -64,7 +64,7 @@ The query is read at the provider's pace into pooled chunks, and the connection 
 
 ### A channel you own
 
-`ToChannel(channel)` and `ToChannel(writer)` only write. They leave the channel open, so passes can share it, and the returned task is the done signal: it completes with the number of rows written, and a failure or a cancel comes back through it. `complete: true` completes the channel when the pass ends, with the exception that ended it if there was one.
+`ToChannel(channel)` and `ToChannel(writer)` only write. They leave the channel open, so passes can share it, and the returned `ValueTask<long>` is the done signal: it completes with the number of rows written, and a failure or a cancel is thrown by the await. `complete: true` completes the channel when the pass ends, with the exception that ended it if there was one.
 
 [!code-csharp[](../samples/ChannelsAndDataflow.cs#to_channel_owned)]
 
@@ -72,7 +72,7 @@ When the channel is full, the write waits for room, before the command runs and 
 
 ### Capping memory
 
-`ToChannelHoldingConnection` pulls the rows one at a time from [`Stream`](xref:Open.Database.Extensions.IMappedQuery`1.Stream*), so a full channel limits memory. `Stream` says when to use it and what the required `stallTimeout` does.
+`ToChannelHoldingConnection` pulls the rows one at a time from [`StreamBuffered`](xref:Open.Database.Extensions.IMappedQuery`1.StreamBuffered*) with a buffer of one row, so a full channel limits memory. [Terminals](mapping.md#terminals) says when to use it and what the required `stallTimeout` does.
 
 [!code-csharp[](../samples/ChannelsAndDataflow.cs#to_channel_holding)]
 
@@ -82,7 +82,7 @@ When the channel is full, the write waits for room, before the command runs and 
 
 The Dataflow package reads a mapped query at the provider's pace into pooled chunks and sends each row to a block, so the blocks, their task schedulers and their priorities stay yours.
 
-`ToTargetBlock` sends the rows to a block you own and leaves it open, so passes can share it. The returned task is the done signal: it completes with the number of rows the block accepted, and a failure or a cancel comes back through it. `complete: true` completes the block when the pass ends, or faults it with the exception that ended it, a cancel included (a faulted block drops the rows it holds that were not received yet).
+`ToTargetBlock` sends the rows to a block you own and leaves it open, so passes can share it. The returned `ValueTask<long>` is the done signal: it completes with the number of rows the block accepted, and a failure or a cancel is thrown by the await. `complete: true` completes the block when the pass ends, or faults it with the exception that ended it, a cancel included (a faulted block drops the rows it holds that were not received yet).
 
 [!code-csharp[](../samples/ChannelsAndDataflow.cs#to_target_block)]
 
@@ -92,7 +92,7 @@ Each row is sent with `SendAsync`, so a bounded block that is full makes the pas
 
 [!code-csharp[](../samples/ChannelsAndDataflow.cs#as_source_block)]
 
-`ToTargetBlockHoldingConnection` pulls the rows one at a time from [`Stream`](xref:Open.Database.Extensions.IMappedQuery`1.Stream*), so a full block limits memory. `Stream` says when to use it and what the required `stallTimeout` does.
+`ToTargetBlockHoldingConnection` pulls the rows one at a time from [`StreamBuffered`](xref:Open.Database.Extensions.IMappedQuery`1.StreamBuffered*) with a buffer of one row, so a full block limits memory. [Terminals](mapping.md#terminals) says when to use it and what the required `stallTimeout` does.
 
 ## Honest limits
 

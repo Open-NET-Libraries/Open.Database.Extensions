@@ -10,7 +10,7 @@ namespace Open.Database.Extensions;
 /// Nothing touches the database until an execute method is called. Create one with the <c>Command</c> and <c>StoredProcedure</c> extension methods in <see cref="SqlConnectionExtensions"/>, add parameters with <c>AddParam</c>, optionally set a timeout and cancellation token, then run it with one of the execute methods (for example <c>ExecuteNonQuery</c>, <c>ExecuteScalar</c>, <c>ExecuteReader</c>, or <c>Map&lt;T&gt;()</c>).
 /// </para>
 /// <para>
-/// Connections follow the same "get in, get out" model as <see cref="ExpressiveDbCommand"/>: each execution takes a connection, opens it only if needed, runs the command, and releases the connection. A connection supplied directly is closed again only if this execution opened it and is never disposed; a connection from a factory is disposed, and one from a pool is given back.
+/// Each execution takes a connection, opens it only if needed, runs the command, and releases the connection. A connection supplied directly is closed again only if this execution opened it and is never disposed; a connection from a factory is disposed, and one from a pool is given back.
 /// </para>
 /// <para>
 /// A return code comes from a stored procedure called by name: <c>ExecuteReturn</c>, <c>ExecuteReturnAsync</c>, a <c>ReturnValue</c> member of <c>ExecuteOutputAsync&lt;TOut&gt;()</c> and <c>CaptureReturn</c> throw <see cref="InvalidOperationException"/> on a text command, before anything runs.

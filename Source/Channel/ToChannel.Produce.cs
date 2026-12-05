@@ -21,6 +21,7 @@ public static partial class ChannelDbExtensions
 	/// The channel is always completed:
 	/// without an error after the last row, or with the exception that
 	/// ended the read, a cancel included.
+	/// <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/channels-and-dataflow.html#channels">Channels</see>.
 	/// </para>
 	/// </remarks>
 	/// <typeparam name="T">The type of each row.</typeparam>
@@ -140,8 +141,8 @@ public static partial class ChannelDbExtensions
 	/// </summary>
 	/// <remarks>
 	/// The bound limits the channel, not memory:
-	/// the query is still read at full speed, and the rows the channel has
-	/// no room for wait in an internal queue.
+	/// the query is still read at full speed, and the rows that do not fit
+	/// wait in memory.
 	/// </remarks>
 	/// <inheritdoc cref="ToChannelReader{T}(IMappedQuery{T}, CancellationToken)" path="/typeparam"/>
 	/// <param name="source">The mapped query to read.</param>

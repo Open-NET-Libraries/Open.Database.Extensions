@@ -105,7 +105,7 @@ public sealed class DbNonQuery : IEquatable<DbNonQuery>
 	/// <param name="scale">The scale, up to the precision.</param>
 	/// <returns>The definition, to be run with <c>ExecuteOutputAsync</c>.</returns>
 	/// <exception cref="InvalidOperationException"><typeparamref name="T"/> is not a <see cref="decimal"/>.</exception>
-	/// <exception cref="ArgumentOutOfRangeException">The precision or the scale is not a decimal's.</exception>
+	/// <exception cref="ArgumentOutOfRangeException"><paramref name="precision"/> is 0 or more than 38, or <paramref name="scale"/> is more than <paramref name="precision"/>.</exception>
 	public OutputDbNonQuery<T> Output<T>(
 		string name,
 		byte precision,
@@ -124,7 +124,7 @@ public sealed class DbNonQuery : IEquatable<DbNonQuery>
 	/// <param name="precision">The precision, from 1 to 38.</param>
 	/// <param name="scale">The scale, up to the precision.</param>
 	/// <returns>The definition, to be run with <c>ExecuteOutputAsync</c>; NULL reads as <see langword="null"/>.</returns>
-	/// <exception cref="ArgumentOutOfRangeException">The precision or the scale is not a decimal's.</exception>
+	/// <exception cref="ArgumentOutOfRangeException"><paramref name="precision"/> is 0 or more than 38, or <paramref name="scale"/> is more than <paramref name="precision"/>.</exception>
 	public OutputDbNonQuery<decimal?> OutputDecimal(
 		string name,
 		byte precision,
@@ -282,7 +282,7 @@ public sealed class DbNonQuery<TParams>
 	/// <param name="scale">The scale, up to the precision.</param>
 	/// <returns>The definition, to be run with <c>ExecuteOutputAsync</c>.</returns>
 	/// <exception cref="InvalidOperationException"><typeparamref name="T"/> is not a <see cref="decimal"/>.</exception>
-	/// <exception cref="ArgumentOutOfRangeException">The precision or the scale is not a decimal's.</exception>
+	/// <exception cref="ArgumentOutOfRangeException"><paramref name="precision"/> is 0 or more than 38, or <paramref name="scale"/> is more than <paramref name="precision"/>.</exception>
 	public OutputDbNonQuery<TParams, T> Output<T>(
 		string name,
 		byte precision,
@@ -301,7 +301,7 @@ public sealed class DbNonQuery<TParams>
 	/// <param name="precision">The precision, from 1 to 38.</param>
 	/// <param name="scale">The scale, up to the precision.</param>
 	/// <returns>The definition, to be run with <c>ExecuteOutputAsync</c>; NULL reads as <see langword="null"/>.</returns>
-	/// <exception cref="ArgumentOutOfRangeException">The precision or the scale is not a decimal's.</exception>
+	/// <exception cref="ArgumentOutOfRangeException"><paramref name="precision"/> is 0 or more than 38, or <paramref name="scale"/> is more than <paramref name="precision"/>.</exception>
 	public OutputDbNonQuery<TParams, decimal?> OutputDecimal(
 		string name,
 		byte precision,

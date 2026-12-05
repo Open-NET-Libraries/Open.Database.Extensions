@@ -20,13 +20,8 @@ public static class DataReaderExtensions
 	/// <include file="Readers.docs.xml" path="docs/members[@name='held']/*" />
 	/// <include file="Readers.docs.xml" path="docs/members[@name='held-reader']/*" />
 	/// <para>
-	/// The token is checked before each read:
-	/// a cancel throws, and the read is not made.
-	/// A cancel during the handler of a row lets that row finish,
-	/// then throws at the next check, even if that row was the last.
-	/// Once a read has returned no row the result is complete,
-	/// and a cancel after that is not an error.
-	/// Rows already handed out stay handed out.
+	/// A canceled token throws before the next read;
+	/// rows already handed out stay handed out.
 	/// To stop early without an exception,
 	/// use <see cref="IterateWhile(IDataReader, Func{IDataRecord, bool}, CancellationToken)"/>
 	/// and return <see langword="false"/>.
@@ -97,11 +92,8 @@ public static class DataReaderExtensions
 	/// The token is passed to <c>ReadAsync</c>, so the provider
 	/// cancels the read itself. When <paramref name="useReadAsync"/>
 	/// is <see langword="false"/> it is checked before each <c>Read</c> instead.
-	/// A cancel throws, and rows already handed out stay handed out.
-	/// A cancel during the handler of a row throws at the next read,
-	/// even if that row was the last.
-	/// Once a read has returned no row the result is complete,
-	/// and a cancel after that is not an error.
+	/// A canceled token throws before the next read;
+	/// rows already handed out stay handed out.
 	/// </para>
 	/// </remarks>
 	/// <param name="reader">The <see cref="DbDataReader"/> to iterate.</param>
@@ -173,11 +165,8 @@ public static class DataReaderExtensions
 	/// <para>
 	/// The token is passed to <c>ReadAsync</c>, so the provider
 	/// cancels the read itself.
-	/// A cancel throws, and rows already handed out stay handed out.
-	/// A cancel during the handler of a row throws at the next read,
-	/// even if that row was the last.
-	/// Once a read has returned no row the result is complete,
-	/// and a cancel after that is not an error.
+	/// A canceled token throws before the next read;
+	/// rows already handed out stay handed out.
 	/// </para>
 	/// </remarks>
 	/// <param name="reader">The <see cref="DbDataReader"/> to iterate.</param>
@@ -193,11 +182,8 @@ public static class DataReaderExtensions
 	/// <para>
 	/// The token is passed to <c>ReadAsync</c>, so the provider
 	/// cancels the read itself.
-	/// A cancel throws, and rows already handed out stay handed out.
-	/// A cancel during the handler of a row throws at the next read,
-	/// even if that row was the last.
-	/// Once a read has returned no row the result is complete,
-	/// and a cancel after that is not an error.
+	/// A canceled token throws before the next read;
+	/// rows already handed out stay handed out.
 	/// </para>
 	/// </remarks>
 	/// <param name="reader">The <see cref="DbDataReader"/> to iterate.</param>
@@ -247,14 +233,8 @@ public static class DataReaderExtensions
 	/// The iteration is deferred: nothing is read,
 	/// and a canceled token does not throw,
 	/// until the result is enumerated.
-	/// The token is checked before each read:
-	/// a cancel throws from the enumeration, and the read is not made.
-	/// A cancel while a row is being yielded or transformed
-	/// lets that row finish, then throws at the next check,
-	/// even if that row was the last.
-	/// Once a read has returned no row the result is complete,
-	/// and a cancel after that is not an error.
-	/// Rows already handed out stay handed out.
+	/// A canceled token throws from the enumeration before the next read;
+	/// rows already handed out stay handed out.
 	/// To stop early without an exception, stop enumerating.
 	/// </para>
 	/// </remarks>
@@ -527,12 +507,8 @@ public static class DataReaderExtensions
 	/// The iteration is deferred until the result is enumerated.
 	/// The token is passed to <c>ReadAsync</c>,
 	/// so the provider cancels the read itself.
-	/// A cancel throws from the enumeration.
-	/// A cancel while a row is being yielded or transformed
-	/// throws at the next read, even if that row was the last.
-	/// Once a read has returned no row the result is complete,
-	/// and a cancel after that is not an error.
-	/// Rows already handed out stay handed out.
+	/// A canceled token throws from the enumeration before the next read;
+	/// rows already handed out stay handed out.
 	/// To stop early without an exception, leave the loop.
 	/// </para>
 	/// </remarks>
@@ -667,10 +643,6 @@ public static class DataReaderExtensions
 	/// <summary>
 	/// Asynchronously iterates the remaining records of the current result set and returns the results of an asynchronous transform as an immutable array.
 	/// </summary>
-	/// <remarks>
-	/// On .NET 8 and later the immutable array wraps the array of the results, which is not copied again;
-	/// on .NET Standard it is a copy of it, as there is no way to wrap an array there.
-	/// </remarks>
 	/// <include file="Readers.docs.xml" path="docs/members[@name='transform-T']/*" />
 	/// <param name="reader">The <see cref="DbDataReader"/> to read from.</param>
 	/// <param name="transform">
@@ -800,13 +772,8 @@ public static class DataReaderExtensions
 	/// <include file="Readers.docs.xml" path="docs/members[@name='held']/*" />
 	/// <include file="Readers.docs.xml" path="docs/members[@name='held-reader']/*" />
 	/// <para>
-	/// The token is checked before each read:
-	/// a cancel throws, and the read is not made.
-	/// A cancel during the predicate of a row lets that row finish,
-	/// then throws at the next check, even if that row was the last.
-	/// Once a read has returned no row the result is complete,
-	/// and a cancel after that is not an error.
-	/// Rows already handed out stay handed out.
+	/// A canceled token throws before the next read;
+	/// rows already handed out stay handed out.
 	/// To stop early, return <see langword="false"/> from the predicate:
 	/// that ends the iteration without an exception.
 	/// </para>
@@ -852,11 +819,8 @@ public static class DataReaderExtensions
 	/// <para>
 	/// The token is passed to <c>ReadAsync</c>, so the provider
 	/// cancels the read itself.
-	/// A cancel throws, and rows already handed out stay handed out.
-	/// A cancel during the predicate of a row throws at the next read,
-	/// even if that row was the last.
-	/// Once a read has returned no row the result is complete,
-	/// and a cancel after that is not an error.
+	/// A canceled token throws before the next read;
+	/// rows already handed out stay handed out.
 	/// To stop early, return <see langword="false"/> from the predicate:
 	/// that ends the iteration without an exception.
 	/// </para>
@@ -895,11 +859,8 @@ public static class DataReaderExtensions
 	/// cancels the read itself.
 	/// When <paramref name="useReadAsync"/>
 	/// is <see langword="false"/> it is checked before each <c>Read</c> instead.
-	/// A cancel throws, and rows already handed out stay handed out.
-	/// A cancel during the predicate of a row throws at the next read,
-	/// even if that row was the last.
-	/// Once a read has returned no row the result is complete,
-	/// and a cancel after that is not an error.
+	/// A canceled token throws before the next read;
+	/// rows already handed out stay handed out.
 	/// To stop early, return <see langword="false"/> from the predicate:
 	/// that ends the iteration without an exception.
 	/// </para>
@@ -944,12 +905,9 @@ public static class DataReaderExtensions
 	/// <include file="Readers.docs.xml" path="docs/members[@name='held-reader']/*" />
 	/// <para>
 	/// A <see cref="DbDataReader"/> is read with <c>ReadAsync</c>, so the provider cancels the read itself;
-	/// any other reader is checked before each <c>Read</c>, and a cancel throws before the read is made.
-	/// A cancel throws, and rows already handed out stay handed out.
-	/// A cancel during the predicate of a row throws at the next read,
-	/// even if that row was the last.
-	/// Once a read has returned no row the result is complete,
-	/// and a cancel after that is not an error.
+	/// any other reader is checked before each <c>Read</c>.
+	/// A canceled token throws before the next read;
+	/// rows already handed out stay handed out.
 	/// To stop early, return <see langword="false"/> from the predicate:
 	/// that ends the iteration without an exception.
 	/// </para>
@@ -1004,11 +962,9 @@ public static class DataReaderExtensions
 	/// <para>
 	/// When <paramref name="useReadAsync"/> is <see langword="true"/>, a <see cref="DbDataReader"/> is read with <c>ReadAsync</c>,
 	/// so the provider cancels the read itself.
-	/// Otherwise the token is checked before each <c>Read</c>, and a cancel throws before the read is made.
-	/// A cancel during the predicate of a row throws at the next read,
-	/// even if that row was the last.
-	/// Once a read has returned no row the result is complete,
-	/// and a cancel after that is not an error.
+	/// Otherwise the token is checked before each <c>Read</c>.
+	/// A canceled token throws before the next read;
+	/// rows already handed out stay handed out.
 	/// To stop early, return <see langword="false"/> from the predicate:
 	/// that ends the iteration without an exception.
 	/// </para>
