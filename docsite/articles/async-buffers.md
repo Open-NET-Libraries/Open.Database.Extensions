@@ -123,7 +123,7 @@ The pattern is to register the buffer with the response, and then return the row
 
 What was observed on ASP.NET Core 11.0.0 against SQLite:
 
-- The response is `200` with a JSON array of the rows, equal to the array the same query gives with `ToListAsync`. The action returns the buffer, which converts to its `Items` task without awaiting it, so it declares `Task<PooledArray<Post>>`. An `async` action that returns `await buffer.Items` can declare `IReadOnlyList<Post>` instead; the JSON is the same.
+- The response is `200` with a JSON array of the rows, equal to the array the same query gives with `ToListAsync`. The action returns `Items` without awaiting it, so it declares `Task<PooledArray<Post>>`. An `async` action that returns `await buffer.Items` can declare `IReadOnlyList<Post>` instead; the JSON is the same.
 - Every array went back to the pool once the request was over.
 - `HttpResponse.RegisterForDispose` and `HttpResponse.RegisterForDisposeAsync` both exist. A `PooledBuffer<T>` is both `IDisposable` and `IAsyncDisposable`, and the framework disposed it with `DisposeAsync` whichever of the two was used, so `RegisterForDispose` is enough.
 - Register the buffer before you return `Items`. A client abort cancels `HttpContext.RequestAborted`, which cancels the query. On Kestrel, with the form above (the action returns the task), the buffer was still disposed after an abort during the read, when the action threw before it returned the task, and when an `async` action threw after the rows were read: every array went back to the pool (the samples project checks all three).
@@ -131,7 +131,7 @@ What was observed on ASP.NET Core 11.0.0 against SQLite:
 > [!NOTE]
 > TestServer did not dispose what the request had registered when the action threw (either way) or the client aborted during the read; Kestrel did. A test of your own controller that counts the arrays that come back sees them only on a successful request, or on a real server.
 
-An endpoint, minimal API or controller, can also return `buffer.AsAsyncEnumerable()`, with the buffer registered the same way. It streams while the buffer fills: the same JSON array, written as the read runs, an array of rows at a time. Return that, not the buffer from an action that declares `object` or `IActionResult`: `return buffer;` compiles there, and sends an object with the rows under `items.result` (the buffer converts to `Task<PooledArray<T>>` only where the action declares that type). A read that fails after rows have been sent cannot change the status: the response stays `200`, and the client gets a broken body. (The samples project checks the streaming on TestServer and the failure on Kestrel.)
+An endpoint, minimal API or controller, can also return `buffer.AsAsyncEnumerable()`, with the buffer registered the same way. It streams while the buffer fills: the same JSON array, written as the read runs, an array of rows at a time. Return that, not the buffer: `return buffer;` compiles, and sends an object with the rows under `items.result`. A read that fails after rows have been sent cannot change the status: the response stays `200`, and the client gets a broken body. (The samples project checks the streaming on TestServer and the failure on Kestrel.)
 
 ### The trap: dispose before the framework serializes
 

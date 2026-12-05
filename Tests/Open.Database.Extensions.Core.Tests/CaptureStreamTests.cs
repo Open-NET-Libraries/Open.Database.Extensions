@@ -192,7 +192,7 @@ public static class CaptureStreamTests
 
 		Exception? thrown = null;
 		var call = new Task(() => thrown = Record.Exception(
-			(Action)(() => query.ToPooledBuffer(Token))));
+			() => query.ToPooledBuffer(Token)));
 		call.RunSynchronously(new RefusingScheduler());
 
 		Assert.IsType<TaskSchedulerException>(thrown);

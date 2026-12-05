@@ -924,7 +924,7 @@ public static class CaptureTests
 		Assert.Equal(9, await total);
 		Contains(
 			Assert.Throws<InvalidOperationException>(
-				(Action)(() => query.ToPooledBuffer(Token))),
+				() => query.ToPooledBuffer(Token)),
 			"already used by an earlier run of this query");
 	}
 

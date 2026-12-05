@@ -1,2 +1,1 @@
 #nullable enable
-static Open.Database.Extensions.PooledBuffer<T>.implicit operator System.Threading.Tasks.Task<Open.Database.Extensions.PooledArray<T>!>!(Open.Database.Extensions.PooledBuffer<T>! buffer) -> System.Threading.Tasks.Task<Open.Database.Extensions.PooledArray<T>!>!
