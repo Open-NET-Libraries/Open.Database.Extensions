@@ -96,8 +96,9 @@ static class OutputBinding
 			OutputMember member = layout.Members[i];
 			if (member.IsReturnValue)
 			{
-				// Only a stored procedure gets here (checked at the call): no
-				// declared parameter may also answer to the name.
+				// The return code is read, not a parameter: no declared
+				// parameter (a procedure's, or a marker of a text) may also
+				// answer to the name.
 				// CaptureReturn asks for the return code itself, not by a
 				// member's name, so nothing can be mistaken for it.
 				if (!member.Named

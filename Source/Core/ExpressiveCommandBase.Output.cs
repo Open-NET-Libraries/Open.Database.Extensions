@@ -29,8 +29,9 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// </para>
 	/// <include file="Output.docs.xml" path="docs/members[@name='out-null-input']/*" />
 	/// <para>
-	/// A member named <c>ReturnValue</c> reads a stored procedure's return code.
+	/// A member named <c>ReturnValue</c> reads the return code.
 	/// </para>
+	/// <include file="Output.docs.xml" path="docs/members[@name='return-text']/*" />
 	/// <include file="Output.docs.xml" path="docs/members[@name='out-return-name']/*" />
 	/// <include file="Output.docs.xml" path="docs/members[@name='out-decimal-column']/*" />
 	/// <para>
@@ -44,8 +45,8 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// <exception cref="InvalidOperationException">
 	/// <para>
 	/// Before anything runs: <typeparamref name="TOut"/> has no member to read, is a single value, has a <see cref="decimal"/> member without its type name or a member of a type
-	/// that has no database type, or reads the return code of a command that is not a stored procedure.
-	/// Before the command executes: a member matches no parameter, two match one, or the procedure declares a parameter a <c>ReturnValue</c> member would also match.
+	/// that has no database type.
+	/// Before the command executes: a member matches no parameter, two match one, or the procedure or text declares a parameter a <c>ReturnValue</c> member would also match.
 	/// </para>
 	/// <include file="Output.docs.xml" path="docs/members[@name='out-not-delivered']/*" />
 	/// <include file="Output.docs.xml" path="docs/members[@name='out-metadata']/*" />
@@ -59,9 +60,12 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		CancellationToken cancellationToken = default)
 	{
 		OutputLayout layout = OutputLayout<TOut>.Get();
-		if (layout.HasReturnValue) ThrowUnlessProcedure(layout);
 
 		RefuseBesideCaptures("ExecuteOutputAsync<{0}>()", layout.Model);
+		if (layout.HasReturnValue)
+		{
+			ThrowIfNoReturnCode();
+		}
 
 		// Thrown synchronously, not through the returned task.
 		CancellationToken.ThrowIfCancellationRequested();
@@ -336,23 +340,28 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		&& ((OutputRun)(object)state!).Layout.HasOutputParameter;
 
 	/// <summary>
-	/// Throws when a model reads the return code of a command that is not a stored procedure.
+	/// Throws when this command, run by its provider package, has no return code to read.
 	/// </summary>
-	/// <param name="layout">The model's layout.</param>
-	/// <exception cref="InvalidOperationException">The command is not a stored procedure.</exception>
-	void ThrowUnlessProcedure(OutputLayout layout)
+	/// <remarks>
+	/// Called before anything runs by each call that reads the return code. Does nothing here: the provider reports what ADO.NET reports for the command's type.
+	/// </remarks>
+	/// <exception cref="InvalidOperationException">The provider package refuses a return code on this command.</exception>
+	internal virtual void ThrowIfNoReturnCode()
 	{
-		if (Type == CommandType.StoredProcedure) return;
+	}
 
-		string display = OutputLayout.ReturnValue;
-		foreach (OutputMember member in layout.Members)
+	// A call that is not itself a capture's run: a capture on the command
+	// completes with the refusal, as it does for any refusal at the call.
+	void ThrowIfNoReturnCodeAtCall()
+	{
+		try
 		{
-			if (member.IsReturnValue) display = member.Display;
+			ThrowIfNoReturnCode();
 		}
-
-		throw new InvalidOperationException(
-			$"{display} reads a stored procedure's return code, but the command is not a stored procedure (it is {Type}), and a command of another type has no return code to read: the provider reports 0. "
-			+ "Set CommandType.StoredProcedure to call a procedure, or read an output parameter (declared @name OUTPUT in the text) into a member of another name.");
+		catch (InvalidOperationException ex) when (_captures is { } captures)
+		{
+			throw captures.Refuse(ex);
+		}
 	}
 
 	// The matching and the adding of the output parameters are one path for

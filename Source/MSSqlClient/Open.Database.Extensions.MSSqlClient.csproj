@@ -31,4 +31,8 @@
 
 	<!-- The OverloadResolutionPriority polyfill and the command timeout constant are Core's internals, shared through InternalsVisibleTo. -->
 
+	<ItemGroup>
+		<InternalsVisibleTo Include="Open.Database.Extensions.Core.Tests" />
+	</ItemGroup>
+
 </Project>

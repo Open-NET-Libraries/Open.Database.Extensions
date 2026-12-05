@@ -37,6 +37,9 @@ internal interface IExecuteCommandSync : IExecuteCommand
 
 	/// <summary>Executes the command, passes it to the transform and returns the result.</summary>
 	T Execute<T>(Func<IDbCommand, T> transform);
+
+	/// <summary>Throws before anything runs when the provider package knows the command has no return code to read.</summary>
+	void ThrowIfNoReturnCode();
 }
 
 /// <summary>An <see cref="IExecuteCommand{TCommand}"/> that can run work against its typed command on the calling thread.</summary>

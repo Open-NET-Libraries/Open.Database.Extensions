@@ -71,7 +71,7 @@ public sealed class DbNonQuery : IEquatable<DbNonQuery>
 	/// <typeparam name="TOut">The model the outputs are read into.</typeparam>
 	/// <returns>The definition, to be run with <c>ExecuteOutputAsync</c>.</returns>
 	/// <exception cref="InvalidOperationException">
-	/// <typeparamref name="TOut"/> has no member to read, is a single value, has a <see cref="decimal"/> member without its type name, or reads the return code of a text definition.
+	/// <typeparamref name="TOut"/> has no member to read, is a single value, or has a <see cref="decimal"/> member without its type name.
 	/// The message names the definition and the model.
 	/// </exception>
 	public OutputDbNonQuery<TOut> Output<TOut>()
@@ -248,7 +248,7 @@ public sealed class DbNonQuery<TParams>
 	/// <typeparam name="TOut">The model the outputs are read into.</typeparam>
 	/// <returns>The definition, to be run with <c>ExecuteOutputAsync</c>.</returns>
 	/// <exception cref="InvalidOperationException">
-	/// <typeparamref name="TOut"/> has no member to read, is a single value, has a <see cref="decimal"/> member without its type name, or reads the return code of a text definition.
+	/// <typeparamref name="TOut"/> has no member to read, is a single value, or has a <see cref="decimal"/> member without its type name.
 	/// The message names the definition and the model.
 	/// </exception>
 	public OutputDbNonQuery<TParams, TOut> Output<TOut>()

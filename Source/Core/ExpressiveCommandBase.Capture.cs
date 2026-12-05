@@ -234,9 +234,9 @@ public abstract partial class ExpressiveCommandBase<
 
 			// Checked here, not at the capture call: the command's type can be
 			// set after a capture is added.
-			if (run.Set.ReadsReturn && Type != CommandType.StoredProcedure)
+			if (run.Set.ReadsReturn)
 			{
-				throw run.Set.NotProcedure();
+				ThrowIfNoReturnCode();
 			}
 
 			return await ExecutePlainAsync(

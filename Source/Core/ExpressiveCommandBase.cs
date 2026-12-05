@@ -1571,6 +1571,9 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	T IExecuteCommandSync.Execute<T>(Func<IDbCommand, T> transform)
 		=> Execute(transform);
 
+	void IExecuteCommandSync.ThrowIfNoReturnCode()
+		=> ThrowIfNoReturnCodeAtCall();
+
 	ValueTask IExecuteCommand.ExecuteAsync(Func<IDbCommand, ValueTask> handler)
 		=> ExecuteAsync(handler);
 
@@ -1984,6 +1987,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		// A capture of the return code and this would read it twice: refused,
 		// and the capture completed with the refusal.
 		_captures?.ThrowIfReturnBeside(cancellationToken);
+		ThrowIfNoReturnCodeAtCall();
 
 		// Thrown synchronously, not through the returned task:
 		// both tokens are checked before anything is linked (a capture on the
@@ -2023,10 +2027,9 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	{
 		// A model cannot hold the return code: thrown at the call, before anything runs.
 		ReturnCode<T>.ThrowUnlessScalar();
-		return ReturnAsync<T>(cancellationToken);
+		return ReturnAsync<T>(ExecuteReturnAsync(cancellationToken));
 	}
 
-	async ValueTask<T> ReturnAsync<T>(CancellationToken cancellationToken)
-		=> RowMap<T>.ConvertScalar(
-			await ExecuteReturnAsync(cancellationToken).ConfigureAwait(false));
+	static async ValueTask<T> ReturnAsync<T>(ValueTask<object?> run)
+		=> RowMap<T>.ConvertScalar(await run.ConfigureAwait(false));
 }

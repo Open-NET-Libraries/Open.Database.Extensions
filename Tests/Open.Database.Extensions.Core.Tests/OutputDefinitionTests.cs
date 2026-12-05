@@ -147,35 +147,11 @@ public static class OutputDefinitionTests
 	}
 
 	[Fact]
-	public static void TheReturnCode_OnATextDefinition_IsRefusedWhenDeclared()
-	{
-		var ex = Assert.Throws<InvalidOperationException>(
-			() => DbNonQuery.Text("select 1").Output<WithReturn>());
-
-		Assert.Contains("WithReturn.ReturnValue", ex.Message);
-		Assert.Contains("a text definition has no return code", ex.Message);
-		Assert.Contains("DbNonQuery.Procedure(name)", ex.Message);
-	}
-
-	[Fact]
 	public static void TheReturnCode_OnAProcedureDefinition_IsAccepted()
 		=> Assert.NotNull(
 			DbNonQuery.Procedure("dbo.AddPost").Output<WithReturn>());
 
 #pragma warning disable CA2012 // The call throws before it returns a ValueTask.
-	[Fact]
-	public static void ExecuteReturnAsync_OnATextDefinition_ThrowsAtTheCallBeforeAnyConnection()
-	{
-		var connection = new SqlConnection("Server=nowhere");
-		BoundCall<NonQueryKind> call = DbNonQuery.Text("select 1").Using(connection);
-
-		var ex = Assert.Throws<InvalidOperationException>(
-			() => call.ExecuteReturnAsync<int>(Token));
-
-		Assert.Contains("a text definition has no return code", ex.Message);
-		Assert.Contains("DbNonQuery.Procedure(name)", ex.Message);
-		Assert.Equal(System.Data.ConnectionState.Closed, connection.State);
-	}
 
 	[Fact]
 	public static void ExecuteReturnAsync_WithAModel_ThrowsAtTheCall()

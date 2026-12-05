@@ -12,6 +12,10 @@ namespace Open.Database.Extensions;
 /// <para>
 /// Each execution takes a connection, opens it only if needed, runs the command, and releases the connection. A connection supplied directly is closed again only if this execution opened it and is never disposed; a connection from a factory is disposed, and one from a pool is given back.
 /// </para>
+/// <para>
+/// A return code comes from a stored procedure called by name: <c>ExecuteReturn</c>, <c>ExecuteReturnAsync</c>, a <c>ReturnValue</c> member of <c>ExecuteOutputAsync&lt;TOut&gt;()</c> and <c>CaptureReturn</c> throw <see cref="InvalidOperationException"/> on a text command, before anything runs.
+/// From text, read the code with <c>EXEC @r = dbo.p</c> and an output parameter.
+/// </para>
 /// </remarks>
 /// <example>
 /// <code language="csharp">
@@ -221,4 +225,27 @@ public class ExpressiveSqlCommand : ExpressiveDbCommandBase<SqlConnection, SqlCo
 	/// </summary>
 	internal override bool IsLibraryCommand
 		=> GetType() == typeof(ExpressiveSqlCommand);
+
+	/// <summary>
+	/// The message of the refusal of a return code on a text command.
+	/// </summary>
+	internal const string _noReturnCodeInText
+		= "A return code is read from a stored procedure called by name: "
+		+ "on a text command SQL Server reports 0, and RETURN n in text is a "
+		+ "server error. Call the procedure with StoredProcedure(name) to "
+		+ "read its return code, or in text use EXEC @r = dbo.p with an "
+		+ "output parameter.";
+
+	/// <summary>
+	/// Throws when the command is not a stored procedure, which is the only
+	/// command SQL Server gives a return code.
+	/// </summary>
+	/// <exception cref="InvalidOperationException">The command is text.</exception>
+	internal override void ThrowIfNoReturnCode()
+	{
+		if (Type != CommandType.StoredProcedure)
+		{
+			throw new InvalidOperationException(_noReturnCodeInText);
+		}
+	}
 }
