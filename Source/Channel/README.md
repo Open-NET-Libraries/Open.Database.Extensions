@@ -5,7 +5,7 @@
 Read a query's rows into a `System.Threading.Channels` channel that any consumer or pipeline can read. The query fills the channel in the background while your consumer works, and the connection is closed when the last row is read, however slowly the consumer reads.
 
 ```sh
-dotnet add package Open.Database.Extensions.Channel --prerelease
+dotnet add package Open.Database.Extensions.Channel
 dotnet add package Open.ChannelExtensions   # optional: Transform, Batch, Join and ReadAll for the rows
 ```
 

@@ -5,7 +5,7 @@
 Send a query's rows into a TPL Dataflow pipeline you build. The blocks, their schedulers and their priorities stay yours; the query is read at the provider's pace, and the connection is closed when the read ends.
 
 ```sh
-dotnet add package Open.Database.Extensions.Dataflow --prerelease
+dotnet add package Open.Database.Extensions.Dataflow
 ```
 
 ```cs

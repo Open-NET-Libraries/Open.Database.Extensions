@@ -5,7 +5,7 @@
 SQL Server for Open.Database.Extensions: `SqlConnectionFactory`, stored procedures whose parameters are named from your arguments, and output parameters read into a model, on `Microsoft.Data.SqlClient`. It brings [Open.Database.Extensions.Core](https://www.nuget.org/packages/Open.Database.Extensions.Core/) and the provider with it, so it is the only package to install.
 
 ```sh
-dotnet add package Open.Database.Extensions.MSSqlClient --prerelease
+dotnet add package Open.Database.Extensions.MSSqlClient
 ```
 
 ```cs
