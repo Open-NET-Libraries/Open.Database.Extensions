@@ -5,7 +5,7 @@
 You write the SQL. Open.Database.Extensions (ODX) writes the ADO.NET around it: the connection, the parameters, the read loop, the mapping to your types and the disposal. It works with any ADO.NET provider and holds a connection open only while a query needs it.
 
 ```sh
-dotnet add package Open.Database.Extensions.Core --prerelease
+dotnet add package Open.Database.Extensions.Core
 dotnet add package Microsoft.Data.Sqlite   # your provider; SQLite is used below
 ```
 

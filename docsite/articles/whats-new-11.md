@@ -2,7 +2,7 @@
 
 Version 11 is a significant break from 10.x: rebuild every consumer, because 11 is not binary compatible with 10.x. The ADO.NET extensions themselves changed little. How typed results are mapped and returned changed a lot. This page is for a person or a coding agent moving a 10.x codebase to 11, grouped by theme. The rest of the documentation describes version 11 only.
 
-Each member that is gone has a replacement that is shorter, and the old way is not kept beside it. The compiler names the member that is missing; find it here by its theme. For the release candidates one by one, see the [release notes](release-notes.md).
+Each member that is gone has a replacement that is shorter, and the old way is not kept beside it. The compiler names the member that is missing; find it here by its theme. For each change of version 11 in order, see the [release notes](release-notes.md).
 
 Packages: use `Open.Database.Extensions.MSSqlClient` (on `Microsoft.Data.SqlClient`) for SQL Server. The `Open.Database.Extensions.SqlClient` package (on `System.Data.SqlClient`) is not published for 11; every type in it has its twin in `MSSqlClient`. Version 11 targets `net11.0` next to `net10.0`, `netstandard2.0` and `netstandard2.1` (`MSSqlClient`: `net472`, `net10.0` and `net11.0`).
 
@@ -120,8 +120,7 @@ await foreach (Post post in command
 |---|---|
 | `Read`, `ReadAsync`, `ForEachAsync`, `IterateReader*` handlers on a command or mapped query | `Stream(stallTimeout, ct)`, or a buffered terminal |
 | `ToAsyncBuffer(pool, clearOnReturn, ct)` and the flag and pool overloads of the buffer streams | `.UsePool(pool, clearOnReturn).ToPooledBuffer(ct)` |
-| `ToAsyncBuffer`, `ToAsyncBufferStream`, `ToBufferedAsyncStream` (11.0 release candidates) | `ToPooledBuffer`, `ToPooledBufferStream`, `ToPooledStream` |
-| `EnableAsyncRead(bool)`, `UseAsyncRead`, the `useReadAsync` argument | `AsyncReads()` before or after `Map` |
+| `EnableAsyncRead(bool)` | `AsyncReads()` before or after `Map` |
 | a reader helper's `throwOnCancellation` argument | delete it: a cancel that cuts the read short throws `OperationCanceledException` |
 
 Rows are read with `Read()` by default, on async terminals too; `AsyncReads()` opts in to `ReadAsync()`. The token can be passed positionally after the other optional arguments of every terminal, so `reader.ForEachAsync(handler, default)` binds the token and reads with `ReadAsync`. See [Pooled buffers and streams](async-buffers.md) and [AsyncReads()](async-reads.md).
@@ -172,7 +171,7 @@ Every mapped overload takes one `RowMap<T>? map` where 10.x took key/value pairs
 - `record.GetMatchingOrdinals(names, sort)`: `record.MatchingOrdinals(names, sort).ToArray()`.
 - The `(string Name, int Ordinal)` tuple of `OrdinalMapping`, `GetOrdinalMapping`, `MatchingOrdinals` and `ToDictionary(ordinalMapping)`: `ColumnOrdinal`. Deconstruction, `.Name` and `.Ordinal` work as before; a tuple does not convert to it, so write `new ColumnOrdinal(name, ordinal)`. It is not comparable as the tuple was: sort by `.Ordinal` or `.Name`. `ToDictionary` with a null record and an empty input now throws `ArgumentNullException` instead of returning an empty dictionary.
 - `Stream` callers who relied on one or two rows read ahead: use `StreamBuffered(stallTimeout, 1, ct)`.
-- A custom `IExecuteReader` must implement the state-passing `ExecuteReader` overloads and an `ExecuteReaderAsync` that takes the call's token; a custom `IMappedQuery<T>` implements `ToPooledBufferStream`, `Stream` and both `StreamBuffered` overloads.
+- A custom `IExecuteReader` must implement the two state-passing `ExecuteReaderAsync<TState, TResult>` overloads, one of which takes the call's token; a custom `IMappedQuery<T>` implements `ToPooledBufferStream`, `Stream` and both `StreamBuffered` overloads.
 - A static property is not mapped.
 
 ## Known limitations

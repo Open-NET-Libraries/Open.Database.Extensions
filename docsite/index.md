@@ -4,7 +4,7 @@ title: Open.Database.Extensions (ODX)
 
 ![Open.Database.Extensions: You write the SQL. ODX writes the other twenty lines.](images/hero-core.svg)
 
-Extensions on the standard ADO.NET types that make everyday database work short to write and robust by default. Version 11 is a release candidate.
+Extensions on the standard ADO.NET types that make everyday database work short to write and robust by default.
 
 ![The features of ODX v11, one slide at a time.](images/feature-slideshow.svg)
 

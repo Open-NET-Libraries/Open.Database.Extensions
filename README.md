@@ -81,7 +81,7 @@ Post[] posts = await connectionFactory
 ## Install
 
 ```sh
-dotnet add package Open.Database.Extensions.Core --prerelease
+dotnet add package Open.Database.Extensions.Core
 dotnet add package Microsoft.Data.Sqlite
 ```
 
@@ -94,7 +94,7 @@ dotnet add package Microsoft.Data.Sqlite
 | `Open.Database.Extensions.Dataflow` | Rows into TPL Dataflow blocks. |
 | `Open.Database.Extensions.MSSqlClient` | `SqlConnectionFactory` and SQL Server specializations on `Microsoft.Data.SqlClient`. |
 
-Targets: `netstandard2.0`, `netstandard2.1`, `net10.0` and `net11.0` (`MSSqlClient`: `net472`, `net10.0` and `net11.0`). Version 11 is a release candidate.
+Targets: `netstandard2.0`, `netstandard2.1`, `net10.0` and `net11.0` (`MSSqlClient`: `net472`, `net10.0` and `net11.0`).
 
 ## Performance
 

@@ -22,7 +22,7 @@ Each SVG follows the operating system's light or dark setting and draws its own 
 
 ## Updating the performance charts
 
-Do this after a release candidate, or when a change moves performance. The numbers published on the site are
+Do this after a release, or when a change moves performance. The numbers published on the site are
 meant to come from the current `master`: a pull request that changes the charts is reviewed on whatever
 results exist, and it merges only with data from a fresh run on current `master`. The run date, the build
 (the commit of the benchmark project that ran) and the machine are shown on the [data files](../../articles/performance-data.md) page, so a reader can
