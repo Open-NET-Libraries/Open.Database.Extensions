@@ -1,0 +1,24 @@
+<Solution>
+  <Configurations>
+    <Platform Name="Any CPU" />
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Folder Name="/Solution Items/">
+    <File Path=".editorconfig" />
+    <File Path="README.md" />
+    <File Path="Source/Directory.Build.props" />
+  </Folder>
+  <Folder Name="/Tests/">
+    <Project Path="Tests/Open.Database.Extensions.Core.Tests/Open.Database.Extensions.Core.Tests.csproj" />
+    <Project Path="Tests/Open.Database.Extensions.Generator.Models/Open.Database.Extensions.Generator.Models.csproj" />
+    <Project Path="Tests/Open.Database.Extensions.Generator.Tests/Open.Database.Extensions.Generator.Tests.csproj" />
+    <Project Path="Tests/Open.Database.Extensions.LegacyCompiler.Tests/Open.Database.Extensions.LegacyCompiler.Tests.csproj" />
+  </Folder>
+  <Project Path="Source/Channel/Open.Database.Extensions.Channel.csproj" />
+  <Project Path="Source/Core/Open.Database.Extensions.Core.csproj" />
+  <Project Path="Source/Dataflow/Open.Database.Extensions.Dataflow.csproj" />
+  <Project Path="Source/Extensions/Open.Database.Extensions.csproj" />
+  <Project Path="Source/Generator/Open.Database.Extensions.Generator.csproj" />
+  <Project Path="Source/MSSqlClient/Open.Database.Extensions.MSSqlClient.csproj" />
+</Solution>
