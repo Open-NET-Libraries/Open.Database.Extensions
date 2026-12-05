@@ -128,6 +128,9 @@ static class ProcedureSchemaNames
 		}
 		catch (Exception ex) when (ex is NotSupportedException or NotImplementedException or ArgumentException)
 		{
+			// A cancellation that surfaced as one of these is a cancellation, not
+			// "no names": nothing is kept.
+			cancellationToken.ThrowIfCancellationRequested();
 			return default;
 		}
 		catch (Exception ex) when (ex is not OperationCanceledException && !cancellationToken.IsCancellationRequested)

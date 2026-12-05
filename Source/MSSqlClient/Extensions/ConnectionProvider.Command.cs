@@ -40,6 +40,7 @@ public static partial class SqlConnectionExtensions
 	/// <include file="MSSqlClient.docs.xml" path="docs/members[@name='command-text']/*" />
 	/// <returns>A new <see cref="ExpressiveSqlCommand"/> to configure with parameters and then execute.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="transaction"/> or <paramref name="command"/> is <see langword="null"/>.</exception>
+	/// <include file="MSSqlClient.docs.xml" path="docs/members[@name='transaction-no-connection']/*" />
 	public static ExpressiveSqlCommand Command(
 		this SqlTransaction transaction,
 		string command, CommandType type = CommandType.Text)
@@ -64,6 +65,7 @@ public static partial class SqlConnectionExtensions
 	/// <include file="MSSqlClient.docs.xml" path="docs/members[@name='procedure']/*" />
 	/// <returns>A new <see cref="ExpressiveSqlCommand"/> with <see cref="CommandType.StoredProcedure"/> to configure with parameters and then execute.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="transaction"/> or <paramref name="procedureName"/> is <see langword="null"/>.</exception>
+	/// <include file="MSSqlClient.docs.xml" path="docs/members[@name='transaction-no-connection']/*" />
 	public static ExpressiveSqlCommand StoredProcedure(
 		this SqlTransaction transaction,
 		string procedureName)
