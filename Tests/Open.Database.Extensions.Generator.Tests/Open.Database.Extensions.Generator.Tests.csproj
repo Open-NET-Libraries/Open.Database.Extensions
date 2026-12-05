@@ -32,7 +32,7 @@
 		<PackageReference Include="Microsoft.Data.Sqlite" />
 		<!-- The NULL-read facts of a real provider (ProviderNullTests), on LocalDB as the Core tests reach it. -->
 		<PackageReference Include="Microsoft.Data.SqlClient" />
-		<!-- SqlClient 7.1.1 brings Pkcs 9.0.18 (NU1902/NU1903 advisories): the patched version, as the Benchmarks and MSSqlClient projects pin it. -->
+		<!-- Pkcs is pinned here as in the Benchmarks and MSSqlClient projects (SqlClient 7.1.1 brought Pkcs 9.0.18, with NU1902/NU1903 advisories). -->
 		<PackageReference Include="System.Security.Cryptography.Pkcs" />
 		<PackageReference Include="xunit.v3" />
 		<PackageReference Include="xunit.runner.visualstudio">

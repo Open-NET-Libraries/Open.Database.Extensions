@@ -46,7 +46,7 @@
 	  <PackageReference Include="System.Linq.AsyncEnumerable" />
 	</ItemGroup>
 
-	<!-- Minimum version only (not exact-pinned): keeps the floor low so netstandard consumers aren't forced to a newer minimum, while still allowing their own app's dependency graph to resolve a higher version if needed. -->
+	<!-- The newest packages (Directory.Packages.props): the netstandard builds run on .NET Framework, .NET 8 and .NET 9 consumers, who take these as their minimum. A reference is a minimum, so a consumer's own dependency graph can resolve a higher version. -->
 	<ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.0' or '$(TargetFramework)' == 'netstandard2.1'">
 		<PackageReference Include="System.Threading.Channels" />
 		<PackageReference Include="System.Collections.Immutable" />
