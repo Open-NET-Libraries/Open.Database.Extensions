@@ -266,17 +266,18 @@ public static class DataRecordExtensions
 			// Return the first actual column, in record order, of each requested name.
 			return FirstColumnOfEachRequestedName(actual, requested);
 		}
-		else
+
+		// Map actual columns case-insensitively so the requested order can be preserved.
+		// The first column of a name stays; a later column of the same name is skipped.
+		var actualColumns = new Dictionary<string, ColumnOrdinal>(StringComparer.OrdinalIgnoreCase);
+		foreach (ColumnOrdinal m in actual)
 		{
-			// Map actual columns case-insensitively so the requested order can be preserved.
-			// The first column of a name stays; a later column of the same name is skipped.
-			var actualColumns = new Dictionary<string, ColumnOrdinal>(StringComparer.OrdinalIgnoreCase);
-			foreach (ColumnOrdinal m in actual)
-				actualColumns.TryAdd(m.Name, m);
-			return requestedNames
-				.Where(actualColumns.ContainsKey)
-				.Select(c => actualColumns[c]);
+			actualColumns.TryAdd(m.Name, m);
 		}
+
+		return requestedNames
+			.Where(actualColumns.ContainsKey)
+			.Select(c => actualColumns[c]);
 
 		static IEnumerable<ColumnOrdinal> FirstColumnOfEachRequestedName(
 			IEnumerable<ColumnOrdinal> actual,
