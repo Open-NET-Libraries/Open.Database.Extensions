@@ -2,10 +2,9 @@ namespace Open.Database.Extensions.Tests;
 
 #nullable enable
 
-// FirstAsync and SingleAsync throw when there is no row. Whatever they used (the reader, the command, the connection or its return to the pool) is
-// released before the task they return ends, in this order, whether the read completed at once or suspended, and whether the task ends with a row,
-// with the no-row exception, or with a failure. The tracking fake (TestHelpers/LeakTracking.cs) records each release; the test adds one entry when
-// the call's task has ended, so a release that moved behind the throw would show.
+// FirstAsync and SingleAsync release the reader, the command and the connection (or its return to the pool), in that order, before the task they
+// return ends: with a row, with the no-row exception or with a failure, and for a read that completes at once or suspends. The tracking fake records
+// each release and the test adds an entry when the task has ended, so a release that moved behind the throw would show.
 [ExcludeFromCodeCoverage]
 public static class FirstSingleReleaseOrderTests
 {
@@ -96,10 +95,7 @@ public static class FirstSingleReleaseOrderTests
 			case Ending.Row:
 				Assert.Null(thrown);
 				break;
-			case Ending.NoRows:
-				Assert.IsType<InvalidOperationException>(thrown);
-				break;
-			case Ending.ReadFails:
+			case Ending.NoRows or Ending.ReadFails:
 				Assert.IsType<InvalidOperationException>(thrown);
 				break;
 			case Ending.ExecuteFails:

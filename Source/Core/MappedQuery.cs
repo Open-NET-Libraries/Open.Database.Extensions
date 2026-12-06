@@ -851,10 +851,11 @@ readonly partial struct MappedQueryCore<T>(
 	/// <summary>
 	/// Reads the first row as <see cref="FirstAsync"/> does, but says whether there was one instead of throwing when there was none.
 	/// Internal: it exists for the Unions package.
+	/// Anything raised before the read starts is thrown by this call, not carried by the returned task; the public method awaits it inside its own async body, so for the public method it is the task's exception, as before.
 	/// </summary>
 	/// <param name="cancellationToken">The token that governs the call.</param>
 	/// <returns>A task whose result is whether a row was found and, when it was, the row.</returns>
-	internal ValueTask<(bool Found, T? Item)> TryFirstAsync(CancellationToken cancellationToken)
+	public ValueTask<(bool Found, T? Item)> TryFirstAsync(CancellationToken cancellationToken)
 	{
 		ReaderAbandon? abandon = NewAbandon();
 		CancellationToken token = Combine(
@@ -888,10 +889,11 @@ readonly partial struct MappedQueryCore<T>(
 	/// <summary>
 	/// Reads the only row as <see cref="SingleAsync"/> does, but says whether there was one instead of throwing when there was none.
 	/// Internal: it exists for the Unions package. More than one row still throws, as it does there.
+	/// Anything raised before the read starts is thrown by this call, not carried by the returned task; the public method awaits it inside its own async body, so for the public method it is the task's exception, as before.
 	/// </summary>
 	/// <param name="cancellationToken">The token that governs the call.</param>
 	/// <returns>A task whose result is whether a row was found and, when it was, the row.</returns>
-	internal ValueTask<(bool Found, T? Item)> TrySingleAsync(CancellationToken cancellationToken)
+	public ValueTask<(bool Found, T? Item)> TrySingleAsync(CancellationToken cancellationToken)
 	{
 		ReaderAbandon? abandon = NewAbandon();
 		CancellationToken token = Combine(
