@@ -20,7 +20,7 @@
 	</PropertyGroup>
 
 	<ItemGroup>
-		<Compile Include="..\Generator\*.cs" Link="%(Filename)%(Extension)" />
+		<Compile Include="..\Generator\**\*.cs" Exclude="..\Generator\bin\**;..\Generator\obj\**" Link="%(RecursiveDir)%(Filename)%(Extension)" />
 	</ItemGroup>
 
 	<ItemGroup>

@@ -229,8 +229,16 @@ jobs:
             $consumer = 'Tests/Open.Database.Extensions.PackageConsumer.Tests'
             dotnet build $consumer -c Release --no-incremental @options
             if ($LASTEXITCODE -ne 0) { $failed += "$variant (build)"; continue }
-            dotnet test --project $consumer -c Release --no-build @options --report-xunit-trx --report-xunit-trx-filename "$variant.trx" --results-directory TestResults/consumer
-            if ($LASTEXITCODE -ne 0) { $failed += $variant }
+            # The compiler of this SDK (global.json) supports Roslyn 5.12, so NuGet must hand it the generator in the roslyn5.12 folder, not the roslyn4.14 one.
+            if ($variant -in 'core', 'mssqlclient') {
+              $analyzers = (dotnet msbuild $consumer '-t:ResolvePackageAssets;ResolveLockFileAnalyzers' -getItem:Analyzer -p:Configuration=Release -p:TargetFramework=net11.0 @options | ConvertFrom-Json).Items.Analyzer.Identity
+              if (-not ($analyzers -like '*roslyn5.12*Open.Database.Extensions.Generator.dll')) { $failed += "$variant (the roslyn5.12 generator was not selected: $($analyzers -join ', '))"; continue }
+            }
+            # One run per target framework: a run of both writes the same TRX file twice, and the second overwrites the first.
+            foreach ($framework in 'net472', 'net11.0') {
+              dotnet test --project $consumer -c Release --no-build -f $framework @options --report-xunit-trx --report-xunit-trx-filename "$variant-$framework.trx" --results-directory TestResults/consumer
+              if ($LASTEXITCODE -ne 0) { $failed += "$variant ($framework)" }
+            }
           }
           if ($failed.Count -gt 0) { throw "Package consumer tests failed: $($failed -join ', ')" }
 
@@ -241,6 +249,7 @@ jobs:
           name: trx-generator
           path: |
             TestResults/generator/*.trx
+            TestResults/generator-roslyn5.12/*.trx
             TestResults/consumer/*.trx
 
   benchmarks-build:

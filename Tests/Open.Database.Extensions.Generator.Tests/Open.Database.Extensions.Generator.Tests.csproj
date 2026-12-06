@@ -49,6 +49,11 @@
 		<ProjectReference Include="..\..\Source\Generator.Roslyn5\Open.Database.Extensions.Generator.Roslyn5.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="true" Condition="'$(OdxGeneratorRoslyn)' == '5.12'" />
 	</ItemGroup>
 
+	<!-- A value other than 5.12 would silently test the 4.14 build, so it is refused. -->
+	<Target Name="CheckOdxGeneratorRoslyn" BeforeTargets="CollectPackageReferences" Condition="'$(OdxGeneratorRoslyn)' != '' and '$(OdxGeneratorRoslyn)' != '5.12'">
+		<Error Text="OdxGeneratorRoslyn is empty (the generator built against Roslyn 4.14) or 5.12 (built against Roslyn 5.12), not '$(OdxGeneratorRoslyn)'." />
+	</Target>
+
 	<Import Project="..\..\Source\Generator\build\Open.Database.Extensions.Generator.targets" />
 
 </Project>
