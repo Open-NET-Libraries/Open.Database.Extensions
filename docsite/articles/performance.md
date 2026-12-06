@@ -2,7 +2,7 @@
 
 ODX is built on one idea: hold the connection open for as short a time as possible, and allocate as little as possible while it is open.
 
-The `Map<T>()` figures on these pages are from build `6a770e8` (2026-11-23), where `Map<T>()` read with sequential access. It now reads with the default access mode, and [`SequentialAccess()`](expressive-commands.md#sequential-access-for-very-large-values) opts in; `Map(selector)` read with the default mode in that run.
+The `Map<T>()` figures on these pages are from build `6a770e8` (2026-11-23), measured with sequential access; `Map<T>()` reads with the default mode unless you add [`SequentialAccess()`](expressive-commands.md#sequential-access-for-very-large-values), and `Map(selector)` was measured with the default mode.
 
 ## In short
 
