@@ -39,30 +39,30 @@ public class Person
 	public string LastName { get; set; } = "";
 }
 
-// order_num is a number, placed_at a timestamp: the model keeps the first as text and shows the second as "HH:mm" (see the converters in OrderMaps).
-#region order_model
-public class Order
+// draft_no is a number, scheduled_at a timestamp: the model keeps the first as text and shows the second as "HH:mm" (see the converters in DraftMaps).
+#region draft_model
+public class Draft
 {
 	public required int Id { get; init; }
-	public string OrderNum { get; init; } = "";
-	public string? PlacedAt { get; init; }
-	public string? Customer { get; init; }
+	public string DraftNo { get; init; } = "";
+	public string? ScheduledAt { get; init; }
+	public string? Reviewer { get; init; }
 
 	// Computed from the converted members: never mapped.
-	public string Summary => $"{OrderNum} at {PlacedAt}";
+	public string Summary => $"{DraftNo} at {ScheduledAt}";
 }
 #endregion
 
-#region order_line_model
-public class OrderLine
+#region post_counts_model
+public class PostCounts
 {
 	[NullPolicy(NullAction.Default)]
-	public int Quantity { get; init; } = 1;   // NULL keeps 1: the policy keeps the initializer
+	public int Views { get; init; } = 1;      // NULL keeps 1: the policy keeps the initializer
 
 	[NullValue(0)]
-	public int Stock { get; init; } = -1;     // NULL gives 0: the null value, not the initializer
+	public int Likes { get; init; } = -1;     // NULL gives 0: the null value, not the initializer
 
-	public int? Discount { get; init; }       // NULL gives null
+	public int? Rating { get; init; }         // NULL gives null
 	public string? Note { get; init; }        // NULL gives null
 
 	[NullPolicy(NullAction.Default)]

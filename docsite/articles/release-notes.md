@@ -43,7 +43,13 @@ Not shipped; the main ones. `Microsoft.SourceLink.GitHub` 11.0.100, `Microsoft.C
 
 There is no version 11 of the `Open.Database.Extensions.SqlClient` package (`System.Data.SqlClient`): use `Open.Database.Extensions.MSSqlClient` for SQL Server. The last release of the old package, 10.3.0, works with Core 10.x only, not with Core 11.
 
-### Changes since rc.18
+Version 11.0.0 is the first release of version 11 that is not a release candidate. What it is, and how to move a 10.x codebase to it, is in [Coming from earlier versions](whats-new-11.md). The changes made to it after the last release candidate are at the start of [Version 11 release candidates](#version-11-release-candidates), because only a project that used a release candidate needs them.
+
+## Version 11 release candidates
+
+Only for a project that used a release candidate (`11.0.0-rc.N`): what changed from one to the next, newest first. It starts with 11.0.0 itself. A project that starts with 11.0.0 does not need this section.
+
+### Changes in 11.0.0 since rc.18
 
 - **Changed: a return code read on a text command or a text definition no longer throws.** `ExecuteReturnAsync<T>()` on a call of a `DbNonQuery.Text` definition, a `ReturnValue` member in `ExecuteOutputAsync<TOut>()` on a text command or in `Output<TOut>()` on a text definition, and `CaptureReturn` (or a captured model with a `ReturnValue` member) on a text command or a text definition threw `InvalidOperationException` ("needs a stored procedure"); they now run and give what the provider reports for a text command (SQL Server: 0, and `RETURN n` in text is a server error). A return code comes from a stored procedure called by name; from text, read it with `EXEC @r = dbo.p` and an output parameter. The command of the SQL Server package is the exception: the next item.
 - **Changed: the SQL Server command refuses a return code on a text command.** On an `ExpressiveSqlCommand` whose type is text, `ExecuteReturnAsync()`, `ExecuteReturnAsync<T>()` and `ExecuteReturn()` ran and gave 0 (`RETURN n` in text was a server error), and a `ReturnValue` member in `ExecuteOutputAsync<TOut>()` and `CaptureReturn` threw `InvalidOperationException` with a message about stored procedures; all of them now throw `InvalidOperationException` before a connection is used, and the message says to call the procedure by name or to read the code with `EXEC @r = dbo.p` and an output parameter. A stored procedure called by name is unchanged, and so is a definition (`DbNonQuery.Text`) on a `SqlConnection`, which gives what SQL Server reports.
@@ -52,8 +58,6 @@ There is no version 11 of the `Open.Database.Extensions.SqlClient` package (`Sys
 - **Fixed: `AddParameter(name, value, type, direction)` accepts a `null` name for a return value.** It threw `ArgumentNullException` for a `null` name whatever the direction, though a return value needs no name and `AddParameterType` already accepted it; it now adds an unnamed return parameter, as `AddParameterType` does, and still throws for any other direction.
 - **Fixed: a canceled parameter-name lookup is no longer remembered as "no names".** When the call was canceled while the provider's `GetSchemaAsync` threw `ArgumentException`, `NotSupportedException` or `NotImplementedException`, the lookup took that as "the provider reports no names" and kept it, so later calls of the procedure did not look again; the call ends canceled (`OperationCanceledException`) and nothing is kept, as for the output-parameter metadata.
 - **Changed: constructing a command or calling `Command` or `StoredProcedure` on a transaction that has no connection throws `InvalidOperationException`.** The constructors that take a transaction (`ExpressiveCommand`, `ExpressiveDbCommand`, `ExpressiveSqlCommand`) and the `Command` and `StoredProcedure` extensions of `IDbTransaction` and `DbTransaction` threw `ArgumentNullException` named `connection` for a transaction that has completed; they now throw `InvalidOperationException`, with a message that says the cause and the fix, as `CreateCommand` does. A `null` transaction still throws `ArgumentNullException` named `transaction`.
-
-## Version 11 release candidates
 
 ### Changes since rc.17
 

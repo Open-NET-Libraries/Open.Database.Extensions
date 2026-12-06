@@ -64,7 +64,7 @@ ODX is at or below Dapper's time in all 54 cases of that run, and a tie in a few
 
 ## Where the gain does not survive
 
-Once a real provider does the work, most of the time is the provider's. SQL Server LocalDB reads 10,000 rows in 25 to 29 ms whichever library maps them, so a 2.6-times lead on a synthetic reader becomes a lead of 11%. If your queries are slow because of the database, no mapping library will change that. The thing ODX still changes there is memory: on SQL Server 22.7% less than Dapper (Dapper allocates 29.4% more), on SQLite 15.4% less (Dapper allocates 18.2% more).
+Once a real provider does the work, most of the time is the provider's. SQL Server LocalDB reads 10,000 rows in 25 to 29 ms whichever library maps them, so a 2.6-times lead on a synthetic reader becomes a lead of 11% (runs a and b of [library-real.csv](../../perf-data/library-real.csv), 2026-11-23). If your queries are slow because of the database, no mapping library will change that. The thing ODX still changes there is memory: on SQL Server 22.7% less than Dapper (Dapper allocates 29.4% more), on SQLite 15.4% less (Dapper allocates 18.2% more).
 
 ## Limits
 
