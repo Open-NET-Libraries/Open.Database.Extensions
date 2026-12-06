@@ -27,7 +27,7 @@ public interface IMappedQuery<T>
 	/// If you go <paramref name="stallTimeout"/> without pulling the next row, the read stops, the command is cancelled,
 	/// the connection this library opened is closed, and your next pull throws <see cref="TimeoutException"/>.
 	/// <include file="Mapped.docs.xml" path="docs/members[@name='stream-your-thread']/*" />
-	/// Which to use: <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/mapping.html#terminals">Terminals</see>.
+	/// Which to use: <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/streaming-safely.html">Streaming, safely</see>.
 	/// </remarks>
 	/// <param name="stallTimeout">
 	/// The longest you may go without pulling the next row. Required; there is no default.
@@ -50,7 +50,7 @@ public interface IMappedQuery<T>
 	/// the connection this library opened is closed, and your next pull throws <see cref="TimeoutException"/>.
 	/// Rows still waiting in the buffer when the stall trips are discarded, not delivered.
 	/// <include file="Mapped.docs.xml" path="docs/members[@name='stream-your-thread']/*" />
-	/// Which to use: <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/mapping.html#terminals">Terminals</see>.
+	/// Which to use: <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/streaming-safely.html">Streaming, safely</see>.
 	/// </remarks>
 	/// <param name="stallTimeout">
 	/// The longest you may go without pulling the next row once the buffer is full. Required; there is no default.

@@ -11,7 +11,7 @@
 | Named differently | Declare a `RowMap<T>` once and pass it: `Map<T>(map)` |
 | One property must not be read | A pair whose column is the C# `null` (not SQL NULL) in the `RowMap<T>` |
 | A property must always be read | Declare it `required` ([`required` and `init` members](#required-and-init-members)) |
-| A column can hold NULL | Declare the property nullable (`int?`, `string?`), or give it a [null policy](#null-policy): see [NULL in a non-nullable column](#null-in-a-non-nullable-column) |
+| A column can hold NULL | Declare the property nullable (`int?`, `string?`), or give it a [null policy](correct-by-default.md#null-policy): see [NULL in a non-nullable column](correct-by-default.md#null-in-a-non-nullable-column) |
 | Your own conversion | `Map(selector)` |
 
 For the shapes this table does not cover, such as a NULL that means an empty string, a value that is not in the row or a row to skip, see [Shaping rows](shaping-rows.md).
@@ -20,7 +20,7 @@ For the shapes this table does not cover, such as a NULL that means an empty str
 
 - **Construction.** A row is built through the type's constructor or from its default value, as the table in [Which types are built through a constructor](#which-types-are-built-through-a-constructor) says, and then its properties are set; any other type throws `InvalidOperationException` at the call, even for an empty result (see [Errors](#errors)).
 - **What is set.** The parameters of the constructor, when the type is built through one, and the public instance properties that have a public setter (a record's `init` property included). A parameter and a property of the same name, ignoring case, are one member: it is fed once, through the constructor. Public fields and static properties are not mapped.
-- **Matching.** A column is matched to the property or constructor parameter with the same name: exactly, else ignoring case, else ignoring case with the underscores dropped from both (see [snake_case columns map to PascalCase properties](#snake_case-columns-map-to-pascalcase-properties)). A column with no matching member is ignored. A property with no matching column keeps the value its constructor gave it. A parameter with no matching column gets its declared default value, else its default (`0`, `null`). A `NULL` cell follows [the NULL rules](#null-in-a-non-nullable-column).
+- **Matching.** A column is matched to the property or constructor parameter with the same name: exactly, else ignoring case, else ignoring case with the underscores dropped from both (see [snake_case columns map to PascalCase properties](#snake_case-columns-map-to-pascalcase-properties)). A column with no matching member is ignored. A property with no matching column keeps the value its constructor gave it. A parameter with no matching column gets its declared default value, else its default (`0`, `null`). A `NULL` cell follows [the NULL rules](correct-by-default.md#null-in-a-non-nullable-column).
 - **Columns named differently.** Declare a `RowMap<T>` once that names the column for a property, or ignores a property (see [Columns named differently](#columns-named-differently)).
 - **No other conventions.** The library has no attribute of its own that renames a column. If a column name differs from the property name by more than case and underscores, declare a `RowMap<T>`.
 
@@ -70,7 +70,7 @@ An `init` property is set like any other settable property. A `required` propert
 
 - **A column must feed it, whatever the query** (a `required` property of a base class too). When the column names and types of a query include none for it, the first row throws `ValueMappingException`, with the property, its type, the model and the column that was looked for in the message. A query with no rows never reports it, except through the routes that know the columns before the first row: `ToChannel` and the Dataflow methods ([Channels and Dataflow](channels-and-dataflow.md)).
 - **A constructor parameter's default does not feed it.** A `required` property needs its own column, even when a constructor parameter has the same name.
-- **A NULL in that column follows [the NULL rules](#null-in-a-non-nullable-column)**, as for any other property: the column must be there, and the NULL is judged by the property's type.
+- **A NULL in that column follows [the NULL rules](correct-by-default.md#null-in-a-non-nullable-column)**, as for any other property: the column must be there, and the NULL is judged by the property's type.
 - **It cannot be ignored.** A `RowMap<T>` pair with a `null` column for a `required` property throws `ArgumentException` when the map is created.
 - **`[SetsRequiredMembers]`.** When the constructor the type is built through carries it, nothing is enforced: the members are ordinary properties.
 - **A `required` public field** cannot be set, because fields are never mapped, so the type throws `InvalidOperationException` at the call. Declare it as a property.
@@ -81,7 +81,7 @@ An `init` property is set like any other settable property. A `required` propert
 
 ### A missing column and a NULL
 
-A property no column feeds keeps what the constructor or its initializer gave it. A constructor parameter no column feeds takes its declared default value (`int stars = 3` gives `3`), else `default` (`0`, `null`). A NULL cell is a different case: it follows [the NULL rules](#null-in-a-non-nullable-column), and a parameter's declared default applies to it only through `[NullPolicy(NullAction.Default)]`:
+A property no column feeds keeps what the constructor or its initializer gave it. A constructor parameter no column feeds takes its declared default value (`int stars = 3` gives `3`), else `default` (`0`, `null`). A NULL cell is a different case: it follows [the NULL rules](correct-by-default.md#null-in-a-non-nullable-column), and a parameter's declared default applies to it only through `[NullPolicy(NullAction.Default)]`:
 
 | The member is declared | A NULL gives a property or a constructor parameter |
 |---|---|
@@ -89,7 +89,7 @@ A property no column feeds keeps what the constructor or its initializer gave it
 | A `string` with `<Nullable>enable</Nullable>` | `ValueMappingException`, naming the model and the row |
 | `int?`, `string?`, or `[AllowNull]` on a property | `null` (a parameter's declared default is not used: a NULL is a value) |
 | A `string` with nullable annotations off, or a type parameter | `null` |
-| Any of these, with a [null policy](#null-policy) | What the policy says |
+| Any of these, with a [null policy](correct-by-default.md#null-policy) | What the policy says |
 
 [!code-csharp[](../samples/Models.cs#review_model)]
 
@@ -133,14 +133,14 @@ The rules:
 - **Which types.** A primitive, an enum, `string`, `decimal`, `DateTime`, `DateTimeOffset`, `TimeSpan`, `DateOnly`, `TimeOnly`, `Guid`, `byte[]` and a `Nullable<>` of those (`DateOnly` and `TimeOnly` on .NET 10 and later). Not `object`, `char[]`, a provider type such as `SqlInt32`, or a `Stream` (the reader is closed when the terminal returns): use `Map(selector)` for those.
 - **The first column, whatever its name.** The other columns are ignored, so select only the one you need.
 - **Converted like a property of that type.** When the column type matches, or is an integer that fits (a `long` into an `int` is range-checked; a `short` widens), the value is read with the typed getter and nothing is boxed. Otherwise it is converted: a `decimal` into an `int` rounds, text into a `Guid`, an enum from its name (ignoring case) or its number, a `DateTime` into a `DateTimeOffset`. A value that cannot be converted throws `ValueMappingException`. The reader is chosen once per result set, from the type the first row reports.
-- **NULL.** Follows [the NULL rules](#null-in-a-non-nullable-column): `Map<int>()` over a NULL throws `ValueMappingException` naming `Int32` and the row, and `Map<int?>()` gives `null`.
+- **NULL.** Follows [the NULL rules](correct-by-default.md#null-in-a-non-nullable-column): `Map<int>()` over a NULL throws `ValueMappingException` naming `Int32` and the row, and `Map<int?>()` gives `null`.
 - **Read through.** As every `Map` terminal, they read through the later result sets; `command.SingleResult().Map<T>()` stops after the first.
 
 It differs from `ExecuteScalarAsync<T>()`, which returns one value, converted the same way as the column of `Map<T>()` (see [which scalar form](expressive-commands.md#which-scalar-form)).
 
 Pass the token or nothing to the `Async` terminals: the token goes straight after the comparer, or first when there is no comparer (`ToHashSetAsync(ct)`, `ToHashSetAsync(comparer, ct)`).
 
-Errors in the data throw per row: a missing `required` column and an unconvertible value throw `ValueMappingException`, and a constructor that throws is wrapped (see [Values that cannot be mapped](#values-that-cannot-be-mapped)).
+Errors in the data throw per row: a missing `required` column and an unconvertible value throw `ValueMappingException`, and a constructor that throws is wrapped (see [Values that cannot be mapped](correct-by-default.md#values-that-cannot-be-mapped)).
 
 ## snake_case columns map to PascalCase properties
 
@@ -280,69 +280,6 @@ The name match is the one thing a generated reader does that a hand-written read
 
 Output parameters read into a model (`ExecuteOutputAsync<TOut>()`, see [Output parameters](expressive-commands.md#output-parameters)) follow the rules of this page: each member is matched to a parameter and the model is built as from a row, always by the runtime map. Two things apply only there: a `decimal` member needs `[Column(TypeName = "decimal(p,s)")]` for the precision and scale it is sent with, a `DateTime` member is sent as `DbType.DateTime2`, and on .NET 10 and later a `DateOnly` as `DbType.Date` and a `TimeOnly` as `DbType.Time`.
 
-## Types and NULL
-
-This section, and the NULL messages below, describe the runtime map; a [generated reader](#generated-readers) reads each member with its type's getter and converts nothing of its own. Values are read with the provider's typed getters (`GetInt32`, `GetString`, ...), so nothing is boxed on the common path. When the column type and the property type differ:
-
-- integers convert to other integer types and to enums, range-checked (an overflow throws `ValueMappingException`);
-- integers and floating-point values widen to `float`, `double` and `decimal`;
-- a `DateTime`, a `DateTimeOffset`, a `TimeSpan` or text goes to a `DateOnly`, `TimeOnly`, `DateTimeOffset` or `TimeSpan` property (`DateOnly` and `TimeOnly` on .NET 10 and later): a date column arrives as a `DateTime`, a time column as a `TimeSpan`, and SQLite returns text, which is read with the invariant culture;
-- anything else goes through a general conversion: a string to an enum (ignoring case) or a `Guid`, a `byte[]` to a `Guid`, any value to `string` except a `byte[]`, which throws, and otherwise `Convert.ChangeType`, so a fractional value rounds (halves to even) into an integer property.
-
-## NULL in a non-nullable column
-
-If the type says `int`, it is an `int`. A NULL into a member the C# type declares non-nullable is an error: a value type (`int`, `bool`, `DateTime`, an enum, ...), and a reference type when nullable annotations are on (`string` or `object`, not `string?` or `object?`). The row throws `ValueMappingException` naming the model and the 0-based row of the result set, with the provider's error as its inner exception. Which message you get depends on that error:
-
-| The provider | Its error on NULL | The message |
-|---|---|---|
-| SqlClient | `SqlNullValueException` | `A NULL was read into a non-nullable member of Post at row 3. Declare the member nullable (int?, string?).` |
-| Microsoft.Data.Sqlite, a column typed as its member | `InvalidOperationException` | `Unable to map row 3 to 'Post'.` |
-| Any provider, a column that is converted (another type, or none, as for SQLite's `null as title`) | none: ODX detects the NULL | The NULL message, with `SqlNullValueException` inside |
-| A provider whose getter casts | `InvalidCastException` | A message that names both causes: a NULL, or a column type that does not convert |
-
-A member that accepts a NULL gets `null`. To accept a NULL, declare the member nullable, give it a [null policy](#null-policy), or give it a [converter](#converting-a-column) whose column type is nullable.
-
-[!code-csharp[](../samples/Mapping.cs#map_null_error)]
-
-The same holds for a single value (see [One value per row](#one-value-per-row)): `Map<int>()` over a NULL throws (`A NULL was read into a non-nullable Int32 at row 0. Declare it nullable (Int32?).`), while `Map<int?>()` and `Map<string>()` give `null`. `ExecuteScalarAsync<int>()` over a NULL throws too, and so does no row, with a message that asks for `int?`; `ExecuteScalarAsync<int?>()` gives `null` for both.
-
-The rule reads the nullable annotations the compiler stores in the assembly, so it needs `<Nullable>enable</Nullable>` (or `#nullable enable`) in the code that declares the model.
-
-### Null policy
-
-`[NullPolicy]` on a member, or on the model type for all its members, says what a NULL does. `[NullValue]` on a member replaces a NULL with its value. Both always apply, whatever the member's type.
-
-| The declaration | A NULL gives |
-|---|---|
-| None, or `[NullPolicy(NullAction.None)]` | The rule above, with no check: `null` for a nullable member, `ValueMappingException` naming the model and the row for a non-nullable one |
-| `[NullPolicy(NullAction.Throw)]` | `ValueMappingException` naming the member, the column and the row: `A NULL was read from column 'Likes' into 'Likes' of Post at row 3, whose null policy is Throw.` |
-| `[NullPolicy(NullAction.Default)]` | The member's initializer, else its default; a constructor parameter's declared default, else its default |
-| `[NullValue(0)]` (a member only) | The value, converted to the member's type when the map is created |
-
-[!code-csharp[](../samples/Models.cs#post_counts_model)]
-
-- **`[NullValue]` wins.** It overrides any policy: the type's, and the member's own.
-- **A member's policy overrides the type's.** `[NullPolicy(NullAction.None)]` on one member of a `Throw` type takes that member out of the check.
-- **A null value is a constant:** `null`, a string, a bool, a char, a number or an enum value. It converts as a column does (text to a `DateTime`, a number to an enum). One that does not convert to the member's type, or a `Type` or an array, throws `ArgumentException` when the map is created, not at the first NULL.
-- **A positional record** takes the declaration on the parameter, or `[property: NullValue(...)]` on its property.
-- **A base type's policy covers a derived model.** The nearest declaration wins: the derived type's own policy, then its base type's; a member's own policy beats both, and `[NullValue]` beats all.
-- **A `RowMap<T>` pair or converter that names the member overrides the member's own declarations** in that map; the type's policy still covers it. A converter whose column type is nullable receives the NULL itself, and no policy applies.
-- **Cost.** `Throw`, `Default` and a null value test the cell for NULL, once per covered member per row; `None` and no declaration add nothing. They are read once per type, when its map is built.
-
-#### Find the NULL in Debug, pay nothing in Release
-
-With no attribute the default read is the fast path, and a NULL into a non-nullable member names only the model and the row. To find the member and the column while you develop, put `[NullPolicy(NullAction.Throw)]` on the model under `#if DEBUG`: Debug builds name the member, the column and the row, and Release builds compile the attribute out and pay nothing.
-
-[!code-csharp[](../samples/NullDebug.cs#null_debug_model)]
-
-[!code-csharp[](../samples/NullDebug.cs#null_debug_use)]
-
-## Values that cannot be mapped
-
-A row that cannot be mapped (an unconvertible value, an overflow, a NULL into a non-nullable member, a constructor that throws) throws `ValueMappingException`, a `DataException` (not an `InvalidOperationException`). Its message names the model and, when the row is known, the 0-based row of the result set (`Unable to map row 0 to 'Post'.`; a mapper called outside the library's own read loop cannot know the row), `TargetType` is the model (the value's type for `Map<int>()`), and the error that stopped the row is its `InnerException`. For a bad value it names no member or column: the reader reads nothing more once a row fails. To have a NULL named by member and column, give the member `[NullPolicy(NullAction.Throw)]` (see [Null policy](#null-policy)). A `required` property no column feeds throws it too, naming the property and the column, without an inner exception (see [`required` and `init` members](#required-and-init-members)). Provider exceptions (`DbException`) and cancellation pass through unwrapped.
-
-[!code-csharp[](../samples/Mapping.cs#map_value_error)]
-
 ## Converting a column
 
 Some columns are not the type the model wants: a number the model keeps as text, a timestamp it shows as `HH:mm`, text that needs a trim or a parse. Without a converter you map the row into a type shaped like the table and copy it into the type you want. With one, the map names the member, the column and the conversion, and the rest of the type still maps by name.
@@ -356,7 +293,7 @@ Some columns are not the type the model wants: a number the model keeps as text,
 [!code-csharp[](../samples/Mapping.cs#map_converted_use)]
 
 - **It runs inside the row reader.** The delegate is called once per row, as the value is read, not in a second pass over a row object. When the column's type is `TColumn` the value is read with the provider's typed getter, so nothing is boxed; when it is not, it is read the way `Map<int>()` reads a single value (an integer converts within its range, and an overflow throws `ValueMappingException`). An exception the delegate throws surfaces as a `ValueMappingException` with the original as its inner exception, like any other failure while reading a value; a database exception and a cancellation pass through unchanged, so catch the wrapper, not `FormatException`. The delegate is the only cost. It works for a property, a constructor parameter and a `required` or `init` member (a `required` member still needs its column).
-- **A NULL is not converted.** The delegate is not called for a NULL cell, and the member follows [the NULL rules](#null-in-a-non-nullable-column): `null` for a nullable member, `ValueMappingException` for a non-nullable one, unless the type's [null policy](#null-policy) covers it (a converter overrides the member's own). A trim or a parse needs no NULL check. A converter that must see NULL asks for a nullable value type as `TColumn` (`int?`, `DateTime?`): it is then called with `null`, and what it returns is the value of the member, a non-nullable member included. A nullable reference type does not do this: `string?` says nothing at run time, so a reference type is never null in a converter.
+- **A NULL is not converted.** The delegate is not called for a NULL cell, and the member follows [the NULL rules](correct-by-default.md#null-in-a-non-nullable-column): `null` for a nullable member, `ValueMappingException` for a non-nullable one, unless the type's [null policy](correct-by-default.md#null-policy) covers it (a converter overrides the member's own). A trim or a parse needs no NULL check. A converter that must see NULL asks for a nullable value type as `TColumn` (`int?`, `DateTime?`): it is then called with `null`, and what it returns is the value of the member, a non-nullable member included. A nullable reference type does not do this: `string?` says nothing at run time, so a reference type is never null in a converter.
 
 [!code-csharp[](../samples/Mapping.cs#map_converted_null)]
 
@@ -404,24 +341,7 @@ Or, simply expressive, ad hoc:
 
 [!code-csharp[](../samples/Mapping.cs#map_paging)]
 
-Buffered terminals are the way to read all the rows: use `ToArrayAsync` unless you need rows as they arrive. **`Stream(stallTimeout, cancellationToken)` holds the reader and the connection open while your loop works on each row**, so keep that loop fast; to hand rows to another consumer, use [`ToPooledStream`](channels-and-dataflow.md); for the raw reader, use `ExecuteReaderAsync`:
-
-[!code-csharp[](../samples/Defined.cs#defined_stream_early)]
-
-Or, simply expressive, ad hoc:
-
-[!code-csharp[](../samples/Mapping.cs#map_stream)]
-
-To read rows as they arrive there are three ways, and they differ in what they buffer and how long they hold the connection:
-
-| | Buffer | Threads | Connection held until | Stall protection |
-|---|---|---|---|---|
-| `Stream(stallTimeout, ct)` | none: no row is read ahead | your loop's thread, with no producer task and no channel (with `AsyncReads()`, the thread that finishes each read) | you pull past the last row | yes, on every pull |
-| `StreamBuffered(stallTimeout, ct)` | up to 1,024 rows, plus one the read holds while it waits for room (`bufferSize` sets the 1,024; it counts rows, not bytes) | a producer task and your loop | the read ends, or, once the buffer is full, the stall timeout passes without a pull (never with an infinite timeout) | yes, once the buffer is full |
-| `ToPooledStream` | unbounded: pooled chunks, the whole result if you are slow | a producer task and your loop | the read ends, however slowly you read | none |
-
-Which to use: a fast loop, `Stream`; slow or async work per row, `StreamBuffered`; to free the connection as soon as possible, `ToPooledStream`. `Stream` reads each row on your own thread as you pull it, so a slow loop holds the connection open for its whole length; `StreamBuffered(stallTimeout, 0, ct)` is the same read.
-`StreamBuffered` is the shortcut for a bounded read. Rows still waiting in the buffer when a stall trips are discarded, not delivered. A result that fits in the buffer is read whole, the later result sets included, and the connection is released before you have pulled every row. Breaking out early never throws for rows or result sets you did not reach. Wide rows (blobs) make the buffer cost memory for each stream running at once. All three are lazy: calling one does nothing until the first `MoveNextAsync`. A slow or hung database read is bounded by the command's `CommandTimeout` and your cancellation token on every one of them; the stall timeout is only about a slow consumer, and a cancel or a dispose stops the read promptly only as far as the provider honors the cancellation.
+To read rows as they arrive, see [Streaming, safely](streaming-safely.md).
 
 Every async terminal takes a `CancellationToken`:
 
@@ -479,7 +399,7 @@ int count = await command
 - `AnyAsync` stops at the first row, as `FirstAsync` does.
 - `CountAsync` reads the rows and counts them here, not in the database. When you write the SQL, `COUNT` or `EXISTS` sends less.
 - `Skip` and `Take` apply. There are no predicate forms.
-- [The later result sets](#results-and-a-failure-after-the-first-one) are treated as for every other terminal.
+- [The later result sets](correct-by-default.md#results-and-a-failure-after-the-first-one) are treated as for every other terminal.
 
 ## Rows without a model
 
@@ -492,76 +412,6 @@ When there is no model class, ask for the rows as they are. `AsObjectArrays()` g
 Both are mapped views like `Map<T>()`: the same terminals, `Skip` and `Take`, `SingleResult()`, `AsyncReads()`, `SequentialAccess()` and `UsePool(pool, clearOnReturn)`, and, on a command or a query, the same read through the later result sets. They exist on an expressive command, an `IDbCommand`, a reader you own, a `DataTable` and a `DbQuery` definition. Every column is read once, in order, so they also work with [`SequentialAccess()`](expressive-commands.md#sequential-access-for-very-large-values). The buffers that hold the rows (the chunk arrays) are pooled and are cleared when they go back, whatever `clearOnReturn` says; each row array is yours.
 
 A `DictionaryRow` is a `struct` over the row's values and one list of column names that every row of the result set shares. Its dictionary side covers the distinct names (the first column with a name wins; a name is found exactly, else ignoring case; a missing name throws `KeyNotFoundException`); the ordinal indexer and `FieldCount` reach every column. `ToDictionary()` makes a copy you own. Handing the row to an `IReadOnlyDictionary<string, object?>` boxes it. A result with no rows has no names. It is not a model: `Map<DictionaryRow>()` throws and points here. To keep only some columns, select just those in the query; the column names of a result with no rows come from the reader you own (`GetSchemaTable`, or `GetName` for each of `FieldCount`).
-
-## Results, and a failure after the first one
-
-A *result* here is one whole result set: what `NextResult` moves between. It is never a row.
-
-`Map` returns the rows of the first result set only. Later sets are never mapped. After the rows are read, the terminal reads through the later sets without reading their rows, so a failure in a later statement (a stored procedure or a text batch that fails after its first `SELECT`) is thrown to you as the provider raised it, not lost when the reader is disposed. A trailing status set does not throw and adds no rows.
-
-These do not read through, so a later failure goes unseen: a terminal that canceled the command (see [Stopping early](#stopping-early)), `.SingleResult()` (before `Map`, or after it), and an enumeration you stopped early (a `break` out of the rows, `First()` on them) or that ended in an exception of yours (the mapping, your selector, `Single` or `SingleOrDefault` finding two rows, your handler). Your own exception is never replaced by a later one. Without [`CancelOnEarlyStop()`](#stopping-early), `First`, `FirstOrDefault`, `AnyAsync` and `Take` are not stopping early: they return their answer and still read through, and the provider discards the first set's unread rows on the way.
-
-When the library opened the reader, stopping early (a `break`, or `First()` on the rows) closes it as plain ADO.NET does. SQL Server still sends the unread rows, so limit the rows in the SQL, or [opt in to a cancel](#stopping-early). A reader you own is not closed.
-
-`.SingleResult()` goes before `Map`, on an expressive command and on a raw `IDbCommand` or `DbCommand`: `command.SingleResult().Map<T>()`. It reads as behavior first, then shape. `command.Map<T>().SingleResult()` is the same, on the result of `Skip` and `Take` too. It asserts nothing: it does not check that there is only one result set. It stops after the first, so a later failure is not seen, and the reader is asked for `SingleResult` (`SingleRow` too for `First`, `FirstOrDefault` and `AnyAsync` when nothing is skipped and `CancelOnEarlyStop()` was not called), which lets the provider stop early:
-
-```csharp
-var ids = await command
-    .SingleResult()
-    .Map<int>()
-    .ToListAsync(cancellationToken);
-```
-
-A reader and a `DataTable` have no `.SingleResult()` before `Map`: their views never read through, so there is nothing to opt out of.
-
-> [!WARNING]
-> A later failure can follow a write that has already committed, so a caller that retries on it can repeat the write. The rows already read are lost when the failure is thrown.
-
-### Stopping early
-
-SQL Server sends every row of a result, the ones you did not ask for included. `CancelOnEarlyStop()` cancels the command when a terminal stops with rows left, before the reader is closed, so the rest are discarded. It is off unless you call it. It goes on a mapped query or command, or on a mapped definition:
-
-```csharp
-static readonly MappedDbQuery<Post> NewestFirst
-    = DbQuery.Procedure("GetPostsNewestFirst")
-        .Map<Post>()
-        .CancelOnEarlyStop();
-
-public ValueTask<Post?> NewestAsync(CancellationToken cancellationToken)
-    => NewestFirst.Using(factory)
-        .FirstOrDefaultAsync(cancellationToken);
-```
-
-**Use it** when the query can return far more rows than the terminal needs and the SQL cannot limit them. On SQL Server LocalDB, `FirstOrDefaultAsync` over 3 million rows took 202 ms without it and 0.4 ms with it (with `SingleResult()` too, in either order). **Do not use it** for a `TOP 1` or key lookup: there is nothing to save. A one-row lookup there took about 80 µs with or without it, and allocated a few hundred bytes more with it. `SingleResult()` is not a substitute: alone it took the same 202 ms, because it does not avoid reading the unread rows. The single row it asks the provider for is a hint, not a limit on what the server sends.
-
-Before you use it:
-
-- **Later statements.** After a cancel, a later statement of the batch may or may not run, and its error is not reported either way. SQL Server does not run what it has not reached, but after a small result it may have run it already. SQLite runs it all the same. Do not use it on a batch whose later statements matter.
-- **Refused, with `InvalidOperationException` before the command runs:** a command with a `Transaction`; an output, input-output or return-value parameter; an ambient `System.Transactions` transaction (`TransactionScope`); and a source with no command (your own `IExecuteReader`). Every terminal refuses these, the ones that read every row included. A stream throws it at its first pull, and `ToPooledBuffer` through the buffer.
-- **Not detected:** a `BEGIN TRAN` inside the SQL, and `XACT_ABORT`. Do not use it with them.
-- **Lost:** the reader's `RecordsAffected`.
-- **Your command is canceled too** (`Map` on an `IDbCommand` or `DbCommand`). It can be run again afterwards.
-- **Providers:** verified on SQL Server LocalDB, and with SQLite for usability only. If `Cancel` throws, the read goes on as without the opt-in. If `Cancel` returns and does nothing, the provider still handles the unread rows as it does without it, and the later result sets are still not read through.
-
-A `reader.Map<T>()` and a `table.Map<T>()` do not have the method. After `Skip` or `Take` on them it is there, and the terminal then throws `InvalidOperationException`.
-
-What each terminal does (the synchronous forms are the same):
-
-| Terminal | Without the opt-in | With `CancelOnEarlyStop()` |
-|---|---|---|
-| `ToArrayAsync`, `ToListAsync`, `ToImmutableArrayAsync`, `ToHashSetAsync`, `ToDictionaryAsync` | reads every row, then the later result sets | the same; no cancel |
-| `CountAsync` | counts every row, then reads the later result sets | the same; no cancel |
-| `Stream`, `StreamBuffered`, `ToPooledStream`, `ToPooledBufferStream`, `ToPooledBuffer`, read to the end | reads every row, then the later result sets | the same; no cancel |
-| `FirstAsync`, `FirstOrDefaultAsync`, `AnyAsync` | takes the first row, then reads the later result sets | reads one more row; if there is one, cancels |
-| `SingleAsync`, `SingleOrDefaultAsync`, no row or one | reads to the end, then the later result sets | the same; no cancel |
-| `SingleAsync`, `SingleOrDefaultAsync`, a second row | throws | cancels, then throws |
-| any of the above with `Take(n)`, `CountAsync` included | stops at `n` rows, then reads the later result sets | at `n` rows reads one more; if there is one, cancels |
-| any of the above with `Take(0)` | reads no row, then the later result sets | cancels without reading |
-| a stream or buffer broken, disposed, stalled or canceled before its read ends | closes the reader | cancels, then closes the reader |
-| a read that fails (the provider, the mapping, your loop's code in a stream) | closes the reader and throws | cancels, closes the reader and throws |
-| a key or value selector, a comparer or a duplicate key in `ToDictionaryAsync` or `ToHashSetAsync` | throws after the rows are read | the same; no cancel |
-
-A result that ends where the terminal stops was seen to its end: it is not canceled, and its later result sets are read through. After a cancel they are not.
 
 ## How it works
 

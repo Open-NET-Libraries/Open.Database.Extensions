@@ -14,7 +14,7 @@ A *pool* is a shop for arrays: you rent one, use it, and return it, so the memor
 
 ## The rules
 
-These are what ODX does with the arrays it rents. They are written in full on [Pooled memory](../async-buffers.md#pooled-memory).
+These are what ODX does with the arrays it rents. They are written in full on [Pooled memory](../memory-and-pooling.md#pooled-memory).
 
 1. **Rows that hold references are always cleared.** A class, a string, a struct that contains either: the rows that were written are cleared before the array goes back, so a pooled array never keeps a row alive. Nothing turns this off.
 2. **Rows with no references are cleared by a collecting terminal that was offered no pool, and otherwise when asked.** An `int` or a plain struct holds nothing to keep alive. A collecting terminal (`ToList`, `ToArray`, and the others that copy their rows out) hides its pooling, so with no `UsePool` it always clears them, and with `UsePool` it follows `clearOnReturn`. A buffer or a stream hands its arrays to the caller, so the default there is not to clear them. Ask for it for one query with `.UsePool(pool, clearOnReturn: true)`, or for the whole application with the `Open.Database.Extensions.ClearPooledArrays` switch. An explicit `clearOnReturn: false` wins over the switch.

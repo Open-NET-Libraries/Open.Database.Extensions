@@ -15,7 +15,7 @@ public static partial class ChannelDbExtensions
 	/// Use <see cref="ToChannel{T}(IMappedQuery{T}, Channel{T}, CancellationToken)"/>,
 	/// which frees the connection first, unless the rows must be pulled one at a time;
 	/// otherwise it behaves the same, apart from the stall timeout.
-	/// See <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/mapping.html#terminals">Terminals</see> for the stall rules.
+	/// See <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/streaming-safely.html">Streaming, safely</see> for the stall rules.
 	/// </remarks>
 	/// <typeparam name="T">The type of each row.</typeparam>
 	/// <param name="source">The mapped query to read.</param>

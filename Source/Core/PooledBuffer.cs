@@ -26,9 +26,9 @@ namespace Open.Database.Extensions;
 /// See <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/async-buffers.html#lifetime-and-ownership">Lifetime and ownership</see>,
 /// <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/async-buffers.html#cancellation-and-disposal">Cancellation and disposal</see>,
 /// <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/async-buffers.html#memory-shape">Memory shape</see>,
-/// <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/async-buffers.html#pooled-memory">Pooled memory</see>,
-/// <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/async-buffers.html#your-own-pool">Your own pool</see>
-/// and <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/async-buffers.html#when-the-clear-happens">When the clear happens</see>.
+/// <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/memory-and-pooling.html#pooled-memory">Pooled memory</see>,
+/// <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/memory-and-pooling.html#your-own-pool">Your own pool</see>
+/// and <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/memory-and-pooling.html#when-the-clear-happens">When the clear happens</see>.
 /// </para>
 /// </remarks>
 /// <include file="Internals.docs.xml" path="docs/members[@name='row']/*" />

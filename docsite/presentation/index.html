@@ -1872,7 +1872,7 @@ await connection.Command("select 1")
     <a class="tq-c" href="#22"><span class="gx-tv" data-slide="22"></span><b>Pooling</b></a>
     <a class="tq-c" href="#23"><span class="gx-tv" data-slide="23"></span><b>Clearing pooled arrays</b></a>
   </div>
-  <p class="tp-end"><a href="#11">&larr; All topics</a><span>In the docs: <a href="../articles/async-buffers.html#pooled-memory">Pooled memory</a></span></p>
+  <p class="tp-end"><a href="#11">&larr; All topics</a><span>In the docs: <a href="../articles/memory-and-pooling.html">Memory and pooling</a></span></p>
   <aside class="notes">
     <p>The slides of this topic, in order. Click one, or press the arrow key to play them from the first. The last one comes back to the topic menu.</p>
   </aside>
@@ -2036,7 +2036,7 @@ public Task&lt;PooledArray&lt;Post&gt;&gt; ByAuthorAsync(
           <g class="pk mu mv f" style="--t:1.5s;--d:.4s"><rect x="780" y="406" width="356" height="28" rx="12"/><text x="958" y="425" text-anchor="middle">128 KB or more: a background loop</text></g>
         </g>
       </svg>
-  <p class="tp-end"><a href="#11">&larr; Back to topics</a><span>In the docs: <a href="../articles/async-buffers.html#pooled-memory">Pooled memory</a></span></p>
+  <p class="tp-end"><a href="#11">&larr; Back to topics</a><span>In the docs: <a href="../articles/memory-and-pooling.html">Memory and pooling</a></span></p>
   <aside class="notes">
     <p>References are always cleared, whatever <code>clearOnReturn</code> says, because the pool would otherwise keep those objects alive; on netstandard2.0 every row type counts as holding references. A collecting terminal (<code>ToList</code>, <code>ToArray</code> and the others that copy their rows out) with no <code>UsePool</code> always clears them. For buffers and streams, rows with no references are cleared only when you set <code>clearOnReturn: true</code> or the app-wide <code>ClearPooledArrays</code> switch, so use one of them if old values are sensitive.</p>
     <p>Only the written part is cleared, and never in the read loop that holds the connection; it happens when the buffer is disposed. Large arrays go to a background queue so the caller is not held, and if that queue is full the caller clears the array itself rather than put a dirty array back in the pool.</p>
@@ -2051,7 +2051,7 @@ public Task&lt;PooledArray&lt;Post&gt;&gt; ByAuthorAsync(
     <a class="tq-c" href="#25"><span class="gx-tv" data-slide="25"></span><b>Wrong data fails loudly</b></a>
     <a class="tq-c" href="#26"><span class="gx-tv" data-slide="26"></span><b>Correct by default</b></a>
   </div>
-  <p class="tp-end"><a href="#11">&larr; All topics</a><span>In the docs: <a href="../articles/mapping.html#types-and-null">Types and NULL</a></span></p>
+  <p class="tp-end"><a href="#11">&larr; All topics</a><span>In the docs: <a href="../articles/correct-by-default.html">Correct by default</a></span></p>
   <aside class="notes">
     <p>The slides of this topic, in order. Click one, or press the arrow key to play them from the first. The last one comes back to the topic menu.</p>
   </aside>
@@ -2171,7 +2171,7 @@ public Task&lt;PooledArray&lt;Post&gt;&gt; ByAuthorAsync(
 </g></svg>
     </div>
   </div>
-  <p class="tp-end"><a href="#11">&larr; Back to topics</a><span>In the docs: <a href="../articles/mapping.html#types-and-null">Types and NULL</a></span></p>
+  <p class="tp-end"><a href="#11">&larr; Back to topics</a><span>In the docs: <a href="../articles/correct-by-default.html">Correct by default</a></span></p>
   <aside class="notes">
     <p>If the type says <code>int</code>, it is an <code>int</code>. A <code>null</code> into a member the C# type declares non-nullable throws <code>ValueMappingException</code>, naming the model and the 0-based row; declare <code>string?</code> or <code>int?</code> to get <code>null</code>.</p>
     <p>Version 10 returned the rows and lost a failure in a later statement. Version 11 reads through later result sets and throws it. Caution from the docs: a later failure can follow a write that already committed, so a caller that retries can repeat the write. <code>SingleResult</code> reads only the first set.</p>
@@ -2225,7 +2225,7 @@ await foreach (Post post in connection
       </svg>
     </div>
   </div>
-  <p class="tp-end"><a href="#11">&larr; Back to topics</a><span>In the docs: <a href="../articles/async-buffers.html#the-streams">The streams</a></span></p>
+  <p class="tp-end"><a href="#11">&larr; Back to topics</a><span>In the docs: <a href="../articles/streaming-safely.html">Streaming, safely</a></span></p>
   <aside class="notes">
     <p>Stream holds the connection while your loop runs.</p>
     <p><code>Stream</code> holds the reader and the connection open while your loop works on each row, so keep the loop fast. A fast loop: <code>Stream</code>. Slow or async work per row: <code>StreamBuffered</code>. To free the connection as soon as possible: <code>ToPooledStream</code>.</p>
@@ -2279,7 +2279,7 @@ await foreach (Post post in connection
       </ul>
     </div>
   </div>
-  <p class="tp-end"><a href="#11">&larr; Back to topics</a><span>In the docs: <a href="../articles/mapping.html#stopping-early">Stopping early</a></span></p>
+  <p class="tp-end"><a href="#11">&larr; Back to topics</a><span>In the docs: <a href="../articles/stop-early.html">Stop early</a></span></p>
   <aside class="notes">
     <p>If you need one row of three million, tell the server to stop sending: the wire picture says it. It is illustrative, not to scale, and the 0.4 bar is drawn at a minimum width.</p>
     <p>Streaming stops when you break out of the loop. This is the other kind of stopping early: you have stopped reading, and the server is still sending. <code>CancelOnEarlyStop()</code> tells it to stop.</p>
