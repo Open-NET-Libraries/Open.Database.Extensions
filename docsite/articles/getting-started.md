@@ -7,6 +7,7 @@ Most applications need one package. The others add integrations.
 | Package | Use it for | Targets |
 |---|---|---|
 | `Open.Database.Extensions.Core` | Everything in this guide except channels, dataflow and SQL Server helpers. Provider-agnostic. | `netstandard2.0`, `netstandard2.1`, `net10.0`, `net11.0` |
+| `Open.Database.Extensions` | The same library as Core under the shorter name: it installs Core and nothing else. | same |
 | `Open.Database.Extensions.Channel` | [Reading into channels](channels-and-dataflow.md) | same |
 | `Open.Database.Extensions.Dataflow` | [Reading into dataflow blocks](channels-and-dataflow.md) | same |
 | `Open.Database.Extensions.MSSqlClient` | `SqlConnectionFactory` and SQL Server specializations on `Microsoft.Data.SqlClient` | `net472`, `net10.0`, `net11.0` |
@@ -16,6 +17,8 @@ Most applications need one package. The others add integrations.
 ```sh
 dotnet add package Open.Database.Extensions.Core
 ```
+
+`dotnet add package Open.Database.Extensions` is the same library under the shorter name: that package installs Core and nothing else.
 
 Core does not reference any database provider. Bring your own: the examples in this guide use `Microsoft.Data.Sqlite` so that you can run them without a server:
 
