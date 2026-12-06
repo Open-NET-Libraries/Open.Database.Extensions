@@ -50,11 +50,9 @@ $Site = (Resolve-Path $Site).Path.TrimEnd('\', '/')
 $Repo = (Resolve-Path $Repo).Path.TrimEnd('\', '/')
 
 $publishedBase = 'https://open-net-libraries.github.io/Open.Database.Extensions/'
-$repoWebPrefixes = @(
-  'https://github.com/Open-NET-Libraries/Open.Database.Extensions/blob/master/',
-  'https://github.com/Open-NET-Libraries/Open.Database.Extensions/tree/master/',
-  'https://raw.githubusercontent.com/Open-NET-Libraries/Open.Database.Extensions/master/'
-)
+# A link into this repository on GitHub: the master branch, or the ref a pull request is built from
+# (DocFX writes its "View source" links with the ref the build ran on, e.g. 330/merge).
+$repoWebPattern = [regex]::new('^https://(?:github\.com/Open-NET-Libraries/Open\.Database\.Extensions/(?:blob|tree)|raw\.githubusercontent\.com/Open-NET-Libraries/Open\.Database\.Extensions)/(?:master|\d+/merge|\d+/head)/', 'IgnoreCase')
 
 $internalErrors = [System.Collections.Generic.List[string]]::new()
 # Each external link once, with the pages that carry it.
@@ -149,22 +147,21 @@ function Test-Link([string]$raw, [string]$source, [uri]$pageUri, [bool]$allowRel
   $absolute = $uri.AbsoluteUri
   $fragment = [System.Uri]::UnescapeDataString($uri.Fragment).TrimStart('#')
 
-  # A link into this repository's master branch is checked against the checkout.
-  foreach ($prefix in $repoWebPrefixes) {
-    if ($absolute.StartsWith($prefix, [System.StringComparison]::OrdinalIgnoreCase)) {
-      $relative = [System.Uri]::UnescapeDataString($absolute.Substring($prefix.Length).Split('?')[0].Split('#')[0])
-      $local = Join-Path $Repo ($relative.Replace('/', [System.IO.Path]::DirectorySeparatorChar))
-      $exists = if ($relative.Trim('/') -eq '') { $true } elseif ($null -ne $repoPaths) { $repoPaths.Contains($relative.Trim('/')) } else { [System.IO.File]::Exists($local) -or [System.IO.Directory]::Exists($local) }
-      if (-not $exists) {
-        $internalErrors.Add("${source}: '$href' points at '$relative', which is not in the repository")
-      }
-      elseif ($fragment -ne '' -and $relative.EndsWith('.md', [System.StringComparison]::OrdinalIgnoreCase) -and [System.IO.File]::Exists($local)) {
-        if (-not (Get-MarkdownAnchors $local).Contains($fragment)) {
-          $internalErrors.Add("${source}: '$href' has no heading or id '$fragment' in '$relative'")
-        }
-      }
-      return
+  # A link into this repository on GitHub is checked against the checkout.
+  $repoLink = $repoWebPattern.Match($absolute)
+  if ($repoLink.Success) {
+    $relative = [System.Uri]::UnescapeDataString($absolute.Substring($repoLink.Length).Split('?')[0].Split('#')[0])
+    $local = Join-Path $Repo ($relative.Replace('/', [System.IO.Path]::DirectorySeparatorChar))
+    $exists = if ($relative.Trim('/') -eq '') { $true } elseif ($null -ne $repoPaths) { $repoPaths.Contains($relative.Trim('/')) } else { [System.IO.File]::Exists($local) -or [System.IO.Directory]::Exists($local) }
+    if (-not $exists) {
+      $internalErrors.Add("${source}: '$href' points at '$relative', which is not in the repository")
     }
+    elseif ($fragment -ne '' -and $relative.EndsWith('.md', [System.StringComparison]::OrdinalIgnoreCase) -and [System.IO.File]::Exists($local)) {
+      if (-not (Get-MarkdownAnchors $local).Contains($fragment)) {
+        $internalErrors.Add("${source}: '$href' has no heading or id '$fragment' in '$relative'")
+      }
+    }
+    return
   }
 
   $isSite = $absolute.StartsWith($publishedBase, [System.StringComparison]::OrdinalIgnoreCase) -or
