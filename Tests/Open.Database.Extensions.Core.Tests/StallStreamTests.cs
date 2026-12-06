@@ -56,8 +56,8 @@ public static class StallStreamTests
 		List<int> ids = await Collect(Query(tally).Stream(finite ? Long : Timeout.InfiniteTimeSpan, Ct));
 
 		Assert.Equal(Enumerable.Range(1, 25), ids);
-		Assert.Single(tally.Readers);
-		Assert.Equal(1, tally.Readers[0].Disposes);
+		var reader = Assert.Single(tally.Readers);
+		Assert.Equal(1, reader.Disposes);
 		Assert.Equal(ConnectionState.Closed, tally.Connections[0].State);
 	}
 

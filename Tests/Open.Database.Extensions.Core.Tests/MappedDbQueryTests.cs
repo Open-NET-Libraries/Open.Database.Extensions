@@ -460,9 +460,9 @@ public static class MappedDbQueryTests
 
 		Assert.Equal([5], single);
 		Assert.NotEqual(view, withParam);
-		Assert.IsType<DbQueryCall>(view.Command);
-		Assert.IsType<DbQueryCall>(withParam.Command);
-		Assert.NotEqual((DbQueryCall)view.Command, (DbQueryCall)withParam.Command);
+		DbQueryCall viewCall = Assert.IsType<DbQueryCall>(view.Command);
+		DbQueryCall withParamCall = Assert.IsType<DbQueryCall>(withParam.Command);
+		Assert.NotEqual(viewCall, withParamCall);
 	}
 
 	[Fact]

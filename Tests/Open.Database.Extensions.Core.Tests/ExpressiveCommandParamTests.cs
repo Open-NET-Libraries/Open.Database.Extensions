@@ -59,8 +59,8 @@ public static class ExpressiveCommandParamTests
 	{
 		ExpressiveCommand cmd = NewCommand().AddParam("a", (object?)null);
 
-		Assert.Single(cmd.Params);
-		Assert.Equal(DBNull.Value, cmd.Params[0].Value);
+		var param = Assert.Single(cmd.Params);
+		Assert.Equal(DBNull.Value, param.Value);
 	}
 
 	[Fact]
@@ -70,8 +70,8 @@ public static class ExpressiveCommandParamTests
 			.AddParamIf(false, "skip", 1)
 			.AddParamIf(true, "keep", 2);
 
-		Assert.Single(cmd.Params);
-		Assert.Equal("keep", cmd.Params[0].Name);
+		var param = Assert.Single(cmd.Params);
+		Assert.Equal("keep", param.Name);
 	}
 
 	[Fact]
