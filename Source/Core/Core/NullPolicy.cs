@@ -54,7 +54,7 @@ public enum NullAction
 /// On the type it covers every member, and a policy on a base type covers a derived model's members.
 /// A member's own policy overrides the type's, and a <see cref="NullValueAttribute"/> on a member overrides any policy.
 /// A member with no policy is not checked (<see cref="NullAction.None"/>).
-/// See <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/mapping.html#null-policy">Null policy</see>.
+/// See <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/correct-by-default.html#null-policy">Null policy</see>.
 /// </remarks>
 /// <example>
 /// <code>

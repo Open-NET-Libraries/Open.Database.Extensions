@@ -23,6 +23,10 @@
   items:
   - href: async-reads.md
   - href: who-owns-the-connection.md
+  - href: memory-and-pooling.md
+  - href: correct-by-default.md
+  - href: streaming-safely.md
+  - href: stop-early.md
 - href: performance.md
   items:
   - href: benchmarks/library-comparison.md

@@ -44,7 +44,7 @@ If there is one consumer, only a few rows, and nothing else to overlap, you do n
 
 [!code-csharp[](../samples/ChannelsAndDataflow.cs#stream_buffer)]
 
-To read rows one at a time and stop early, see [`Stream`](mapping.md#terminals): it holds the connection while you pull rows, so it is not the way to do slow work per row.
+To read rows one at a time and stop early, see [`Stream`](streaming-safely.md): it holds the connection while you pull rows, so it is not the way to do slow work per row.
 
 ### What it costs
 
@@ -72,7 +72,7 @@ When the channel is full, the write waits for room, before the command runs and 
 
 ### Capping memory
 
-`ToChannelHoldingConnection` pulls the rows one at a time from [`StreamBuffered`](xref:Open.Database.Extensions.IMappedQuery`1.StreamBuffered*) with a buffer of one row, so a full channel limits memory. [Terminals](mapping.md#terminals) says when to use it and what the required `stallTimeout` does.
+`ToChannelHoldingConnection` pulls the rows one at a time from [`StreamBuffered`](xref:Open.Database.Extensions.IMappedQuery`1.StreamBuffered*) with a buffer of one row, so a full channel limits memory. [Streaming, safely](streaming-safely.md) says when to use it and what the required `stallTimeout` does.
 
 [!code-csharp[](../samples/ChannelsAndDataflow.cs#to_channel_holding)]
 
@@ -92,7 +92,7 @@ Each row is sent with `SendAsync`, so a bounded block that is full makes the pas
 
 [!code-csharp[](../samples/ChannelsAndDataflow.cs#as_source_block)]
 
-`ToTargetBlockHoldingConnection` pulls the rows one at a time from [`StreamBuffered`](xref:Open.Database.Extensions.IMappedQuery`1.StreamBuffered*) with a buffer of one row, so a full block limits memory. [Terminals](mapping.md#terminals) says when to use it and what the required `stallTimeout` does.
+`ToTargetBlockHoldingConnection` pulls the rows one at a time from [`StreamBuffered`](xref:Open.Database.Extensions.IMappedQuery`1.StreamBuffered*) with a buffer of one row, so a full block limits memory. [Streaming, safely](streaming-safely.md) says when to use it and what the required `stallTimeout` does.
 
 ## Honest limits
 

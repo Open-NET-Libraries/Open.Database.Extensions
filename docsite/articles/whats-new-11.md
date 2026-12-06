@@ -65,7 +65,7 @@ List<Person> people = await command
 What behaves differently without a compile error, most likely first:
 
 - **Later result sets are read.** A failure in a later statement is thrown, where 10.x returned the rows and lost it. `.SingleResult()` before `Map` reads only the first set.
-- **NULL.** A NULL into a member the C# type declares non-nullable throws `ValueMappingException`, naming the model and the row. Declare `string?` or `int?` to get `null`, or say otherwise with `[NullPolicy]` or `[NullValue]` on the member or the model: see [the NULL rules](mapping.md#null-in-a-non-nullable-column).
+- **NULL.** A NULL into a member the C# type declares non-nullable throws `ValueMappingException`, naming the model and the row. Declare `string?` or `int?` to get `null`, or say otherwise with `[NullPolicy]` or `[NullValue]` on the member or the model: see [the NULL rules](correct-by-default.md#null-in-a-non-nullable-column).
 - **`ValueMappingException`** (a `DataException` that names the property, the column and the target type) replaces `InvalidOperationException` for a value that cannot be mapped.
 - **Columns match properties ignoring underscores:** `q_type` feeds `QType`. A property is opted out with a `null` column in a declared `RowMap<T>`.
 - **A `RowMap<T>` is checked when it is created:** a property listed twice, an empty column name, two properties on one column, or a property that does not exist or is static throws `ArgumentException`.
@@ -101,7 +101,7 @@ A database NULL is `null` in a row (it was `DBNull`). A column subset is chosen 
 
 A buffered terminal (`ToListAsync`, `ToArrayAsync`, `ToImmutableArrayAsync`, `ToHashSetAsync`, `ToDictionaryAsync`) reads every row, releases the connection, then hands the result over. It is the way to read rows. `ToPooledBuffer` keeps every row too, in pooled arrays, and its rows can be [looped over while it reads](async-buffers.md#looping-over-the-buffer).
 
-`Stream(stallTimeout, cancellationToken)` hands each row to your loop when it is pulled, on your own thread, with nothing read ahead, and a consumer that stalls longer than the timeout is stopped. `StreamBuffered(stallTimeout, cancellationToken)` buffers up to 1,024 rows ahead of your loop (the read holds one more while it waits for room), for slow or async work per row. `ToPooledStream` reads every row into pooled memory as fast as the reader goes and releases the connection, however slowly you loop. See [the three ways to read rows as they arrive](mapping.md#terminals).
+`Stream(stallTimeout, cancellationToken)` hands each row to your loop when it is pulled, on your own thread, with nothing read ahead, and a consumer that stalls longer than the timeout is stopped. `StreamBuffered(stallTimeout, cancellationToken)` buffers up to 1,024 rows ahead of your loop (the read holds one more while it waits for room), for slow or async work per row. `ToPooledStream` reads every row into pooled memory as fast as the reader goes and releases the connection, however slowly you loop. See [the three ways to read rows as they arrive](streaming-safely.md).
 
 ```cs
 // 10.x: handler-based row reads
@@ -125,7 +125,7 @@ await foreach (Post post in command
 
 Rows are read with `Read()` by default, on async terminals too; `AsyncReads()` opts in to `ReadAsync()`. The token can be passed positionally after the other optional arguments of every terminal, so `reader.ForEachAsync(handler, default)` binds the token and reads with `ReadAsync`. See [Pooled buffers and streams](async-buffers.md) and [AsyncReads()](async-reads.md).
 
-New in 11: `AnyAsync()` and `CountAsync()` (async only, also without `Map<T>()`; see [Any and count](mapping.md#any-and-count)), and the opt-in `CancelOnEarlyStop()`, which cancels the command when `First`, `Take(n)`, `AnyAsync` or a stream stops with rows left. It changes nothing unless you call it. See [Stopping early](mapping.md#stopping-early).
+New in 11: `AnyAsync()` and `CountAsync()` (async only, also without `Map<T>()`; see [Any and count](mapping.md#any-and-count)), and the opt-in `CancelOnEarlyStop()`, which cancels the command when `First`, `Take(n)`, `AnyAsync` or a stream stops with rows left. It changes nothing unless you call it. See [Stopping early](stop-early.md).
 
 ## The Synchronous namespace
 
@@ -149,7 +149,7 @@ See [Parameters](expressive-commands.md#name-a-parameter-from-its-argument).
 
 ## Pooling and clearing
 
-Rows that hold references are always cleared before their array goes back to the pool. A collecting terminal (`ToList`, `ToArray`, `ToImmutableArray`, `ToHashSet` and the dictionaries) that is offered no pool also clears plain value rows, because it copies its rows out and hides its pooling; `.UsePool(pool, clearOnReturn)` after `Map` is followed as written. For a buffer or a stream, rows without references are cleared only when asked: per query with `.UsePool(pool, clearOnReturn)`, or for the whole app with the switch `Open.Database.Extensions.ClearPooledArrays`. A chunk of 128 KB or more of rows (rows times row size, value rows included) is cleared off the read path. A read that finds no rows completes `Items` with a shared empty view, which keeps working after the buffer is disposed. See [Pooled buffers and streams](async-buffers.md#pooled-memory).
+Rows that hold references are always cleared before their array goes back to the pool. A collecting terminal (`ToList`, `ToArray`, `ToImmutableArray`, `ToHashSet` and the dictionaries) that is offered no pool also clears plain value rows, because it copies its rows out and hides its pooling; `.UsePool(pool, clearOnReturn)` after `Map` is followed as written. For a buffer or a stream, rows without references are cleared only when asked: per query with `.UsePool(pool, clearOnReturn)`, or for the whole app with the switch `Open.Database.Extensions.ClearPooledArrays`. A chunk of 128 KB or more of rows (rows times row size, value rows included) is cleared off the read path. A read that finds no rows completes `Items` with a shared empty view, which keeps working after the buffer is disposed. See [Pooled buffers and streams](memory-and-pooling.md#pooled-memory).
 
 ## Transactions and connections
 

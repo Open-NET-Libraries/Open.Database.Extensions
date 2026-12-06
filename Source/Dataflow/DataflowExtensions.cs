@@ -210,7 +210,7 @@ public static partial class DataflowExtensions
 	/// To close the connection as soon as the rows are read, use
 	/// <see cref="ToTargetBlock{T}(IMappedQuery{T}, ITargetBlock{T}, CancellationToken)"/>;
 	/// otherwise it behaves the same, apart from the stall timeout.
-	/// For when to use this and what <paramref name="stallTimeout"/> does, see <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/mapping.html#terminals">Terminals</see>.
+	/// For when to use this and what <paramref name="stallTimeout"/> does, see <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/streaming-safely.html">Streaming, safely</see>.
 	/// </para>
 	/// </remarks>
 	/// <typeparam name="T">The type of each row.</typeparam>
@@ -251,7 +251,7 @@ public static partial class DataflowExtensions
 	/// To close the connection as soon as the rows are read, use
 	/// <see cref="ToTargetBlock{T}(IMappedQuery{T}, ITargetBlock{T}, bool, CancellationToken)"/>;
 	/// otherwise it behaves the same, apart from the stall timeout.
-	/// For when to use this and what <paramref name="stallTimeout"/> does, see <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/mapping.html#terminals">Terminals</see>.
+	/// For when to use this and what <paramref name="stallTimeout"/> does, see <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/streaming-safely.html">Streaming, safely</see>.
 	/// </para>
 	/// </remarks>
 	/// <typeparam name="T">The type of each row.</typeparam>

@@ -15,7 +15,7 @@ public static partial class CoreExtensions
 	/// Declare a <see cref="RowMap{T}"/> once and pass it to read columns whose names differ; a map built in the call is rebuilt on every call.
 	/// See <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/mapping.html#records-and-constructors">Records and constructors</see>,
 	/// <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/mapping.html#columns-named-differently">Columns named differently</see>
-	/// and <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/mapping.html#results-and-a-failure-after-the-first-one">Results, and a failure after the first one</see>.
+	/// and <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/correct-by-default.html#results-and-a-failure-after-the-first-one">Results, and a failure after the first one</see>.
 	/// </remarks>
 	/// <param name="command">The command to read from.</param>
 	/// <include file="Mapped.docs.xml" path="docs/members[@name='map-overload']/*" />
@@ -1266,7 +1266,7 @@ public readonly partial record struct MappedQuery<T>
 	/// <remarks>
 	/// Stops after the first result set, so a later failure is not seen. It does not check that there is only one result set.
 	/// A later failure can follow a write that already committed.
-	/// <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/mapping.html#results-and-a-failure-after-the-first-one">Results, and a failure after the first one</see>.
+	/// <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/correct-by-default.html#results-and-a-failure-after-the-first-one">Results, and a failure after the first one</see>.
 	/// </remarks>
 	/// <returns>The same query, without the read-through.</returns>
 	/// <include file="Mapped.docs.xml" path="docs/members[@name='see-with-options']/*" />
@@ -1284,7 +1284,7 @@ public readonly partial record struct MappedQuery<T>
 	/// A terminal throws <see cref="InvalidOperationException"/> before the command runs (a stream at its first pull) if the command has a transaction,
 	/// an output, input-output or return-value parameter, an ambient <c>TransactionScope</c>, or if the source hands out no command.
 	/// After a cancel, a later statement of the batch may or may not run, and its error is not reported either way.
-	/// <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/mapping.html#stopping-early">Stopping early</see>.
+	/// <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/stop-early.html">Stopping early</see>.
 	/// </remarks>
 	/// <returns>The same query, canceling its command on an early stop.</returns>
 	/// <include file="Mapped.docs.xml" path="docs/members[@name='see-with-options']/*" />
@@ -1338,7 +1338,7 @@ public readonly partial record struct MappedQuery<T>
 	/// says.
 	/// Applies to every pooling terminal of this query, including the synchronous ones.
 	/// A pool that hands out a shorter array than asked for makes the read throw <see cref="InvalidOperationException"/>.
-	/// <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/async-buffers.html#your-own-pool">Your own pool</see>.
+	/// <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/memory-and-pooling.html#your-own-pool">Your own pool</see>.
 	/// </remarks>
 	/// <param name="pool">
 	/// The pool to rent from and give back to. It is yours: ODX never
@@ -1754,7 +1754,7 @@ public readonly partial record struct MappedQuery<T>
 	/// If you go <paramref name="stallTimeout"/> without pulling the next row, the read stops, the command is cancelled,
 	/// the connection this library opened is closed, and your next pull throws <see cref="TimeoutException"/>.
 	/// <include file="Mapped.docs.xml" path="docs/members[@name='stream-your-thread']/*" />
-	/// Which to use: <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/mapping.html#terminals">Terminals</see>.
+	/// Which to use: <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/streaming-safely.html">Streaming, safely</see>.
 	/// </remarks>
 	/// <param name="stallTimeout">
 	/// The longest you may go without pulling the next row. Required; there is no default.
@@ -1781,7 +1781,7 @@ public readonly partial record struct MappedQuery<T>
 	/// the connection this library opened is closed, and your next pull throws <see cref="TimeoutException"/>.
 	/// Rows still waiting in the buffer when the stall trips are discarded, not delivered.
 	/// <include file="Mapped.docs.xml" path="docs/members[@name='stream-your-thread']/*" />
-	/// Which to use: <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/mapping.html#terminals">Terminals</see>.
+	/// Which to use: <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/streaming-safely.html">Streaming, safely</see>.
 	/// </remarks>
 	/// <param name="stallTimeout">
 	/// The longest you may go without pulling the next row once the buffer is full. Required; there is no default.

@@ -22,7 +22,7 @@ A constructor makes a `T` from the columns of a row, matching each parameter to 
 
 - **The parameters are matched to columns by name,** with the three tiers a constructor parameter uses: exactly, ignoring case, then ignoring case and underscores. `tag_name` feeds `tagName`. A pair renames one, and in a factory map the pair's key is the name of the **parameter**.
 - **It maps only its parameters.** No member of the `T` is set from a column afterwards. What the function does not take, the map does not read.
-- **A NULL and a missing column follow the constructor rule.** A parameter no column feeds gets its declared default value, else `default`. A NULL into a nullable parameter (`string?`, `int?`) is `null`, and into a non-nullable one throws `ValueMappingException` naming the model and the row, unless the model type's [null policy](mapping.md#null-policy) says otherwise. A function that must see a NULL declares the parameter nullable.
+- **A NULL and a missing column follow the constructor rule.** A parameter no column feeds gets its declared default value, else `default`. A NULL into a nullable parameter (`string?`, `int?`) is `null`, and into a non-nullable one throws `ValueMappingException` naming the model and the row, unless the model type's [null policy](correct-by-default.md#null-policy) says otherwise. A function that must see a NULL declares the parameter nullable.
 - **Declare it once.** A map builds its row reader on first use and keeps it, so it belongs in a `static` property, not in the call.
 - **It is checked when `From` runs,** not by the compiler: a function that returns another type, a pair that names no parameter, and a single value as the `T` (`RowMap<long>.From(...)`) each throw there. For a map held in a property, that is the first use of the property.
 
@@ -34,7 +34,7 @@ You may look for a `WhenNull(member, "")`, or for a `string?` converter that is 
 
 [!code-csharp[](../samples/ShapingRows.cs#shape_null_initializer)]
 
-With a row whose `tag_name` is NULL, `Label` is `""`. With `'  NEWS '` it is `"NEWS"`. The model needs nullable annotations on (`<Nullable>enable</Nullable>`), as [the NULL rules](mapping.md#null-in-a-non-nullable-column) say.
+With a row whose `tag_name` is NULL, `Label` is `""`. With `'  NEWS '` it is `"NEWS"`. The model needs nullable annotations on (`<Nullable>enable</Nullable>`), as [the NULL rules](correct-by-default.md#null-in-a-non-nullable-column) say.
 
 The other recipe is a factory map. The function receives `null` for a NULL in a parameter declared `string?`, and decides what it means:
 

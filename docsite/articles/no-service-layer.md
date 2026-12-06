@@ -47,7 +47,7 @@ The entry point of the app provides the connection factory (SQLite in these samp
 
 `Program.cs` reads the connection string from configuration and calls it next to `AddControllers()`: `builder.Services.AddPostCommands(connectionString);`, then maps the controllers with `app.MapControllers()`. [With minimal APIs](no-service-layer-minimal-apis.md) shows those lines.
 
-`UsePool(pool, clearOnReturn)` hands the query its pool; both arguments are required. `clearOnReturn` decides only for rows with no references: pass `true` when those values are sensitive, `false` to skip the clear. A `Post` holds strings, so its rows are always cleared before an array goes back, whatever you pass. See [What is cleared](async-buffers.md#what-is-cleared).
+`UsePool(pool, clearOnReturn)` hands the query its pool; both arguments are required. `clearOnReturn` decides only for rows with no references: pass `true` when those values are sensitive, `false` to skip the clear. A `Post` holds strings, so its rows are always cleared before an array goes back, whatever you pass. See [What is cleared](memory-and-pooling.md#what-is-cleared).
 
 ## The controller
 
@@ -109,7 +109,7 @@ With no service layer there is no pass-through code to mock. What is left to tes
 
 [!code-csharp[](../samples/NoServiceLayerTests.cs#nsl_test_endpoint)]
 
-- `CountingPool<T>` is the pool on [Your own pool](async-buffers.md#your-own-pool). The test hands it in through the services.
+- `CountingPool<T>` is the pool on [Your own pool](memory-and-pooling.md#your-own-pool). The test hands it in through the services.
 - The client can see the response before the framework disposes the buffer, so the guard waits for the arrays, with a time limit.
 - The guard is the test that fails when the action on the route it requests does not call `RegisterForDispose`: the response is the same and no array comes back.
 - Run the guard on a request that succeeds. When the action threw, or the client aborted during the read, the test server did not dispose what the request had registered; Kestrel did (the samples project checks both, for this form too). See the note on [Returning it from a controller](async-buffers.md#returning-it-from-a-controller).

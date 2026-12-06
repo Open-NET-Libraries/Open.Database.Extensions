@@ -14,7 +14,7 @@
       Rows that hold references are always cleared.
       A pool that hands out a shorter array than asked for makes the read
       throw <see cref="System.InvalidOperationException"/>.
-      <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/async-buffers.html#pooled-memory">Pooled memory</see>.
+      <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/memory-and-pooling.html#pooled-memory">Pooled memory</see>.
     </para>
   </members>
 </docs>
