@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 336" role="img" aria-labelledby="flow-title flow-desc">
   <title id="flow-title">Where a thread waits: Read() against ReadAsync</title>
-  <desc id="flow-desc">Two lanes read left to right, the default on top and the opt-in below, with the same stages in the same places. In both lanes the command executes and the connection opens asynchronously, so the thread is released while each awaits. Then the rows. Default lane: the thread reads two rows with Read, then waits for a row that is still on the network; the thread is blocked there; then it reads the next row. Opt-in lane, AsyncReads: ReadAsync is called for two rows, then for a row still on the network it returns an incomplete task; the thread is released and the continuation resumes when the row arrives. A caption says the sync default holds the thread while a row is on the wire; the opt-in releases it, and pays for the state machine. The figure has no numbers.</desc>
+  <desc id="flow-desc">Two lanes read left to right, the default on top and the opt-in below, with the same stages in the same places. In both lanes the connection opens and the command executes asynchronously, so the thread is released while each awaits. Then the rows. Default lane: the thread reads two rows with Read, then waits for a row that is still on the network; the thread is blocked there; then it reads the next row. Opt-in lane, AsyncReads: ReadAsync is called for two rows, then for a row still on the network it returns an incomplete task; the thread is released and the continuation resumes when the row arrives. A caption says the sync default holds the thread while a row is on the wire; the opt-in releases it, and pays for the state machine. The figure has no numbers.</desc>
   <style>
     :root {
       --ink: #1f2328;
@@ -53,10 +53,10 @@
   <!-- Default lane -->
   <text class="lane" x="20" y="62">Default: Read()</text>
   <rect class="free" x="20" y="72" width="84" height="46" rx="6"/>
-  <text class="mid" x="62" y="91">execute</text>
+  <text class="mid" x="62" y="91">open</text>
   <text class="mid" x="62" y="108">async</text>
   <rect class="free" x="110" y="72" width="72" height="46" rx="6"/>
-  <text class="mid" x="146" y="91">open</text>
+  <text class="mid" x="146" y="91">execute</text>
   <text class="mid" x="146" y="108">async</text>
   <rect class="run" x="188" y="72" width="72" height="46" rx="6"/>
   <text class="mid" x="224" y="100">Read()</text>
@@ -71,10 +71,10 @@
   <!-- Opt-in lane -->
   <text class="lane" x="20" y="170">Opt-in: AsyncReads(), ReadAsync(token)</text>
   <rect class="free" x="20" y="180" width="84" height="46" rx="6"/>
-  <text class="mid" x="62" y="199">execute</text>
+  <text class="mid" x="62" y="199">open</text>
   <text class="mid" x="62" y="216">async</text>
   <rect class="free" x="110" y="180" width="72" height="46" rx="6"/>
-  <text class="mid" x="146" y="199">open</text>
+  <text class="mid" x="146" y="199">execute</text>
   <text class="mid" x="146" y="216">async</text>
   <rect class="run" x="188" y="180" width="72" height="46" rx="6"/>
   <text class="mid" x="224" y="208">ReadAsync</text>

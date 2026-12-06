@@ -6,7 +6,7 @@ Every page in [Benchmarks](../performance.md) is measured the same way. This pag
 
 - Almost every number comes from [BenchmarkDotNet](https://benchmarkdotnet.org/) 0.15.8, run in Release mode on one desktop PC, with every case run once. The exceptions are [Slow links and large values](slow-links-and-large-values.md), which uses the project's own probe programs against SQL Server in a container, and the bin tests on [Pooling and clearing](pooling-and-clearing.md); those pages say so.
 - All the rows of a result come back as the same objects from every library. A check in the benchmark project (`--verify`) fails if two variants return different data.
-- Most runs use a synthetic reader, so they show the library's own cost with no database in the way. Two runs use a real database (SQL Server LocalDB and a SQLite file), and they show how much of that cost survives.
+- Most runs use a synthetic reader, so they show the library's own cost with no database in the way. The runs on a real database (SQL Server LocalDB and a SQLite file, one run on SQL Server in a container, the end-to-end pooling runs on SQLite in memory) show how much of that cost survives.
 - Gaps of a few percent between two bars are noise. We say so on each page where it applies.
 
 ## What the three numbers mean
@@ -45,7 +45,7 @@ The synthetic reader can also add a wait every N rows (a buffer refill) and keep
 
 ## How sure are the numbers?
 
-Each case is one BenchmarkDotNet run. On the real providers BenchmarkDotNet reported error margins (the half-width of its 99.9% confidence interval) of 0.3 to 6.3% of the mean, and the tables show each one, so a gap of a few percent between two bars is not a result. Allocation does not have this problem: it is the same every time.
+Each case is one BenchmarkDotNet run, except that [ODX against Dapper](library-comparison.md) ran each real provider twice. On the real providers BenchmarkDotNet reported error margins (the half-width of its 99.9% confidence interval) of 0.3 to 6.3% of the mean, and the tables show each one, so a gap of a few percent between two bars is not a result. Allocation does not have this problem: it is the same every time.
 
 ## How fresh is the data?
 
@@ -53,7 +53,7 @@ Each data set has a CSV file in the repository and a source file beside it that 
 
 [!include[](../../includes/perf/freshness.md)]
 
-Data files and sources: [library-synthetic](../../perf-data/library-synthetic.csv) ([source](../../perf-data/library-synthetic.source.txt)), [library-real](../../perf-data/library-real.csv) ([source](../../perf-data/library-real.source.txt)), [synthetic-overhead](../../perf-data/synthetic-overhead.csv) ([source](../../perf-data/synthetic-overhead.source.txt)), [width-sweep](../../perf-data/width-sweep.csv) ([source](../../perf-data/width-sweep.source.txt)), [map-cost](../../perf-data/map-cost.csv) ([source](../../perf-data/map-cost.source.txt)), [real-providers](../../perf-data/real-providers.csv) ([source](../../perf-data/real-providers.source.txt)), [sync-async](../../perf-data/sync-async.csv) ([source](../../perf-data/sync-async.source.txt)).
+Every data file and its source file: [Performance data](../performance-data.md).
 
 Each page gives the build and date of its runs on its *Build, date, machine* line, and says so at the top when it rests on older or hand-recorded numbers.
 

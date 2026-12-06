@@ -2,13 +2,13 @@
 
 ODX is built on one idea: hold the connection open for as short a time as possible, and allocate as little as possible while it is open.
 
-The `Map<T>()` figures on these pages were measured with [`SequentialAccess()`](expressive-commands.md#sequential-access-for-very-large-values).
+The `Map<T>()` figures on these pages are from build `6a770e8` (2026-11-23), measured with sequential access; `Map<T>()` reads with the default mode unless you add [`SequentialAccess()`](expressive-commands.md#sequential-access-for-very-large-values), and `Map(selector)` was measured with the default mode.
 
 ## In short
 
 - **With no database in the way**, `Map<T>()` holds the connection open for **2.6 times less time** than Dapper (76.1 against 199.9 µs) and allocates **2.4 times less memory** (227.4 against 548.1 KB). 20 columns, 1,000 rows, synthetic reader.
 - **Against hand-written code** it takes 1.9 times as long as a hand-written selector (the function you pass to `Map(selector)` that reads one row into your type, 40.7 µs) and allocates the same memory.
-- **On a real database the gap is small, and still in ODX's favor.** For 10,000 rows of 20 columns Dapper took 11% longer than `Map<T>()` on SQL Server LocalDB and 8% longer on a SQLite file (two runs each, with no overlap between the error margins in any of the four). What you can count on is memory: Dapper allocates 29.4% more on SQL Server and 18.2% more on SQLite.
+- **On a real database the gap is small, and still in ODX's favor.** For 10,000 rows of 20 columns Dapper took 11% longer than `Map<T>()` on SQL Server LocalDB and 8% longer on a SQLite file (two runs each on 2026-11-23, [library-real.csv](../perf-data/library-real.csv), with no overlap between the error margins in any of the four). What you can count on is memory: Dapper allocates 29.4% more on SQL Server and 18.2% more on SQLite.
 - **Where ODX is not faster:** Dapper.AOT and a hand-written selector hold the connection 29% and 47% less time than `Map<T>()` on the synthetic reader (on a real database the hand-written selector takes about 6% less, and Dapper.AOT is level on SQL Server and 3% slower on SQLite); the opt-in async read costs more than the default; channels and Dataflow are slower than a plain loop for one row. [The full list is below.](#where-it-is-not-faster)
 - **Reading rows synchronously is the default on purpose.** Over a real link it took the same time as a raw SqlClient `ReadAsync()` loop, and on `Map(Func)` it allocated 42% less memory.
 
@@ -18,7 +18,7 @@ How long the connection is held open (top) and how much memory is allocated (bot
 
 ## What was asked, and the answer
 
-A *terminal* is the call that ends a query and gives you the rows: `ToListAsync()`, `ToArrayAsync()`, `First()` and the like. Each row is one page.
+A *terminal* is the call that ends a query and gives you the rows: `ToListAsync()`, `ToArrayAsync()`, `FirstAsync()` and the like. Each row is one page.
 
 | What we asked | The answer in a few words | Page |
 |---|---|---|
@@ -30,7 +30,7 @@ A *terminal* is the call that ends a query and gives you the rows: `ToListAsync(
 | Sync reads or async reads? | Sync is cheapest or tied in every case measured; async can wait on a busy thread pool | [Sync reads against async reads](benchmarks/sync-vs-async.md) |
 | What happens on a slow link or with a 100 MB value? | The link sets the time; the sync read allocates less; one async path took 5.4 times as long | [Slow links and large values](benchmarks/slow-links-and-large-values.md) |
 | Are channels and Dataflow faster than a loop? | At 1,000 rows, yes: 0.32 and 0.72 of a plain loop's time; at one row, no: 1.6 and 2.6 times | [Channels and Dataflow against a plain loop](benchmarks/pipelines.md) |
-| Which pool, and how are rows cleared? | Plain `ArrayPool` arrays; end to end, 0 to 2.5% faster for the collecting terminals and 2 to 23% for the buffer terminals than the build of 2026-11-20 (a different build on a different day); always clearing reference rows costs nothing you can measure: at 1, 100 and 10,000 rows the current build is as fast or faster than the 2026-11-20 build that cleared nothing | [Pooling and clearing](benchmarks/pooling-and-clearing.md) |
+| Which pool, and how are rows cleared? | Plain `ArrayPool` arrays; clearing reference rows before an array goes back costs nothing you can measure (end to end, the build that always clears took less time than a build that cleared nothing, at 1, 100 and 10,000 rows; two builds on different days, so read it as "clearing does not cost time you can see") | [Pooling and clearing](benchmarks/pooling-and-clearing.md) |
 
 Also: [How we measure](benchmarks/how-we-measure.md) (the method, the settings, how fresh the data is), the [data files](performance-data.md), and the [interactive ranking](../benchmarks/ranking.html) of the 16 synthetic variants, a snapshot of 2026-11-23.
 

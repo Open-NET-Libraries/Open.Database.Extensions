@@ -1,12 +1,10 @@
 # Row reads: sync by default, AsyncReads() to opt in
 
-Every command-level terminal and mapped view reads its rows with `Read()`, and that includes the async terminals. `ToListAsync`, `FirstOrDefaultAsync` and the rest still execute the command, and open the connection, asynchronously; only the row reads are synchronous. `AsyncReads()` opts one call in to reading the rows with `ReadAsync(token)`.
+Every command-level terminal and mapped view reads its rows with `Read()`, and that includes the async terminals. `ToListAsync`, `FirstOrDefaultAsync` and the rest still open the connection and execute the command asynchronously; only the row reads are synchronous. `AsyncReads()` opts one call in to reading the rows with `ReadAsync(token)`.
 
 ## The default, stated plainly
 
-This covers every terminal on a command (`cmd.Map<T>().ToListAsync(token)`, `FirstOrDefaultAsync`, `ToArrayAsync` and the others), and every mapped view: `Map<T>()` and `Map(Func)`, on an expressive command and on a plain `IDbCommand`. The command still executes, and the connection still opens, asynchronously. Only the rows are read with `Read()`.
-
-`AsyncReads()` opts one call in to `ReadAsync(token)`, with synchronous getters. It changes only the row read: every async terminal reads through the later result sets with `NextResultAsync(token)`, with or without it.
+This covers every terminal on a command (`cmd.Map<T>().ToListAsync(token)`, `FirstOrDefaultAsync`, `ToArrayAsync` and the others), and every mapped view: `Map<T>()` and `Map(Func)`, on an expressive command and on a plain `IDbCommand`.
 
 The raw reader extensions stay raw. The async members you call on a reader you opened (`AsAsyncEnumerable`, `SelectAsync`, `ForEachAsync` and `IterateWhileAsync`) read with `ReadAsync`: there you opened the reader and asked to iterate it asynchronously. `ForEachAsync` and `IterateWhileAsync` also have a form with a `useReadAsync` flag; pass `false` to read with `Read`.
 
@@ -39,7 +37,7 @@ Both return the same rows. The sample cannot show which read was used: SQLite's 
 
 ## What an async terminal does, and where a thread waits
 
-An async terminal has three stages: it executes the command, it opens the connection, and it reads the rows. The first two are awaited in both lanes of the figure, so the thread is free while they run. The lanes differ at the third. While a row is still on the network, `Read()` holds the thread until the row arrives. `ReadAsync` returns an incomplete task, the thread goes back to the pool, and a continuation resumes when the row arrives.
+An async terminal has three stages: it opens the connection, it executes the command, and it reads the rows. The first two are awaited in both lanes of the figure, so the thread is free while they run. The lanes differ at the third. While a row is still on the network, `Read()` holds the thread until the row arrives. `ReadAsync` returns an incomplete task, the thread goes back to the pool, and a continuation resumes when the row arrives.
 
 <div style="overflow-x: auto; margin: 1rem 0;"><img src="../images/asyncreads-flow.svg" alt="Two lanes. Default: the thread reads with Read and is blocked while a row is on the wire. Opt in: ReadAsync releases the thread while the row is on the wire." style="display: block; width: 100%; min-width: 600px; height: auto;"></div>
 
@@ -59,7 +57,7 @@ The default is the right read for most calls. A few callers cannot spend a threa
 
 ### What it does
 
-Rows are read with `ReadAsync(token)` and synchronous getters. The executing, the opening and the read through the later result sets (`NextResultAsync(token)`) are asynchronous with or without it. It changes nothing on a synchronous terminal.
+Rows are read with `ReadAsync(token)` and synchronous getters. The opening, the executing and the read through the later result sets (`NextResultAsync(token)`) are asynchronous with or without it. It changes nothing on a synchronous terminal.
 
 It is available in these places:
 
@@ -81,7 +79,7 @@ A cancel reaches a buffer or a stream per row with the default read. With `Async
 
 Use it when the calling thread must not block on network waits for rows: for example, a slow link with large result sets, where blocked threads are the scarce resource.
 
-That benefit, a thread released while rows are on the wire, is UNMEASURED: no run measured a gain from releasing the thread.
+That benefit, a thread released while rows are on the wire, is not measured: no run measured a gain from releasing the thread.
 
 ### What it costs
 
@@ -95,13 +93,11 @@ On `Map<T>()`, measured with `SequentialAccess()`, equal memory (219.2 against 2
 
 Measured, synthetic, `Map<T>()` shape: with a read wait every 100 rows (20 µs) and 8 busy thread-pool items, 1,000 rows at width 20 took 2.23 ms with the opt-in against 0.28 ms with the default (8.0 times as long). This is a synthetic provider, one run, one width; do not generalize past that setup. See [Sync reads against async reads](benchmarks/sync-vs-async.md).
 
-On a real link it is UNMEASURED.
+On a real link it is not measured.
 
 ### The large-value warning
 
-One value of 100 MB (one row, SQL Server, over a simulated slow link) took 8.86 s with a raw sync `Read` and 48.0 s with raw `Default` and `ReadAsync`: 5.4 times as long. `Map<T>()` with `AsyncReads()` and sequential access took 8.86 s, as the raw `SequentialAccess` cell did. Every map reads with the default access mode, so with `AsyncReads()` on a very large value, add [`SequentialAccess()`](expressive-commands.md#sequential-access-for-very-large-values); without it the 48.0 s cell is the one that applies. ODX with `AsyncReads()` and default access on a 100 MB value was NOT measured: its cost is inferred from the raw cell. The chart and the table are on [Slow links and large values](benchmarks/slow-links-and-large-values.md#one-100-mb-value).
-
-The default, a synchronous `Read`, is the safe choice for large values.
+One value of 100 MB (one row, SQL Server, over a simulated slow link) took 8.86 s with a raw sync `Read` and 48.0 s with raw `Default` and `ReadAsync`: 5.4 times as long. `Map<T>()` with `AsyncReads()` and sequential access took 8.86 s, as the raw `SequentialAccess` cell did. Every map reads with the default access mode, so with `AsyncReads()` on a very large value, add [`SequentialAccess()`](expressive-commands.md#sequential-access-for-very-large-values); without it the 48.0 s cell is the one that applies. ODX with `AsyncReads()` and default access on a 100 MB value was not measured: its cost is inferred from the raw cell. The chart and the table are on [Slow links and large values](benchmarks/slow-links-and-large-values.md#one-100-mb-value).
 
 ## Sources
 
