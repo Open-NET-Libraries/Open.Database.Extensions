@@ -7,12 +7,17 @@
 - name: Queries
   items:
   - href: expressive-commands.md
+  - href: parameters.md
+    items:
+    - href: output-parameters.md
   - href: transactions.md
   - href: reader-and-command-helpers.md
 - name: Results
   items:
   - href: mapping.md
     items:
+    - href: records-and-constructors.md
+    - href: generated-readers.md
     - href: shaping-rows.md
   - href: async-buffers.md
   - href: no-service-layer.md

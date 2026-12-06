@@ -125,7 +125,7 @@
   <members name="out-datetime">
     <para>
       A <see cref="DateTime"/> is sent as <see cref="DbType.DateTime2"/>; a legacy <c>datetime</c> can read back differing in the last digits.
-      <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/expressive-commands.html#output-parameters">Output parameters</see>.
+      <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/output-parameters.html">Output parameters</see>.
     </para>
   </members>
 
@@ -175,7 +175,7 @@
         <paramref name="name"/> is optional: a single value reads the parameter named after the variable (<c>out DbCapture&lt;int&gt; total</c> reads <c>@total</c>), or the name passed last.
         A model maps by its members and ignores the name.
         A variable named after an input parameter with a value is sent as <see cref="ParameterDirection.InputOutput"/>.
-        <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/expressive-commands.html#output-parameters">Output parameters</see>; <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/expressive-commands.html#name-a-parameter-from-its-argument">Name a parameter from its argument</see>.
+        <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/output-parameters.html">Output parameters</see>; <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/parameters.html#name-a-parameter-from-its-argument">Name a parameter from its argument</see>.
       </para>
     </remarks>
     <exception cref="ArgumentException">
@@ -202,7 +202,7 @@
         <paramref name="name"/> is optional, as for <c>CaptureOutput(out DbCapture&lt;int&gt; total)</c>: the variable's name, or the name passed last.
         Write <c>CaptureOutput(out DbCapture&lt;decimal&gt; x, 19, 4)</c>, or <c>CaptureOutputDecimal(out DbCapture&lt;decimal?&gt; x, 19, 4)</c>; this form takes only <see cref="decimal"/>.
         A NULL output faults the capture; when the parameter can be NULL, use the nullable form.
-        <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/expressive-commands.html#output-parameters">Output parameters</see>.
+        <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/output-parameters.html">Output parameters</see>.
       </para>
     </remarks>
     <exception cref="ArgumentException">No name can be taken from the variable or the text passed last (a discard, an element access, <see langword="null"/>).</exception>

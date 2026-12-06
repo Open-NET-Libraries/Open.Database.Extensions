@@ -4,7 +4,7 @@ Types and NULL, a NULL in a non-nullable column, the null policy, values that ca
 
 ## Types and NULL
 
-This section, and the NULL messages below, describe the runtime map; a [generated reader](mapping.md#generated-readers) reads each member with its type's getter and converts nothing of its own. Values are read with the provider's typed getters (`GetInt32`, `GetString`, ...), so nothing is boxed on the common path. When the column type and the property type differ:
+This section, and the NULL messages below, describe the runtime map; a [generated reader](generated-readers.md) reads each member with its type's getter and converts nothing of its own. Values are read with the provider's typed getters (`GetInt32`, `GetString`, ...), so nothing is boxed on the common path. When the column type and the property type differ:
 
 - integers convert to other integer types and to enums, range-checked (an overflow throws `ValueMappingException`);
 - integers and floating-point values widen to `float`, `double` and `decimal`;
@@ -61,7 +61,7 @@ With no attribute the default read is the fast path, and a NULL into a non-nulla
 
 ## Values that cannot be mapped
 
-A row that cannot be mapped (an unconvertible value, an overflow, a NULL into a non-nullable member, a constructor that throws) throws `ValueMappingException`, a `DataException` (not an `InvalidOperationException`). Its message names the model and, when the row is known, the 0-based row of the result set (`Unable to map row 0 to 'Post'.`; a mapper called outside the library's own read loop cannot know the row), `TargetType` is the model (the value's type for `Map<int>()`), and the error that stopped the row is its `InnerException`. For a bad value it names no member or column: the reader reads nothing more once a row fails. To have a NULL named by member and column, give the member `[NullPolicy(NullAction.Throw)]` (see [Null policy](#null-policy)). A `required` property no column feeds throws it too, naming the property and the column, without an inner exception (see [`required` and `init` members](mapping.md#required-and-init-members)). Provider exceptions (`DbException`) and cancellation pass through unwrapped.
+A row that cannot be mapped (an unconvertible value, an overflow, a NULL into a non-nullable member, a constructor that throws) throws `ValueMappingException`, a `DataException` (not an `InvalidOperationException`). Its message names the model and, when the row is known, the 0-based row of the result set (`Unable to map row 0 to 'Post'.`; a mapper called outside the library's own read loop cannot know the row), `TargetType` is the model (the value's type for `Map<int>()`), and the error that stopped the row is its `InnerException`. For a bad value it names no member or column: the reader reads nothing more once a row fails. To have a NULL named by member and column, give the member `[NullPolicy(NullAction.Throw)]` (see [Null policy](#null-policy)). A `required` property no column feeds throws it too, naming the property and the column, without an inner exception (see [`required` and `init` members](records-and-constructors.md#required-and-init-members)). Provider exceptions (`DbException`) and cancellation pass through unwrapped.
 
 [!code-csharp[](../samples/Mapping.cs#map_value_error)]
 

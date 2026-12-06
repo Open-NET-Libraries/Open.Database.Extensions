@@ -21,12 +21,12 @@ namespace Open.Database.Extensions;
 /// A NULL into a member the C# type declares non-nullable throws <see cref="ValueMappingException"/>, and a <see langword="required"/> property no column feeds throws it too.
 /// </para>
 /// <para>
-/// See <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/mapping.html#records-and-constructors">Records and constructors</see>,
+/// See <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/records-and-constructors.html">Records and constructors</see>,
 /// <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/mapping.html#columns-named-differently">Columns named differently</see>,
 /// <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/correct-by-default.html#null-policy">Null policy</see>,
 /// <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/correct-by-default.html#null-in-a-non-nullable-column">NULL in a non-nullable column</see>,
 /// <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/mapping.html#converting-a-column">Converting a column</see>
-/// and <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/mapping.html#errors">Errors</see>.
+/// and <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/records-and-constructors.html#errors">Errors</see>.
 /// </para>
 /// </remarks>
 /// <example>

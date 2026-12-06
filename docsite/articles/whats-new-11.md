@@ -38,7 +38,7 @@ Every way of turning rows into objects is `Map<T>()` followed by a terminal. The
 
 [!code-csharp[](../samples/Migration.cs#migration_results_after)]
 
-A plain `Map<T>()` on a command, a reader or a `DbQuery` gets a row reader written at build time, which does not apply the runtime map's conversions: see [Generated readers](mapping.md#generated-readers) for the differences and the switch.
+A plain `Map<T>()` on a command, a reader or a `DbQuery` gets a row reader written at build time, which does not apply the runtime map's conversions: see [Generated readers](generated-readers.md) for the differences and the switch.
 
 | In 10.x | In 11 |
 |---|---|
@@ -140,12 +140,12 @@ The blocking calls (`Execute`, `ExecuteNonQuery`, `ExecuteScalar`, `ExecuteReade
 - **A typed `null`** such as `AddParam("@id", (long?)null)` is sent with the database type of its overload.
 - **After a run, `Params` holds what you added,** under the names as added. Read the provider command's `Parameters` in `ExecuteAsync(command => ...)` to see what was sent.
 - **No direction on the chain.** `AddParam`, `AddParamIf` and `AddReturnParam` no longer take a `ParameterDirection`, so a parameter added on the chain is an input; `AddReturnParam` is gone. Calls that never passed a direction compile unchanged; `AddParam(name, direction)`, `AddParamIf(condition, name, direction)`, `AddParam(name, type)` and `AddParamIf(condition, name, type)` are now compile errors that say what to do instead. The forms that took a direction after the value, `AddParam(name, value, ParameterDirection)` and `AddParam(name, value, type, direction)` (the SQL Server forms with a database type and a direction too), fail to compile with the compiler's own argument error, without a message of their own: use the raw `AddParameter` inside `ExecuteAsync(command => ...)`, or read the output with `ExecuteOutputAsync`. To set a direction, use `ExecuteAsync(command => ...)` with the raw `AddParameter`, `AddParameterType` and `AddReturnParameter` extensions. `Param` has no `direction` constructor parameter and no `Direction` property.
-- **Output parameters into a model.** `ExecuteOutputAsync<TOut>()` reads a command's output parameters and return code into a model by name (`ExecuteOutputAsync<T>(name)` for one value): see [Output parameters](expressive-commands.md#output-parameters).
-- **Output parameters beside rows.** `CaptureOutput`, `CaptureOutputDecimal` and `CaptureReturn` on a command or a mapped query give a `DbCapture<T>` that the async terminal fills, so one call returns rows and outputs: see [Output parameters beside rows](expressive-commands.md#output-parameters-beside-rows).
-- **Definitions declare and read outputs.** `DbNonQuery.Procedure(name).Output<TOut>()` declares what a write reads; a bound call reads it with `ExecuteOutputAsync()`, and `ExecuteReturnAsync<T>()` reads a stored procedure's return code: see [Output parameters](expressive-commands.md#output-parameters).
-- **Captures on the calls of a stored definition.** `CaptureOutput`, `CaptureOutputDecimal` and `CaptureReturn` go on the call made with `Using` and `AddParam`, never on the stored definition; the name of the variable names the capture, and a name passed last is used when it differs: see [Output parameters beside rows](expressive-commands.md#output-parameters-beside-rows).
+- **Output parameters into a model.** `ExecuteOutputAsync<TOut>()` reads a command's output parameters and return code into a model by name (`ExecuteOutputAsync<T>(name)` for one value): see [Output parameters](output-parameters.md).
+- **Output parameters beside rows.** `CaptureOutput`, `CaptureOutputDecimal` and `CaptureReturn` on a command or a mapped query give a `DbCapture<T>` that the async terminal fills, so one call returns rows and outputs: see [Output parameters beside rows](output-parameters.md#output-parameters-beside-rows).
+- **Definitions declare and read outputs.** `DbNonQuery.Procedure(name).Output<TOut>()` declares what a write reads; a bound call reads it with `ExecuteOutputAsync()`, and `ExecuteReturnAsync<T>()` reads a stored procedure's return code: see [Output parameters](output-parameters.md).
+- **Captures on the calls of a stored definition.** `CaptureOutput`, `CaptureOutputDecimal` and `CaptureReturn` go on the call made with `Using` and `AddParam`, never on the stored definition; the name of the variable names the capture, and a name passed last is used when it differs: see [Output parameters beside rows](output-parameters.md#output-parameters-beside-rows).
 
-See [Parameters](expressive-commands.md#name-a-parameter-from-its-argument).
+See [Parameters](parameters.md#name-a-parameter-from-its-argument).
 
 ## Pooling and clearing
 
@@ -177,7 +177,7 @@ Every mapped overload takes one `RowMap<T>? map` where 10.x took key/value pairs
 ## Known limitations
 
 - The library is not marked trimmable and does not support native AOT. The runtime map builds its row readers as expression trees; under native AOT, .NET interprets them instead of compiling them, so every row it reads is slower. A trimmed app keeps its model types and the provider's reader type: the recipe is in [Trimming and native AOT](mapping.md#trimming-and-native-aot).
-- Output parameters are read into a model with `Output<TOut>()` and `ExecuteOutputAsync`, or beside rows with `CaptureOutput` (see [Output parameters](expressive-commands.md#output-parameters)); there is no blocking form, and an output model uses the runtime map, not a generated reader. On providers other than SQL Server, which report no procedure parameter names, `AddParam(search.Author)` sends the last member of the expression, `Author`, as the name; when the procedure declares another name, pass it with `AddParam("name", search.Author)`.
+- Output parameters are read into a model with `Output<TOut>()` and `ExecuteOutputAsync`, or beside rows with `CaptureOutput` (see [Output parameters](output-parameters.md)); there is no blocking form, and an output model uses the runtime map, not a generated reader. On providers other than SQL Server, which report no procedure parameter names, `AddParam(search.Author)` sends the last member of the expression, `Author`, as the name; when the procedure declares another name, pass it with `AddParam("name", search.Author)`.
 - A missing column for a `required` property is reported by `Map` at the first row, so an empty result does not report it.
 - A `ToTargetBlock` pass whose block declines a row for good (completed or faulted) stops without an exception: only the returned count, the rows the block accepted, shows the shortfall.
 - `AddParams(source)` sends every public member of `source` that the procedure declares, so pass an object you trust, and add a value that only the server may decide with `AddParam("name", value)`.

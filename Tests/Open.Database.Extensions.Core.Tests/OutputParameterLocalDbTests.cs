@@ -668,7 +668,7 @@ public static class OutputParameterLocalDbTests
 	}
 
 	// A documented limit, not a goal: outputs are sent as datetime2, so a legacy datetime that stores .997 reads back as .9966667,
-	// where a row read of the same stored value gives .997 (docsite: expressive-commands.md). It is revisited if an opt-in is chosen.
+	// where a row read of the same stored value gives .997 (docsite: output-parameters.md). It is revisited if an opt-in is chosen.
 	[Fact]
 	public static async Task ALegacyDateTime_ReadsBackAsItsDateTime2Value_ADocumentedLimit()
 	{
