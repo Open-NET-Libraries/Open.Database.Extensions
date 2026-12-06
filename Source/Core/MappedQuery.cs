@@ -848,13 +848,20 @@ readonly partial struct MappedQueryCore<T>(
 			token);
 	}
 
-	public async ValueTask<T> FirstAsync(CancellationToken cancellationToken)
+	/// <summary>
+	/// Reads the first row as <see cref="FirstAsync"/> does, but says whether there was one instead of throwing when there was none.
+	/// Internal: it exists for the Unions package.
+	/// Anything raised before the read starts is thrown by this call, not carried by the returned task; the public method awaits it inside its own async body, so for the public method it is the task's exception, as before.
+	/// </summary>
+	/// <param name="cancellationToken">The token that governs the call.</param>
+	/// <returns>A task whose result is whether a row was found and, when it was, the row.</returns>
+	public ValueTask<(bool Found, T? Item)> TryFirstAsync(CancellationToken cancellationToken)
 	{
 		ReaderAbandon? abandon = NewAbandon();
 		CancellationToken token = Combine(
 			cancellationToken, out CancellationTokenSource? linked);
 
-		(bool found, T? row) = await RunAsync(
+		return RunAsync(
 			(_source, _skip, _take, AsyncReads, abandon, token),
 			static async (reader, s) =>
 			{
@@ -869,18 +876,30 @@ readonly partial struct MappedQueryCore<T>(
 					s._source, reader, s._skip, s._take, out T? item, s.abandon, s.token);
 				return (has, item);
 			},
-			FirstBehavior, abandon, linked, token).ConfigureAwait(false);
+			FirstBehavior, abandon, linked, token);
+	}
+
+	public async ValueTask<T> FirstAsync(CancellationToken cancellationToken)
+	{
+		(bool found, T? row) = await TryFirstAsync(cancellationToken).ConfigureAwait(false);
 
 		return found ? row! : throw RowReader.NoRows(nameof(FirstAsync));
 	}
 
-	public async ValueTask<T> SingleAsync(CancellationToken cancellationToken)
+	/// <summary>
+	/// Reads the only row as <see cref="SingleAsync"/> does, but says whether there was one instead of throwing when there was none.
+	/// Internal: it exists for the Unions package. More than one row still throws, as it does there.
+	/// Anything raised before the read starts is thrown by this call, not carried by the returned task; the public method awaits it inside its own async body, so for the public method it is the task's exception, as before.
+	/// </summary>
+	/// <param name="cancellationToken">The token that governs the call.</param>
+	/// <returns>A task whose result is whether a row was found and, when it was, the row.</returns>
+	public ValueTask<(bool Found, T? Item)> TrySingleAsync(CancellationToken cancellationToken)
 	{
 		ReaderAbandon? abandon = NewAbandon();
 		CancellationToken token = Combine(
 			cancellationToken, out CancellationTokenSource? linked);
 
-		(bool found, T? row) = await RunAsync(
+		return RunAsync(
 			(_source, _skip, _take, AsyncReads, abandon, token),
 			static async (reader, s) =>
 			{
@@ -895,7 +914,12 @@ readonly partial struct MappedQueryCore<T>(
 					s._source, reader, s._skip, s._take, out T? item, s.abandon, s.token);
 				return (has, item);
 			},
-			Behavior, abandon, linked, token).ConfigureAwait(false);
+			Behavior, abandon, linked, token);
+	}
+
+	public async ValueTask<T> SingleAsync(CancellationToken cancellationToken)
+	{
+		(bool found, T? row) = await TrySingleAsync(cancellationToken).ConfigureAwait(false);
 
 		return found ? row! : throw RowReader.NoRows(nameof(SingleAsync));
 	}
@@ -1237,6 +1261,10 @@ public readonly partial record struct MappedQuery<T>
 	: IMappedQuery<T>
 {
 	readonly MappedQueryCore<T> _core;
+	/// <summary>Gets the query this view wraps. It exists for the Unions package.</summary>
+	/// <returns>The wrapped query.</returns>
+	// A method, not a property: IDE0032 would turn a property over _core into an auto property and drop the field the other members use.
+	internal MappedQueryCore<T> GetCore() => _core;
 	internal MappedQuery(MappedQueryCore<T> core) => _core = core;
 
 	/// <summary>
@@ -1844,6 +1872,10 @@ public readonly partial record struct MappedQueryWithSkip<T>
 	: IMappedQuery<T>
 {
 	readonly MappedQueryCore<T> _core;
+	/// <summary>Gets the query this view wraps. It exists for the Unions package.</summary>
+	/// <returns>The wrapped query.</returns>
+	// A method, not a property: IDE0032 would turn a property over _core into an auto property and drop the field the other members use.
+	internal MappedQueryCore<T> GetCore() => _core;
 	internal MappedQueryWithSkip(MappedQueryCore<T> core) => _core = core;
 
 	/// <inheritdoc cref="MappedQuery{T}.Command"/>
@@ -1994,6 +2026,10 @@ public readonly partial record struct MappedQueryWithTake<T>
 	: IMappedQuery<T>
 {
 	readonly MappedQueryCore<T> _core;
+	/// <summary>Gets the query this view wraps. It exists for the Unions package.</summary>
+	/// <returns>The wrapped query.</returns>
+	// A method, not a property: IDE0032 would turn a property over _core into an auto property and drop the field the other members use.
+	internal MappedQueryCore<T> GetCore() => _core;
 	internal MappedQueryWithTake(MappedQueryCore<T> core) => _core = core;
 
 	/// <inheritdoc cref="MappedQuery{T}.Command"/>

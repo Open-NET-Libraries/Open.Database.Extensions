@@ -42,6 +42,7 @@
 	  <InternalsVisibleTo Include="Open.Database.Extensions.Core.Tests" />
 	  <InternalsVisibleTo Include="Open.Database.Extensions.Generator.Tests" />
 	  <InternalsVisibleTo Include="Open.Database.Extensions.Benchmarks" />
+	  <InternalsVisibleTo Include="Open.Database.Extensions.Unions" />
 	</ItemGroup>
 
 	<!-- In-box on net10; only needed as a package on the netstandard shims (avoids NU1510 on net10). -->

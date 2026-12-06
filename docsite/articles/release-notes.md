@@ -35,6 +35,10 @@ A dependency update, and the `Open.Database.Extensions` meta-package is publishe
 
 Core now ships the generator twice, built from the same sources: against Roslyn 4.14 in `analyzers/dotnet/roslyn4.14/cs` and against Roslyn 5.12 in `analyzers/dotnet/roslyn5.12/cs`. NuGet gives a project the highest folder its compiler supports, so a compiler that supports Roslyn 5.12 (the .NET 11 SDK) loads that build, an older SDK or Visual Studio loads the Roslyn 4.14 build, and a compiler older than Roslyn 4.14 loads neither, as before. Both builds come from the same sources, and the generator tests run against both.
 
+### Internal changes in Core
+
+Internal changes for the upcoming Unions package; no public change.
+
 ### Tools used to build and test
 
 Not shipped; the main ones. `Microsoft.SourceLink.GitHub` 11.0.100, `Microsoft.CodeAnalysis.PublicApiAnalyzers` 5.6.0, `Microsoft.CodeAnalysis.Analyzers` 5.12.0, `Microsoft.NET.Test.Sdk` 18.12.0, `xunit.v3` 4.0.4, `xunit.runner.visualstudio` 4.0.2, `coverlet.collector` 10.1.1, `Microsoft.Data.Sqlite` 11.0.0 (10.0.15 in the `net472` consumer test project, because 11.0.0 supports .NET 10 and later only), `Microsoft.CodeAnalysis.CSharp` 5.12.0 in `Core.Tests` (`Generator.Tests` uses 4.14.0, and 5.12.0 when it runs against the Roslyn 5.12 generator build), `CommunityToolkit.Mvvm` 8.4.2, `docfx` 2.82.0 (`.config/dotnet-tools.json`). The NuGet package versions of the repository are in `Directory.Packages.props`; a project states a `VersionOverride` where it needs another. With xunit.v3 4.x the tests run through Microsoft.Testing.Platform: `dotnet test --project <project>` (`global.json` selects the runner).

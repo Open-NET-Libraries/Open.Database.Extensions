@@ -570,8 +570,9 @@ static partial class DbQueryRunner
 	/// <param name="execute">Runs the command.</param>
 	/// <param name="convert">Converts what the command returned; it runs with the connection released.</param>
 	/// <include file="Mapped.docs.xml" path="docs/members[@name='token-call']/*" />
+	/// <remarks>Internal for the Unions package, which tells no row from a NULL by what <paramref name="convert"/> is given.</remarks>
 	// One state machine for the whole call.
-	static async ValueTask<TResult> ExecuteAsync<TValue, TResult>(
+	public static async ValueTask<TResult> ExecuteAsync<TValue, TResult>(
 		DbQuery definition,
 		object source,
 		ParamList call,

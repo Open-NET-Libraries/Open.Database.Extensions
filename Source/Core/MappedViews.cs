@@ -909,6 +909,10 @@ public readonly record struct MappedCommand<T>
 	: IMappedQuery<T>
 {
 	readonly MappedQueryCore<T> _core;
+	/// <summary>Gets the query this view wraps. It exists for the Unions package.</summary>
+	/// <returns>The wrapped query.</returns>
+	// A method, not a property: IDE0032 would turn a property over _core into an auto property and drop the field the other members use.
+	internal MappedQueryCore<T> GetCore() => _core;
 
 	internal MappedCommand(MappedQueryCore<T> core)
 		=> _core = core;
@@ -1142,6 +1146,10 @@ public readonly record struct MappedCommand<T>
 public readonly record struct MappedTable<T>
 {
 	readonly MappedQueryCore<T> _core;
+	/// <summary>Gets the query this view wraps. It exists for the Unions package.</summary>
+	/// <returns>The wrapped query.</returns>
+	// A method, not a property: IDE0032 would turn a property over _core into an auto property and drop the field the other members use.
+	internal MappedQueryCore<T> GetCore() => _core;
 
 	internal MappedTable(MappedQueryCore<T> core)
 		=> _core = core;
