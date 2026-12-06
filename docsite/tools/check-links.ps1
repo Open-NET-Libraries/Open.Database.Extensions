@@ -36,6 +36,7 @@
   dotnet docfx docsite/docfx.json
   pwsh docsite/tools/check-links.ps1
 #>
+#Requires -Version 7.0
 [CmdletBinding()]
 param(
   [string]$Site = (Join-Path $PSScriptRoot '..\_site'),
@@ -84,7 +85,8 @@ function Get-MarkdownAnchors([string]$file) {
   foreach ($m in [regex]::Matches($text, '(?m)^ {0,3}#{1,6}[ \t]+(.+?)[ \t#]*$')) {
     $h = $m.Groups[1].Value
     $h = [regex]::Replace($h, '!?\[([^\]]*)\]\([^)]*\)', '$1')
-    $h = $h -replace '[`*_~]', ''
+    # Emphasis marks are dropped; an underscore between letters or digits is part of the word and stays.
+    $h = ($h -replace '[`*~]', '') -replace '(?<![\p{L}\p{N}])_|_(?![\p{L}\p{N}])', ''
     $slug = ([regex]::Replace($h.ToLowerInvariant(), '[^\p{L}\p{N}\p{M}\s_-]', '')).Trim() -replace '\s', '-'
     if ($seen.ContainsKey($slug)) { $seen[$slug]++; $slug = "$slug-$($seen[$slug])" } else { $seen[$slug] = 0 }
     [void]$set.Add($slug)
@@ -105,15 +107,15 @@ $siteFiles = [System.Collections.Generic.HashSet[string]]::new([System.StringCom
 foreach ($p in [System.IO.Directory]::GetFiles($Site, '*', [System.IO.SearchOption]::AllDirectories)) {
   [void]$siteFiles.Add($p.Substring($Site.Length + 1).Replace('\', '/'))
 }
+# The files of the repository are the ones git tracks, so git is required (a disk check would ignore case on Windows).
+if (-not (Get-Command git -ErrorAction SilentlyContinue)) { throw 'git is required: the files this repository holds are the ones git tracks.' }
 $repoPaths = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
-$tracked = @(git -C $Repo -c core.quotepath=off ls-files 2>$null)
-if ($LASTEXITCODE -eq 0 -and $tracked.Count -gt 0) {
-  foreach ($p in $tracked) {
-    [void]$repoPaths.Add($p)
-    for ($i = $p.LastIndexOf('/'); $i -gt 0; $i = $p.LastIndexOf('/', $i - 1)) { [void]$repoPaths.Add($p.Substring(0, $i)) }
-  }
+$tracked = @(git -C $Repo -c core.quotepath=off ls-files)
+if ($LASTEXITCODE -ne 0 -or $tracked.Count -eq 0) { throw "git lists no files under $Repo; -Repo must be a git checkout." }
+foreach ($p in $tracked) {
+  [void]$repoPaths.Add($p)
+  for ($i = $p.LastIndexOf('/'); $i -gt 0; $i = $p.LastIndexOf('/', $i - 1)) { [void]$repoPaths.Add($p.Substring(0, $i)) }
 }
-else { $repoPaths = $null }
 
 # Resolves a path inside the site (no query, no fragment) to a file, or $null.
 function Resolve-SitePath([string]$path) {
@@ -152,7 +154,7 @@ function Test-Link([string]$raw, [string]$source, [uri]$pageUri, [bool]$allowRel
   if ($repoLink.Success) {
     $relative = [System.Uri]::UnescapeDataString($absolute.Substring($repoLink.Length).Split('?')[0].Split('#')[0])
     $local = Join-Path $Repo ($relative.Replace('/', [System.IO.Path]::DirectorySeparatorChar))
-    $exists = if ($relative.Trim('/') -eq '') { $true } elseif ($null -ne $repoPaths) { $repoPaths.Contains($relative.Trim('/')) } else { [System.IO.File]::Exists($local) -or [System.IO.Directory]::Exists($local) }
+    $exists = ($relative.Trim('/') -eq '') -or $repoPaths.Contains($relative.Trim('/'))
     if (-not $exists) {
       $internalErrors.Add("${source}: '$href' points at '$relative', which is not in the repository")
     }
@@ -164,6 +166,8 @@ function Test-Link([string]$raw, [string]$source, [uri]$pageUri, [bool]$allowRel
     return
   }
 
+  # The site's own address without its trailing slash is the site's start page.
+  if ($absolute -eq $publishedBase.TrimEnd('/')) { $absolute = $publishedBase }
   $isSite = $absolute.StartsWith($publishedBase, [System.StringComparison]::OrdinalIgnoreCase) -or
     ($uri.Scheme -eq 'file') -or ($uri.Host -eq 'site.test')
   if ($isSite) {
@@ -214,11 +218,13 @@ foreach ($md in $Markdown) {
   $text = [regex]::Replace($text, '(?ms)^[ \t]*(```|~~~).*?^[ \t]*\1', '')
   $text = [regex]::Replace($text, '`[^`\r\n]*`', '')
   $found = 0
-  foreach ($m in [regex]::Matches($text, '!?\[[^\]]*\]\(\s*<?((?:[^()\s>]|\([^()\s]*\))+)>?(?:\s+"[^"]*")?\s*\)')) {
+  # Every "](destination)": a plain link or image, and both halves of a linked image such as [![alt](image)](target).
+  foreach ($m in [regex]::Matches($text, '\]\(\s*<?((?:[^()\s>]|\([^()\s]*\))+)>?(?:\s+"[^"]*")?\s*\)')) {
     $found++; Test-Link $m.Groups[1].Value $md ([uri]'https://readme.test/') $false $false
   }
-  foreach ($m in [regex]::Matches($text, '<(?:a|img)\b[^>]*?\b(?:href|src)\s*=\s*"([^"]*)"', 'IgnoreCase')) {
-    $found++; Test-Link $m.Groups[1].Value $md ([uri]'https://readme.test/') $false $false
+  foreach ($m in [regex]::Matches($text, '<(?:a|img)\b[^>]*?\b(?:href|src)\s*=\s*(?:"([^"]*)"|''([^'']*)'')', 'IgnoreCase')) {
+    $value = if ($m.Groups[1].Success) { $m.Groups[1].Value } else { $m.Groups[2].Value }
+    $found++; Test-Link $value $md ([uri]'https://readme.test/') $false $false
   }
   foreach ($m in [regex]::Matches($text, '(?m)^\[[^\]]+\]:\s*<?([^\s>]+)')) {
     $found++; Test-Link $m.Groups[1].Value $md ([uri]'https://readme.test/') $false $false
@@ -257,7 +263,7 @@ else {
           $r = Invoke-WebRequest -Uri $url -Method Get -SkipHttpErrorCheck -TimeoutSec 10 -MaximumRedirection 8 -UserAgent 'docs-link-check' -ErrorAction Stop
           $status = [int]$r.StatusCode
         }
-        catch { $status = 0; $note = $_.Exception.Message }
+        catch { $note = $_.Exception.Message }   # the HEAD answer stays: a GET that times out does not undo a 404
       }
       # Only a timeout or a server error is worth another try.
       if ($status -ne 0 -and $status -lt 500) { break }
