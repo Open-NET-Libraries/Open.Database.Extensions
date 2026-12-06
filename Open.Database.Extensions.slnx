@@ -18,4 +18,5 @@
   <Project Path="Source/Generator/Open.Database.Extensions.Generator.csproj" />
   <Project Path="Source/Generator.Roslyn5/Open.Database.Extensions.Generator.Roslyn5.csproj" />
   <Project Path="Source/MSSqlClient/Open.Database.Extensions.MSSqlClient.csproj" />
+  <Project Path="Source/Unions/Open.Database.Extensions.Unions.csproj" />
 </Solution>

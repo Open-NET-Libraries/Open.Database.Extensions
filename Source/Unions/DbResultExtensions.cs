@@ -1,0 +1,327 @@
+namespace Open.Database.Extensions;
+
+/// <summary>
+/// The operators of a <see cref="DbResult{T}"/>: keep going from a value, handle a failure, run a side effect, and collapse the result to a plain value.
+/// </summary>
+/// <remarks>
+/// <para>
+/// What returns a <see cref="DbResult{T}"/> does not throw; what returns a plain value (<c>OrDefault</c>, <c>Or</c>, <c>OrThrow</c> and the two-handler <c>Match</c>) can.
+/// The same operators exist on the <see cref="ValueTask{TResult}"/> of a result in <see cref="DbResultTaskExtensions"/>, so a chain awaits once, at its end.
+/// </para>
+/// <para>
+/// An operator that keeps the shape (<c>Then</c>, <c>OnlyIf</c>, <c>Catch</c>, <c>ThenDo</c>, <c>OnFailure</c>, <c>OrElse</c>, <c>Select</c>, <c>Where</c>) turns what its delegate throws into the failure case.
+/// The exception is an <see cref="OperationCanceledException"/> whose own token is canceled: it is thrown again, so a cancellation is never a case.
+/// A delegate that is <see langword="null"/> is refused at the call with <see cref="ArgumentNullException"/>.
+/// </para>
+/// <para>See <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/unions.html">Unions</see>.</para>
+/// </remarks>
+/// <example>
+/// <code language="csharp">
+/// string? byline = await posts.ById(id)
+///     .Try().SingleAsync(ct)
+///     .Then(post => authors.ById(post.AuthorId)
+///         .Try().SingleAsync(ct)
+///         .Then(author => $"{post.Title}, by {author.Name}"))
+///     .OrDefault();
+/// </code>
+/// </example>
+/// <seealso cref="DbResult{T}"/>
+/// <seealso cref="DbResultTaskExtensions"/>
+public static partial class DbResultExtensions
+{
+	// Refuses a missing delegate at the call.
+	internal static void Need<TDelegate>(TDelegate? value, string name)
+		where TDelegate : class
+	{
+		if (value is null)
+		{
+			throw UnionMessages.Missing(name);
+		}
+	}
+
+	// ---- Then ----
+
+	/// <summary>
+	/// Continues from the value: maps it to another value. <see cref="None"/> and a failure pass on unchanged.
+	/// </summary>
+	/// <typeparam name="T">The type of the value.</typeparam>
+	/// <typeparam name="U">The type the value is mapped to. It must not be <see cref="object"/>, <see cref="None"/> or an exception type.</typeparam>
+	/// <param name="result">The result.</param>
+	/// <param name="map">Maps the value; a found NULL is passed to it as <see langword="null"/>.</param>
+	/// <returns>The mapped value; or <see cref="None"/> or the failure of <paramref name="result"/>, or the failure of <paramref name="map"/>.</returns>
+	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-guard']/*" />
+	/// <exception cref="NotSupportedException"><typeparamref name="U"/> is <see cref="object"/>, <see cref="None"/> or an exception type, which a result could not tell from its other cases. Return the value's own type from the delegate.</exception>
+	/// <remarks>
+	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-case']/*" />
+	/// A delegate that returns a <see cref="DbResult{T}"/> is the other overload, which does not nest the result.
+	/// </remarks>
+	/// <seealso cref="Then{T, U}(DbResult{T}, Func{T, DbResult{U}})"/>
+	/// <seealso cref="OnlyIf{T}(DbResult{T}, Func{T, bool})"/>
+	public static DbResult<U> Then<T, U>(
+		this DbResult<T> result,
+		Func<T, U> map)
+	{
+		Need(map, nameof(map));
+		ResultType<U>.Check(UnionMessages.ThenFix);
+		return DbResultOps.ThenMap(result, map);
+	}
+
+	/// <summary>
+	/// Continues from the value: runs a step that has a result of its own (another query, for example). <see cref="None"/> and a failure pass on unchanged, so the first <see cref="None"/> or failure wins and the result is never nested.
+	/// </summary>
+	/// <typeparam name="T">The type of the value.</typeparam>
+	/// <typeparam name="U">The type of the next result's value. It must not be <see cref="object"/>, <see cref="None"/> or an exception type.</typeparam>
+	/// <param name="result">The result.</param>
+	/// <param name="next">Gets the next result from the value; a found NULL is passed to it as <see langword="null"/>.</param>
+	/// <returns>What <paramref name="next"/> returns; or <see cref="None"/> or the failure of <paramref name="result"/>, or the failure of <paramref name="next"/>.</returns>
+	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-guard']/*" />
+	/// <exception cref="NotSupportedException"><typeparamref name="U"/> is <see cref="object"/>, <see cref="None"/> or an exception type, which a result could not tell from its other cases. Return the value's own type from the delegate.</exception>
+	/// <remarks>
+	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-case']/*" />
+	/// </remarks>
+	/// <seealso cref="Then{T, U}(DbResult{T}, Func{T, U})"/>
+	/// <seealso cref="OrElse{T}(DbResult{T}, Func{DbResult{T}})"/>
+	public static DbResult<U> Then<T, U>(
+		this DbResult<T> result,
+		Func<T, DbResult<U>> next)
+	{
+		Need(next, nameof(next));
+		ResultType<U>.Check(UnionMessages.ThenFix);
+		return DbResultOps.ThenNext(result, next);
+	}
+
+	/// <summary>
+	/// Keeps the value only when it passes the test: otherwise the result is <see cref="None"/>. <see cref="None"/> and a failure pass on unchanged.
+	/// </summary>
+	/// <typeparam name="T">The type of the value.</typeparam>
+	/// <param name="result">The result.</param>
+	/// <param name="test">Tests the value; a found NULL is passed to it as <see langword="null"/>.</param>
+	/// <returns><paramref name="result"/> when the test is true; <see cref="None"/> when it is false; or the failure of <paramref name="result"/> or of <paramref name="test"/>.</returns>
+	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-guard']/*" />
+	/// <remarks>
+	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-case']/*" />
+	/// </remarks>
+	/// <example>
+	/// <code language="csharp">
+	/// DbResult&lt;Post&gt; published = await posts.ById(id)
+	///     .Try().SingleAsync(ct)
+	///     .OnlyIf(static post => post.IsPublished);
+	/// </code>
+	/// </example>
+	/// <seealso cref="Then{T, U}(DbResult{T}, Func{T, U})"/>
+	public static DbResult<T> OnlyIf<T>(
+		this DbResult<T> result,
+		Func<T, bool> test)
+	{
+		Need(test, nameof(test));
+		return DbResultOps.OnlyIf(result, test);
+	}
+
+	// ---- Catch ----
+
+	/// <summary>
+	/// Turns a failure into a value. A value and <see cref="None"/> pass on unchanged.
+	/// </summary>
+	/// <typeparam name="T">The type of the value.</typeparam>
+	/// <param name="result">The result.</param>
+	/// <param name="recover">Gets the value to use from the exception. A result that was never assigned is a failure: it gets the "never assigned" exception.</param>
+	/// <returns>The value <paramref name="recover"/> returns; or <paramref name="result"/> when it is not a failure; or the failure of <paramref name="recover"/>.</returns>
+	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-guard']/*" />
+	/// <remarks>
+	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-case']/*" />
+	/// It catches every failure a result can hold, an <see cref="OperationCanceledException"/> the terminal's own token did not cancel included.
+	/// A <c>Catch</c> that returns a fallback without logging hides bugs in the delegates before it: log first, with <see cref="OnFailure{T}(DbResult{T}, Action{Exception})"/>.
+	/// </remarks>
+	/// <example>
+	/// <code language="csharp">
+	/// List&lt;Post&gt; drafts = await posts.Drafts()
+	///     .Try().ToListAsync(ct)
+	///     .OnFailure(log, static (log, ex) => log.LogError(ex, "The drafts could not be read."))
+	///     .Catch(static _ => [])
+	///     .OrThrow();
+	/// </code>
+	/// </example>
+	/// <seealso cref="Catch{T, TException}(DbResult{T}, Func{TException, T})"/>
+	public static DbResult<T> Catch<T>(
+		this DbResult<T> result,
+		Func<Exception, T> recover)
+	{
+		Need(recover, nameof(recover));
+		return DbResultOps.Catch(result, recover);
+	}
+
+	/// <summary>
+	/// Turns a failure of one exception type into a value. Any other failure, a value and <see cref="None"/> pass on unchanged.
+	/// </summary>
+	/// <typeparam name="T">The type of the value.</typeparam>
+	/// <typeparam name="TException">The type of exception to catch, which may be <see cref="OperationCanceledException"/>.</typeparam>
+	/// <param name="result">The result.</param>
+	/// <param name="recover">Gets the value to use from the exception.</param>
+	/// <returns>The value <paramref name="recover"/> returns; or <paramref name="result"/> when it is not a failure of that type; or the failure of <paramref name="recover"/>.</returns>
+	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-guard']/*" />
+	/// <remarks>
+	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-case']/*" />
+	/// Both type parameters are named unless the lambda types its parameter: <c>.Catch((DbException ex) =&gt; ...)</c>.
+	/// </remarks>
+	/// <example>
+	/// <code language="csharp">
+	/// DbResult&lt;int&gt; removed = await deletePost.Using(connectionFactory)
+	///     .AddParam("id", id)
+	///     .Try().ExecuteNonQueryAsync(ct)
+	///     .Catch(static (DbException _) => -1);
+	/// </code>
+	/// </example>
+	/// <seealso cref="Catch{T}(DbResult{T}, Func{Exception, T})"/>
+	public static DbResult<T> Catch<T, TException>(
+		this DbResult<T> result,
+		Func<TException, T> recover)
+		where TException : Exception
+	{
+		Need(recover, nameof(recover));
+		return DbResultOps.Catch(result, recover);
+	}
+
+	// ---- ThenDo, OnFailure, OrElse ----
+
+	/// <summary>
+	/// Runs an action on the value, and passes the result on unchanged. It does not run on <see cref="None"/> or a failure.
+	/// </summary>
+	/// <typeparam name="T">The type of the value.</typeparam>
+	/// <param name="result">The result.</param>
+	/// <param name="action">The side effect; a found NULL is passed to it as <see langword="null"/>. A capturing lambda is allocated at every call, even when it does not run: use the overload that passes a state with a <see langword="static"/> lambda.</param>
+	/// <returns><paramref name="result"/>; or the failure of <paramref name="action"/>.</returns>
+	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-guard']/*" />
+	/// <remarks>
+	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-case']/*" />
+	/// An action that must be awaited belongs in <see cref="Then{T, U}(DbResult{T}, Func{T, DbResult{U}})"/>.
+	/// </remarks>
+	/// <example>
+	/// <code language="csharp">
+	/// DbResult&lt;List&lt;Post&gt;&gt; read = await posts.Drafts()
+	///     .Try().ToListAsync(ct)
+	///     .ThenDo(log, static (log, drafts) => log.LogInformation("{Count} drafts to process.", drafts.Count));
+	/// </code>
+	/// </example>
+	/// <seealso cref="ThenDo{T, TState}(DbResult{T}, TState, Action{TState, T})"/>
+	/// <seealso cref="OnFailure{T}(DbResult{T}, Action{Exception})"/>
+	public static DbResult<T> ThenDo<T>(
+		this DbResult<T> result,
+		Action<T> action)
+	{
+		Need(action, nameof(action));
+		return DbResultOps.ThenDo(result, action);
+	}
+
+	/// <summary>
+	/// Runs an action on the value with a state, and passes the result on unchanged. With a <see langword="static"/> lambda it allocates nothing. It does not run on <see cref="None"/> or a failure.
+	/// </summary>
+	/// <typeparam name="T">The type of the value.</typeparam>
+	/// <typeparam name="TState">The type of the state, such as a logger. A value type is not boxed.</typeparam>
+	/// <param name="result">The result.</param>
+	/// <param name="state">What the action needs, handed to it as it is; <see langword="null"/> is allowed.</param>
+	/// <param name="action">The side effect; it gets the state and the value (a found NULL is <see langword="null"/>).</param>
+	/// <returns><paramref name="result"/>; or the failure of <paramref name="action"/>.</returns>
+	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-guard']/*" />
+	/// <remarks>
+	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-case']/*" />
+	/// </remarks>
+	/// <seealso cref="ThenDo{T}(DbResult{T}, Action{T})"/>
+	/// <seealso cref="OnFailure{T, TState}(DbResult{T}, TState, Action{TState, Exception})"/>
+	public static DbResult<T> ThenDo<T, TState>(
+		this DbResult<T> result,
+		TState state,
+		Action<TState, T> action)
+	{
+		Need(action, nameof(action));
+		return DbResultOps.ThenDo(result, state, action);
+	}
+
+	/// <summary>
+	/// Runs an action on the exception of a failure, and passes the result on unchanged. It does not run on a value or <see cref="None"/>.
+	/// </summary>
+	/// <typeparam name="T">The type of the value.</typeparam>
+	/// <param name="result">The result.</param>
+	/// <param name="action">The side effect, typically a log call; a result that was never assigned gives it the "never assigned" exception. A capturing lambda is allocated at every call, on the success path too: use the overload that passes a state with a <see langword="static"/> lambda.</param>
+	/// <returns><paramref name="result"/>; or, when <paramref name="action"/> throws, that exception as a failure in place of the original one.</returns>
+	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-guard']/*" />
+	/// <remarks>
+	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-case']/*" />
+	/// Keep the action to a log call: what it throws takes the place of the original failure.
+	/// It never sees the cancellation of the terminal's token: the terminal threw it, so there is no result to pass on.
+	/// </remarks>
+	/// <example>
+	/// <code language="csharp">
+	/// DbResult&lt;Post&gt; post = await posts.ById(id)
+	///     .Try().SingleAsync(ct)
+	///     .OnFailure(ex => log.LogError(ex, "The post could not be read."));
+	/// </code>
+	/// </example>
+	/// <seealso cref="OnFailure{T, TState}(DbResult{T}, TState, Action{TState, Exception})"/>
+	/// <seealso cref="Catch{T}(DbResult{T}, Func{Exception, T})"/>
+	public static DbResult<T> OnFailure<T>(
+		this DbResult<T> result,
+		Action<Exception> action)
+	{
+		Need(action, nameof(action));
+		return DbResultOps.OnFailure(result, action);
+	}
+
+	/// <summary>
+	/// Runs an action on the exception of a failure with a state, and passes the result on unchanged. With a <see langword="static"/> lambda it allocates nothing. It does not run on a value or <see cref="None"/>.
+	/// </summary>
+	/// <typeparam name="T">The type of the value.</typeparam>
+	/// <typeparam name="TState">The type of the state, such as a logger. A value type is not boxed.</typeparam>
+	/// <param name="result">The result.</param>
+	/// <param name="state">What the action needs, handed to it as it is; <see langword="null"/> is allowed.</param>
+	/// <param name="action">The side effect, typically a log call; it gets the state and the exception (the "never assigned" exception for a result that was never assigned).</param>
+	/// <returns><paramref name="result"/>; or, when <paramref name="action"/> throws, that exception as a failure in place of the original one.</returns>
+	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-guard']/*" />
+	/// <remarks>
+	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-case']/*" />
+	/// </remarks>
+	/// <example>
+	/// <code language="csharp">
+	/// DbResult&lt;Post&gt; post = await posts.ById(id)
+	///     .Try().SingleAsync(ct)
+	///     .OnFailure(log, static (log, ex) => log.LogError(ex, "The post could not be read."));
+	/// </code>
+	/// </example>
+	/// <seealso cref="OnFailure{T}(DbResult{T}, Action{Exception})"/>
+	/// <seealso cref="ThenDo{T, TState}(DbResult{T}, TState, Action{TState, T})"/>
+	public static DbResult<T> OnFailure<T, TState>(
+		this DbResult<T> result,
+		TState state,
+		Action<TState, Exception> action)
+	{
+		Need(action, nameof(action));
+		return DbResultOps.OnFailure(result, state, action);
+	}
+
+	/// <summary>
+	/// Continues from <see cref="None"/>: when there is no row, takes the result of another step. A value and a failure pass on as they are.
+	/// </summary>
+	/// <typeparam name="T">The type of the value.</typeparam>
+	/// <param name="result">The result.</param>
+	/// <param name="next">Gets the other result. It takes no argument, because <see cref="None"/> carries nothing; a lambda that returns a plain <typeparamref name="T"/> or <c>new None()</c> fits through the union's own conversion.</param>
+	/// <returns>What <paramref name="next"/> returns when <paramref name="result"/> is <see cref="None"/>; otherwise <paramref name="result"/>; or the failure of <paramref name="next"/>.</returns>
+	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-guard']/*" />
+	/// <remarks>
+	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-case']/*" />
+	/// It is the counterpart of <see cref="Then{T, U}(DbResult{T}, Func{T, DbResult{U}})"/>, which continues from a value.
+	/// </remarks>
+	/// <example>
+	/// <code language="csharp">
+	/// DbResult&lt;Post&gt; post = await posts.BySlug(slug)
+	///     .Try().SingleAsync(ct)
+	///     .OrElse(() => fallbackPost);
+	/// </code>
+	/// </example>
+	/// <seealso cref="Then{T, U}(DbResult{T}, Func{T, DbResult{U}})"/>
+	public static DbResult<T> OrElse<T>(
+		this DbResult<T> result,
+		Func<DbResult<T>> next)
+	{
+		Need(next, nameof(next));
+		return DbResultOps.OrElse(result, next);
+	}
+}

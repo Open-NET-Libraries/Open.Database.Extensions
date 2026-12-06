@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Documentation text shared by the terminals and operators of this package.
+  A member pulls in what it needs with
+  <include file="Unions.docs.xml" path="docs/members[@name='key']/*" />
+  (the file path is relative to the source file that includes it), so a sentence used by many members is written here once.
+  Every key is a fragment: parameters, exceptions or paragraphs that go into the including member's own documentation.
+-->
+<docs>
+  <members name="token">
+    <param name="cancellationToken">
+      The token that governs the call. When it is canceled the terminal throws, whatever the provider did; a cancellation is never a case of the result.
+    </param>
+    <exception cref="System.OperationCanceledException">
+      <paramref name="cancellationToken"/> is canceled, before the call or while it runs. It is thrown as it is when it already is one with this token; any other exception the provider threw is its inner exception.
+    </exception>
+  </members>
+
+  <members name="default-query">
+    <exception cref="System.InvalidOperationException">
+      The query is a <see langword="default"/> value, which is bound to nothing: it was not created by <c>Map&lt;T&gt;()</c>. This is thrown by the terminal, not turned into a failure.
+    </exception>
+  </members>
+
+  <members name="default-call">
+    <exception cref="System.InvalidOperationException">
+      The call is a <see langword="default"/> value, which is bound to nothing. This is thrown by the terminal, not turned into a failure.
+    </exception>
+  </members>
+
+  <members name="delegate-guard">
+    <exception cref="System.ArgumentNullException">
+      The delegate is <see langword="null"/>. This is thrown at the call, before anything runs.
+    </exception>
+  </members>
+
+  <members name="delegate-case">
+    <para>
+      An exception the delegate throws becomes the failure case, except an <see cref="System.OperationCanceledException"/> whose own token is canceled, which is thrown again.
+    </para>
+  </members>
+
+  <members name="article">
+    <seealso href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/unions.html">Unions</seealso>
+  </members>
+</docs>

@@ -192,7 +192,7 @@ jobs:
           # The version prefix of Source/Directory.Build.props, so a version change there never leaves this step behind.
           $prefix = ([xml](Get-Content Source/Directory.Build.props -Raw)).Project.PropertyGroup.VersionPrefix | Where-Object { $_ } | Select-Object -First 1
           $feed = Join-Path $env:RUNNER_TEMP 'feed'
-          $siblings = 'MSSqlClient', 'Channel', 'Dataflow', 'Extensions'
+          $siblings = 'MSSqlClient', 'Channel', 'Dataflow', 'Extensions', 'Unions'
           foreach ($project in @('Core') + $siblings) {
             # GeneratePackageOnBuild (Source/Directory.Build.props) stops `dotnet pack` building first, which a clean checkout needs.
             dotnet pack "Source/$project" -c Release -o $feed -p:VersionSuffix=$suffix -p:GeneratePackageOnBuild=false
@@ -223,6 +223,8 @@ jobs:
               if ($dependencies | Where-Object { $_.exclude -match 'Analyzers|Build' }) { throw "$id keeps Core's generator or build targets from its consumers" }
               # The dependency is on the same version as the package, and the package carries the README and the icon (Source/Directory.Build.props).
               if ($dependencies | Where-Object { $_.version -notlike "*$prefix-$suffix*" }) { throw "$id depends on a version of Core other than $prefix-$suffix" }
+              # The Unions package reads Core's internals, so it asks for exactly this Core: [x.y.z], where a project reference packs as "x.y.z or later".
+              if ($project -eq 'Unions' -and ($dependencies | Where-Object { $_.version -ne "[$prefix-$suffix]" })) { throw "$id must depend on exactly Core [$prefix-$suffix]" }
               foreach ($entry in 'README.md', 'logo.png') {
                 if (-not $package.GetEntry($entry)) { throw "The $id package has no $entry" }
               }
@@ -301,7 +303,7 @@ jobs:
       - name: dotnet format style and analyzers (any finding fails the run)
         run: |
           $projects = @(
-            'Source\Core', 'Source\MSSqlClient', 'Source\Channel', 'Source\Dataflow', 'Source\Extensions',
+            'Source\Core', 'Source\MSSqlClient', 'Source\Channel', 'Source\Dataflow', 'Source\Extensions', 'Source\Unions',
             'Tests\Open.Database.Extensions.Core.Tests', 'Tests\Open.Database.Extensions.LegacyCompiler.Tests', 'docsite\samples', 'Benchmarks\Open.Database.Extensions.Benchmarks',
             'Source\Generator', 'Source\Generator.Roslyn5', 'Tests\Open.Database.Extensions.Generator.Models', 'Tests\Open.Database.Extensions.Generator.Tests', 'Benchmarks\Open.Database.Extensions.Benchmarks.Generated')
           $failures = @()

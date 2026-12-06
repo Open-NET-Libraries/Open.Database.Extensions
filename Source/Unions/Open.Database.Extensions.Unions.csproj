@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<Description>Preview. A call that returns a DbResult: the value, None (no row), or the exception that was thrown, as a C# union you switch on. Add .Try() to a query, scalar or write, and the terminal gives the result instead of throwing. Includes Open.Database.Extensions.Core.</Description>
+		<PackageTags>ado.net;sql;database;union;result;error-handling;async;data-access;preview</PackageTags>
+
+		<!-- C# unions need .NET 11: one target, instead of the four of Source/Directory.Build.props. -->
+		<TargetFrameworks>net11.0</TargetFrameworks>
+
+		<!-- A preview of its own, whatever the other packages are. A suffix given on the command line (CI: -p:VersionSuffix=ci.X.Y) wins over this one, because a global property
+		     cannot be changed by a project file. Debug keeps the "debug" suffix of Source/Directory.Build.props. -->
+		<VersionSuffix Condition="'$(Configuration)' != 'Debug'">preview.1</VersionSuffix>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<PackageReference Include="Microsoft.SourceLink.GitHub" PrivateAssets="All" />
+	</ItemGroup>
+
+	<!-- Public API surface tracking, as on Core. The package's own targets add PublicAPI.Shipped.txt and PublicAPI.Unshipped.txt as AdditionalFiles when they sit next to the project. -->
+	<ItemGroup>
+		<PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers">
+			<PrivateAssets>all</PrivateAssets>
+			<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+		</PackageReference>
+	</ItemGroup>
+
+	<ItemGroup>
+		<!-- PrivateAssets: Core's source generator and build targets reach this package's consumers too (NuGet keeps them back by default). -->
+		<ProjectReference Include="..\Core\Open.Database.Extensions.Core.csproj" PrivateAssets="contentfiles" />
+	</ItemGroup>
+
+	<!-- This package reads Core's internals, which are not a stable contract, so it needs the Core it was built with: the packed dependency is that exact version, [x.y.z],
+	     where a project reference packs as "x.y.z or later". The version is read from Core's own project, so it follows Core (a CI suffix included). -->
+	<Target Name="PinCoreVersion" AfterTargets="_GetProjectReferenceVersions">
+		<ItemGroup>
+			<_ProjectReferencesWithVersions Update="@(_ProjectReferencesWithVersions)" ProjectVersion="[%(ProjectVersion)]" />
+		</ItemGroup>
+	</Target>
+
+</Project>
