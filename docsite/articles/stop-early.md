@@ -2,7 +2,7 @@
 
 What happens when a terminal stops with rows left, and `CancelOnEarlyStop()`.
 
-When the library opened the reader, stopping early (a `break`, or `First()` on the rows) closes it as plain ADO.NET does. SQL Server still sends the unread rows, so limit the rows in the SQL, or [opt in to a cancel](#stop-early). A reader you own is not closed.
+When the library opened the reader, stopping early (a `break`, or `First()` on the rows) closes it as plain ADO.NET does. SQL Server still sends the unread rows, so limit the rows in the SQL, or opt in to a cancel. A reader you own is not closed.
 
 SQL Server sends every row of a result, the ones you did not ask for included. `CancelOnEarlyStop()` cancels the command when a terminal stops with rows left, before the reader is closed, so the rest are discarded. It is off unless you call it. It goes on a mapped query or command, or on a mapped definition:
 
