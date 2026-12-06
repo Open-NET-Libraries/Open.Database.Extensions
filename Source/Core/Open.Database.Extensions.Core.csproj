@@ -7,7 +7,7 @@
 	</PropertyGroup>
 
 	<ItemGroup>
-		<PackageReference Include="Microsoft.SourceLink.GitHub" Version="10.0.403" PrivateAssets="All" />
+		<PackageReference Include="Microsoft.SourceLink.GitHub" PrivateAssets="All" />
 	</ItemGroup>
 
 	<!-- Public API surface tracking (clean-upgrade-path guardrail). Enabled on the modern
@@ -15,17 +15,20 @@
 	     The package's own targets add PublicAPI.Shipped.txt and PublicAPI.Unshipped.txt as AdditionalFiles
 	     when they sit next to the project, so they are not listed here (listing them added each file twice). -->
 	<ItemGroup Condition="'$(TargetFramework)' == 'net10.0' or '$(TargetFramework)' == 'net11.0'">
-		<PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" Version="3.3.4">
+		<PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers">
 			<PrivateAssets>all</PrivateAssets>
 			<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
 		</PackageReference>
 	</ItemGroup>
 
-	<!-- The Map<T>() source generator ships inside this package, with the build targets that allow its interceptors. Its folder names the compiler it
-	     is built against, so an older one never loads it. A consumer sets OdxGenerateMaps=false to switch it off. -->
+	<!-- The Map<T>() source generator ships inside this package, with the build targets that allow its interceptors, in two builds of the same sources: one against
+	     Roslyn 4.14 and one against Roslyn 5.12. A folder names the compiler its build needs, and NuGet gives a project the highest folder its compiler supports, so an
+	     older compiler loads the 4.14 build, a newer one the 5.12 build, and one older than 4.14 neither. A consumer sets OdxGenerateMaps=false to switch it off. -->
 	<ItemGroup>
 		<ProjectReference Include="..\Generator\Open.Database.Extensions.Generator.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
+		<ProjectReference Include="..\Generator.Roslyn5\Open.Database.Extensions.Generator.Roslyn5.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
 		<None Include="..\Generator\bin\$(Configuration)\netstandard2.0\Open.Database.Extensions.Generator.dll" Pack="true" PackagePath="analyzers\dotnet\roslyn4.14\cs" Visible="false" />
+		<None Include="..\Generator.Roslyn5\bin\$(Configuration)\netstandard2.0\Open.Database.Extensions.Generator.dll" Pack="true" PackagePath="analyzers\dotnet\roslyn5.12\cs" Visible="false" />
 		<None Include="..\Generator\build\Open.Database.Extensions.Generator.targets" Pack="true" PackagePath="buildTransitive\Open.Database.Extensions.Core.targets" Visible="false" />
 	</ItemGroup>
 
@@ -43,22 +46,22 @@
 
 	<!-- In-box on net10; only needed as a package on the netstandard shims (avoids NU1510 on net10). -->
 	<ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.0' or '$(TargetFramework)' == 'netstandard2.1'">
-	  <PackageReference Include="System.Linq.AsyncEnumerable" Version="10.0.14" />
+	  <PackageReference Include="System.Linq.AsyncEnumerable" />
 	</ItemGroup>
 
-	<!-- Minimum version only (not exact-pinned): keeps the floor low so netstandard consumers aren't forced to a newer minimum, while still allowing their own app's dependency graph to resolve a higher version if needed. -->
+	<!-- The newest packages (Directory.Packages.props): the netstandard builds run on .NET Framework, .NET 8 and .NET 9 consumers, who take these as their minimum. A reference is a minimum, so a consumer's own dependency graph can resolve a higher version. -->
 	<ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.0' or '$(TargetFramework)' == 'netstandard2.1'">
-		<PackageReference Include="System.Threading.Channels" Version="10.0.14" />
-		<PackageReference Include="System.Collections.Immutable" Version="10.0.14" />
+		<PackageReference Include="System.Threading.Channels" />
+		<PackageReference Include="System.Collections.Immutable" />
 	</ItemGroup>
 
 	<ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.0' ">
-		<PackageReference Include="Microsoft.Bcl.AsyncInterfaces" Version="10.0.14" />
+		<PackageReference Include="Microsoft.Bcl.AsyncInterfaces" />
 	</ItemGroup>
 
 	<ItemGroup Condition=" '$(TargetFramework)' == 'netstandard2.0' ">
-		<PackageReference Include="System.Memory" Version="4.6.3" />
-		<PackageReference Include="System.Threading.Tasks.Extensions" Version="4.6.3" />
+		<PackageReference Include="System.Memory" />
+		<PackageReference Include="System.Threading.Tasks.Extensions" />
 	</ItemGroup>
 
 </Project>

@@ -5,6 +5,9 @@ namespace Open.Database.Extensions.Generator.Tests;
 
 // Partial models. Another source generator (here the MVVM toolkit's) adds members that the ODX generator cannot see; the built type is
 // checked once, and a model that differs is read by the runtime map, so no column is left unset.
+//
+// These models use the toolkit's field form on purpose (it is the form most existing code has), so MVVMTK0042, which asks for a partial property, is not followed.
+#pragma warning disable MVVMTK0042
 
 internal sealed partial class ToolkitPost : ObservableObject
 {

@@ -8,7 +8,7 @@ using System.Data.Common;
 using Open.Database.Extensions.Generated;
 #endif
 
-[assembly: CollectionBehavior(DisableTestParallelization = true)]
+[assembly: Xunit.v3.Parallelization(Mode = Xunit.Sdk.ParallelMode.None)]
 
 namespace Open.Database.Extensions.PackageConsumer.Tests;
 

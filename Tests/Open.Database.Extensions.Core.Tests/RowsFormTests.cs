@@ -118,8 +118,8 @@ public static class RowsFormTests
 		Assert.Equal(1L, row["id"]);
 		Assert.Equal(1L, row[0]);
 		Assert.Equal(2L, row[1]);
-		Assert.Single(row);
-		Assert.Equal(KeyValuePair.Create<string, object?>("id", 1L), row.Single());
+		var only = Assert.Single(row);
+		Assert.Equal(KeyValuePair.Create<string, object?>("id", 1L), only);
 		var copy = row.ToDictionary();
 		Assert.Equal(1L, Assert.Single(copy).Value);
 		Assert.Throws<ArgumentOutOfRangeException>(() => row[2]);

@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!--
+		The source generator built against the newest Roslyn (5.12). The sources are Source/Generator's own, compiled again here; the two builds differ in the
+		Microsoft.CodeAnalysis.CSharp they reference and nothing else. Core packs both: this one under analyzers/dotnet/roslyn5.12/cs, the 4.14 build under
+		analyzers/dotnet/roslyn4.14/cs, and NuGet gives a project the highest folder its compiler supports.
+	-->
+	<PropertyGroup>
+		<TargetFrameworks></TargetFrameworks>
+		<TargetFramework>netstandard2.0</TargetFramework>
+		<GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+		<IsPackable>false</IsPackable>
+		<GenerateDocumentationFile>false</GenerateDocumentationFile>
+		<IncludeSymbols>false</IncludeSymbols>
+		<IsRoslynComponent>true</IsRoslynComponent>
+		<EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
+		<AssemblyName>Open.Database.Extensions.Generator</AssemblyName>
+		<RootNamespace>Open.Database.Extensions.Generator</RootNamespace>
+		<NoWarn>$(NoWarn);RSEXPERIMENTAL002;NU5128</NoWarn>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<Compile Include="..\Generator\**\*.cs" Exclude="..\Generator\bin\**;..\Generator\obj\**" Link="%(RecursiveDir)%(Filename)%(Extension)" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<PackageReference Include="Microsoft.CodeAnalysis.CSharp" VersionOverride="5.12.0" PrivateAssets="all" />
+		<PackageReference Include="Microsoft.CodeAnalysis.Analyzers" PrivateAssets="all" />
+	</ItemGroup>
+
+</Project>

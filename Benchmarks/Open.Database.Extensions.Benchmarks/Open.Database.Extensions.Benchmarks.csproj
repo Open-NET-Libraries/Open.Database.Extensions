@@ -23,14 +23,14 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<PackageReference Include="BenchmarkDotNet" Version="0.15.8" />
-		<PackageReference Include="Dapper" Version="2.1.89" />
-		<PackageReference Include="Dapper.AOT" Version="1.1.0" />
-		<PackageReference Include="FastExpressionCompiler" Version="6.0.0" />
-		<PackageReference Include="ZLinq" Version="1.6.1" />
-		<PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.14" />
-		<PackageReference Include="Microsoft.Data.SqlClient" Version="7.1.1" />
-		<PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.14" />
+		<PackageReference Include="BenchmarkDotNet" />
+		<PackageReference Include="Dapper" />
+		<PackageReference Include="Dapper.AOT" />
+		<PackageReference Include="FastExpressionCompiler" />
+		<PackageReference Include="ZLinq" />
+		<PackageReference Include="Microsoft.Data.Sqlite" />
+		<PackageReference Include="Microsoft.Data.SqlClient" />
+		<PackageReference Include="System.Security.Cryptography.Pkcs" />
 	</ItemGroup>
 
 	<ItemGroup>

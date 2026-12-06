@@ -1,6 +1,39 @@
 # Release notes
 
-Version 11 is `11.0.0`. For moving a 10.x codebase, read [Coming from earlier versions](whats-new-11.md) first; this page lists each release.
+Version 11 is `11.0.1`. For moving a 10.x codebase, read [Coming from earlier versions](whats-new-11.md) first; this page lists each release.
+
+## Version 11.0.1
+
+A dependency update. The public API and what Core, Channel and Dataflow do are unchanged; the dependencies of the shipped packages are at the newest version that supports each target framework they are built for; the one exception, `netstandard2.1`, is explained below.
+
+### Dependencies of the packages
+
+| Package | Used by | 11.0.0 | 11.0.1 |
+|---|---|---|---|
+| `Microsoft.Data.SqlClient` | `MSSqlClient` (`net472`, `net10.0`, `net11.0`) | 7.1.1 | 8.0.0 |
+| `System.Security.Cryptography.Pkcs` | `MSSqlClient` | 10.0.14 | 11.0.0 |
+| `System.Linq.AsyncEnumerable`, `System.Threading.Channels`, `System.Collections.Immutable` | Core, on `netstandard2.0` and `netstandard2.1` | 10.0.14 | 11.0.0 on `netstandard2.0`; 10.0.15 on `netstandard2.1` |
+| `Microsoft.Bcl.AsyncInterfaces` | Core, on `netstandard2.0` | 10.0.14 | 11.0.0 |
+| `System.Threading.Tasks.Dataflow` | Dataflow | 10.0.14 | 11.0.0 on every target but `netstandard2.1`; 10.0.15 on `netstandard2.1` |
+
+`System.Memory` and `System.Threading.Tasks.Extensions` (Core, `netstandard2.0`) are at 4.6.3, their newest version.
+
+**Why `netstandard2.1` stays on 10.0.15.** .NET 8 and .NET 9 projects take the `netstandard2.1` build. The 11.0.0 `System.*` packages warn at build time for those projects ("doesn't support net8.0"), so that build takes the newest 10.0.x until .NET 8 and .NET 9 are out of support. Every other target takes 11.0.0. A reference is a minimum: a project of your own can resolve a higher version.
+
+**What a consumer sees.**
+
+- A .NET Framework project (it takes the `netstandard2.0` build) gets the 11.0.0 `System.*` packages, and `Microsoft.Bcl.AsyncInterfaces` 11.0.0.
+- A project that references `MSSqlClient` gets `Microsoft.Data.SqlClient` 8.0.0. Read the SqlClient 8.0.0 release notes before you upgrade; the changes most likely to reach a program that uses this package are the minimum runtime and the connection defaults below. `net472` still works (SqlClient 8.0.0 ships a `net462` build), and so do `net10.0` and `net11.0`.
+- SqlClient 8.0.0 needs .NET 10 or later on modern .NET. `MSSqlClient` targets `net472`, `net10.0` and `net11.0` (as in 11.0.0), so a .NET 8 or .NET 9 project could not use it before and cannot now.
+- Connection defaults changed in SqlClient 8.0.0: `MultiSubnetFailover` is on by default, `UseOverallConnectTimeoutForPoolWait` is on by default (a connection that waits for the pool can time out sooner), and `TransparentNetworkIPResolution` is off by default on .NET Framework. Azure attestation moved to the `Microsoft.Data.SqlClient.Extensions.Azure` package, SQL Server 2005 and the Type System Version setting are gone, and `SqlParameterCollection.RemoveAt` throws another exception type for an index out of range. A SqlClient 8.0 build raises the warning `SQLCLIENT001` for a mixed set of SqlClient family package versions.
+
+### The source generator
+
+Core now ships the generator twice, built from the same sources: against Roslyn 4.14 in `analyzers/dotnet/roslyn4.14/cs` and against Roslyn 5.12 in `analyzers/dotnet/roslyn5.12/cs`. NuGet gives a project the highest folder its compiler supports, so a compiler that supports Roslyn 5.12 (the .NET 11 SDK) loads that build, an older SDK or Visual Studio loads the Roslyn 4.14 build, and a compiler older than Roslyn 4.14 loads neither, as before. Both builds come from the same sources, and the generator tests run against both.
+
+### Tools used to build and test
+
+Not shipped; the main ones. `Microsoft.SourceLink.GitHub` 11.0.100, `Microsoft.CodeAnalysis.PublicApiAnalyzers` 5.6.0, `Microsoft.CodeAnalysis.Analyzers` 5.12.0, `Microsoft.NET.Test.Sdk` 18.12.0, `xunit.v3` 4.0.4, `xunit.runner.visualstudio` 4.0.2, `coverlet.collector` 10.1.1, `Microsoft.Data.Sqlite` 11.0.0 (10.0.15 in the `net472` consumer test project, because 11.0.0 supports .NET 10 and later only), `Microsoft.CodeAnalysis.CSharp` 5.12.0 in `Core.Tests` (`Generator.Tests` uses 4.14.0, and 5.12.0 when it runs against the Roslyn 5.12 generator build), `CommunityToolkit.Mvvm` 8.4.2, `docfx` 2.82.0 (`.config/dotnet-tools.json`). The NuGet package versions of the repository are in `Directory.Packages.props`; a project states a `VersionOverride` where it needs another. With xunit.v3 4.x the tests run through Microsoft.Testing.Platform: `dotnet test --project <project>` (`global.json` selects the runner).
 
 ## Version 11.0.0
 

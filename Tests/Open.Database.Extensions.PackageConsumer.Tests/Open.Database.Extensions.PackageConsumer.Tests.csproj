@@ -5,7 +5,7 @@
 		targets included. Not in the solution: it restores only after the packages are packed (the generator job in .github/workflows/tests.yml):
 
 		  dotnet pack Source/Core -c Release -o <feed> -p:VersionSuffix=<unique> -p:GeneratePackageOnBuild=false      (and Source/MSSqlClient)
-		  dotnet test Tests/Open.Database.Extensions.PackageConsumer.Tests -p:OdxFeed=<feed> -p:OdxPackageVersion=11.0.0-<unique>
+		  dotnet test Tests/Open.Database.Extensions.PackageConsumer.Tests -p:OdxFeed=<feed> -p:OdxPackageVersion=<version>-<unique>
 
 		-p:OdxVia=MSSqlClient references that package alone, so Core and its generator arrive transitively. -p:OdxGenerateMaps=false switches the
 		generator off.
@@ -35,14 +35,16 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<PackageReference Include="Open.Database.Extensions.$(OdxVia)" Version="$(OdxPackageVersion)" />
-		<PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.11.0" />
-		<PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.14" />
-		<PackageReference Include="Microsoft.Data.SqlClient" Version="7.1.1" />
-		<!-- SqlClient 7.1.1 brings Pkcs 9.0.18 (NU1902/NU1903 advisories): the patched version, as the other projects pin it. -->
-		<PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.14" />
-		<PackageReference Include="xunit.v3" Version="3.2.2" />
-		<PackageReference Include="xunit.runner.visualstudio" Version="4.0.1">
+		<!-- The package under test is not in Directory.Packages.props: its version comes from the command line. -->
+		<PackageVersion Include="Open.Database.Extensions.$(OdxVia)" Version="$(OdxPackageVersion)" />
+		<PackageReference Include="Open.Database.Extensions.$(OdxVia)" />
+		<PackageReference Include="Microsoft.NET.Test.Sdk" />
+		<PackageReference Include="Microsoft.Data.Sqlite" />
+		<PackageReference Include="Microsoft.Data.SqlClient" />
+		<!-- Pkcs is pinned here as in the other projects (the reason is in Directory.Packages.props). -->
+		<PackageReference Include="System.Security.Cryptography.Pkcs" />
+		<PackageReference Include="xunit.v3" />
+		<PackageReference Include="xunit.runner.visualstudio">
 			<PrivateAssets>all</PrivateAssets>
 			<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
 		</PackageReference>

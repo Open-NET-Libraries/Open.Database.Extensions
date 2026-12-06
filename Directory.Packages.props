@@ -1,0 +1,76 @@
+<Project>
+
+	<!--
+		Every package version of the repository, in one place. A project names the package (and its PrivateAssets / IncludeAssets);
+		this file says which version. A project that needs another version states it as VersionOverride on its PackageReference,
+		so each exception sits beside the reference that needs it.
+	-->
+	<PropertyGroup>
+		<ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+	</PropertyGroup>
+
+	<ItemGroup Label="Shipped packages">
+		<PackageVersion Include="Microsoft.Data.SqlClient" Version="8.0.0" />
+		<!-- MSSqlClient and every project that uses SqlClient pin Pkcs themselves. SqlClient 7.1.1 brought Pkcs 9.0.18 (NU1902/NU1903 advisories); SqlClient 8.0.0 depends on Pkcs 10.0.15, which has none, so the pin no longer fixes a vulnerability. It stays so that these projects take the newest Pkcs, not SqlClient's minimum. -->
+		<PackageVersion Include="System.Security.Cryptography.Pkcs" Version="11.0.0" />
+		<PackageVersion Include="Microsoft.Bcl.AsyncInterfaces" Version="11.0.0" />
+		<PackageVersion Include="System.Memory" Version="4.6.3" />
+		<PackageVersion Include="System.Threading.Tasks.Extensions" Version="4.6.3" />
+		<!-- The legacy SqlClient project: out of the build, kept as source. -->
+		<PackageVersion Include="System.Data.SqlClient" Version="4.9.1" />
+	</ItemGroup>
+
+	<!--
+		The System.* packages Core and Dataflow take on their netstandard targets. Each target gets the newest version its consumers can use.
+		The 11.0.0 packages support .NET Framework (the netstandard2.0 build's consumers) and .NET 10 and later, and warn at build time when a
+		.NET 8 or .NET 9 project, which takes the netstandard2.1 build, references them ("doesn't support net8.0"). That build stays on the
+		newest 10.0.x until .NET 8 and .NET 9 are out of the picture.
+	-->
+	<ItemGroup Label="System packages: newest per target">
+		<PackageVersion Include="System.Linq.AsyncEnumerable" Version="11.0.0" Condition="'$(TargetFramework)' != 'netstandard2.1'" />
+		<PackageVersion Include="System.Linq.AsyncEnumerable" Version="10.0.15" Condition="'$(TargetFramework)' == 'netstandard2.1'" />
+		<PackageVersion Include="System.Threading.Channels" Version="11.0.0" Condition="'$(TargetFramework)' != 'netstandard2.1'" />
+		<PackageVersion Include="System.Threading.Channels" Version="10.0.15" Condition="'$(TargetFramework)' == 'netstandard2.1'" />
+		<PackageVersion Include="System.Collections.Immutable" Version="11.0.0" Condition="'$(TargetFramework)' != 'netstandard2.1'" />
+		<PackageVersion Include="System.Collections.Immutable" Version="10.0.15" Condition="'$(TargetFramework)' == 'netstandard2.1'" />
+		<PackageVersion Include="System.Threading.Tasks.Dataflow" Version="11.0.0" Condition="'$(TargetFramework)' != 'netstandard2.1'" />
+		<PackageVersion Include="System.Threading.Tasks.Dataflow" Version="10.0.15" Condition="'$(TargetFramework)' == 'netstandard2.1'" />
+	</ItemGroup>
+
+	<ItemGroup Label="Build tools of the packages">
+		<PackageVersion Include="Microsoft.SourceLink.GitHub" Version="11.0.100" />
+		<PackageVersion Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" Version="5.6.0" />
+		<!-- The source generator: the lowest Roslyn it has been built and run against. Generator.Tests runs the generator itself on it. -->
+		<PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" />
+		<PackageVersion Include="Microsoft.CodeAnalysis.Analyzers" Version="5.12.0" />
+	</ItemGroup>
+
+	<ItemGroup Label="Tests">
+		<PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+		<PackageVersion Include="xunit.v3" Version="4.0.4" />
+		<PackageVersion Include="xunit.runner.visualstudio" Version="4.0.2" />
+		<PackageVersion Include="coverlet.collector" Version="10.1.1" />
+		<PackageVersion Include="NSubstitute" Version="6.2.0" />
+		<PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+		<!-- 11.0.0 supports .NET 10 and later only; the net472 consumer project takes the newest 10.x. -->
+		<PackageVersion Include="Microsoft.Data.Sqlite" Version="11.0.0" Condition="'$(TargetFramework)' != 'net472'" />
+		<PackageVersion Include="Microsoft.Data.Sqlite" Version="10.0.15" Condition="'$(TargetFramework)' == 'net472'" />
+	</ItemGroup>
+
+	<ItemGroup Label="Benchmarks">
+		<PackageVersion Include="BenchmarkDotNet" Version="0.15.8" />
+		<PackageVersion Include="Dapper" Version="2.1.100" />
+		<PackageVersion Include="Dapper.AOT" Version="1.1.0" />
+		<PackageVersion Include="FastExpressionCompiler" Version="6.0.0" />
+		<PackageVersion Include="ZLinq" Version="1.6.1" />
+	</ItemGroup>
+
+	<ItemGroup Label="Documentation samples">
+		<PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="11.0.0" />
+		<PackageVersion Include="Microsoft.EntityFrameworkCore.SqlServer" Version="11.0.0" />
+		<PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="11.0.0" />
+		<PackageVersion Include="xunit.v3.assert" Version="4.0.4" />
+		<PackageVersion Include="xunit.v3.extensibility.core" Version="4.0.4" />
+	</ItemGroup>
+
+</Project>
