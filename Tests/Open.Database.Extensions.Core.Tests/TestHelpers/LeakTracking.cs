@@ -63,6 +63,9 @@ internal sealed class DbTally(DbScript? script = null)
 	public List<TrackedReader> Readers { get; } = [];
 	public List<TrackedTransaction> Transactions { get; } = [];
 
+	/// <summary>What was released, in the order it happened: "reader", "command", "connection" (disposed) and "pool" (given back).</summary>
+	public List<string> Released { get; } = [];
+
 	/// <summary>Completes when the first reader has been disposed: an event to wait on for a read that ends on another thread.</summary>
 	public Task ReaderDisposed => ReaderGone.Task;
 
@@ -112,7 +115,11 @@ internal sealed class TrackedPool(DbTally tally) : IDbConnectionPool<TrackedConn
 
 	IDbConnection IDbConnectionPool.Take() => Take();
 
-	public void Give(IDbConnection _) => Gives++;
+	public void Give(IDbConnection _)
+	{
+		Gives++;
+		tally.Released.Add("pool");
+	}
 }
 
 [ExcludeFromCodeCoverage]
@@ -171,6 +178,7 @@ internal sealed class TrackedConnection(DbTally tally) : DbConnection
 		if (disposing)
 		{
 			Disposes++;
+			tally.Released.Add("connection");
 			Close();
 		}
 
@@ -294,7 +302,12 @@ internal sealed class TrackedCommand(DbTally tally, TrackedConnection connection
 
 	protected override void Dispose(bool disposing)
 	{
-		if (disposing) Disposes++;
+		if (disposing)
+		{
+			Disposes++;
+			tally.Released.Add("command");
+		}
+
 		base.Dispose(disposing);
 	}
 }
@@ -370,6 +383,7 @@ internal sealed class TrackedReader(DbTally tally, TrackedConnection connection,
 		if (disposing)
 		{
 			Disposes++;
+			tally.Released.Add("reader");
 			Close();
 		}
 

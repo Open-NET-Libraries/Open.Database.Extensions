@@ -909,6 +909,8 @@ public readonly record struct MappedCommand<T>
 	: IMappedQuery<T>
 {
 	readonly MappedQueryCore<T> _core;
+	/// <summary>The query this view wraps. Internal: it exists for the Unions package.</summary>
+	internal MappedQueryCore<T> Core => _core;
 
 	internal MappedCommand(MappedQueryCore<T> core)
 		=> _core = core;
@@ -1142,6 +1144,8 @@ public readonly record struct MappedCommand<T>
 public readonly record struct MappedTable<T>
 {
 	readonly MappedQueryCore<T> _core;
+	/// <summary>The query this view wraps. Internal: it exists for the Unions package.</summary>
+	internal MappedQueryCore<T> Core => _core;
 
 	internal MappedTable(MappedQueryCore<T> core)
 		=> _core = core;
