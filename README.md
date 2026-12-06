@@ -113,7 +113,7 @@ The timing ratios are indicative. Sources, conditions and error margins: [Perfor
 - [SQL Server](https://open-net-libraries.github.io/Open.Database.Extensions/articles/getting-started.html#with-sql-server): `SqlConnectionFactory` and stored procedures on `Microsoft.Data.SqlClient`.
 - [Coming from Dapper](https://open-net-libraries.github.io/Open.Database.Extensions/articles/coming-from-dapper.html): the same jobs side by side.
 - [How little code](https://open-net-libraries.github.io/Open.Database.Extensions/articles/how-little-code.html): four tasks in ODX, Dapper, EF Core and plain ADO.NET.
-- [Trimming and native AOT](https://github.com/Open-NET-Libraries/Open.Database.Extensions/blob/master/Source/Core/README.md#trimming-and-native-aot).
+- [Trimming and native AOT](https://open-net-libraries.github.io/Open.Database.Extensions/articles/mapping.html#trimming-and-native-aot).
 
 Upgrading from an earlier version? See [Coming from earlier versions](https://open-net-libraries.github.io/Open.Database.Extensions/articles/whats-new-11.html).
 
