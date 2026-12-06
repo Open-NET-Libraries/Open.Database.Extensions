@@ -73,7 +73,7 @@ jobs:
       - name: Run the tests (${{ matrix.name }})
         env:
           ODX_REQUIRE_SQL: 1
-        run: dotnet test Tests/Open.Database.Extensions.Core.Tests -c ${{ matrix.configuration }} -f ${{ matrix.tfm }} --logger "trx;LogFileName=${{ matrix.name }}.trx" --results-directory TestResults/${{ matrix.name }}
+        run: dotnet test --project Tests/Open.Database.Extensions.Core.Tests -c ${{ matrix.configuration }} -f ${{ matrix.tfm }} --report-xunit-trx --report-xunit-trx-filename ${{ matrix.name }}.trx --results-directory TestResults/${{ matrix.name }}
 
       - name: Upload the TRX files
         if: always()
@@ -118,11 +118,11 @@ jobs:
           $failed = @()
           $started = Get-Date
           foreach ($framework in $frameworks) {
-            dotnet test $project -c Release --no-build -f $framework --logger "trx;LogFilePrefix=legacy-compiler-$framework" --results-directory TestResults/legacy-compiler
+            dotnet test --project $project -c Release --no-build -f $framework --report-xunit-trx --report-xunit-trx-filename "legacy-compiler-$framework.trx" --results-directory TestResults/legacy-compiler
             $exitCode = $LASTEXITCODE
             # `dotnet test --no-build -f` exits 0 without running anything for a target framework that was not built, so a missing TRX file is a failure too,
             # and so is a TRX file that counts no tests.
-            $results = @(Get-ChildItem TestResults/legacy-compiler -Filter "legacy-compiler-${framework}_*.trx" -ErrorAction SilentlyContinue | Where-Object LastWriteTime -ge $started)
+            $results = @(Get-ChildItem TestResults/legacy-compiler -Filter "legacy-compiler-$framework.trx" -ErrorAction SilentlyContinue | Where-Object LastWriteTime -ge $started)
             $total = 0
             foreach ($result in $results) { $total += [int]([xml](Get-Content -Raw $result.FullName)).TestRun.ResultSummary.Counters.total }
             if ($exitCode -ne 0 -or -not $results -or $total -eq 0) {
@@ -173,7 +173,13 @@ jobs:
       - name: Run the generator tests
         env:
           ODX_REQUIRE_SQL: 1
-        run: dotnet test Tests/Open.Database.Extensions.Generator.Tests -c Release --logger "trx;LogFilePrefix=generator" --results-directory TestResults/generator
+        run: dotnet test --project Tests/Open.Database.Extensions.Generator.Tests -c Release --report-xunit-trx --report-xunit-trx-filename generator.trx --results-directory TestResults/generator
+
+      # The same tests against the generator built on Roslyn 5.12 (Source/Generator.Roslyn5); Core packs both builds.
+      - name: Run the generator tests on the Roslyn 5.12 build
+        env:
+          ODX_REQUIRE_SQL: 1
+        run: dotnet test --project Tests/Open.Database.Extensions.Generator.Tests -c Release -p:OdxGeneratorRoslyn=5.12 --report-xunit-trx --report-xunit-trx-filename generator-roslyn5.12.trx --results-directory TestResults/generator-roslyn5.12
 
       # What a NuGet user gets: the packages are packed, and a project that references only them is built and run with the generator on,
       # arriving through MSSqlClient alone, switched off, and with C# 12. It runs on net472 and net11.0, against LocalDB and SQLite.
@@ -182,6 +188,8 @@ jobs:
           ODX_REQUIRE_SQL: 1
         run: |
           $suffix = "ci.${{ github.run_id }}.${{ github.run_attempt }}"
+          # The version prefix of Source/Directory.Build.props, so a version change there never leaves this step behind.
+          $prefix = ([xml](Get-Content Source/Directory.Build.props -Raw)).Project.PropertyGroup.VersionPrefix | Where-Object { $_ } | Select-Object -First 1
           $feed = Join-Path $env:RUNNER_TEMP 'feed'
           $siblings = 'MSSqlClient', 'Channel', 'Dataflow', 'Extensions'
           foreach ($project in @('Core') + $siblings) {
@@ -193,12 +201,12 @@ jobs:
           # The Core package carries the generator and its build targets, and no sibling package holds them back from its consumers.
           Add-Type -AssemblyName System.IO.Compression.FileSystem
           function Read-Package($id) {
-            $path = Join-Path $feed "$id.11.0.0-$suffix.nupkg"
+            $path = Join-Path $feed "$id.$prefix-$suffix.nupkg"
             [IO.Compression.ZipFile]::OpenRead($path)
           }
           $core = Read-Package 'Open.Database.Extensions.Core'
           try {
-            foreach ($entry in 'analyzers/dotnet/roslyn4.14/cs/Open.Database.Extensions.Generator.dll', 'buildTransitive/Open.Database.Extensions.Core.targets') {
+            foreach ($entry in 'analyzers/dotnet/roslyn4.14/cs/Open.Database.Extensions.Generator.dll', 'analyzers/dotnet/roslyn5.12/cs/Open.Database.Extensions.Generator.dll', 'buildTransitive/Open.Database.Extensions.Core.targets') {
               if (-not $core.GetEntry($entry)) { throw "The Core package has no $entry" }
             }
           } finally { $core.Dispose() }
@@ -217,11 +225,11 @@ jobs:
           $variants = [ordered]@{ core = @(); mssqlclient = @('-p:OdxVia=MSSqlClient'); off = @('-p:OdxGenerateMaps=false'); csharp12 = @('-p:LangVersion=12') }
           $failed = @()
           foreach ($variant in $variants.Keys) {
-            $options = @("-p:OdxFeed=$feed", "-p:OdxPackageVersion=11.0.0-$suffix") + $variants[$variant]
+            $options = @("-p:OdxFeed=$feed", "-p:OdxPackageVersion=$prefix-$suffix") + $variants[$variant]
             $consumer = 'Tests/Open.Database.Extensions.PackageConsumer.Tests'
             dotnet build $consumer -c Release --no-incremental @options
             if ($LASTEXITCODE -ne 0) { $failed += "$variant (build)"; continue }
-            dotnet test $consumer -c Release --no-build @options --logger "trx;LogFilePrefix=$variant" --results-directory TestResults/consumer
+            dotnet test --project $consumer -c Release --no-build @options --report-xunit-trx --report-xunit-trx-filename "$variant.trx" --results-directory TestResults/consumer
             if ($LASTEXITCODE -ne 0) { $failed += $variant }
           }
           if ($failed.Count -gt 0) { throw "Package consumer tests failed: $($failed -join ', ')" }
@@ -280,7 +288,7 @@ jobs:
           $projects = @(
             'Source\Core', 'Source\MSSqlClient', 'Source\Channel', 'Source\Dataflow', 'Source\Extensions',
             'Tests\Open.Database.Extensions.Core.Tests', 'Tests\Open.Database.Extensions.LegacyCompiler.Tests', 'docsite\samples', 'Benchmarks\Open.Database.Extensions.Benchmarks',
-            'Source\Generator', 'Tests\Open.Database.Extensions.Generator.Models', 'Tests\Open.Database.Extensions.Generator.Tests', 'Benchmarks\Open.Database.Extensions.Benchmarks.Generated')
+            'Source\Generator', 'Source\Generator.Roslyn5', 'Tests\Open.Database.Extensions.Generator.Models', 'Tests\Open.Database.Extensions.Generator.Tests', 'Benchmarks\Open.Database.Extensions.Benchmarks.Generated')
           $failures = @()
           foreach ($project in $projects) {
             # A full Windows path: with forward slashes the formatter loads nothing and reports a false zero.

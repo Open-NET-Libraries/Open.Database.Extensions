@@ -16,5 +16,6 @@
   <Project Path="Source/Dataflow/Open.Database.Extensions.Dataflow.csproj" />
   <Project Path="Source/Extensions/Open.Database.Extensions.csproj" />
   <Project Path="Source/Generator/Open.Database.Extensions.Generator.csproj" />
+  <Project Path="Source/Generator.Roslyn5/Open.Database.Extensions.Generator.Roslyn5.csproj" />
   <Project Path="Source/MSSqlClient/Open.Database.Extensions.MSSqlClient.csproj" />
 </Solution>
