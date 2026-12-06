@@ -57,8 +57,4 @@ The stream method has no `async`, `await` or `using`: the stream opens the conne
 
 Nearly every code sample in this guide is compiled by the build (a few short snippets on the migration and foundation pages are text), and the ones that do not need SQL Server run against SQLite before the site is published.
 
-## How it fits together
-
-<img src="images/architecture.svg" alt="Four layers: a foundation of best-practice ADO.NET extensions, expressive commands on top of it, row mapping on top of that, all resting on a base of performance." style="max-width: 520px; width: 100%;" />
-
 *Coming from earlier versions? See [Coming from earlier versions](articles/whats-new-11.md).*
