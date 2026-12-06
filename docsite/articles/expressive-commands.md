@@ -127,8 +127,8 @@ See [Parameters](parameters.md) and [Output parameters](output-parameters.md).
 |---|---|
 | `ExecuteNonQueryAsync(token)` | Rows affected |
 | `ExecuteScalarAsync<T>(token)`, `ExecuteScalarAsync(value => ..., token)`, `ExecuteScalarAsync(token)` | The first column of the first row: [which form](#which-scalar-form) |
-| `ExecuteReturnAsync<T>(token)` | The value of the return-value parameter: [see above](output-parameters.md#return-values-and-output-parameters) |
-| `ExecuteOutputAsync<TOut>(token)`, `ExecuteOutputAsync<T>(name, token)`, `ExecuteOutputAsync<T>(name, precision, scale, token)`, `ExecuteOutputDecimalAsync(name, precision, scale, token)` | Output parameters and the return code as a model, or one output parameter: [see above](output-parameters.md) |
+| `ExecuteReturnAsync<T>(token)` | The value of the return-value parameter: [see Return values and output parameters](output-parameters.md#return-values-and-output-parameters) |
+| `ExecuteOutputAsync<TOut>(token)`, `ExecuteOutputAsync<T>(name, token)`, `ExecuteOutputAsync<T>(name, precision, scale, token)`, `ExecuteOutputDecimalAsync(name, precision, scale, token)` | Output parameters and the return code as a model, or one output parameter: [see Output parameters](output-parameters.md) |
 | `ExecuteAsync(command => ...)` | Whatever your function returns, given the raw command with its text, parameters and timeout applied: use it for a call the other terminals do not wrap |
 | `ExecuteReaderAsync(reader => ..., token)` | Whatever your function returns, given the live reader |
 | `Map<T>()` then a terminal | Mapped objects, or one value per row such as `int` read from the first column: see [Mapping rows to objects](mapping.md) and [One value per row](mapping.md#one-value-per-row) |

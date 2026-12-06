@@ -19,7 +19,7 @@ with this call:
 
 The result is `PostRecord(1, 42, "Post 1", "Body 1")` and `PostRecord(2, 42, "Post 2", null)`: each column feeds the constructor parameter of the same name, and a NULL into `string? Body` is `null`. The `long` parameters match what SQLite returns for an `INTEGER` column; an `int` parameter works too, because integers convert.
 
-### Which types are built through a constructor
+## Which types are built through a constructor
 
 | The type | How a row is built |
 |---|---|
@@ -32,7 +32,7 @@ A record is a class or struct like any other here: a record with a second public
 
 Only public constructors count. The choice depends on the type alone, never on the columns of a query. Use `Map(selector)` when you need to choose a constructor by the columns.
 
-### How parameters are matched to columns
+## How parameters are matched to columns
 
 A constructor parameter is matched like a property: the same three tiers (exact, ignoring case, ignoring case and underscores) over the whole result set, with the same [`RowMap<T>` pairs](mapping.md#columns-named-differently). A record's positional property and its parameter are one member: its column feeds the constructor once, and the `init` setter of the positional property is never called. The properties the constructor does not cover are set after it, from their own columns:
 
@@ -40,7 +40,7 @@ A constructor parameter is matched like a property: the same three tiers (exact,
 
 [!code-csharp[](../samples/Mapping.cs#map_record_extra)]
 
-### `required` and `init` members
+## `required` and `init` members
 
 An `init` property is set like any other settable property. A `required` property is set the same way, and it must be fed:
 
@@ -55,7 +55,7 @@ An `init` property is set like any other settable property. A `required` propert
 
 [!code-csharp[](../samples/Mapping.cs#map_required)]
 
-### A missing column and a NULL
+## A missing column and a NULL
 
 A property no column feeds keeps what the constructor or its initializer gave it. A constructor parameter no column feeds takes its declared default value (`int stars = 3` gives `3`), else `default` (`0`, `null`). A NULL cell is a different case: it follows [the NULL rules](correct-by-default.md#null-in-a-non-nullable-column), and a parameter's declared default applies to it only through `[NullPolicy(NullAction.Default)]`:
 
@@ -71,7 +71,7 @@ A property no column feeds keeps what the constructor or its initializer gave it
 
 [!code-csharp[](../samples/Mapping.cs#map_ctor_null_column)]
 
-### A `RowMap<T>` for a record
+## A `RowMap<T>` for a record
 
 A pair names a member by its property name, so `nameof(PostRecord.Title)` reaches the positional parameter `Title` (for a parameter the case of the name does not matter). A parameter that has no property of its name is named by the parameter itself. A `null` column means the parameter is not read: it takes its declared default, else `default`.
 
@@ -79,7 +79,7 @@ A pair names a member by its property name, so `nameof(PostRecord.Title)` reache
 
 [!code-csharp[](../samples/Mapping.cs#map_record_declared_use)]
 
-### Errors
+## Errors
 
 A type that cannot be mapped throws `InvalidOperationException` at the call, before the query runs, even when the result would be empty. The name in the message is the type's short name:
 

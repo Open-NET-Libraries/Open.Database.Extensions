@@ -2,7 +2,7 @@
 
 Return values and output parameters, alone and beside rows.
 
-### Return values and output parameters
+## Return values and output parameters
 
 `ExecuteReturnAsync<T>()` runs the command and returns the value of its return-value parameter, which it adds itself. As with `ExecuteScalarAsync<T>()`, the value is converted to `T` the way `Map<T>()` converts a column: a NULL is `null` for a nullable `T` and throws `ValueMappingException` for a non-nullable value type. A token that is already cancelled fails the call with `OperationCanceledException` before anything runs. A SQL Server stored procedure returns an `int`, its `RETURN` code. A return code comes from a stored procedure called by name: on a text command the provider reports what ADO.NET reports (SQL Server: 0, and `RETURN n` in text is a server error), and the SQL Server package's command refuses it with `InvalidOperationException`. From text, read the code with `EXEC @r = dbo.p` and an output parameter. Declared once, as a `DbNonQuery`, and read on each call:
 
@@ -16,7 +16,7 @@ A result set and the return value are readable on the chain; output parameters a
 
 [!code-csharp[](../samples/OutputParameters.cs#sql_server_output_raw)]
 
-### Output parameters
+## Output parameters
 
 A write that reads its outputs is declared once with `Output<TOut>()` on a `DbNonQuery`, stored in a `static readonly` field; each call binds it with `Using`, adds its values and reads the outputs with `ExecuteOutputAsync()`. The outputs, and the return code, are read into one model. Each member `Map<TOut>()` would read is an output parameter, and the model is built by the same rules (records, constructors, `required`, conversions, `[NullPolicy]`). The model is checked when the definition is declared, so a model that cannot be read fails there, not on the first call (in a static field, as the inner exception of a `TypeInitializationException`); a name is matched against the procedure's parameters when the call runs.
 
@@ -63,7 +63,7 @@ There is no blocking form. Known limits:
 - **A legacy `datetime` output can differ from a row in the last digits.** Outputs are sent as `datetime2`, so a `datetime` that stores `.997` (ticks of 1/300 second) reads back into a `DateTime` as `.9966667`, where a row read of the same value gives `.997`. `smalldatetime` and `datetime2` arrive exactly. To get what a row read gives, pass the value through `new SqlDateTime(value).Value` (from `System.Data.SqlTypes`), or have the procedure declare the output as `datetime2(3)`. Feeding such a value back in as an input lands on the same stored tick.
 - Output models use the runtime map, not a generated reader.
 
-### Output parameters beside rows
+## Output parameters beside rows
 
 `ExecuteOutputAsync` and `Output<TOut>()` read a write's outputs alone. To read rows and outputs from one call, capture the outputs on the call: `CaptureOutput` (a model, one value, or a `decimal` with its precision and scale, as `Output<TOut>()` takes them), `CaptureOutputDecimal` and `CaptureReturn` give a `DbCapture<T>` as an `out` argument, and the call's async terminal fills it. Await the capture after the terminal.
 

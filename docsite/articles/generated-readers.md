@@ -49,7 +49,7 @@ To switch the generator off for a project (the setting applies to the project it
 </PropertyGroup>
 ```
 
-### Differences from the runtime map
+## Differences from the runtime map
 
 Unless the model declares every column's ordinal, a generated reader matches the columns by name once per result set; it then reads each member with the provider's getter for the member's type, as a hand-written reader does. Three differences follow:
 
@@ -59,6 +59,6 @@ Unless the model declares every column's ordinal, a generated reader matches the
 
 The name match is the one thing a generated reader does that a hand-written reader, which assumes its columns' positions, does not. It costs about a nanosecond per column, once per result set, not per row.
 
-### Output parameters
+## Output parameters
 
 Output parameters read into a model (`ExecuteOutputAsync<TOut>()`, see [Output parameters](output-parameters.md)) follow the rules of [Mapping rows to objects](mapping.md): each member is matched to a parameter and the model is built as from a row, always by the runtime map. Two things apply only there: a `decimal` member needs `[Column(TypeName = "decimal(p,s)")]` for the precision and scale it is sent with, a `DateTime` member is sent as `DbType.DateTime2`, and on .NET 10 and later a `DateOnly` as `DbType.Date` and a `TimeOnly` as `DbType.Time`.
