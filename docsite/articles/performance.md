@@ -18,7 +18,7 @@ How long the connection is held open (top) and how much memory is allocated (bot
 
 ## What was asked, and the answer
 
-A *terminal* is the call that ends a query and gives you the rows: `ToListAsync()`, `ToArrayAsync()`, `First()` and the like. Each row is one page.
+A *terminal* is the call that ends a query and gives you the rows: `ToListAsync()`, `ToArrayAsync()`, `FirstAsync()` and the like. Each row is one page.
 
 | What we asked | The answer in a few words | Page |
 |---|---|---|
@@ -30,7 +30,7 @@ A *terminal* is the call that ends a query and gives you the rows: `ToListAsync(
 | Sync reads or async reads? | Sync is cheapest or tied in every case measured; async can wait on a busy thread pool | [Sync reads against async reads](benchmarks/sync-vs-async.md) |
 | What happens on a slow link or with a 100 MB value? | The link sets the time; the sync read allocates less; one async path took 5.4 times as long | [Slow links and large values](benchmarks/slow-links-and-large-values.md) |
 | Are channels and Dataflow faster than a loop? | At 1,000 rows, yes: 0.32 and 0.72 of a plain loop's time; at one row, no: 1.6 and 2.6 times | [Channels and Dataflow against a plain loop](benchmarks/pipelines.md) |
-| Which pool, and how are rows cleared? | Plain `ArrayPool` arrays; end to end, 0 to 2.5% faster for the collecting terminals and 2 to 23% for the buffer terminals than the build of 2026-11-20 (a different build on a different day); always clearing reference rows costs nothing you can measure: at 1, 100 and 10,000 rows the current build is as fast or faster than the 2026-11-20 build that cleared nothing | [Pooling and clearing](benchmarks/pooling-and-clearing.md) |
+| Which pool, and how are rows cleared? | Plain `ArrayPool` arrays; clearing reference rows before an array goes back costs nothing you can measure (end to end, the build that always clears was as fast or faster than a build that cleared nothing, at 1, 100 and 10,000 rows) | [Pooling and clearing](benchmarks/pooling-and-clearing.md) |
 
 Also: [How we measure](benchmarks/how-we-measure.md) (the method, the settings, how fresh the data is), the [data files](performance-data.md), and the [interactive ranking](../benchmarks/ranking.html) of the 16 synthetic variants, a snapshot of 2026-11-23.
 

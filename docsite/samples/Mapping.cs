@@ -228,12 +228,12 @@ public static class Mapping
 		return people;
 	}
 
-	public static ValueTask<OrderLine?> MapNullsAsync(
+	public static ValueTask<PostCounts?> MapNullsAsync(
 		SqliteConnection connection,
 		CancellationToken cancellationToken)
 		=> connection
-			.Command("select null as quantity, null as stock, null as discount, null as note, null as title")
-			.Map<OrderLine>()
+			.Command("select null as views, null as likes, null as rating, null as note, null as title")
+			.Map<PostCounts>()
 			.FirstOrDefaultAsync(cancellationToken);
 
 	public static async Task<PostRecord[]> MapRecordAsync(
@@ -652,38 +652,38 @@ public static class Mapping
 		return bodies;
 	}
 
-	public static async Task<Order[]> MapConverted(
+	public static async Task<Draft[]> MapConverted(
 		SqliteConnection connection,
 		CancellationToken cancellationToken)
 	{
 		#region map_converted_use
-		// order_num (an integer column) becomes text,
-		// placed_at (a timestamp) becomes "HH:mm"
-		// and customer is trimmed:
-		// the rows map straight into Order, with no row type to copy from.
-		Order[] orders = await connection
+		// draft_no (an integer column) becomes text,
+		// scheduled_at (a timestamp) becomes "HH:mm"
+		// and reviewer is trimmed:
+		// the rows map straight into Draft, with no row type to copy from.
+		Draft[] drafts = await connection
 			.Command("""
-				select id, order_num, placed_at, customer
-				from orders
+				select id, draft_no, scheduled_at, reviewer
+				from drafts
 				order by id
 				""")
-			.Map<Order>(OrderMaps.OrderMap)
+			.Map<Draft>(DraftMaps.DraftMap)
 			.ToArrayAsync(cancellationToken);
 		#endregion
 
-		return orders;
+		return drafts;
 	}
 
-	public static ValueTask<Order[]> MapConvertedNull(
+	public static ValueTask<Draft[]> MapConvertedNull(
 		SqliteConnection connection,
 		CancellationToken cancellationToken)
 		=> connection
 			.Command("""
-				select id, order_num, placed_at, customer
-				from orders
+				select id, draft_no, scheduled_at, reviewer
+				from drafts
 				order by id
 				""")
-			.Map<Order>(OrderMaps.NullAwareOrderMap)
+			.Map<Draft>(DraftMaps.NullAwareDraftMap)
 			.ToArrayAsync(cancellationToken);
 }
 
@@ -714,43 +714,43 @@ public static class PersonMaps
 	#endregion
 }
 
-public static class OrderMaps
+public static class DraftMaps
 {
 	#region map_converted
 	// Convert<TColumn, TMember>(member, convert):
 	// the column is the one the member matches by name
-	// (order_num feeds OrderNum, ignoring underscores).
+	// (draft_no feeds DraftNo, ignoring underscores).
 	// Convert<TColumn, TMember>(member, column, convert)
-	// names the column too, for placed_at,
+	// names the column too, for scheduled_at,
 	// which matches no property.
 	// The delegate runs inside the compiled row reader, once per row,
 	// and is never called for a NULL cell:
-	// PlacedAt and Customer are string?, so a NULL gives null.
-	public static RowMap<Order> OrderMap
-		=> field ??= RowMap<Order>.Default
+	// ScheduledAt and Reviewer are string?, so a NULL gives null.
+	public static RowMap<Draft> DraftMap
+		=> field ??= RowMap<Draft>.Default
 			.Convert<long, string>(
-				nameof(Order.OrderNum),
+				nameof(Draft.DraftNo),
 				static number
 					=> number.ToString("D6", CultureInfo.InvariantCulture))
 			.Convert<DateTime, string>(
-				nameof(Order.PlacedAt),
-				"placed_at",
+				nameof(Draft.ScheduledAt),
+				"scheduled_at",
 				static loaded
 					=> loaded.ToString("HH:mm", CultureInfo.InvariantCulture))
 			.Convert<string, string>(
-				nameof(Order.Customer),
-				static customer => customer.Trim());
+				nameof(Draft.Reviewer),
+				static reviewer => reviewer.Trim());
 	#endregion
 
 	#region map_converted_null
 	// A converter that must see NULL asks for a nullable TColumn:
 	// it is called with null,
 	// and what it returns is the value of the property.
-	public static RowMap<Order> NullAwareOrderMap
-		=> field ??= RowMap<Order>.Default
+	public static RowMap<Draft> NullAwareDraftMap
+		=> field ??= RowMap<Draft>.Default
 			.Convert<DateTime?, string>(
-				nameof(Order.PlacedAt),
-				"placed_at",
+				nameof(Draft.ScheduledAt),
+				"scheduled_at",
 				static loaded
 					=> loaded?.ToString("HH:mm", CultureInfo.InvariantCulture)
 						?? "--:--");

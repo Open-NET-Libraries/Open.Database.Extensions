@@ -110,11 +110,11 @@ The Func delegates of C# stop at 16 parameters, so a lambda with more looks like
 
 [!code-csharp[](../samples/ShapingRows.cs#shape_wide_use)]
 
-A factory takes more than 16 parameters too.
+A factory takes more than 16 parameters too, through a delegate type you declare: a lambda that big has no built-in `Func` type to convert to.
 
 ## Rows you do not want
 
-You may look for a way to skip a row before it is built: a predicate over the raw columns, or a factory that may return nothing. The library has no such feature. These are the places for the filter, best first.
+You may look for a way to skip a row before it is built: a predicate over the raw columns, or a factory that drops the row. The library has no such feature: a factory can return `null`, but the row stays in the result as a `null` entry. These are the places for the filter, best first.
 
 **In the query.** The `WHERE` is the place for it: the database skips the rows, nothing is read or built for them. A column that only decides whether a row is kept belongs in the `WHERE`, not in the select list.
 
