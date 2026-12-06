@@ -65,13 +65,33 @@ function Get-Anchors([string]$file) {
   if ($anchorCache.ContainsKey($file)) { return $anchorCache[$file] }
   $set = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
   $text = [System.IO.File]::ReadAllText($file)
-  foreach ($m in [regex]::Matches($text, '\s(?:id|name)\s*=\s*(?:"([^"]*)"|''([^'']*)'')')) {
+  foreach ($m in [regex]::Matches($text, '<(?:[a-zA-Z][a-zA-Z0-9-]*\b[^>]*?\sid|a\b[^>]*?\sname)\s*=\s*(?:"([^"]*)"|''([^'']*)'')')) {
     $v = if ($m.Groups[1].Success) { $m.Groups[1].Value } else { $m.Groups[2].Value }
     [void]$set.Add([System.Net.WebUtility]::HtmlDecode($v))
   }
   # The presentation is a slide deck: its script reads #N as "slide N", so 1..slide count are valid targets.
   $slides = [regex]::Matches($text, '<section\b[^>]*\bclass\s*=\s*"[^"]*\bslide\b').Count
   for ($n = 1; $n -le $slides; $n++) { [void]$set.Add([string]$n) }
+  $anchorCache[$file] = $set
+  return $set
+}
+
+# The anchors GitHub gives a markdown file: one per heading (lower case, punctuation dropped, spaces to
+# hyphens, -1 -2 on repeats) and any explicit id or name.
+function Get-MarkdownAnchors([string]$file) {
+  if ($anchorCache.ContainsKey($file)) { return $anchorCache[$file] }
+  $set = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+  $text = [regex]::Replace([System.IO.File]::ReadAllText($file), '(?ms)^[ \t]*(```|~~~).*?^[ \t]*\1', '')
+  $seen = @{}
+  foreach ($m in [regex]::Matches($text, '(?m)^ {0,3}#{1,6}[ \t]+(.+?)[ \t#]*$')) {
+    $h = $m.Groups[1].Value
+    $h = [regex]::Replace($h, '!?\[([^\]]*)\]\([^)]*\)', '$1')
+    $h = $h -replace '[`*_~]', ''
+    $slug = ([regex]::Replace($h.ToLowerInvariant(), '[^\p{L}\p{N}\p{M}\s_-]', '')).Trim() -replace '\s', '-'
+    if ($seen.ContainsKey($slug)) { $seen[$slug]++; $slug = "$slug-$($seen[$slug])" } else { $seen[$slug] = 0 }
+    [void]$set.Add($slug)
+  }
+  foreach ($m in [regex]::Matches($text, '<[^>]*?\s(?:id|name)\s*=\s*"([^"]*)"')) { [void]$set.Add($m.Groups[1].Value) }
   $anchorCache[$file] = $set
   return $set
 }
@@ -102,6 +122,7 @@ function Resolve-SitePath([string]$path) {
   $rel = [System.Uri]::UnescapeDataString($path).Trim('/')
   $found = if ($rel -ne '' -and $siteFiles.Contains($rel)) { $rel }
     elseif ($siteFiles.Contains(($rel + '/index.html').TrimStart('/'))) { ($rel + '/index.html').TrimStart('/') }
+    elseif ($rel -ne '' -and $siteFiles.Contains($rel + '.html')) { $rel + '.html' }
   if ($found) { return (Join-Path $Site $found.Replace('/', [System.IO.Path]::DirectorySeparatorChar)) }
   return $null
 }
@@ -130,12 +151,17 @@ function Test-Link([string]$raw, [string]$source, [uri]$pageUri, [bool]$allowRel
 
   # A link into this repository's master branch is checked against the checkout.
   foreach ($prefix in $repoWebPrefixes) {
-    if ($absolute.StartsWith($prefix, [System.StringComparison]::Ordinal)) {
-      $relative = [System.Uri]::UnescapeDataString($absolute.Substring($prefix.Length)).Split('?')[0].Split('#')[0]
+    if ($absolute.StartsWith($prefix, [System.StringComparison]::OrdinalIgnoreCase)) {
+      $relative = [System.Uri]::UnescapeDataString($absolute.Substring($prefix.Length).Split('?')[0].Split('#')[0])
       $local = Join-Path $Repo ($relative.Replace('/', [System.IO.Path]::DirectorySeparatorChar))
-      $exists = if ($null -ne $repoPaths) { $repoPaths.Contains($relative.Trim('/')) } else { [System.IO.File]::Exists($local) -or [System.IO.Directory]::Exists($local) }
+      $exists = if ($relative.Trim('/') -eq '') { $true } elseif ($null -ne $repoPaths) { $repoPaths.Contains($relative.Trim('/')) } else { [System.IO.File]::Exists($local) -or [System.IO.Directory]::Exists($local) }
       if (-not $exists) {
         $internalErrors.Add("${source}: '$href' points at '$relative', which is not in the repository")
+      }
+      elseif ($fragment -ne '' -and $relative.EndsWith('.md', [System.StringComparison]::OrdinalIgnoreCase) -and [System.IO.File]::Exists($local)) {
+        if (-not (Get-MarkdownAnchors $local).Contains($fragment)) {
+          $internalErrors.Add("${source}: '$href' has no heading or id '$fragment' in '$relative'")
+        }
       }
       return
     }
@@ -188,16 +214,16 @@ foreach ($md in $Markdown) {
   if (-not [System.IO.File]::Exists($file)) { $internalErrors.Add("${md}: file not found"); continue }
   $text = [System.IO.File]::ReadAllText($file)
   # Fenced code is not prose: its brackets are code, not links.
-  $text = [regex]::Replace($text, '(?ms)^(```|~~~).*?^\1', '')
+  $text = [regex]::Replace($text, '(?ms)^[ \t]*(```|~~~).*?^[ \t]*\1', '')
   $text = [regex]::Replace($text, '`[^`\r\n]*`', '')
   $found = 0
-  foreach ($m in [regex]::Matches($text, '!?\[[^\]]*\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)')) {
+  foreach ($m in [regex]::Matches($text, '!?\[[^\]]*\]\(\s*<?((?:[^()\s>]|\([^()\s]*\))+)>?(?:\s+"[^"]*")?\s*\)')) {
     $found++; Test-Link $m.Groups[1].Value $md ([uri]'https://readme.test/') $false $false
   }
   foreach ($m in [regex]::Matches($text, '<(?:a|img)\b[^>]*?\b(?:href|src)\s*=\s*"([^"]*)"', 'IgnoreCase')) {
     $found++; Test-Link $m.Groups[1].Value $md ([uri]'https://readme.test/') $false $false
   }
-  foreach ($m in [regex]::Matches($text, '(?m)^\[[^\]]+\]:\s*(\S+)')) {
+  foreach ($m in [regex]::Matches($text, '(?m)^\[[^\]]+\]:\s*<?([^\s>]+)')) {
     $found++; Test-Link $m.Groups[1].Value $md ([uri]'https://readme.test/') $false $false
   }
   "  ${md}: $found links."
@@ -212,21 +238,33 @@ if ($SkipExternal) {
 else {
   "Checking $($external.Count) external links ..."
   $urls = @($external.Keys | Sort-Object)
+  # A network fault must not stall the run: each request waits 10 seconds at most, a timeout or a 5xx is tried
+  # twice, and after $deadline every URL not yet asked is listed as not checked.
+  $deadline = [datetime]::UtcNow.AddMinutes(5)
   $results = $urls | ForEach-Object -ThrottleLimit $Parallel -Parallel {
     $url = $_
     $status = 0; $note = ''
-    for ($try = 1; $try -le 3; $try++) {
-      foreach ($method in 'Head', 'Get') {
+    if ([datetime]::UtcNow -gt $using:deadline) {
+      return [pscustomobject]@{ Url = $url; Status = 0; Note = 'not checked: the time limit for external links was reached' }
+    }
+    for ($try = 1; $try -le 2; $try++) {
+      $status = 0; $note = ''
+      try {
+        $r = Invoke-WebRequest -Uri $url -Method Head -SkipHttpErrorCheck -TimeoutSec 10 -MaximumRedirection 8 -UserAgent 'docs-link-check' -ErrorAction Stop
+        $status = [int]$r.StatusCode
+      }
+      catch { $note = $_.Exception.Message }
+      # A server that refuses HEAD says nothing about the page: ask again with GET (only when it answered at all).
+      if ($status -ge 400) {
         try {
-          $r = Invoke-WebRequest -Uri $url -Method $method -SkipHttpErrorCheck -TimeoutSec 25 -MaximumRedirection 8 -UserAgent 'docs-link-check' -ErrorAction Stop
-          $status = [int]$r.StatusCode; $note = ''
+          $r = Invoke-WebRequest -Uri $url -Method Get -SkipHttpErrorCheck -TimeoutSec 10 -MaximumRedirection 8 -UserAgent 'docs-link-check' -ErrorAction Stop
+          $status = [int]$r.StatusCode
         }
         catch { $status = 0; $note = $_.Exception.Message }
-        # A HEAD that is refused says nothing about the page: ask again with GET.
-        if ($status -ge 200 -and $status -lt 400) { break }
       }
-      if (($status -ge 200 -and $status -lt 400) -or $status -eq 404 -or $status -eq 410) { break }
-      Start-Sleep -Seconds (2 * $try)
+      # Only a timeout or a server error is worth another try.
+      if ($status -ne 0 -and $status -lt 500) { break }
+      Start-Sleep -Seconds 2
     }
     [pscustomobject]@{ Url = $url; Status = $status; Note = $note }
   }
