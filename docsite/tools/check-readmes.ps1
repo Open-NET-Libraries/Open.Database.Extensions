@@ -58,21 +58,27 @@ foreach ($readme in $readmes) {
 
   # Image hosts.
   $text = $lines -join "`n"
-  $images = @([regex]::Matches($text, '!\[[^\]]*\]\((https?://[^)\s]+)\)') | ForEach-Object { $_.Groups[1].Value }) +
-    @([regex]::Matches($text, '<img\b[^>]*\bsrc\s*=\s*"([^"]+)"', 'IgnoreCase') | ForEach-Object { $_.Groups[1].Value })
+  $prose = [regex]::Replace($text, '(?ms)^[ \t]*(```|~~~).*?^[ \t]*\1', '')
+  $prose = [regex]::Replace($prose, '`[^`\r\n]*`', '')   # inline code is not markup
+  $images = @([regex]::Matches($prose, '!\[[^\]]*\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)') | ForEach-Object { $_.Groups[1].Value }) +
+    @([regex]::Matches($prose, '<img\b[^>]*?\bsrc\s*=\s*(?:"([^"]*)"|''([^'']*)''|([^\s>]+))', 'IgnoreCase') | ForEach-Object { ($_.Groups[1].Value, $_.Groups[2].Value, $_.Groups[3].Value | Where-Object { $_ })[0] })
   foreach ($url in $images) {
+    if ($url -notmatch '^https://') { $errors.Add("${readme}: image '$url' must be an absolute https URL (nuget.org does not render a relative path)"); continue }
     $uriHost = ([uri]$url).Host
     if ($uriHost -notin $allowedHosts) { $errors.Add("${readme}: image host '$uriHost' is not one nuget.org renders ($url)") }
   }
-  if ($text -match '(?i)<(?:picture|video|iframe|details|div|table|p)\b') { $errors.Add("${readme}: raw HTML block tag; use Markdown only") }
+  # Markdown only: the one HTML tag a README may carry is <img>.
+  if ([regex]::IsMatch(($prose -replace '<img\b[^>]*>', '' -replace '<https?://[^>\s]+>', ''), '<[a-zA-Z/][^>]*>')) { $errors.Add("${readme}: raw HTML tag; use Markdown only") }
 
   # "The packages": from its heading to the next heading or the bold line that follows the sentence, with the
   # row of this package turned into a plain row so that the five can be compared.
   $start = [array]::IndexOf($lines, '## The packages')
   if ($start -lt 0) { $errors.Add("${readme}: no '## The packages' section"); continue }
   $block = [System.Collections.Generic.List[string]]::new()
+  $inFence = $false
   for ($j = $start; $j -lt $lines.Count; $j++) {
-    if ($j -gt $start -and ($lines[$j].StartsWith('## ') -or $lines[$j].StartsWith('**Coming from') -or $lines[$j].StartsWith('[Documentation]'))) { break }
+    if ($lines[$j] -match '^\s*(```|~~~)') { $inFence = -not $inFence }
+    if ($j -gt $start -and -not $inFence -and ($lines[$j] -match '^#{1,2}\s' -or $lines[$j].StartsWith('**Coming from') -or $lines[$j].StartsWith('[Documentation]'))) { break }
     $block.Add($lines[$j])
   }
   $normal = ($block -join "`n").Trim() -replace '\*\*(Open\.Database\.Extensions[A-Za-z.]*)\*\* \(this package\)', '[$1](https://www.nuget.org/packages/$1/)'
@@ -80,7 +86,7 @@ foreach ($readme in $readmes) {
   $sections[$readme] = $normal
 }
 
-$reference = $sections.Values | Select-Object -First 1
+$reference = $sections[$readmes[0]]
 foreach ($readme in $sections.Keys) {
   if ($sections[$readme] -ne $reference) { $errors.Add("${readme}: the 'The packages' section differs from the other READMEs (it must be identical in all five)") }
 }

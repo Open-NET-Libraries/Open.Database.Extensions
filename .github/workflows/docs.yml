@@ -63,11 +63,11 @@ jobs:
           if ($apiPages -lt 100) { throw "Only $apiPages API pages were generated" }
           "Site has $apiPages API pages."
 
-      - name: Check the links (a broken page, file or anchor fails the run; an external link fails it only on a hard 404 or 410)
-        run: ./docsite/tools/check-links.ps1
-
       - name: Check the package READMEs (banner, image hosts, one identical packages table)
         run: ./docsite/tools/check-readmes.ps1
+
+      - name: Check the links (a broken page, file or anchor fails the run; an external link fails it only on a hard 404 or 410)
+        run: ./docsite/tools/check-links.ps1
 
       - name: Summarize warnings
         if: always()

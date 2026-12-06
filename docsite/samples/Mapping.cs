@@ -721,8 +721,8 @@ public static class DraftMaps
 	// the column is the one the member matches by name
 	// (draft_no feeds DraftNo, ignoring underscores).
 	// Convert<TColumn, TMember>(member, column, convert)
-	// names the column too, for scheduled_at,
-	// which matches no property.
+	// names the column too, here scheduled_at
+	// (which the name match would also find).
 	// The delegate runs inside the compiled row reader, once per row,
 	// and is never called for a NULL cell:
 	// ScheduledAt and Reviewer are string?, so a NULL gives null.
