@@ -76,6 +76,16 @@ To read rows and outputs from one call, capture them with `CaptureOutput(out DbC
 - **Give a procedure its schema** (`[dbo].[SearchPosts]`): its parameter names are then read once per server and database. A name without one is kept per connection factory, so keep one factory for the application.
 - **`AddParams(source)` sends every member the procedure declares.** Pass an object you trust, and add a value only the server should decide with `AddParam("name", value)`.
 
-The other packages are listed on [Open.Database.Extensions.Core](https://www.nuget.org/packages/Open.Database.Extensions.Core/).
+## The packages
+
+| Package | What it adds | Targets |
+|---|---|---|
+| [Open.Database.Extensions.Core](https://www.nuget.org/packages/Open.Database.Extensions.Core/) | Expressive commands, `DbQuery` and `Map<T>()`, for any ADO.NET provider. Start here. | netstandard2.0, netstandard2.1, net10.0, net11.0 |
+| [Open.Database.Extensions](https://www.nuget.org/packages/Open.Database.Extensions/) | Installs Core and nothing else: the same library under the shorter name. | netstandard2.0, netstandard2.1, net10.0, net11.0 |
+| **Open.Database.Extensions.MSSqlClient** (this package) | `SqlConnectionFactory` and SQL Server on `Microsoft.Data.SqlClient`. | net472, net10.0, net11.0 |
+| [Open.Database.Extensions.Channel](https://www.nuget.org/packages/Open.Database.Extensions.Channel/) | Rows into `System.Threading.Channels`. | netstandard2.0, netstandard2.1, net10.0, net11.0 |
+| [Open.Database.Extensions.Dataflow](https://www.nuget.org/packages/Open.Database.Extensions.Dataflow/) | Rows into TPL Dataflow blocks. | netstandard2.0, netstandard2.1, net10.0, net11.0 |
+
+Each of the other packages brings Core with it. .NET 8 and .NET 9 use the netstandard2.1 build.
 
 [Documentation](https://open-net-libraries.github.io/Open.Database.Extensions/) · [API reference](https://open-net-libraries.github.io/Open.Database.Extensions/api/index.html) · [Source and issues](https://github.com/Open-NET-Libraries/Open.Database.Extensions) · MIT license
