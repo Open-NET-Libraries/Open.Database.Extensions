@@ -275,6 +275,34 @@ body.presenter #stage, body.presenter #ui, body.presenter #prog, body.presenter 
 .mini { flex: 1; }
 .mini .label { font-size: 17px; min-height: 44px; line-height: 1.3; }
 .mini .cap { font-size: 16px; color: var(--mute); margin: 4px 0 0; }
+/* Async done right: the statistics in a table; the changed line and the row it costs light up together */
+table.t.adr-t { font-size: 19px; }
+table.t.adr-t th, table.t.adr-t td { padding: 6px 12px; }
+table.t.adr-t th { font-size: 16px; }
+table.t.adr-t td:first-child { color: var(--ink2); }
+.adr-x { margin-left: 8px; font-size: 15px; color: var(--conn); background: var(--connbg); border-radius: 6px; padding: 1px 7px; }
+.adr-mk.shown ~ .cols .kc-chg { background: color-mix(in srgb, var(--a2) 24%, transparent); border-left-color: var(--a2); }
+.adr-mk.shown ~ .cols .adr-hot td { background: color-mix(in srgb, var(--a2) 16%, transparent); color: var(--ink); }
+pre.cs .ln.kc-chg { transition: background .4s; }
+.adr-t td { transition: background .4s; }
+.cA pre.cs.sm { padding: 10px 12px; font-size: 14px; }
+.cA pre.cs.sm .ln { margin: 0 -12px; padding: 0 12px 0 8px; }
+.adr-note { margin: 8px 0 0; font-size: 17px; color: var(--ink); border-left: 4px solid var(--a2); padding-left: 10px; }
+/* Buffered results: the usual stack, then straight from the database to the controller, then the code */
+.ns { gap: 28px; }
+.ns-v { flex: 0 0 640px; }
+.ns-code { flex: 1; min-width: 0; }
+pre.cs.ns-cs { font-size: 12.5px; line-height: 1.38; padding: 10px 12px; }
+.ns-h { font-size: 17px; font-weight: 700; fill: var(--mute); }
+.ns-ha { fill: var(--a); }
+.ns-b { fill: var(--glass); stroke: var(--gline); stroke-width: 1.5; }
+.ns-cp { stroke: var(--warn); }
+.ns-me { fill: color-mix(in srgb, var(--a) 15%, transparent); stroke: var(--a); stroke-width: 2; }
+.ns-g { fill: none; stroke: var(--gline); stroke-width: 1.5; stroke-dasharray: 6 5; }
+.ns-t { font-size: 16px; font-weight: 600; fill: var(--ink); }
+.ns-s { font-size: 13px; fill: var(--ink2); font-family: var(--mono, monospace); }
+.ns-sa { fill: var(--a); font-family: inherit; font-size: 15px; font-weight: 600; }
+.ns-c { font-size: 16px; fill: var(--ink2); }
 .ar21 { margin-top: 6px; }
 .ar21-l { margin: 0 0 4px; }
 .ar21-tl { display: flex; gap: 28px; }
@@ -766,9 +794,18 @@ pre.cs.dq-cs { font-size: 14.5px; line-height: 1.36; margin: 0; padding: 9px 14p
 .dq-r { display: flex; align-items: center; gap: 22px; }
 .dq-r pre { flex: 0 0 800px; }
 .dq-t { margin: 0; font-size: 19px; color: var(--ink2); line-height: 1.3; }
-.slide.on .dq-r { animation: fi .5s ease-out backwards; }
-.slide.on .dq-r:nth-child(2) { animation-delay: .3s; }
-.slide.on .dq-r:nth-child(3) { animation-delay: .6s; }
+.dq-stack { display: grid; }
+.dq-stack > .dq { grid-area: 1 / 1; }
+.dq-b { opacity: 0; }
+/* Two sets of callers take turns: each stays about eight seconds, with a calm crossfade */
+@keyframes dqA { 0%, 44% { opacity: 1; } 50%, 94% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes dqB { 0%, 44% { opacity: 0; } 50%, 94% { opacity: 1; } 100% { opacity: 0; } }
+.slide.on .dq-a { animation: dqA 18s ease-in-out 1s infinite; }
+.slide.on .dq-b { animation: dqB 18s ease-in-out 1s infinite; }
+@media (prefers-reduced-motion: reduce) { .slide.on .dq-a, .slide.on .dq-b { animation: none; } }
+.slide.on .dq-a .dq-r { animation: fi .5s ease-out backwards; }
+.slide.on .dq-a .dq-r:nth-child(2) { animation-delay: .3s; }
+.slide.on .dq-a .dq-r:nth-child(3) { animation-delay: .6s; }
 .gd-g5 .gd-card b { font-size: 17px; }
 .gd-g5 .gd-card span { font-size: 14px; }
 
@@ -861,7 +898,8 @@ while (await reader.ReadAsync(cancellationToken))
 <pre class="cs dq-cs dq-def">static readonly MappedDbQuery&lt;Post&gt; PostsByAuthor
     = DbQuery.Text(PostsByAuthorSql).Map&lt;Post&gt;();</pre>
   <p class="label" style="margin-top:10px">Each call: its own signature, then 3 lines</p>
-  <div class="dq">
+  <div class="dq-stack">
+  <div class="dq dq-a">
     <div class="dq-r"><pre class="cs dq-cs">public ValueTask&lt;Post[]&gt; PostsBy(int author, CancellationToken ct)
     =&gt; PostsByAuthor.Using(connectionFactory)
         .AddParam(author)
@@ -875,9 +913,25 @@ while (await reader.ReadAsync(cancellationToken))
         .AddParam(author)
         .Stream(TimeSpan.FromSeconds(5), ct);</pre><p class="dq-t">A stream, with a stall timeout</p></div>
   </div>
+  <div class="dq dq-b" aria-hidden="true">
+    <div class="dq-r"><pre class="cs dq-cs">public PooledBuffer&lt;Post&gt; PooledPostsBy(int author, CancellationToken ct)
+    =&gt; PostsByAuthor.Using(connectionFactory)
+        .AddParam(author)
+        .ToPooledBuffer(ct);</pre><p class="dq-t">A pooled buffer: no final copy,<br>the arrays go back on dispose</p></div>
+    <div class="dq-r"><pre class="cs dq-cs">public ValueTask&lt;List&lt;Post&gt;&gt; PostListBy(int author, CancellationToken ct)
+    =&gt; PostsByAuthor.Using(connectionFactory)
+        .AddParam(author)
+        .ToListAsync(ct);</pre><p class="dq-t">A list</p></div>
+    <div class="dq-r"><pre class="cs dq-cs">public ValueTask&lt;Post?&gt; FirstPostBy(int author, CancellationToken ct)
+    =&gt; PostsByAuthor.Using(connectionFactory)
+        .AddParam(author)
+        .FirstOrDefaultAsync(ct);</pre><p class="dq-t">The first row, or <code>null</code></p></div>
+  </div>
+  </div>
   <aside class="notes">
     <p>This is a pattern most people would not write by hand. The query is a value: the SQL and the <code>Map&lt;Post&gt;()</code>, declared once in a static field. It holds no connection and is immutable, so one instance serves every caller.</p>
     <p>Each method binds the connection factory and the value, and then the caller's choice of result: an array, an <code>ImmutableArray</code> that is safe to cache and share, or a stream that reads rows as they arrive. Each one returns the task or the stream directly, so there is no <code>async</code> or <code>await</code> in it. The SQL lives in one place however many methods use it.</p>
+    <p>After a few seconds the three methods give way to three more, and back: a pooled buffer, a list, and the first row or <code>null</code>. No click; let it turn while you talk.</p>
     <p>The stream asks for a stall timeout: the longest the consumer may go without pulling the next row, because a stream holds the connection open while it is read (the topic Streaming, safely).</p>
     <p>If asked about speed: the map is compiled once and cached, so a declared query costs nothing extra per call. A <code>RowMap&lt;T&gt;</code> built at the call site is built again every time (870&nbsp;&micro;s at 20 columns, against 0.28&nbsp;&micro;s reused).</p>
   </aside>
@@ -1429,7 +1483,7 @@ command.Parameters.Add(parameter);</pre>
   <h2>More in the docs: pick a topic</h2>
   <p class="sub">To save time, the why is in the documentation. Each topic is a few slides, and it ends back here.</p>
   <div class="tp">
-    <a class="tp-c" href="#12"><span class="gx-tv" data-slide="13"></span><b>Why rows are read without await</b><span class="tp-n">3 slides</span></a>
+    <a class="tp-c" href="#12"><span class="gx-tv" data-slide="13"></span><b>Why reads are synchronous</b><span class="tp-n">3 slides</span></a>
     <a class="tp-c" href="#16"><span class="gx-tv" data-slide="17"></span><b>Who owns the connection</b><span class="tp-n">3 slides</span></a>
     <a class="tp-c" href="#20"><span class="gx-tv" data-slide="21"></span><b>Memory and pooling</b><span class="tp-n">3 slides</span></a>
     <a class="tp-c" href="#24"><span class="gx-tv" data-slide="25"></span><b>Correct by default</b><span class="tp-n">2 slides</span></a>
@@ -1446,7 +1500,7 @@ command.Parameters.Add(parameter);</pre>
 
 <section class="slide">
   <a class="gd-back" href="#11">&larr; Topics</a>
-  <h2>Why rows are read without await</h2>
+  <h2>Why reads are synchronous</h2>
   <p class="sub">3 slides. Pick one, or press &rarr; to play them in order.</p>
   <div class="tq">
     <a class="tq-c" href="#13"><span class="gx-tv" data-slide="13"></span><b>Busy thread pool, close up</b></a>
@@ -1460,7 +1514,7 @@ command.Parameters.Add(parameter);</pre>
 </section>
 
 <section class="slide" data-auto data-ph="19">
-  <a class="gd-back" href="#12">&larr; Why rows are read without await</a>
+  <a class="gd-back" href="#12">&larr; Why reads are synchronous</a>
   <h2>Busy thread pool, close up</h2>
   <p class="sub">Who holds the connection longer, when every worker is busy.</p>
   <span class="illus">Illustrative: not to scale</span>
@@ -1571,7 +1625,7 @@ command.Parameters.Add(parameter);</pre>
 </section>
 
 <section class="slide" data-auto>
-  <a class="gd-back" href="#12">&larr; Why rows are read without await</a>
+  <a class="gd-back" href="#12">&larr; Why reads are synchronous</a>
   <h2>What the choice costs</h2>
   <p class="sub">Time per call, the default against <code>.AsyncReads()</code>. Shorter is better.<br>The first two cases are the same. The last takes 8 times as long.</p>
   <div class="lg" style="font-size:20px"><span style="--lc:var(--a)">Default</span><span style="--lc:var(--a2)"><code>.AsyncReads()</code></span></div>
@@ -1610,57 +1664,44 @@ command.Parameters.Add(parameter);</pre>
 </section>
 
 <section class="slide" data-auto data-next="11" data-ph="20">
-  <a class="gd-back" href="#12">&larr; Why rows are read without await</a>
+  <a class="gd-back" href="#12">&larr; Why reads are synchronous</a>
   <h2>Async done right</h2>
-  <p class="sub">Row reads are synchronous by default.<br><code>AsyncReads()</code> opts in to full async.</p>
+  <p class="sub">Row reads are synchronous by default.<br><code>AsyncReads()</code> opts in to full async.</p><i class="step adr-mk" hidden data-step="1"></i>
   <div class="cols">
     <div class="cA">
       <p class="label">Default</p>
 <pre class="cs sm">List&lt;Post&gt; posts = await connection
-    .Command("select * from posts order by id")
+    .Command(
+        "select * from posts order by id")
     // No AsyncReads(): the default.
     .Map&lt;Post&gt;()
     .ToListAsync(cancellationToken);</pre>
-      <p class="label">Opt in: full async. Every await per row adds to the time the connection is held</p>
-<pre class="cs sm">List&lt;Post&gt; posts = await connection
-    .Command("select * from posts order by id")
+      <p class="label" style="margin-top:12px">Opt in: full async. Every await per row adds<br>to the time the connection is held</p>
+<pre class="cs sm" data-lines="chg:4">List&lt;Post&gt; posts = await connection
+    .Command(
+        "select * from posts order by id")
     .AsyncReads()
     .Map&lt;Post&gt;()
     .ToListAsync(cancellationToken);</pre>
+      <p class="adr-note step" data-step="1">The one line you changed. The cost is the highlighted row.</p>
     </div>
     <div class="c1">
-      <p class="label" style="margin-bottom:4px">Connection held open, &micro;s. One scale: shorter is better.</p>
-      <div class="lg"><span style="--lc:var(--a)">Default (ODX)</span><span style="--lc:var(--a2)"><code>AsyncReads()</code></span></div>
-      <div class="gb"><em>Rows ready</em><div class="gt">
-        <div class="gr me g"><i style="--w:3.37%"></i><b>77.4</b></div>
-        <div class="gr g"><i style="--w:3.48%"></i><b>80.0</b></div></div></div>
-      <div class="gb"><em>Busy thread pool</em><div class="gt">
-        <div class="gr me g"><i style="--w:4.16%"></i><b>95.6</b></div>
-        <div class="gr g"><i style="--w:4.32%"></i><b>99.3</b></div></div></div>
-      <div class="gb"><em>Network waits (refills)</em><div class="gt">
-        <div class="gr me g"><i style="--w:11.41%"></i><b>262.4</b></div>
-        <div class="gr g"><i style="--w:12.43%"></i><b>285.8</b></div></div></div>
-      <div class="gb"><em>Refills plus busy pool</em><div class="gt">
-        <div class="gr me g"><i style="--w:12.17%"></i><b>279.8</b></div>
-        <div class="gr g step" data-step="1"><i style="--w:96.84%; --gd:1.2s"></i><b>2,227</b></div></div>
-        <span class="chip step" data-step="1"><code>AsyncReads()</code>: 8.0&nbsp;times as long</span></div>
-      <p class="fine" style="margin-top:2px">Synthetic reader, 20&nbsp;columns, 1,000&nbsp;rows. Refill: a 20&nbsp;&micro;s wait every 100&nbsp;rows. Busy pool: 8 queued work items. One run per case.</p>
-      <div class="ar21 step" data-step="2">
-        <p class="label ar21-l">Real SQL&nbsp;Server over a simulated 5&nbsp;ms, 100&nbsp;Mbit&nbsp;link</p>
-        <div class="ar21-tl">
-          <div class="ar21-k">
-            <p class="ar21-h">Time: the same</p>
-            <div class="gb ar21-b"><em>Default</em><div class="gt"><div class="gr me"><i style="--w:100%"></i><b>538.3&nbsp;ms</b></div></div></div>
-            <div class="gb ar21-b"><em><code>AsyncReads()</code></em><div class="gt"><div class="gr"><i style="--w:99.98%"></i><b>538.2&nbsp;ms</b></div></div></div>
-            <p class="ar21-c">the link sets the time</p>
-          </div>
-          <div class="ar21-k">
-            <p class="ar21-h">Memory: <span class="ar21-up">+73%</span> with <code>AsyncReads()</code></p>
-            <div class="gb ar21-b"><em>Default</em><div class="gt"><div class="gr me"><i style="--w:57.78%"></i><b>9,713&nbsp;KB</b></div></div></div>
-            <div class="gb ar21-b"><em><code>AsyncReads()</code></em><div class="gt"><div class="gr"><i style="--w:100%"></i><b>16,812&nbsp;KB</b></div></div></div>
-            <p class="ar21-c">per operation, <code>Map(Func)</code></p>
-          </div>
-        </div>
+      <p class="label">Connection held open. Synthetic reader, 20&nbsp;columns, 1,000&nbsp;rows. Shorter is better.</p>
+      <table class="t adr-t">
+        <tr><th></th><th>Default</th><th><code>.AsyncReads()</code></th></tr>
+        <tr><td>Rows ready</td><td>77.4&nbsp;&micro;s</td><td>80.0&nbsp;&micro;s</td></tr>
+        <tr><td>Busy thread pool</td><td>95.6&nbsp;&micro;s</td><td>99.3&nbsp;&micro;s</td></tr>
+        <tr><td>Network waits (refills)</td><td>262.4&nbsp;&micro;s</td><td>285.8&nbsp;&micro;s</td></tr>
+        <tr class="adr-hot"><td>Refills plus busy pool</td><td>279.8&nbsp;&micro;s</td><td><span class="step" data-step="1">2,227&nbsp;&micro;s <b class="adr-x">8.0&times; as long</b></span></td></tr>
+      </table>
+      <p class="fine" style="margin-top:4px">Refill: a 20&nbsp;&micro;s wait every 100&nbsp;rows. Busy pool: 8 queued work items. One run per case.</p>
+      <div class="step" data-step="2">
+        <p class="label" style="margin-top:14px">Real SQL&nbsp;Server over a simulated 5&nbsp;ms, 100&nbsp;Mbit&nbsp;link</p>
+        <table class="t adr-t">
+          <tr><th></th><th>Default</th><th><code>.AsyncReads()</code></th></tr>
+          <tr><td>Time: the link sets it</td><td>538.3&nbsp;ms</td><td>538.2&nbsp;ms</td></tr>
+          <tr><td>Memory per operation, <code>Map(Func)</code></td><td>9,713&nbsp;KB</td><td>16,812&nbsp;KB <b class="adr-x">+73%</b></td></tr>
+        </table>
       </div>
     </div>
   </div>
@@ -1840,10 +1881,37 @@ await connection.Command("select 1")
 <section class="slide" data-auto data-ph="14">
   <a class="gd-back" href="#20">&larr; Memory and pooling</a>
   <h2>Buffered results, no service layer</h2>
-  <p class="sub">The controller calls the query and returns the pooled rows.</p>
-  <div class="cols">
-    <div class="c2">
-<pre class="cs md">// Command factory: each query defined once.
+  <p class="sub">The usual stack copies the rows on the way to the controller.<br>What if the controller could take them straight from the database?</p>
+  <div class="cols ns">
+    <div class="ns-v">
+      <svg viewBox="0 0 640 390" width="100%" style="display:block" role="img" aria-label="The usual stack: database, repository with a list of entities, service with a list of DTOs, controller, JSON. Two sets of row objects and two lists, left to the garbage collector. With ODX: database straight to the controller, the rows in pooled arrays, then JSON. One set of row objects; after the response the arrays go back to the pool.">
+        <defs><marker id="nsArr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--mute)"/></marker><marker id="nsArrA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--a)"/></marker></defs>
+        <text x="0" y="16" class="ns-h">The usual stack</text>
+        <g class="ain"><rect x="0" y="30" width="86" height="66" rx="10" class="ns-b"/><text x="43" y="69" class="ns-t" text-anchor="middle">Database</text></g>
+        <path class="ain" style="--t:0.3s" d="M86 63 H106" fill="none" stroke="var(--mute)" stroke-width="2" marker-end="url(#nsArr)"/>
+        <g class="ain" style="--t:0.4s"><rect x="112" y="30" width="124" height="66" rx="10" class="ns-b ns-cp"/><text x="174" y="58" class="ns-t" text-anchor="middle">Repository</text><text x="174" y="80" class="ns-s" text-anchor="middle">List&lt;PostEntity&gt;</text></g>
+        <path class="ain" style="--t:0.9s" d="M236 63 H256" fill="none" stroke="var(--mute)" stroke-width="2" marker-end="url(#nsArr)"/>
+        <g class="ain" style="--t:1s"><rect x="262" y="30" width="124" height="66" rx="10" class="ns-b ns-cp"/><text x="324" y="58" class="ns-t" text-anchor="middle">Service</text><text x="324" y="80" class="ns-s" text-anchor="middle">List&lt;PostDto&gt;</text></g>
+        <path class="ain" style="--t:1.5s" d="M386 63 H406" fill="none" stroke="var(--mute)" stroke-width="2" marker-end="url(#nsArr)"/>
+        <g class="ain" style="--t:1.6s"><rect x="412" y="30" width="110" height="66" rx="10" class="ns-b"/><text x="467" y="69" class="ns-t" text-anchor="middle">Controller</text></g>
+        <path class="ain" style="--t:2.1s" d="M522 63 H542" fill="none" stroke="var(--mute)" stroke-width="2" marker-end="url(#nsArr)"/>
+        <g class="ain" style="--t:2.2s"><rect x="548" y="30" width="92" height="66" rx="10" class="ns-b"/><text x="594" y="69" class="ns-t" text-anchor="middle">JSON</text></g>
+        <text x="0" y="126" class="ns-c ain" style="--t:2.7s">Two sets of row objects and two lists, left to the garbage collector.</text>
+        <text x="0" y="200" class="ns-h ns-ha ain" style="--t:3.6s">With ODX</text>
+        <g class="ain" style="--t:3.6s"><rect x="0" y="250" width="86" height="66" rx="10" class="ns-b"/><text x="43" y="289" class="ns-t" text-anchor="middle">Database</text></g>
+        <g class="ain" style="--t:3.6s"><rect x="112" y="250" width="124" height="66" rx="10" class="ns-g"/><rect x="262" y="250" width="124" height="66" rx="10" class="ns-g"/></g>
+        <path class="mv dr" pathLength="1" style="--t:4.1s;--d:.9s" d="M86 270 C150 196 350 196 406 270" fill="none" stroke="var(--a)" stroke-width="3" marker-end="url(#nsArrA)"/>
+        <text x="249" y="198" class="ns-s ns-sa ain" style="--t:4.9s" text-anchor="middle">Post rows in pooled arrays</text>
+        <g class="ain" style="--t:4.8s"><rect x="412" y="250" width="110" height="66" rx="10" class="ns-b ns-me"/><text x="467" y="289" class="ns-t" text-anchor="middle">Controller</text></g>
+        <path class="ain" style="--t:5.2s" d="M522 283 H542" fill="none" stroke="var(--mute)" stroke-width="2" marker-end="url(#nsArr)"/>
+        <g class="ain" style="--t:5.3s"><rect x="548" y="250" width="92" height="66" rx="10" class="ns-b"/><text x="594" y="289" class="ns-t" text-anchor="middle">JSON</text></g>
+        <text x="0" y="346" class="ns-c ain" style="--t:5.8s">One set of row objects.</text>
+        <text x="0" y="370" class="ns-c ain" style="--t:5.8s">After the response, the arrays go back to the pool.</text>
+      </svg>
+    </div>
+    <div class="ns-code ain" style="--t:6.6s">
+      <p class="label">The code</p>
+<pre class="cs ns-cs">// Command factory: each query defined once.
 static readonly MappedDbQuery&lt;Post&gt; ByAuthorQuery
     = DbQuery.Text(ListSql).Map&lt;Post&gt;();
 
@@ -1861,15 +1929,9 @@ public Task&lt;PooledArray&lt;Post&gt;&gt; ByAuthorAsync(
         // and awaits the rows, then writes them.
         .RegisterForDispose(Response);</pre>
     </div>
-    <div class="c1">
-      <ul class="pts sm">
-        <li><code>ToArrayAsync</code>: fastest to a&nbsp;finished array.<br>One exact copy.</li>
-        <li><code>ToPooledBuffer</code>: no final copy.<br>Readable while it fills.<br>Arrays back to the pool on dispose.</li>
-      </ul>
-      
-    </div>
   </div>
   <aside class="notes">
+    <p>It plays by itself. First the usual stack: the repository reads the rows into entities, the service copies them into DTOs, and the controller serializes the second list. Then the question: what if the controller could take the rows straight from the database? With ODX it does, and there is one set of row objects. Then the code.</p>
     <p>Here the controller calls a query that a command factory defines once, takes the rows in a pooled buffer and returns them; the framework disposes the buffer after the response, so the arrays go back to the pool. <code>RegisterForDispose</code> is not part of the library: it is a short extension in the no-service-layer article, to copy into your app.</p>
     <p>Each terminal is built for its job. <code>ToArrayAsync</code> is the fastest way to a finished array: it fills a chain of pooled chunks at full speed, closes the connection and copies once. <code>ToPooledBuffer</code> fills chunks of the same sizes from the same pool, but it returns at once while a background task reads the rows into them; the rows can be read chunk by chunk as each is published, while it still fills; <code>Items</code> waits for all of them.</p>
     <p>Keep two clocks apart: how long the connection is held, and the total time. The buffer closes the connection when the read ends, however slowly you read it, so it holds the connection about as long as <code>ToArrayAsync</code>; the total differs because the rows stay pooled and are released at dispose. It has no final copy, which is why it suits handing rows to a controller.</p>
