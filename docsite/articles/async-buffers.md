@@ -17,7 +17,7 @@ The query is read with the same read as every other terminal: `Read()` by defaul
 
 <div style="overflow-x: auto; margin: 1rem 0;"><img src="../images/async-buffers-reader-open.svg" alt="Three panels of paired bars: reader-open time in milliseconds for 10,000 rows. Consumer at 40 ns per row: chunk stream 6.19, no buffer 6.39. At 1 microsecond per row: 6.26 against 16.01. Waiting 20 microseconds per 100 rows: 6.17 against 8.01." style="display: block; width: 100%; min-width: 600px; height: auto;"></div>
 
-Three panels, each a pair of bars that start at zero, on one scale: how long the reader is held open for a result of 10,000 rows, as the consumer gets slower. The left bar of each pair is `ToPooledBufferStream`; the right bar is no buffer, the consumer working inside the read. At 40 ns per row the pair is 6.19 and 6.39 ms. At 1 µs per row it is 6.26 and 16.01 ms. With a 20 µs wait per 100 rows it is 6.17 and 8.01 ms. The chunk stream holds the reader the same time however slow the consumer is; without a buffer the reader is held as long as the consumer takes. The source is [pooled-buffer-cost.csv](../perf-data/pooled-buffer-cost.csv) (run pbcost-A, build `6a770e8`, 2026-11-23): a synthetic provider on net11 with a 50 µs refill every 100 rows, one run. It is not a real database.
+Three panels, each a pair of bars that start at zero, on one scale: how long the reader is held open for a result of 10,000 rows, as the consumer gets slower. The left bar of each pair is `ToPooledBufferStream`; the right bar is no buffer, the consumer working inside the read. The chunk stream holds the reader the same time however slow the consumer is; without a buffer the reader is held as long as the consumer takes. The source is [pooled-buffer-cost.csv](../perf-data/pooled-buffer-cost.csv) (run pbcost-A, build `6a770e8`, 2026-11-23): a synthetic provider on net11 with a 50 µs refill every 100 rows, one run. It is not a real database.
 
 ## The three terminals
 
@@ -265,19 +265,18 @@ Chunks start at 16 rows and double: 16, 32, 64 and so on. A buffer keeps doublin
 
 The numbers come from a synthetic provider on net11, not from a real database, and they are one run each. The figure and the simulated-link numbers were measured with `AsyncReads()` on for every variant, so the refill waits are real awaits; with the default `Read()` the buffer and `ToArrayAsync` held the reader 5.44 and 5.32 ms at a 50 µs refill. The refill timer busy-waits on one of the four physical cores (eight logical processors) the run used, so the overlap ran on about three cores. Data: [pooled-buffer-cost.csv](../perf-data/pooled-buffer-cost.csv) ([source and conditions](../perf-data/pooled-buffer-cost.source.txt)).
 
-- Reader-open time stays flat as the consumer slows. For the chunk stream at 10,000 rows it is 6.19, 6.26 and 6.17 ms for the three consumers in the figure above.
 - On a simulated link the buffer holds the reader about as long as `ToArrayAsync`. At a 50 µs refill every 100 rows the buffer held it 6.26 ms and `ToArrayAsync` 6.41 ms (the buffer 2.2% less, inside the 0.29 ms error of the `ToArrayAsync` total); with the default `Read()` it was 5.44 and 5.32 ms (the buffer 2.2% more).
 - At zero latency and 10,000 rows, dumping a result into a buffer held the reader 403.3 µs against 390.0 µs for `ToArrayAsync`, 3.4% longer. The whole call took 434.2 against 391.2 µs, 11.0% longer; the buffer's total includes its dispose, which clears the references of the rows, and the reader-open time does not. The buffer pays that to be able to hand the rows to someone else.
 
 ## When to use something else
 
-When the rows are only read or written once, the buffer is the default, whatever the size: the rows exist once and no list is built. It is not faster: see [What it costs](#what-it-costs).
+When the rows are only read or written once, the buffer is the recommended way: the rows exist once and no list is built. It is not faster: see [What it costs](#what-it-costs).
 
 To keep or change the rows, use `ToArrayAsync` or `ToListAsync`: the copy is yours and there is nothing to dispose.
 
 [!code-csharp[](../samples/AsyncBuffers.cs#buffers_rows_to_keep)]
 
-To read a query while a consumer works, use the pooled streams: the connection is released as soon as the last row is read. See [Channels and Dataflow](channels-and-dataflow.md).
+Use a stream only when a buffer does not fit: stopping early (the first rows, or until one row is found; a `break` cancels the read), or feeding a pipeline ([Channels and Dataflow](channels-and-dataflow.md)). The pooled streams read ahead and release the connection as soon as the last row is read, so the rows a slow consumer has not taken wait in memory. `Stream` holds the connection while your loop works on each row, and `StreamBuffered` holds it once its buffer is full: both take a stall timeout and are the last resort (see [Terminals](mapping.md#terminals)).
 
 ## Sources
 

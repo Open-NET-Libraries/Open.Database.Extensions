@@ -12,7 +12,7 @@ Both packages take a mapped query (`Map<T>()`), so rows are mapped the same way 
 
 ## Streaming from a mapped query
 
-To read a mapped query while a consumer works, use the pooled streams (`ToPooledStream` and `ToPooledBufferStream`) in the core package: the connection is released as soon as the last row is read.
+To read a query once, a buffer is the recommended way ([Pooled buffers and streams](async-buffers.md)). A pooled stream (`ToPooledStream` and `ToPooledBufferStream`, in the core package) is for a pipeline, or for stopping early.
 
 A stream earns its place when a producer and its consumer run at different speeds. After `Map<T>()`, the query is the producer: it reads the rows on a background task, in chunks, and is finished with the connection as soon as the last row is read. The consumer does the slow work (a web call, a file write, a transform) while the query is still being read. The rows are typed, the later result sets are read through, and rows are read with `Read` unless you call `AsyncReads()`.
 
@@ -48,7 +48,7 @@ To read rows one at a time and stop early, see [`Stream`](mapping.md#terminals):
 
 ### What it costs
 
-The producer is unbounded. It never waits for the consumer, so the read finishes at the provider's pace and frees the connection, while memory grows with the backlog of a slow consumer. To cap memory by holding the connection, see [Channels](#channels).
+The producer is unbounded: memory grows with the backlog of a slow consumer. To cap memory by holding the connection, see [Channels](#channels).
 
 ## Channels
 
