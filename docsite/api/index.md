@@ -4,7 +4,7 @@ The reference is generated from the code and its XML documentation on every buil
 
 | Package | What it adds |
 |---|---|
-| `Open.Database.Extensions.Core` | The foundation, expressive commands and `Map<T>()`. Provider-agnostic. |
+| `Open.Database.Extensions.Core` | Expressive commands, `DbQuery` and `Map<T>()`, for any ADO.NET provider. Provider-agnostic. |
 | `Open.Database.Extensions.Channel` | Reading into `System.Threading.Channels` channels. |
 | `Open.Database.Extensions.Dataflow` | Reading into TPL Dataflow blocks. |
 | `Open.Database.Extensions.MSSqlClient` | `SqlConnectionFactory` and SQL Server specializations on `Microsoft.Data.SqlClient`. |

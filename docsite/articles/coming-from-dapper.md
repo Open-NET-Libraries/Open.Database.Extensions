@@ -151,7 +151,7 @@ What is different:
 - **Who opens the connection.** Dapper: you, with `Open()`, because `BeginTransaction()` needs it. Microsoft's `SqlConnection.BeginTransaction` examples open the connection first, and Microsoft.Data.Sqlite reports that the call "can only be called when the connection is open". The extensions' `ExecuteTransactionAsync` opens the connection if it is closed.
 - **Begin, commit, roll back.** Dapper: you write all three, usually with a `try`/`catch`, and pass the transaction to every call. The extensions begin the transaction, run your action, commit when it returns without throwing, and roll back (and rethrow) when it throws. `ExecuteTransactionConditionalAsync` commits only when your action returns `true`; otherwise it rolls back.
 - **A connection that was already open.** The extensions close only a connection they opened; an open connection stays open.
-- **Where the helpers live.** They are extension methods on `DbConnection` (`ExecuteTransactionAsync`, `ExecuteTransactionConditionalAsync`), with an optional isolation level and a cancellation token. With a factory, call them inside `factory.UsingAsync(connection => ...)` (see [foundation](foundation.md)).
+- **Where the helpers live.** They are extension methods on `DbConnection` (`ExecuteTransactionAsync`, `ExecuteTransactionConditionalAsync`), with an optional isolation level and a cancellation token. With a factory, call them inside `factory.UsingAsync(connection => ...)` (see [Transactions](transactions.md)).
 
 ### A connection you own
 

@@ -89,7 +89,7 @@ dotnet add package Microsoft.Data.Sqlite
 
 | Package | What it is |
 |---|---|
-| `Open.Database.Extensions.Core` | The foundation, expressive commands and `Map<T>()`. Provider-agnostic: start here. |
+| `Open.Database.Extensions.Core` | Expressive commands, `DbQuery` and `Map<T>()`, for any ADO.NET provider. Provider-agnostic: start here. |
 | `Open.Database.Extensions` | Installs Core and nothing else: the same library under the shorter name. |
 | `Open.Database.Extensions.Channel` | Rows into `System.Threading.Channels`. |
 | `Open.Database.Extensions.Dataflow` | Rows into TPL Dataflow blocks. |
@@ -106,7 +106,8 @@ The timing ratios are indicative. Sources, conditions and error margins: [Perfor
 
 ## Where next
 
-- [The foundation](https://open-net-libraries.github.io/Open.Database.Extensions/articles/foundation.html): extension methods on the ADO.NET types you already use; transactions that roll back unless you commit.
+- [Reader and command helpers](https://open-net-libraries.github.io/Open.Database.Extensions/articles/reader-and-command-helpers.html): extension methods on the ADO.NET types you already use.
+- [Transactions](https://open-net-libraries.github.io/Open.Database.Extensions/articles/transactions.html): transactions that roll back unless you commit.
 - [Expressive commands](https://open-net-libraries.github.io/Open.Database.Extensions/articles/expressive-commands.html): commands from a factory or a connection, stored procedures, and the calls that run them.
 - [Mapping rows to objects](https://open-net-libraries.github.io/Open.Database.Extensions/articles/mapping.html): records, constructors, and columns named differently.
 - [Channels and Dataflow](https://open-net-libraries.github.io/Open.Database.Extensions/articles/channels-and-dataflow.html): rows into a `Channel<T>` or a dataflow block.

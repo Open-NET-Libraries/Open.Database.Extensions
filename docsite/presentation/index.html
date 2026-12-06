@@ -1507,7 +1507,7 @@ command.Parameters.Add(parameter);</pre>
     <a class="tq-c" href="#14"><span class="gx-tv" data-slide="14"></span><b>What the choice costs</b></a>
     <a class="tq-c" href="#15"><span class="gx-tv" data-slide="15"></span><b>Async done right</b></a>
   </div>
-  <p class="tp-end"><a href="#11">&larr; All topics</a><span>In the docs: <a href="../articles/async-reads.html">Row reads: sync by default</a></span></p>
+  <p class="tp-end"><a href="#11">&larr; All topics</a><span>In the docs: <a href="../articles/async-reads.html">Why reads are synchronous</a></span></p>
   <aside class="notes">
     <p>The slides of this topic, in order. Click one, or press the arrow key to play them from the first. The last one comes back to the topic menu.</p>
   </aside>
@@ -1705,7 +1705,7 @@ command.Parameters.Add(parameter);</pre>
       </div>
     </div>
   </div>
-  <p class="tp-end"><a href="#11">&larr; Back to topics</a><span>In the docs: <a href="../articles/async-reads.html">Row reads: sync by default</a></span></p>
+  <p class="tp-end"><a href="#11">&larr; Back to topics</a><span>In the docs: <a href="../articles/async-reads.html">Why reads are synchronous</a></span></p>
   <aside class="notes">
     <p>Row reads are synchronous by default, and <code>AsyncReads()</code> opts in to full async; execution and opening are async either way. What matters most is how long the reader and the connection are held, going in and coming out, and every extra await per row adds time while the connection is held. Someone who opts in is choosing full async and accepting a longer-held connection, which may be intentional, and that is their call. The library async paths await with ConfigureAwait(false).</p>
     <p>The measurements: on a synthetic reader the default is within 1.8% of the fully sync read in all four conditions, and over a simulated 5 ms, 100 Mbit link the link sets the time, not the read. The fully sync read took 76.3, 95.6, 258.2 and 274.9 µs in the four conditions, in the same order as the bars. Most ReadAsync calls complete at once (on Map&lt;T&gt;(), 4 of 10,001 did not), and the per-row cost is small, 3.4% with nothing waiting; the big gap comes from a wait for data followed by a busy thread pool.</p>
@@ -1722,7 +1722,7 @@ command.Parameters.Add(parameter);</pre>
     <a class="tq-c" href="#18"><span class="gx-tv" data-slide="18"></span><b>Open late, close early</b></a>
     <a class="tq-c" href="#19"><span class="gx-tv" data-slide="19"></span><b>Connection ownership</b></a>
   </div>
-  <p class="tp-end"><a href="#11">&larr; All topics</a><span>In the docs: <a href="../articles/foundation.html#who-owns-the-connection">Who owns the connection</a></span></p>
+  <p class="tp-end"><a href="#11">&larr; All topics</a><span>In the docs: <a href="../articles/who-owns-the-connection.html">Who owns the connection</a></span></p>
   <aside class="notes">
     <p>The slides of this topic, in order. Click one, or press the arrow key to play them from the first. The last one comes back to the topic menu.</p>
   </aside>
@@ -1856,7 +1856,7 @@ await connection.Command("select 1")
 </g></svg>
     </div>
   </div>
-  <p class="tp-end"><a href="#11">&larr; Back to topics</a><span>In the docs: <a href="../articles/foundation.html#who-owns-the-connection">Who owns the connection</a></span></p>
+  <p class="tp-end"><a href="#11">&larr; Back to topics</a><span>In the docs: <a href="../articles/who-owns-the-connection.html">Who owns the connection</a></span></p>
   <aside class="notes">
     <p>The rule is one sentence: the command closes only what it opened. A connection you hand it is yours; it is opened if it was closed, closed again if the command opened it, and never disposed.</p>
     <p>From a factory, the command creates the connection, opens it if needed and disposes it. The connection is opened late, and the rule holds when the call throws.</p>

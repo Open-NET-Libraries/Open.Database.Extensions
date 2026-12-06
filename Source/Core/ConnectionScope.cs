@@ -35,7 +35,7 @@ enum ScopeEnd : byte
 /// </list>
 /// Dispose the value exactly once; a copy disposes again.
 /// Deconstruct a scope you hold, never the call itself, which drops the scope and leaves a connection it opened open.
-/// <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/foundation.html#connection-scopes">Connection scopes</see>.
+/// <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/who-owns-the-connection.html#connection-scopes">Connection scopes</see>.
 /// </remarks>
 /// <typeparam name="TConnection">The type of the connection, as the caller holds it.</typeparam>
 public readonly struct ConnectionScope<TConnection> : IDisposable, IAsyncDisposable
