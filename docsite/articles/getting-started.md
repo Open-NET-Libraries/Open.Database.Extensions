@@ -12,7 +12,7 @@ Most applications need one package. The others add integrations.
 | `Open.Database.Extensions.Dataflow` | [Reading into dataflow blocks](channels-and-dataflow.md) | same |
 | `Open.Database.Extensions.MSSqlClient` | `SqlConnectionFactory` and SQL Server specializations on `Microsoft.Data.SqlClient` | `net472`, `net10.0`, `net11.0` |
 
-.NET 8 and .NET 9 applications use the `netstandard2.1` build; .NET Framework applications use `netstandard2.0` (or `net472` for the SQL Server package). To use it, add the Core package, which the other packages build on:
+.NET 8 and .NET 9 applications use the `netstandard2.1` build; .NET Framework applications use `netstandard2.0` (or `net472` for the SQL Server package, which needs .NET 10 or later on modern .NET: a .NET 8 or .NET 9 application cannot use it). To use it, add the Core package, which the other packages build on:
 
 ```sh
 dotnet add package Open.Database.Extensions.Core

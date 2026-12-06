@@ -267,9 +267,9 @@ Dapper has features this library does not offer:
 - **Type handlers and custom type maps.** `SqlMapper.AddTypeHandler` and `SqlMapper.SetTypeMap`.
 - **Dynamic results.** `Query(sql)` without a type returns dynamic rows.
 - **Batch execution.** `Execute(sql, IEnumerable<parameters>)` runs one command once for every item. The extensions have no equivalent: loop over the items and run the command for each, inside one `ExecuteTransactionAsync` (see [A transaction](#a-transaction)).
-- **Parameter bags and output parameters.** An anonymous object, `new { id = 1 }`, becomes `AddParams(new { id = 1 })` (see [Name a parameter from its argument](expressive-commands.md#name-a-parameter-from-its-argument)). `DynamicParameters` has no equivalent: add each value with `AddParam`. Output parameters are not part of the chain: to set a direction, use `ExecuteAsync(command => ...)` with the raw `AddParameter` and `AddReturnParameter` extensions on the command. The return value is readable: `ExecuteReturnAsync<T>()` (see [Return values and output parameters](expressive-commands.md#return-values-and-output-parameters)).
+- **Parameter bags and output parameters.** An anonymous object, `new { id = 1 }`, becomes `AddParams(new { id = 1 })` (see [Name a parameter from its argument](expressive-commands.md#name-a-parameter-from-its-argument)). `DynamicParameters` has no equivalent: add each value with `AddParam`. Output parameters are read on the chain: `ExecuteOutputAsync<TOut>()` on a command, `Output<TOut>()` on a definition, and `CaptureOutput` beside rows; the return value with `ExecuteReturnAsync<T>()` (see [Return values and output parameters](expressive-commands.md#return-values-and-output-parameters) and [Output parameters](expressive-commands.md#output-parameters)).
 
-With the extensions, use `Map(selector)` or `ExecuteReader(reader => ...)` for those jobs. For dynamic rows, `AsObjectArrays()` gives each row as an `object?[]` (`AsDictionaryRows()` as a dictionary): see [Rows without a model](mapping.md#rows-without-a-model).
+With the extensions, use `Map(selector)` or `ExecuteReaderAsync(reader => ...)` for those jobs. For dynamic rows, `AsObjectArrays()` gives each row as an `object?[]` (`AsDictionaryRows()` as a dictionary): see [Rows without a model](mapping.md#rows-without-a-model).
 
 ## Which method becomes which terminal
 

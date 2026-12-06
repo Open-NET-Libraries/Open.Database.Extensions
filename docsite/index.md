@@ -55,7 +55,7 @@ The stream method has no `async`, `await` or `using`: the stream opens the conne
 | See how it differs from Dapper | [Coming from Dapper](articles/coming-from-dapper.md) |
 | Look up a type or a method | [API reference](api/index.md) |
 
-Every code sample in this guide is compiled by the build, and the ones that do not need SQL Server run against SQLite before the site is published.
+Nearly every code sample in this guide is compiled by the build (a few short snippets on the migration and foundation pages are text), and the ones that do not need SQL Server run against SQLite before the site is published.
 
 ## How it fits together
 

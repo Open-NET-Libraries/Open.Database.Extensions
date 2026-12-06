@@ -8,7 +8,7 @@ The ODX snippets build each command where it is used, which is how a call is cou
 
 ## How the lines are counted
 
-Each cell counts the lines of one method as it would appear in a data-access class: the signature through the closing brace, without blank lines and without comments. `using` directives are not counted. The numbers below are the output of `docsite/tools/count-region-lines.ps1`. The code is written vertically, one argument and one call per line, the same way for all four libraries.
+Each cell counts the lines of one method as it would appear in a data-access class: the signature through the closing brace, without blank lines and without comments. `using` directives are not counted. The numbers below are the output of `docsite/tools/count-region-lines.ps1`. The code is written vertically, one call per line, the same way for all four libraries.
 
 | Task | Open.Database.Extensions | Dapper | EF Core | plain ADO.NET |
 |---|---:|---:|---:|---:|
@@ -89,7 +89,7 @@ Read one author's rows (the filter is in the SQL again), then build the headline
 
 [!code-csharp[](../samples/HowLittleCode.cs#little_buffer_odx)]
 
-`ToPooledBuffer` reads into pooled arrays and `Items` is a read-only list over them. Disposing the view disposes the buffer and returns the arrays to the pool. See [Lifetime and ownership](async-buffers.md#lifetime-and-ownership).
+`ToPooledBuffer` reads into pooled arrays; awaiting `Items` gives a read-only list over them. Disposing that view disposes the buffer and returns the arrays to the pool. See [Lifetime and ownership](async-buffers.md#lifetime-and-ownership).
 
 **Dapper**
 
