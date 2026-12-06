@@ -182,7 +182,8 @@ jobs:
         run: dotnet test --project Tests/Open.Database.Extensions.Generator.Tests -c Release -p:OdxGeneratorRoslyn=5.12 --report-xunit-trx --report-xunit-trx-filename generator-roslyn5.12.trx --results-directory TestResults/generator-roslyn5.12
 
       # What a NuGet user gets: the packages are packed, and a project that references only them is built and run with the generator on,
-      # arriving through MSSqlClient alone, switched off, and with C# 12. It runs on net472 and net11.0, against LocalDB and SQLite.
+      # arriving through MSSqlClient alone, arriving through the Open.Database.Extensions meta-package alone, switched off, and with C# 12.
+      # It runs on net472 and net11.0, against LocalDB and SQLite.
       - name: Run the package consumer tests
         env:
           ODX_REQUIRE_SQL: 1
@@ -220,9 +221,14 @@ jobs:
               $dependencies = @($nuspec.package.metadata.dependencies.group.dependency | Where-Object id -eq 'Open.Database.Extensions.Core')
               if ($dependencies.Count -eq 0) { throw "$id has no dependency on Core" }
               if ($dependencies | Where-Object { $_.exclude -match 'Analyzers|Build' }) { throw "$id keeps Core's generator or build targets from its consumers" }
+              # The dependency is on the same version as the package, and the package carries the README and the icon (Source/Directory.Build.props).
+              if ($dependencies | Where-Object { $_.version -notlike "*$prefix-$suffix*" }) { throw "$id depends on a version of Core other than $prefix-$suffix" }
+              foreach ($entry in 'README.md', 'logo.png') {
+                if (-not $package.GetEntry($entry)) { throw "The $id package has no $entry" }
+              }
             } finally { $package.Dispose() }
           }
-          $variants = [ordered]@{ core = @(); mssqlclient = @('-p:OdxVia=MSSqlClient'); off = @('-p:OdxGenerateMaps=false'); csharp12 = @('-p:LangVersion=12') }
+          $variants = [ordered]@{ core = @(); mssqlclient = @('-p:OdxVia=MSSqlClient'); extensions = @('-p:OdxVia=Extensions'); off = @('-p:OdxGenerateMaps=false'); csharp12 = @('-p:LangVersion=12') }
           $failed = @()
           foreach ($variant in $variants.Keys) {
             $options = @("-p:OdxFeed=$feed", "-p:OdxPackageVersion=$prefix-$suffix") + $variants[$variant]
@@ -230,7 +236,7 @@ jobs:
             dotnet build $consumer -c Release --no-incremental @options
             if ($LASTEXITCODE -ne 0) { $failed += "$variant (build)"; continue }
             # The compiler of this SDK (global.json) supports Roslyn 5.12, so NuGet must hand it the generator in the roslyn5.12 folder, not the roslyn4.14 one.
-            if ($variant -in 'core', 'mssqlclient') {
+            if ($variant -in 'core', 'mssqlclient', 'extensions') {
               $analyzers = (dotnet msbuild $consumer '-t:ResolvePackageAssets;ResolveLockFileAnalyzers' -getItem:Analyzer -p:Configuration=Release -p:TargetFramework=net11.0 @options | ConvertFrom-Json).Items.Analyzer.Identity
               if (-not ($analyzers -like '*roslyn5.12*Open.Database.Extensions.Generator.dll')) { $failed += "$variant (the roslyn5.12 generator was not selected: $($analyzers -join ', '))"; continue }
             }

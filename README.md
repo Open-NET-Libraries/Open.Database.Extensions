@@ -85,11 +85,12 @@ dotnet add package Open.Database.Extensions.Core
 dotnet add package Microsoft.Data.Sqlite
 ```
 
-`Microsoft.Data.Sqlite` is the provider the examples use; Core works with any ADO.NET provider. `connectionString` is yours (for example `Data Source=blog.db`), and the examples use a `posts` table (`id`, `author`, `title`, `body`, `views`).
+`dotnet add package Open.Database.Extensions` installs the same library (it installs Core and nothing else). `Microsoft.Data.Sqlite` is the provider the examples use; Core works with any ADO.NET provider. `connectionString` is yours (for example `Data Source=blog.db`), and the examples use a `posts` table (`id`, `author`, `title`, `body`, `views`).
 
 | Package | What it is |
 |---|---|
 | `Open.Database.Extensions.Core` | The foundation, expressive commands and `Map<T>()`. Provider-agnostic: start here. |
+| `Open.Database.Extensions` | Installs Core and nothing else: the same library under the shorter name. |
 | `Open.Database.Extensions.Channel` | Rows into `System.Threading.Channels`. |
 | `Open.Database.Extensions.Dataflow` | Rows into TPL Dataflow blocks. |
 | `Open.Database.Extensions.MSSqlClient` | `SqlConnectionFactory` and SQL Server specializations on `Microsoft.Data.SqlClient`. |

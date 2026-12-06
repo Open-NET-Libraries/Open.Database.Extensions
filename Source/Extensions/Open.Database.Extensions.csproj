@@ -1,11 +1,8 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
 	<PropertyGroup>
-		<Description>
-			Useful set of utilities and abstractions for simplifying modern data-access operations and ensuring DI compatibility.
-			This is simply a meta-package that includes Open.Database.Extensions.Core.
-		</Description>
-		<PackageTags>ado;ado extensions;sql;connection factory;extensions;</PackageTags>
+		<Description>Meta-package that installs Open.Database.Extensions.Core: you write the SQL and it writes the ADO.NET around it, with queries defined once, rows mapped to your types by row readers written at build time, and any ADO.NET provider. On SQL Server use Open.Database.Extensions.MSSqlClient.</Description>
+		<PackageTags>open-database-extensions;ado.net;adonet;sql;database;data-access;dbconnection;mapping;stored-procedure;connection-factory;extensions;meta-package</PackageTags>
 	</PropertyGroup>
 
 	<ItemGroup>

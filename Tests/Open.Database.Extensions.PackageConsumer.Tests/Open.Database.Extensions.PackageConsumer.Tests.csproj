@@ -7,8 +7,8 @@
 		  dotnet pack Source/Core -c Release -o <feed> -p:VersionSuffix=<unique> -p:GeneratePackageOnBuild=false      (and Source/MSSqlClient)
 		  dotnet test Tests/Open.Database.Extensions.PackageConsumer.Tests -p:OdxFeed=<feed> -p:OdxPackageVersion=<version>-<unique>
 
-		-p:OdxVia=MSSqlClient references that package alone, so Core and its generator arrive transitively. -p:OdxGenerateMaps=false switches the
-		generator off.
+		-p:OdxVia=MSSqlClient references that package alone, so Core and its generator arrive transitively; -p:OdxVia=Extensions does the same with the
+		Open.Database.Extensions meta-package (pack Source/Extensions too). -p:OdxGenerateMaps=false switches the generator off.
 	-->
 	<PropertyGroup>
 		<TargetFrameworks>net472;net11.0</TargetFrameworks>
@@ -23,6 +23,9 @@
 		<!-- SQLite's native library is loaded by the process's bitness, which .NET Framework would otherwise choose as 32-bit. -->
 		<PlatformTarget Condition="'$(TargetFramework)' == 'net472'">x64</PlatformTarget>
 		<OdxVia Condition="'$(OdxVia)' == ''">Core</OdxVia>
+		<!-- The package id: Open.Database.Extensions.Core, .MSSqlClient and so on, or the meta-package, which has no suffix. -->
+		<OdxPackageId>Open.Database.Extensions.$(OdxVia)</OdxPackageId>
+		<OdxPackageId Condition="'$(OdxVia)' == 'Extensions'">Open.Database.Extensions</OdxPackageId>
 		<RestoreAdditionalProjectSources>$(OdxFeed)</RestoreAdditionalProjectSources>
 		<!-- Test-only: the generated code counts what it served. -->
 		<OdxGeneratorCounters>true</OdxGeneratorCounters>
@@ -36,8 +39,8 @@
 
 	<ItemGroup>
 		<!-- The package under test is not in Directory.Packages.props: its version comes from the command line. -->
-		<PackageVersion Include="Open.Database.Extensions.$(OdxVia)" Version="$(OdxPackageVersion)" />
-		<PackageReference Include="Open.Database.Extensions.$(OdxVia)" />
+		<PackageVersion Include="$(OdxPackageId)" Version="$(OdxPackageVersion)" />
+		<PackageReference Include="$(OdxPackageId)" />
 		<PackageReference Include="Microsoft.NET.Test.Sdk" />
 		<PackageReference Include="Microsoft.Data.Sqlite" />
 		<PackageReference Include="Microsoft.Data.SqlClient" />
