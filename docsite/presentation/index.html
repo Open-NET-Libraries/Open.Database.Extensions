@@ -937,7 +937,7 @@ while (await reader.ReadAsync(cancellationToken))
   </aside>
 </section>
 
-<section class="slide" data-ph="9">
+<section class="slide" data-auto data-once data-ph="9">
   <h2>Parameters from arguments</h2>
   <p class="sub">Usually you declare each parameter. ODX names it from the argument, for you.</p><i class="step" hidden data-step="1"></i><i class="step" hidden data-step="2"></i>
   <div class="cols">
@@ -2693,12 +2693,15 @@ await foreach (Post post in reader.ReadAllAsync(cancellationToken))
     autoTimer = setTimeout(function () {
       if (cur !== i || st !== s0) return;
       var last = st >= groups[i].length;
+      // A main-flow slide with data-once plays its steps through without pauses and then stays on the end state.
+      var once = slides[i].hasAttribute("data-once");
+      if (last && once) return;
       autoTimer = setTimeout(function () {
         if (cur !== i || st !== s0) return;
         if (!last) go(i, "auto", st + 1);
         else if (st > 0) { go(i, "auto", 0); replay(); }
         else replay();
-      }, Math.max(4000, autoWait(i) + (last ? 3500 : 1500)));
+      }, Math.max(once ? 1500 : 4000, autoWait(i) + (last ? 3500 : 1500)));
     }, 60);
   }
 
