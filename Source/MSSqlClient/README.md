@@ -45,7 +45,7 @@ Post[] posts = await connectionFactory
     .ToArrayAsync(cancellationToken);
 ```
 
-`AddParam(value)` matches the argument's name to the procedure's real parameters, ignoring case, underscores and a common prefix such as `p_`. A name that matches nothing throws and lists what the procedure declares. See [Name a parameter from its argument](https://open-net-libraries.github.io/Open.Database.Extensions/articles/expressive-commands.html#name-a-parameter-from-its-argument).
+`AddParam(value)` matches the argument's name to the procedure's real parameters, ignoring case, underscores and a common prefix such as `p_`. A name that matches nothing throws and lists what the procedure declares. See [Name a parameter from its argument](https://open-net-libraries.github.io/Open.Database.Extensions/articles/parameters.html#name-a-parameter-from-its-argument).
 
 ## Output parameters and return codes
 
@@ -69,7 +69,7 @@ public class PostCommands(SqlConnectionFactory connectionFactory)
 }
 ```
 
-To read rows and outputs from one call, capture them with `CaptureOutput(out DbCapture<int> total)`, and await `total` after the terminal. See [Output parameters](https://open-net-libraries.github.io/Open.Database.Extensions/articles/expressive-commands.html#output-parameters).
+To read rows and outputs from one call, capture them with `CaptureOutput(out DbCapture<int> total)`, and await `total` after the terminal. See [Output parameters](https://open-net-libraries.github.io/Open.Database.Extensions/articles/output-parameters.html).
 
 ## Good to know
 

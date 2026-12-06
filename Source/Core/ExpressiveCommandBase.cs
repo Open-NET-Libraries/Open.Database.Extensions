@@ -479,7 +479,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// <para>The name is the last member of the argument as written. When the command executes, it is matched to the procedure's or the text's parameter names (exact, then ignoring case, then ignoring case and underscores, then after a common prefix such as <c>p_</c>).
 	/// A name that matches nothing, or two parameters, throws <see cref="InvalidOperationException"/> when the command executes.
 	/// Where the real names are not available, the name is used as written.
-	/// <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/expressive-commands.html#name-a-parameter-from-its-argument">Name a parameter from its argument</see>.</para>
+	/// <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/parameters.html#name-a-parameter-from-its-argument">Name a parameter from its argument</see>.</para>
 	/// </remarks>
 	/// <typeparam name="T">The type of the value.</typeparam>
 	/// <param name="value">The value of the parameter. A <see langword="null"/> is sent as a database null.</param>

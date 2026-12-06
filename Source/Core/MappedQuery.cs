@@ -13,7 +13,7 @@ public static partial class CoreExtensions
 	/// <remarks>
 	/// Reads each row into <typeparamref name="T"/>.
 	/// Declare a <see cref="RowMap{T}"/> once and pass it to read columns whose names differ; a map built in the call is rebuilt on every call.
-	/// See <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/mapping.html#records-and-constructors">Records and constructors</see>,
+	/// See <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/records-and-constructors.html">Records and constructors</see>,
 	/// <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/mapping.html#columns-named-differently">Columns named differently</see>
 	/// and <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/correct-by-default.html#results-and-a-failure-after-the-first-one">Results, and a failure after the first one</see>.
 	/// </remarks>

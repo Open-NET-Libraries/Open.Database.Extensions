@@ -58,7 +58,7 @@ only; not for direct use). `TParams` may be a private type or a type parameter o
 ## Use
 
 A project that references Core, directly or through another Open.Database.Extensions package, has it; there is nothing to add.
-What it needs, and how to switch it off, is in [Generated readers](https://open-net-libraries.github.io/Open.Database.Extensions/articles/mapping.html#generated-readers).
+What it needs, and how to switch it off, is in [Generated readers](https://open-net-libraries.github.io/Open.Database.Extensions/articles/generated-readers.html).
 
 In this repository, a project uses it as an analyzer:
 
@@ -70,7 +70,7 @@ In this repository, a project uses it as an analyzer:
 
 ## Declines to the runtime
 
-Every case the runtime map reads instead of a generated reader, and what to change to get one, is listed in [Generated readers](https://open-net-libraries.github.io/Open.Database.Extensions/articles/mapping.html#generated-readers).
+Every case the runtime map reads instead of a generated reader, and what to change to get one, is listed in [Generated readers](https://open-net-libraries.github.io/Open.Database.Extensions/articles/generated-readers.html).
 
 ## Tests
 

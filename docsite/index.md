@@ -23,7 +23,7 @@ In an application the same query is declared once, with no connection, and bound
 1. **Less code.** Easy to write and easy to read. See [How little code](articles/how-little-code.md).
 2. **Best practices built in.** A connection is held open as briefly as possible. See [Open late, close early](articles/who-owns-the-connection.md#open-late-close-early).
 3. **Performance.** See [Benchmarks](articles/performance.md) for what is measured and what is not.
-4. **Define once, bind where it runs; parameters from arguments.** See [Defining a query once](articles/expressive-commands.md#defining-a-query-once) and [Name a parameter from its argument](articles/expressive-commands.md#name-a-parameter-from-its-argument).
+4. **Define once, bind where it runs; parameters from arguments.** See [Defining a query once](articles/expressive-commands.md#defining-a-query-once) and [Name a parameter from its argument](articles/parameters.md#name-a-parameter-from-its-argument).
 
 ## How little code
 

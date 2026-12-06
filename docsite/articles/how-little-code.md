@@ -111,7 +111,7 @@ A procedure on SQL Server that takes `@author` and `@title_contains`. SQLite has
 
 [!code-csharp[](../samples/HowLittleCode.cs#little_proc_odx)]
 
-The parameter names come from the arguments (`author` and `titleContains` find `@author` and `@title_contains`). See [Name a parameter from its argument](expressive-commands.md#name-a-parameter-from-its-argument) and [Expressive commands](expressive-commands.md).
+The parameter names come from the arguments (`author` and `titleContains` find `@author` and `@title_contains`). See [Name a parameter from its argument](parameters.md#name-a-parameter-from-its-argument) and [Expressive commands](expressive-commands.md).
 
 **Dapper**
 

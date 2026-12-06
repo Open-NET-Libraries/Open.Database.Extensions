@@ -36,7 +36,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// <include file="Output.docs.xml" path="docs/members[@name='out-decimal-column']/*" />
 	/// <para>
 	/// To read one value instead of a model, name it: <see cref="ExecuteOutputAsync{T}(string, CancellationToken)"/>.
-	/// <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/expressive-commands.html#output-parameters">Output parameters</see>.
+	/// <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/output-parameters.html">Output parameters</see>.
 	/// </para>
 	/// </remarks>
 	/// <typeparam name="TOut">The model the output parameters are read into.</typeparam>
