@@ -43,7 +43,7 @@ Not shipped; the main ones. `Microsoft.SourceLink.GitHub` 11.0.100, `Microsoft.C
 
 There is no version 11 of the `Open.Database.Extensions.SqlClient` package (`System.Data.SqlClient`): use `Open.Database.Extensions.MSSqlClient` for SQL Server. The last release of the old package, 10.3.0, works with Core 10.x only, not with Core 11.
 
-Version 11.0.0 is the first release of version 11 that is not a release candidate. What it is, and how to move a 10.x codebase to it, is in [Coming from earlier versions](whats-new-11.md). The changes made to it after the last release candidate are the first section below.
+Version 11.0.0 is the first release of version 11 that is not a release candidate. What it is, and how to move a 10.x codebase to it, is in [Coming from earlier versions](whats-new-11.md). The changes made to it after the last release candidate are at the start of [Version 11 release candidates](#version-11-release-candidates), because only a project that used a release candidate needs them.
 
 ## Version 11 release candidates
 
