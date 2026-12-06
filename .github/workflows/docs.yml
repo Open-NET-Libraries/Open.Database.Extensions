@@ -2,7 +2,7 @@ name: Docs
 
 # Builds the documentation site on every push to master and publishes it to GitHub Pages.
 # Pull requests and manual runs build the site too, but only master pushes and manual runs deploy.
-# Warnings never block a deploy; an error, a library build error or a broken docs sample does,
+# Warnings never block a deploy; an error, a library build error, a broken docs sample or a broken link does,
 # and in that case the previously published site stays live.
 
 on:
@@ -62,6 +62,9 @@ jobs:
           $apiPages = @(Get-ChildItem "$site/api" -Filter *.html).Count
           if ($apiPages -lt 100) { throw "Only $apiPages API pages were generated" }
           "Site has $apiPages API pages."
+
+      - name: Check the links (a broken page, file or anchor fails the run; an external link fails it only on a hard 404 or 410)
+        run: ./docsite/tools/check-links.ps1
 
       - name: Summarize warnings
         if: always()
