@@ -1261,8 +1261,10 @@ public readonly partial record struct MappedQuery<T>
 	: IMappedQuery<T>
 {
 	readonly MappedQueryCore<T> _core;
-	/// <summary>The query this view wraps. Internal: it exists for the Unions package.</summary>
-	internal MappedQueryCore<T> Core => _core;
+	/// <summary>Gets the query this view wraps. It exists for the Unions package.</summary>
+	/// <returns>The wrapped query.</returns>
+	// A method, not a property: IDE0032 would turn a property over _core into an auto property and drop the field, and every terminal would then read a large struct through a getter.
+	internal MappedQueryCore<T> GetCore() => _core;
 	internal MappedQuery(MappedQueryCore<T> core) => _core = core;
 
 	/// <summary>
@@ -1870,8 +1872,10 @@ public readonly partial record struct MappedQueryWithSkip<T>
 	: IMappedQuery<T>
 {
 	readonly MappedQueryCore<T> _core;
-	/// <summary>The query this view wraps. Internal: it exists for the Unions package.</summary>
-	internal MappedQueryCore<T> Core => _core;
+	/// <summary>Gets the query this view wraps. It exists for the Unions package.</summary>
+	/// <returns>The wrapped query.</returns>
+	// A method, not a property: IDE0032 would turn a property over _core into an auto property and drop the field, and every terminal would then read a large struct through a getter.
+	internal MappedQueryCore<T> GetCore() => _core;
 	internal MappedQueryWithSkip(MappedQueryCore<T> core) => _core = core;
 
 	/// <inheritdoc cref="MappedQuery{T}.Command"/>
@@ -2022,8 +2026,10 @@ public readonly partial record struct MappedQueryWithTake<T>
 	: IMappedQuery<T>
 {
 	readonly MappedQueryCore<T> _core;
-	/// <summary>The query this view wraps. Internal: it exists for the Unions package.</summary>
-	internal MappedQueryCore<T> Core => _core;
+	/// <summary>Gets the query this view wraps. It exists for the Unions package.</summary>
+	/// <returns>The wrapped query.</returns>
+	// A method, not a property: IDE0032 would turn a property over _core into an auto property and drop the field, and every terminal would then read a large struct through a getter.
+	internal MappedQueryCore<T> GetCore() => _core;
 	internal MappedQueryWithTake(MappedQueryCore<T> core) => _core = core;
 
 	/// <inheritdoc cref="MappedQuery{T}.Command"/>
