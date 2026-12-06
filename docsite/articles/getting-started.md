@@ -44,30 +44,7 @@ The way to write a query an application runs again and again is to declare it on
 
 [!code-csharp[](../samples/Defined.cs#defined_list)]
 
-The source is a connection factory, as above, or a connection you own:
-
-[!code-csharp[](../samples/Defined.cs#defined_list_own)]
-
-Or, simply expressive: for a one-off call there is nothing to declare. Build the command where you need it, from the factory or from a connection you own. Both end the same way, with `AddParam` and a terminal. Side by side, row against row ("nothing" marks a step the factory makes unnecessary):
-
-<div class="side-by-side">
-<div>
-
-**From a connection factory**
-
-[!code-csharp[](../samples/ConnectionPattern.cs#ode_list_call)]
-
-</div>
-<div>
-
-**From a connection you own**
-
-[!code-csharp[](../samples/ConnectionPattern.cs#ode_list_own)]
-
-</div>
-</div>
-
-In every form the call opens the connection only if it is closed. The factory form disposes the connection when the terminal returns; in the connection form the command closes only what it opened and never disposes it. See [Who owns the connection](foundation.md#who-owns-the-connection).
+For a one-off call there is nothing to declare: see [Building a command where you need it](expressive-commands.md#building-a-command-where-you-need-it).
 
 ## Before and after
 
@@ -101,7 +78,7 @@ Lines you write, counted from `plain_list_aligned` and `ode_list_aligned` (`Conn
 
 ## Next steps
 
-- [The foundation](foundation.md) explains the extensions underneath, and who owns a connection.
 - [Expressive commands](expressive-commands.md) covers parameters and every terminal.
 - [Mapping rows to objects](mapping.md) lists exactly what `Map<T>()` does and does not do.
+- [Who owns the connection](who-owns-the-connection.md) explains who opens, closes and disposes a connection.
 - [How little code](how-little-code.md) writes four tasks with ODX, Dapper, EF Core and plain ADO.NET and counts the lines.

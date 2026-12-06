@@ -1,4 +1,4 @@
-# Row reads: sync by default, AsyncReads() to opt in
+# Why reads are synchronous
 
 Every command-level terminal and mapped view reads its rows with `Read()`, and that includes the async terminals. `ToListAsync`, `FirstOrDefaultAsync` and the rest still open the connection and execute the command asynchronously; only the row reads are synchronous. `AsyncReads()` opts one call in to reading the rows with `ReadAsync(token)`.
 

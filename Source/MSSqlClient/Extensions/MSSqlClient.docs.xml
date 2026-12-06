@@ -419,7 +419,7 @@
       The action must not commit or roll back the transaction itself.
       With no isolation level given,
       <see cref="IsolationLevel.Unspecified"/> is used.
-      <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/foundation.html#transactions">Transactions</see>.
+      <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/transactions.html">Transactions</see>.
     </para>
   </members>
 

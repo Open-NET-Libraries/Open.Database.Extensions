@@ -20,7 +20,7 @@
       To release it sooner, buffer with <c>ToListAsync</c> or
       <c>ToArrayAsync</c> after <c>Map&lt;T&gt;()</c>, or stream with
       <c>ToPooledStream</c>.
-      <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/foundation.html#reader-and-command-helpers">Reader and command helpers</see>.
+      <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/reader-and-command-helpers.html">Reader and command helpers</see>.
     </note>
   </members>
 

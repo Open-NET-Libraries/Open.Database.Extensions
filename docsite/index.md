@@ -20,10 +20,10 @@ In an application the same query is declared once, with no connection, and bound
 
 ## The idea
 
-1. **A foundation of best-practice extensions.** Most of the library is a provider-agnostic collection of extensions on `IDbConnection`, `IDbCommand`, `IDataReader` and friends. They apply the usual best practices (open late, close early, dispose what you create, honor cancellation). See [The foundation](articles/foundation.md).
-2. **Expressive commands on top.** Build a command from a connection factory or a connection, add parameters, and call a terminal. See [Expressive commands](articles/expressive-commands.md).
-3. **Row mapping on top of that.** `Map<T>()` reads rows into your classes. See [Mapping rows to objects](articles/mapping.md).
-4. **Performance.** See [Performance](articles/performance.md) for what is measured and what is not.
+1. **Less code.** Easy to write and easy to read. See [How little code](articles/how-little-code.md).
+2. **Best practices built in.** A connection is held open as briefly as possible. See [Open late, close early](articles/who-owns-the-connection.md#open-late-close-early).
+3. **Performance.** See [Benchmarks](articles/performance.md) for what is measured and what is not.
+4. **Define once, bind where it runs; parameters from arguments.** See [Defining a query once](articles/expressive-commands.md#defining-a-query-once) and [Name a parameter from its argument](articles/expressive-commands.md#name-a-parameter-from-its-argument).
 
 ## How little code
 
@@ -49,12 +49,14 @@ The stream method has no `async`, `await` or `using`: the stream opens the conne
 | I want to... | Read |
 |---|---|
 | Install it and run a first query | [Getting started](articles/getting-started.md) |
-| Stream rows into a channel or a dataflow block | [Channels and Dataflow](articles/channels-and-dataflow.md) |
-| Return rows from an ASP.NET Core controller with no service layer | [A controller with no service layer](articles/no-service-layer.md) |
 | See how little code it takes, against Dapper, EF Core and ADO.NET | [How little code](articles/how-little-code.md) |
 | See how it differs from Dapper | [Coming from Dapper](articles/coming-from-dapper.md) |
+| Return rows from an ASP.NET Core controller with no service layer | [A controller with no service layer](articles/no-service-layer.md) |
+| Stream rows into a channel or a dataflow block | [Channels and Dataflow](articles/channels-and-dataflow.md) |
+| Know why an async call reads rows synchronously | [Why reads are synchronous](articles/async-reads.md) |
+| Know who opens, closes and disposes a connection | [Who owns the connection](articles/who-owns-the-connection.md) |
 | Look up a type or a method | [API reference](api/index.md) |
 
-Nearly every code sample in this guide is compiled by the build (a few short snippets on the migration and foundation pages are text), and the ones that do not need SQL Server run against SQLite before the site is published.
+Nearly every code sample in this guide is compiled by the build (a few short snippets on Coming from earlier versions and Who owns the connection are text), and the ones that do not need SQL Server run against SQLite before the site is published.
 
 *Coming from earlier versions? See [Coming from earlier versions](articles/whats-new-11.md).*
