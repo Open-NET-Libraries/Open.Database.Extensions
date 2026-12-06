@@ -5,7 +5,7 @@
 		targets included. Not in the solution: it restores only after the packages are packed (the generator job in .github/workflows/tests.yml):
 
 		  dotnet pack Source/Core -c Release -o <feed> -p:VersionSuffix=<unique> -p:GeneratePackageOnBuild=false      (and Source/MSSqlClient)
-		  dotnet test Tests/Open.Database.Extensions.PackageConsumer.Tests -p:OdxFeed=<feed> -p:OdxPackageVersion=11.0.0-<unique>
+		  dotnet test Tests/Open.Database.Extensions.PackageConsumer.Tests -p:OdxFeed=<feed> -p:OdxPackageVersion=<version>-<unique>
 
 		-p:OdxVia=MSSqlClient references that package alone, so Core and its generator arrive transitively. -p:OdxGenerateMaps=false switches the
 		generator off.
