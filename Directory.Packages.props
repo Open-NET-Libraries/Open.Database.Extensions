@@ -11,7 +11,7 @@
 
 	<ItemGroup Label="Shipped packages">
 		<PackageVersion Include="Microsoft.Data.SqlClient" Version="8.0.0" />
-		<!-- SqlClient 7.1.1 brought Pkcs 9.0.18 (NU1902/NU1903 advisories), so MSSqlClient and every project that uses SqlClient pin Pkcs themselves, at the newest version. -->
+		<!-- MSSqlClient and every project that uses SqlClient pin Pkcs themselves. SqlClient 7.1.1 brought Pkcs 9.0.18 (NU1902/NU1903 advisories); SqlClient 8.0.0 depends on Pkcs 10.0.15, which has none, so the pin no longer fixes a vulnerability. It stays so that these projects take the newest Pkcs, not SqlClient's minimum. -->
 		<PackageVersion Include="System.Security.Cryptography.Pkcs" Version="11.0.0" />
 		<PackageVersion Include="Microsoft.Bcl.AsyncInterfaces" Version="11.0.0" />
 		<PackageVersion Include="System.Memory" Version="4.6.3" />
