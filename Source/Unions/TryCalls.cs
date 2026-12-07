@@ -67,7 +67,7 @@ public readonly struct TryScalar<T>
 }
 
 /// <summary>
-/// The stage after <c>.Try()</c> on a bound non-query call: its terminals run the write and give a <see cref="DbResult{T}"/> instead of throwing.
+/// The stage after <c>.Try()</c> on a bound non-query call: its terminals run the write and give a <see cref="DbTry{T}"/> instead of throwing.
 /// </summary>
 /// <remarks>
 /// Made by <see cref="TryExtensions.Try(BoundCall{NonQueryKind})"/>.
@@ -76,12 +76,12 @@ public readonly struct TryScalar<T>
 /// </remarks>
 /// <example>
 /// <code language="csharp">
-/// DbResult&lt;int&gt; deleted = await deletePost.Using(connectionFactory)
+/// DbTry&lt;int&gt; deleted = await deletePost.Using(connectionFactory)
 ///     .AddParam("id", id)
 ///     .Try().ExecuteNonQueryAsync(ct);
 /// </code>
 /// </example>
-/// <seealso cref="DbResult{T}"/>
+/// <seealso cref="DbTry{T}"/>
 /// <seealso cref="TryExtensions"/>
 [System.Diagnostics.CodeAnalysis.SuppressMessage("Roslynator", "RCS1229:Use async/await when necessary")]
 public readonly struct TryNonQuery
@@ -94,10 +94,10 @@ public readonly struct TryNonQuery
 	/// Runs the write.
 	/// </summary>
 	/// <include file="Unions.docs.xml" path="docs/members[@name='token']/*" />
-	/// <returns>A task of the result: the number of rows affected as the provider reports it (a value even when it is 0, and never <see cref="None"/>); or the failure that was thrown.</returns>
+	/// <returns>A task of the result: the number of rows affected as the provider reports it (a value even when it is 0); or the failure that was thrown.</returns>
 	/// <include file="Unions.docs.xml" path="docs/members[@name='default-call']/*" />
 	/// <seealso cref="ExecuteReturnAsync{T}(CancellationToken)"/>
-	public ValueTask<DbResult<int>> ExecuteNonQueryAsync(
+	public ValueTask<DbTry<int>> ExecuteNonQueryAsync(
 		CancellationToken cancellationToken = default)
 	{
 		TryRun.EnsureBound(_call);
@@ -105,13 +105,13 @@ public readonly struct TryNonQuery
 
 		try
 		{
-			return TryRun.Settle<int, int, TryRun.Identity<int>>(
+			return TryRun.SettleTry<int>(
 				_call.ExecuteNonQueryAsync(cancellationToken),
 				cancellationToken);
 		}
 		catch (Exception ex)
 		{
-			return new(TryRun.Fail<int>(ex, cancellationToken));
+			return new(TryRun.FailTry<int>(ex, cancellationToken));
 		}
 	}
 
@@ -120,11 +120,11 @@ public readonly struct TryNonQuery
 	/// </summary>
 	/// <typeparam name="T">The type of the return code: a single value such as <see cref="int"/>. It must not be <see cref="object"/>, <see cref="None"/> or an exception type.</typeparam>
 	/// <include file="Unions.docs.xml" path="docs/members[@name='token']/*" />
-	/// <returns>A task of the result: the return code, never <see cref="None"/>; or the failure that was thrown.</returns>
+	/// <returns>A task of the result: the return code; or the failure that was thrown.</returns>
 	/// <exception cref="NotSupportedException"><typeparamref name="T"/> is <see cref="object"/>, <see cref="None"/> or an exception type, which a result could not tell from its other cases. Ask for the return code's own type (for example <see cref="int"/>).</exception>
 	/// <exception cref="InvalidOperationException"><typeparamref name="T"/> is a model, which cannot hold the return code; a capture on the call reads the return code too; or the call is a <see langword="default"/> value, which is bound to nothing. These are thrown by the terminal, as <c>ExecuteReturnAsync</c> throws them, and are not turned into a failure.</exception>
 	/// <seealso cref="ExecuteNonQueryAsync(CancellationToken)"/>
-	public ValueTask<DbResult<T>> ExecuteReturnAsync<T>(
+	public ValueTask<DbTry<T>> ExecuteReturnAsync<T>(
 		CancellationToken cancellationToken = default)
 	{
 		ResultType<T>.Check(UnionMessages.ReturnFix);
@@ -137,13 +137,13 @@ public readonly struct TryNonQuery
 
 		try
 		{
-			return TryRun.Settle<T, T, TryRun.Identity<T>>(
+			return TryRun.SettleTry<T>(
 				_call.ExecuteReturnAsync<T>(cancellationToken),
 				cancellationToken);
 		}
 		catch (Exception ex)
 		{
-			return new(TryRun.Fail<T>(ex, cancellationToken));
+			return new(TryRun.FailTry<T>(ex, cancellationToken));
 		}
 	}
 }
@@ -158,12 +158,12 @@ public readonly struct TryNonQuery
 /// </remarks>
 /// <example>
 /// <code language="csharp">
-/// DbResult&lt;NewPost&gt; created = await createPost.Using(connectionFactory)
+/// DbTry&lt;NewPost&gt; created = await createPost.Using(connectionFactory)
 ///     .AddParam("title", title)
 ///     .Try().ExecuteOutputAsync(ct);
 /// </code>
 /// </example>
-/// <seealso cref="DbResult{T}"/>
+/// <seealso cref="DbTry{T}"/>
 /// <seealso cref="TryExtensions"/>
 [System.Diagnostics.CodeAnalysis.SuppressMessage("Roslynator", "RCS1229:Use async/await when necessary")]
 public readonly struct TryOutput<TOut>
@@ -176,11 +176,11 @@ public readonly struct TryOutput<TOut>
 	/// Runs the write and reads its output parameters (and return code) as the definition declared them.
 	/// </summary>
 	/// <include file="Unions.docs.xml" path="docs/members[@name='token']/*" />
-	/// <returns>A task of the result: the outputs, never <see cref="None"/>; or the failure that was thrown, which is the case for a value that does not convert (<see cref="ValueMappingException"/>) and for an output that matches no parameter, or that more than one parameter matches (Core's <see cref="InvalidOperationException"/>, thrown before the command runs).</returns>
+	/// <returns>A task of the result: the outputs; or the failure that was thrown, which is the case for a value that does not convert (<see cref="ValueMappingException"/>) and for an output that matches no parameter, or that more than one parameter matches (Core's <see cref="InvalidOperationException"/>, thrown before the command runs).</returns>
 	/// <include file="Unions.docs.xml" path="docs/members[@name='default-call']/*" />
 	/// <seealso cref="TryExtensions.Try{TOut}(BoundCall{OutputKind{TOut}})"/>
 	/// <seealso cref="TryNonQuery.ExecuteReturnAsync{T}(CancellationToken)"/>
-	public ValueTask<DbResult<TOut>> ExecuteOutputAsync(
+	public ValueTask<DbTry<TOut>> ExecuteOutputAsync(
 		CancellationToken cancellationToken = default)
 	{
 		TryRun.EnsureBound(_call);
@@ -188,13 +188,13 @@ public readonly struct TryOutput<TOut>
 
 		try
 		{
-			return TryRun.Settle<TOut, TOut, TryRun.Identity<TOut>>(
+			return TryRun.SettleTry<TOut>(
 				_call.ExecuteOutputAsync(cancellationToken),
 				cancellationToken);
 		}
 		catch (Exception ex)
 		{
-			return new(TryRun.Fail<TOut>(ex, cancellationToken));
+			return new(TryRun.FailTry<TOut>(ex, cancellationToken));
 		}
 	}
 }

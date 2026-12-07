@@ -14,6 +14,12 @@ public static class CancelAfterTheReadTests
 		return result;
 	}
 
+	static async Task<DbTry<T>> CancelAfter<T>(CancellationTokenSource source, ValueTask<DbTry<T>> terminal)
+	{
+		DbTry<T> result = await terminal.OnSuccess(source, static (source, _) => source.Cancel());
+		return result;
+	}
+
 	[Fact]
 	public static async Task ATokenCanceledAfterTheRead_IsNotSeen_OnEveryTerminalThatSqliteRuns()
 	{
@@ -23,28 +29,34 @@ public static class CancelAfterTheReadTests
 
 		var results = new List<(string Name, bool Success)>();
 
-		async Task Run<T>(string name, Func<ValueTask<DbResult<T>>> terminal)
+		async Task Add<TResult>(string name, Func<CancellationTokenSource, Task<TResult>> terminal, Func<TResult, bool> succeeded)
 		{
 			using var source = CancellationTokenSource.CreateLinkedTokenSource(Ct);
-			DbResult<T> result = await CancelAfter(source, terminal());
+			TResult result = await terminal(source);
 
 			// The chain's own cancellation is canceled now, and the result is still the value.
 			Assert.True(source.IsCancellationRequested, name);
-			results.Add((name, result.IsSuccess));
+			results.Add((name, succeeded(result)));
 		}
+
+		Task Run<T>(string name, Func<ValueTask<DbResult<T>>> terminal)
+			=> Add(name, source => CancelAfter(source, terminal()), static result => result.IsSuccess);
+
+		Task RunTry<T>(string name, Func<ValueTask<DbTry<T>>> terminal)
+			=> Add(name, source => CancelAfter(source, terminal()), static result => result.IsSuccess);
 
 		await Run("FirstAsync", () => posts.ById(1).Try().FirstAsync(token));
 		await Run("SingleAsync", () => posts.ById(1).Try().SingleAsync(token));
-		await Run("ToListAsync", () => posts.ByAuthor(1).Try().ToListAsync(token));
-		await Run("ToArrayAsync", () => posts.ByAuthor(1).Try().ToArrayAsync(token));
-		await Run("ToImmutableArrayAsync", () => posts.ByAuthor(1).Try().ToImmutableArrayAsync(token));
-		await Run("ToHashSetAsync", () => posts.ByAuthor(1).Try().ToHashSetAsync(token));
-		await Run("ToDictionaryAsync(key)", () => posts.ByAuthor(1).Try().ToDictionaryAsync(static p => p.Id, token));
-		await Run("ToDictionaryAsync(key, value)", () => posts.ByAuthor(1).Try().ToDictionaryAsync(static p => p.Id, static p => p.Title, token));
-		await Run("AnyAsync", () => posts.ByAuthor(1).Try().AnyAsync(token));
-		await Run("CountAsync", () => posts.ByAuthor(1).Try().CountAsync(token));
+		await RunTry("ToListAsync", () => posts.ByAuthor(1).Try().ToListAsync(token));
+		await RunTry("ToArrayAsync", () => posts.ByAuthor(1).Try().ToArrayAsync(token));
+		await RunTry("ToImmutableArrayAsync", () => posts.ByAuthor(1).Try().ToImmutableArrayAsync(token));
+		await RunTry("ToHashSetAsync", () => posts.ByAuthor(1).Try().ToHashSetAsync(token));
+		await RunTry("ToDictionaryAsync(key)", () => posts.ByAuthor(1).Try().ToDictionaryAsync(static p => p.Id, token));
+		await RunTry("ToDictionaryAsync(key, value)", () => posts.ByAuthor(1).Try().ToDictionaryAsync(static p => p.Id, static p => p.Title, token));
+		await RunTry("AnyAsync", () => posts.ByAuthor(1).Try().AnyAsync(token));
+		await RunTry("CountAsync", () => posts.ByAuthor(1).Try().CountAsync(token));
 		await Run("ExecuteScalarAsync", () => posts.CommentCount(1).Try().ExecuteScalarAsync(token));
-		await Run("ExecuteNonQueryAsync", () => DbNonQuery.Text("insert into posts values (50, 1, 'later', 1)").Using(db.Factory).Try().ExecuteNonQueryAsync(token));
+		await RunTry("ExecuteNonQueryAsync", () => DbNonQuery.Text("insert into posts values (50, 1, 'later', 1)").Using(db.Factory).Try().ExecuteNonQueryAsync(token));
 
 		Assert.Equal(12, results.Count);
 		Assert.True(results.All(static r => r.Success), string.Join(", ", results.Where(static r => !r.Success).Select(static r => r.Name)));

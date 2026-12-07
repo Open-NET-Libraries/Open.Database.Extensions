@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 340" role="img" aria-labelledby="t d">
-  <title id="t">After .Try(): three cases, and what acts on each</title>
-  <desc id="d">A call after .Try() gives one of three cases: a value, None (no row) or an Exception. Then, OnSuccess and OnlyIf act on a value, and Select on a list value; OnNone and OrElse act on None; Catch and OnFailure act on an Exception, and so does OrElse when its function takes it. Each gives a result again, so a chain awaits once, at the end. A switch, or OrDefault, Or, OrThrow or Match, ends the chain.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 420" role="img" aria-labelledby="t d">
+  <title id="t">After .Try(): the cases a call can have, and what removes one</title>
+  <desc id="d">A terminal after .Try() gives a DbResult, with a value, None or an Exception, when it is First, Single or Scalar, or a DbTry, with a value or an Exception, for lists, Any, Count, non-query, return and output. OrElse with a function that gives a value removes None, so a DbResult becomes a DbTry. A catch-all Catch removes the failure: a DbResult becomes a DbOption, with a value or None, and a DbTry becomes the plain value. Or, OrDefault, OrNull, OrThrow and Match give the plain value. OnSuccess, OnNone and OnFailure observe and keep every case.</desc>
   <style>
     :root {
       --bg1: #eef2f7; --edge: #cdd6e2; --ink: #263040; --ink2: #3c4759; --mute: #6a778a;
@@ -34,55 +34,61 @@
   <defs>
     <marker id="ar" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--mute)"/></marker>
   </defs>
-  <rect class="frame" x="1" y="1" width="798" height="338" rx="12"/>
-  <text class="title" x="20" y="32">After .Try(): three cases, and what acts on each</text>
+  <rect class="frame" x="1" y="1" width="798" height="418" rx="12"/>
+  <text class="title" x="20" y="32">After .Try(): the cases a call can have, and what removes one</text>
 
-  <text class="head" x="20" y="66">The call</text>
-  <text class="head" x="230" y="66">The result</text>
-  <text class="head" x="380" y="66">Acts on it</text>
-  <text class="head" x="660" y="66">Ends the chain</text>
+  <text class="head" x="20" y="66">The call gives</text>
+  <text class="head" x="330" y="66">An operator removes a case</text>
+  <text class="head" x="590" y="66">What is left</text>
 
-  <rect class="call" x="20" y="130" width="170" height="70" rx="10"/>
-  <text class="mono mid" x="105" y="160">posts.ById(id)</text>
-  <text class="mono mid" x="105" y="180">.Try().SingleAsync(ct)</text>
+  <rect class="call" x="20" y="80" width="270" height="86" rx="10"/>
+  <text class="mono mid" x="155" y="99">First · Single · Scalar</text>
+  <text class="strong mid" x="155" y="119">DbResult&lt;T&gt;</text>
+  <rect class="val" x="30" y="130" width="76" height="26" rx="6"/>
+  <text class="onA mid" x="68" y="148">value</text>
+  <rect class="none" x="115" y="130" width="76" height="26" rx="6"/>
+  <text class="strong mid" x="153" y="148">None</text>
+  <rect class="exc" x="200" y="130" width="80" height="26" rx="6"/>
+  <text class="onA mid" x="240" y="148">Exception</text>
 
-  <path class="arrow" d="M190 165C210 165 210 102 228 102"/>
-  <path class="arrow" d="M190 165H228"/>
-  <path class="arrow" d="M190 165C210 165 210 238 228 238"/>
+  <rect class="call" x="20" y="200" width="270" height="100" rx="10"/>
+  <text class="mono mid" x="155" y="216" style="font-size: 11.5px">lists · Any · Count · non-query</text>
+  <text class="mono mid" x="155" y="231" style="font-size: 11.5px">return · output</text>
+  <text class="strong mid" x="155" y="251">DbTry&lt;T&gt;</text>
+  <rect class="val" x="40" y="262" width="100" height="26" rx="6"/>
+  <text class="onA mid" x="90" y="280">value</text>
+  <rect class="exc" x="160" y="262" width="100" height="26" rx="6"/>
+  <text class="onA mid" x="210" y="280">Exception</text>
 
-  <rect class="val" x="230" y="80" width="120" height="44" rx="8"/>
-  <text class="onA mid" x="290" y="99">value</text>
-  <text class="mono mid onA" x="290" y="115" style="fill: var(--onA); font-weight: 400">Post post</text>
-  <rect class="none" x="230" y="148" width="120" height="44" rx="8"/>
-  <text class="strong mid" x="290" y="167">None</text>
-  <text class="mono mid" x="290" y="183">no row</text>
-  <rect class="exc" x="230" y="216" width="120" height="44" rx="8"/>
-  <text class="onA mid" x="290" y="235">Exception</text>
-  <text class="mono mid onA" x="290" y="251" style="fill: var(--onA); font-weight: 400">was thrown</text>
+  <rect class="op" x="330" y="80" width="230" height="50" rx="8"/>
+  <text class="mono mid" x="445" y="101">OrElse(() =&gt; value)</text>
+  <text class="note mid" x="445" y="120" style="font-size: 12px">removes None</text>
+  <rect class="op" x="330" y="190" width="230" height="50" rx="8"/>
+  <text class="mono mid" x="445" y="211">catch-all Catch</text>
+  <text class="note mid" x="445" y="230" style="font-size: 12px">removes the Exception</text>
 
-  <path class="arrow" d="M350 102H378"/>
-  <path class="arrow" d="M350 170H378"/>
-  <path class="arrow" d="M350 238H378"/>
+  <path class="arrow" d="M290 105H328"/>
+  <path class="arrow" d="M290 150C310 150 310 208 328 208"/>
+  <path class="arrow" d="M290 250C310 250 310 224 328 224"/>
 
-  <rect class="op" x="380" y="80" width="250" height="44" rx="8"/>
-  <text class="mono mid" x="505" y="99">Then · OnSuccess</text>
-  <text class="mono mid" x="505" y="116">OnlyIf · Select</text>
-  <rect class="op" x="380" y="148" width="250" height="44" rx="8"/>
-  <text class="mono mid" x="505" y="175" style="font-size: 12.5px">OnNone · OrElse</text>
-  <rect class="op" x="380" y="216" width="250" height="44" rx="8"/>
-  <text class="mono mid" x="505" y="243" style="font-size: 12.5px">Catch · OnFailure · OrElse(ex)</text>
+  <rect class="end" x="590" y="80" width="190" height="50" rx="10"/>
+  <text class="strong mid" x="685" y="101">DbTry&lt;T&gt;</text>
+  <text class="note mid" x="685" y="120" style="font-size: 12px">value or Exception</text>
+  <rect class="end" x="590" y="150" width="190" height="50" rx="10"/>
+  <text class="strong mid" x="685" y="171">DbOption&lt;T&gt;</text>
+  <text class="note mid" x="685" y="190" style="font-size: 12px">from a DbResult: value or None</text>
+  <rect class="end" x="590" y="220" width="190" height="50" rx="10"/>
+  <text class="strong mid" x="685" y="241">plain value</text>
+  <text class="note mid" x="685" y="260" style="font-size: 12px">from a DbTry: the value</text>
 
-  <path class="arrow" d="M630 102H658"/>
-  <path class="arrow" d="M630 170H658"/>
-  <path class="arrow" d="M630 238H658"/>
+  <path class="arrow" d="M560 105H588"/>
+  <path class="arrow" d="M560 208C575 208 575 175 588 175"/>
+  <path class="arrow" d="M560 224C575 224 575 245 588 245"/>
 
-  <rect class="end" x="660" y="80" width="120" height="180" rx="10"/>
-  <text class="strong mid" x="720" y="130">switch</text>
-  <text class="note mid" x="720" y="158">or</text>
-  <text class="mono mid" x="720" y="182">OrDefault</text>
-  <text class="mono mid" x="720" y="200">Or · OrThrow</text>
-  <text class="mono mid" x="720" y="218">Match</text>
+  <rect class="op" x="330" y="284" width="450" height="50" rx="8"/>
+  <text class="mono mid" x="555" y="305">Or · OrDefault · OrNull · OrThrow · Match</text>
+  <text class="note mid" x="555" y="323" style="font-size: 12px">give the plain value, from any of the three</text>
 
-  <text class="note" x="230" y="296">Each operator gives a result again, so a chain awaits once, at the end.</text>
-  <text class="note" x="230" y="316">A case an operator does not act on passes through unchanged.</text>
+  <text class="note" x="20" y="366"><tspan class="mono">OnSuccess</tspan> · <tspan class="mono">OnNone</tspan> · <tspan class="mono">OnFailure</tspan> watch a case and keep every case.</text>
+  <text class="note" x="20" y="390">A case an operator does not act on passes through unchanged.</text>
 </svg>

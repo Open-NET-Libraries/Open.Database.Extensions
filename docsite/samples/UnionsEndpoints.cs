@@ -1,5 +1,4 @@
 using System.Data.Common;
-using System.Diagnostics;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -112,7 +111,6 @@ public static class PostEndpoints
 					.Try().ExecuteNonQueryAsync(ct) switch
 					{
 						int => TypedResults.Created($"/posts/{post.Id}"),
-						None => throw new UnreachableException("A non-query always gives a value or a failure."),
 						SqliteException { SqliteErrorCode: 19 } => TypedResults.Conflict(),
 						Exception ex => Unexpected(log, ex),
 					};

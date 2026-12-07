@@ -143,7 +143,7 @@ public static class TypeGuardTests
 		= "A DbResult cannot hold a task, which nothing would await.";
 
 	const string HoldsResult
-		= "A DbResult cannot hold another DbResult.";
+		= "A result cannot hold another result.";
 
 	const string MatchTask
 		= "Match cannot return a task: Match does not await what a handler returns, so an exception inside it would be lost. Await the result first, or switch on the result and await the arm.";

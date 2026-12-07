@@ -297,8 +297,8 @@ public static class AllocationTests
 		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = new ValueTask<DbResult<int>>(Five).OnlyIf(static x => x > 1));
 		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = new ValueTask<DbResult<int>>(Five).OnSuccess(Sink<int>.Value, static (_, x) => Sink<int>.Value = x));
 		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = new ValueTask<DbResult<int>>(Failed).OnFailure(Sink<int>.Value, static (s, _) => Sink<int>.Value = s));
-		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = new ValueTask<DbResult<int>>(NoneResult).OrElse(static () => 2));
-		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = new ValueTask<DbResult<int>>(Failed).Catch(static _ => 3));
+		Alloc.AssertZero(() => Sink<ValueTask<DbTry<int>>>.Value = new ValueTask<DbResult<int>>(NoneResult).OrElse(static () => 2));
+		Alloc.AssertZero(() => Sink<ValueTask<DbOption<int>>>.Value = new ValueTask<DbResult<int>>(Failed).Catch(static _ => 3));
 	}
 
 	[Fact]

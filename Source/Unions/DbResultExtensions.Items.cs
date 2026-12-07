@@ -128,7 +128,7 @@ public static partial class DbResultExtensions
 		Func<T, ValueTask<U>> map)
 	{
 		Need(map, nameof(map));
-		return DbResultOps.SelectAsync(result, map);
+		return DbResultOps.SelectAsync<DbResult<List<U>>, T, U>(result, map);
 	}
 
 	/// <summary>
@@ -149,7 +149,7 @@ public static partial class DbResultExtensions
 		Func<T, ValueTask<bool>> test)
 	{
 		Need(test, nameof(test));
-		return DbResultOps.WhereAsync(result, test);
+		return DbResultOps.WhereAsync<DbResult<List<T>>, T>(result, test);
 	}
 
 	/// <summary>
@@ -171,7 +171,7 @@ public static partial class DbResultExtensions
 		Func<T, ValueTask<U>> map)
 	{
 		Need(map, nameof(map));
-		return DbResultOps.SelectAsync(result, map);
+		return DbResultOps.SelectAsync<DbResult<U[]>, T, U>(result, map);
 	}
 
 	/// <summary>
@@ -192,6 +192,6 @@ public static partial class DbResultExtensions
 		Func<T, ValueTask<bool>> test)
 	{
 		Need(test, nameof(test));
-		return DbResultOps.WhereAsync(result, test);
+		return DbResultOps.WhereAsync<DbResult<T[]>, T>(result, test);
 	}
 }

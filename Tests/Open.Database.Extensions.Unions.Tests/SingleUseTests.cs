@@ -15,11 +15,11 @@ public static class SingleUseTests
 	{
 		MappedQuery<SynPost> query = Synthetic.Rows(3, suspends: false);
 
-		ValueTask<DbResult<List<SynPost>>> task = query.Try().ToListAsync(Ct);
+		ValueTask<DbTry<List<SynPost>>> task = query.Try().ToListAsync(Ct);
 		Assert.True(task.IsCompleted);
 
-		DbResult<List<SynPost>> first = await task;
-		DbResult<List<SynPost>> second = await task;
+		DbTry<List<SynPost>> first = await task;
+		DbTry<List<SynPost>> second = await task;
 
 		Assert.Equal(3, first.OrThrow().Count);
 		Assert.Same(first.OrThrow(), second.OrThrow());
@@ -30,10 +30,10 @@ public static class SingleUseTests
 	{
 		MappedQuery<SynPost> query = Synthetic.Rows(5, suspends: true, refillMicroseconds: 50);
 
-		ValueTask<DbResult<List<SynPost>>> task = query.Try().ToListAsync(Ct);
+		ValueTask<DbTry<List<SynPost>>> task = query.Try().ToListAsync(Ct);
 		Assert.False(task.IsCompleted, "The read should have suspended.");
 
-		DbResult<List<SynPost>> first = await task;
+		DbTry<List<SynPost>> first = await task;
 		Assert.Equal(5, first.OrThrow().Count);
 
 		await Assert.ThrowsAsync<InvalidOperationException>(async () => await task);

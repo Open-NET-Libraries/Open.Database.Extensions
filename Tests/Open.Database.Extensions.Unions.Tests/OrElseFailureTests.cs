@@ -101,7 +101,7 @@ public static class OrElseFailureTests
 
 	[Theory]
 	[InlineData("static DbResult<string> M(DbResult<string> r) => r.OrElse(() => \"v\");")]
-	[InlineData("static DbResult<string> M(DbResult<string> r) => r.OrElse(() => default);")]
+	[InlineData("static DbResult<string> M(DbResult<string> r) => r.OrElse(() => default!);")]
 	[InlineData("static DbResult<string> M(DbResult<string> r) => r.OrElse(() => throw new Exception());")]
 	[InlineData("static DbResult<string> Other() => \"v\"; static DbResult<string> M(DbResult<string> r) => r.OrElse(Other);")]
 	[InlineData("static DbResult<string> M(DbResult<string> r) => r.OrElse(ex => \"v\");")]
@@ -111,8 +111,8 @@ public static class OrElseFailureTests
 	[InlineData("static DbResult<string> M(DbResult<string> r) => r.OrElse(ex => default);")]
 	[InlineData("static DbResult<string> M(DbResult<string> r) => r.OrElse(ex => throw ex);")]
 	[InlineData("static DbResult<string> M(DbResult<string> r) => r.OrElse(ex => ex is TimeoutException ? new None() : ex);")]
-	[InlineData("static DbResult<object> M(DbResult<object> r) => r.OrElse(ex => \"v\").OrElse(() => 5).Catch(ex => \"x\").Catch(ex => default!);")]
-	[InlineData("static ValueTask<DbResult<string>> M(ValueTask<DbResult<string>> t) => t.OrElse(ex => ex).OrElse(() => \"v\");")]
+	[InlineData("static DbResult<object> M(DbResult<object> r) => r.OrElse(ex => \"v\").OrElse(DbResult<object> () => 5).Catch(ex => \"x\");")]
+	[InlineData("static ValueTask<DbTry<string>> M(ValueTask<DbResult<string>> t) => t.OrElse(ex => ex).OrElse(() => \"v\");")]
 	[InlineData("static ValueTask<DbResult<string>> M(ValueTask<DbResult<string>> t) => t.OrElse(() => new ValueTask<DbResult<string>>());")]
 	public static void EveryShape_Compiles_WithNoAmbiguity(string method)
 		=> Assert.Empty(ShapeCompileTests.Diagnose(method));

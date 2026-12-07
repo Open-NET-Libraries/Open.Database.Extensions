@@ -29,8 +29,11 @@ public static class Tier0ChildProcessTests
 		}
 
 		// Only the allocation tests: the class that runs this child is not one of them, so it cannot start another.
-		start.ArgumentList.Add("-class");
-		start.ArgumentList.Add(typeof(AllocationTests).FullName!);
+		foreach (Type tests in (Type[])[typeof(AllocationTests), typeof(AsyncAllocationTests), typeof(Narrowing.NarrowingAllocationTests)])
+		{
+			start.ArgumentList.Add("-class");
+			start.ArgumentList.Add(tests.FullName!);
+		}
 
 		start.Environment["ODX_ALLOC_TIER0"] = "1";
 		start.Environment["DOTNET_TieredPGO"] = "0";

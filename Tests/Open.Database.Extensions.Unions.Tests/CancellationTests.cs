@@ -58,7 +58,7 @@ public static class CancellationTests
 			new() { ThrowsWhenCanceled = providerError });
 		using var source = CancellationTokenSource.CreateLinkedTokenSource(Ct);
 
-		ValueTask<DbResult<int>> running = DbNonQuery
+		ValueTask<DbTry<int>> running = DbNonQuery
 			.Text("update x set y = 1")
 			.Using(factory)
 			.Try()
@@ -106,7 +106,7 @@ public static class CancellationTests
 		IDbConnectionFactory<StubConnection> factory = StubConnection.Factory(
 			new() { ThrowsWhenCanceled = cancellation });
 
-		ValueTask<DbResult<int>> running = DbNonQuery
+		ValueTask<DbTry<int>> running = DbNonQuery
 			.Text("update x set y = 1")
 			.Using(factory)
 			.Try()

@@ -35,11 +35,11 @@ public static class Modes
 	/// in <see cref="Mode.Suspended"/> it must not have (the operator waited for its input).
 	/// <paramref name="completesAtOnce"/> is false when the operator awaits a task of its own that may suspend.
 	/// </summary>
-	public static async Task<DbResult<TOut>> Run<TIn, TOut>(
+	public static async Task<TOut> Run<TIn, TOut>(
 		Mode mode,
-		DbResult<TIn> input,
-		Func<DbResult<TIn>, DbResult<TOut>> plain,
-		Func<ValueTask<DbResult<TIn>>, ValueTask<DbResult<TOut>>> task,
+		TIn input,
+		Func<TIn, TOut> plain,
+		Func<ValueTask<TIn>, ValueTask<TOut>> task,
 		bool completesAtOnce = true)
 	{
 		switch (mode)
@@ -49,7 +49,7 @@ public static class Modes
 
 			case Mode.Completed:
 				{
-					ValueTask<DbResult<TOut>> done = task(new(input));
+					ValueTask<TOut> done = task(new(input));
 					if (completesAtOnce)
 					{
 						Assert.True(
@@ -62,8 +62,8 @@ public static class Modes
 
 			default:
 				{
-					TaskCompletionSource<DbResult<TIn>> gate = Gate<DbResult<TIn>>();
-					ValueTask<DbResult<TOut>> pending = task(new(gate.Task));
+					TaskCompletionSource<TIn> gate = Gate<TIn>();
+					ValueTask<TOut> pending = task(new(gate.Task));
 					Assert.False(
 						pending.IsCompleted,
 						"The operator was given a task that has not completed and cannot have completed.");
@@ -78,18 +78,18 @@ public static class Modes
 	/// In <see cref="Mode.Completed"/> the task must itself have completed when <paramref name="completesAtOnce"/> is true (the function completed at once, so the operator worked synchronously);
 	/// in <see cref="Mode.Suspended"/> it must not have (the operator waited for its input).
 	/// </summary>
-	public static async Task<DbResult<TOut>> RunAsync<TIn, TOut>(
+	public static async Task<TOut> RunAsync<TIn, TOut>(
 		Mode mode,
-		DbResult<TIn> input,
-		Func<DbResult<TIn>, ValueTask<DbResult<TOut>>> plain,
-		Func<ValueTask<DbResult<TIn>>, ValueTask<DbResult<TOut>>> task,
+		TIn input,
+		Func<TIn, ValueTask<TOut>> plain,
+		Func<ValueTask<TIn>, ValueTask<TOut>> task,
 		bool completesAtOnce = true)
 	{
 		switch (mode)
 		{
 			case Mode.Plain:
 				{
-					ValueTask<DbResult<TOut>> done = plain(input);
+					ValueTask<TOut> done = plain(input);
 					if (completesAtOnce)
 					{
 						Assert.True(
@@ -102,7 +102,7 @@ public static class Modes
 
 			case Mode.Completed:
 				{
-					ValueTask<DbResult<TOut>> done = task(new(input));
+					ValueTask<TOut> done = task(new(input));
 					if (completesAtOnce)
 					{
 						Assert.True(
@@ -115,8 +115,8 @@ public static class Modes
 
 			default:
 				{
-					TaskCompletionSource<DbResult<TIn>> gate = Gate<DbResult<TIn>>();
-					ValueTask<DbResult<TOut>> pending = task(new(gate.Task));
+					TaskCompletionSource<TIn> gate = Gate<TIn>();
+					ValueTask<TOut> pending = task(new(gate.Task));
 					Assert.False(
 						pending.IsCompleted,
 						"The operator was given a task that has not completed and cannot have completed.");
@@ -130,9 +130,9 @@ public static class Modes
 	/// </summary>
 	public static async Task<TOut> Collapse<TIn, TOut>(
 		Mode mode,
-		DbResult<TIn> input,
-		Func<DbResult<TIn>, TOut> plain,
-		Func<ValueTask<DbResult<TIn>>, ValueTask<TOut>> task)
+		TIn input,
+		Func<TIn, TOut> plain,
+		Func<ValueTask<TIn>, ValueTask<TOut>> task)
 	{
 		switch (mode)
 		{
@@ -150,7 +150,7 @@ public static class Modes
 
 			default:
 				{
-					TaskCompletionSource<DbResult<TIn>> gate = Gate<DbResult<TIn>>();
+					TaskCompletionSource<TIn> gate = Gate<TIn>();
 					ValueTask<TOut> pending = task(new(gate.Task));
 					Assert.False(
 						pending.IsCompleted,

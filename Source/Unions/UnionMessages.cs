@@ -8,6 +8,21 @@ static class UnionMessages
 	public const string NeverAssigned
 		= "This DbResult was never assigned. Return a value, new None(), or an exception.";
 
+	public const string TryNeverAssigned
+		= $"This {nameof(DbTry<>)} was never assigned. Return a value or an exception.";
+
+	public const string OptionNeverAssigned
+		= $"This {nameof(DbOption<>)} was never assigned. Return a value or new None().";
+
+	public const string TryFailureNeedsException
+		= "A failed result needs its exception. Pass the exception that was thrown.";
+
+	public const string TryJson
+		= $"A {nameof(DbTry<>)} cannot be written as JSON. Switch on it, or collapse it (Catch, OrThrow, Match), before returning it.";
+
+	public const string OptionJson
+		= $"A {nameof(DbOption<>)} cannot be written as JSON. Switch on it, or collapse it (OrDefault, Or, OrThrow, Match), before returning it.";
+
 	public const string FailureNeedsException
 		= "A failed result needs its exception. Pass the exception, or new None() for no row.";
 
@@ -51,7 +66,7 @@ static class UnionMessages
 		= "A DbResult cannot hold a task, which nothing would await.";
 
 	public const string HoldsResult
-		= "A DbResult cannot hold another DbResult.";
+		= "A result cannot hold another result.";
 
 	public const string MatchTask
 		= "Match cannot return a task: Match does not await what a handler returns, so an exception inside it would be lost. Await the result first, or switch on the result and await the arm.";

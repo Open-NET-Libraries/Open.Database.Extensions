@@ -1,16 +1,16 @@
-using System.Runtime.ExceptionServices;
-
 namespace Open.Database.Extensions;
 
 /// <summary>
 /// What the operators of <see cref="DbResultExtensions"/> and <see cref="DbResultTaskExtensions"/> do, without their guards: the public methods check their arguments once, and call these.
 /// </summary>
 /// <remarks>
-/// A shape-keeping operator turns what its delegate throws into the failure case, except an <see cref="OperationCanceledException"/> whose own token is canceled, which passes through (<see cref="TryRun.IsCase"/>).
-/// A collapse operator throws a failure with its original stack and does not catch what its own delegate throws.
+/// The three result types share these: a <see cref="DbTry{T}"/> and a <see cref="DbOption{T}"/> hold a <see cref="DbResult{T}"/>, and <see cref="IResultShape{TSelf, T}"/> reads and makes them.
+/// An operator whose result can be a failure turns what its delegate throws into that case, except an <see cref="OperationCanceledException"/> whose own token is canceled, which passes through (<see cref="TryRun.IsCase"/>).
+/// An operator whose result cannot be a failure, or is a plain value, lets it leave the chain (the "leaving" members).
+/// A collapse operator throws a failure with its original stack.
 /// </remarks>
 [System.Diagnostics.CodeAnalysis.SuppressMessage("Roslynator", "RCS1229:Use async/await when necessary")]
-static class DbResultOps
+static partial class DbResultOps
 {
 	// ---- Then, OnlyIf, Catch ----
 
@@ -33,9 +33,10 @@ static class DbResultOps
 		}
 	}
 
-	public static DbResult<U> ThenNext<T, U>(
+	public static DbResult<U> ThenNext<T, TNext, U>(
 		DbResult<T> result,
-		Func<T, DbResult<U>> next)
+		Func<T, TNext> next)
+		where TNext : struct, IResultShape<TNext, U>
 	{
 		if (!result.IsSuccess)
 		{
@@ -44,7 +45,7 @@ static class DbResultOps
 
 		try
 		{
-			return next(result.GetValue());
+			return next(result.GetValue()).Core;
 		}
 		catch (Exception ex) when (TryRun.IsCase(ex))
 		{
@@ -52,32 +53,35 @@ static class DbResultOps
 		}
 	}
 
-	public static ValueTask<DbResult<U>> ThenNextAsync<T, U>(
+	public static ValueTask<TOut> ThenNextAsync<TOut, T, TNext, U>(
 		DbResult<T> result,
-		Func<T, ValueTask<DbResult<U>>> next)
+		Func<T, ValueTask<TNext>> next)
+		where TOut : struct, IResultShape<TOut, U>
+		where TNext : struct, IResultShape<TNext, U>
 	{
 		if (!result.IsSuccess)
 		{
-			return new(result.Forward<U>());
+			return new(TOut.Wrap(result.Forward<U>()));
 		}
 
 		try
 		{
-			return Settle(next(result.GetValue()));
+			return SettleAs<TOut, TNext, U>(next(result.GetValue()));
 		}
 		catch (Exception ex) when (TryRun.IsCase(ex))
 		{
-			return new(new DbResult<U>(ex));
+			return new(TOut.Wrap(new DbResult<U>(ex)));
 		}
 	}
 
-	public static ValueTask<DbResult<U>> ThenMapAsync<T, U>(
+	public static ValueTask<TOut> ThenMapAsync<TOut, T, U>(
 		DbResult<T> result,
 		Func<T, ValueTask<U>> map)
+		where TOut : struct, IResultShape<TOut, U>
 	{
 		if (!result.IsSuccess)
 		{
-			return new(result.Forward<U>());
+			return new(TOut.Wrap(result.Forward<U>()));
 		}
 
 		try
@@ -85,24 +89,25 @@ static class DbResultOps
 			ValueTask<U> step = map(result.GetValue());
 
 			return step.IsCompletedSuccessfully
-				? new(new DbResult<U>(step.Result))
-				: MapAwaited(step);
+				? new(TOut.Wrap(new DbResult<U>(step.Result)))
+				: MapAwaited<TOut, U>(step);
 		}
 		catch (Exception ex) when (TryRun.IsCase(ex))
 		{
-			return new(new DbResult<U>(ex));
+			return new(TOut.Wrap(new DbResult<U>(ex)));
 		}
 	}
 
-	static async ValueTask<DbResult<U>> MapAwaited<U>(ValueTask<U> step)
+	static async ValueTask<TOut> MapAwaited<TOut, U>(ValueTask<U> step)
+		where TOut : struct, IResultShape<TOut, U>
 	{
 		try
 		{
-			return new DbResult<U>(await step.ConfigureAwait(false));
+			return TOut.Wrap(new DbResult<U>(await step.ConfigureAwait(false)));
 		}
 		catch (Exception ex) when (TryRun.IsCase(ex))
 		{
-			return new DbResult<U>(ex);
+			return TOut.Wrap(new DbResult<U>(ex));
 		}
 	}
 
@@ -118,26 +123,6 @@ static class DbResultOps
 		try
 		{
 			return test(result.GetValue()) ? result : new DbResult<T>(new None());
-		}
-		catch (Exception ex) when (TryRun.IsCase(ex))
-		{
-			return new DbResult<T>(ex);
-		}
-	}
-
-	public static DbResult<T> Catch<T>(
-		DbResult<T> result,
-		Func<Exception, T> recover)
-	{
-		// A fallback must not hide a result that was never assigned.
-		if (!result.IsFailure || result.IsUnassigned)
-		{
-			return result;
-		}
-
-		try
-		{
-			return new DbResult<T>(recover(result.Error!));
 		}
 		catch (Exception ex) when (TryRun.IsCase(ex))
 		{
@@ -248,10 +233,10 @@ static class DbResultOps
 			return new DbResult<T>(ex);
 		}
 	}
-
-	public static DbResult<T> OnFailure<T>(
+	public static DbResult<T> OnFailure<TShape, T>(
 		DbResult<T> result,
 		Action<Exception> action)
+		where TShape : struct, IResultShape<TShape, T>
 	{
 		if (!result.IsFailure)
 		{
@@ -260,7 +245,7 @@ static class DbResultOps
 
 		try
 		{
-			action(result.Error!);
+			action(ErrorOf<TShape, T>(result));
 			return result;
 		}
 		catch (Exception ex) when (TryRun.IsCase(ex))
@@ -269,10 +254,11 @@ static class DbResultOps
 		}
 	}
 
-	public static DbResult<T> OnFailure<T, TState>(
+	public static DbResult<T> OnFailure<TShape, T, TState>(
 		DbResult<T> result,
 		TState state,
 		Action<TState, Exception> action)
+		where TShape : struct, IResultShape<TShape, T>
 	{
 		if (!result.IsFailure)
 		{
@@ -281,7 +267,7 @@ static class DbResultOps
 
 		try
 		{
-			action(state, result.Error!);
+			action(state, ErrorOf<TShape, T>(result));
 			return result;
 		}
 		catch (Exception ex) when (TryRun.IsCase(ex))
@@ -290,153 +276,169 @@ static class DbResultOps
 		}
 	}
 
-	public static ValueTask<DbResult<T>> OnSuccessAsync<T>(
+	// The exception of a failure, with the message of its own type for a result that was never assigned.
+	static Exception ErrorOf<TShape, T>(DbResult<T> result)
+		where TShape : struct, IResultShape<TShape, T>
+		=> result.IsUnassigned
+			? new InvalidOperationException(TShape.NeverAssignedMessage)
+			: result.Error!;
+
+	public static ValueTask<TOut> OnSuccessAsync<TOut, T>(
 		DbResult<T> result,
 		Func<T, ValueTask> action)
+		where TOut : struct, IResultShape<TOut, T>
 	{
 		if (!result.IsSuccess)
 		{
-			return new(result);
+			return new(TOut.Wrap(result));
 		}
 
 		try
 		{
-			return Awaited(result, action(result.GetValue()));
+			return Awaited<TOut, T>(result, action(result.GetValue()));
 		}
 		catch (Exception ex) when (TryRun.IsCase(ex))
 		{
-			return new(new DbResult<T>(ex));
+			return new(TOut.Wrap(new DbResult<T>(ex)));
 		}
 	}
 
-	public static ValueTask<DbResult<T>> OnSuccessAsync<T, TState>(
+	public static ValueTask<TOut> OnSuccessAsync<TOut, T, TState>(
 		DbResult<T> result,
 		TState state,
 		Func<TState, T, ValueTask> action)
+		where TOut : struct, IResultShape<TOut, T>
 	{
 		if (!result.IsSuccess)
 		{
-			return new(result);
+			return new(TOut.Wrap(result));
 		}
 
 		try
 		{
-			return Awaited(result, action(state, result.GetValue()));
+			return Awaited<TOut, T>(result, action(state, result.GetValue()));
 		}
 		catch (Exception ex) when (TryRun.IsCase(ex))
 		{
-			return new(new DbResult<T>(ex));
+			return new(TOut.Wrap(new DbResult<T>(ex)));
 		}
 	}
 
-	public static ValueTask<DbResult<T>> OnNoneAsync<T>(
+	public static ValueTask<TOut> OnNoneAsync<TOut, T>(
 		DbResult<T> result,
 		Func<ValueTask> action)
+		where TOut : struct, IResultShape<TOut, T>
 	{
 		if (!result.IsNone)
 		{
-			return new(result);
+			return new(TOut.Wrap(result));
 		}
 
 		try
 		{
-			return Awaited(result, action());
+			return Awaited<TOut, T>(result, action());
 		}
 		catch (Exception ex) when (TryRun.IsCase(ex))
 		{
-			return new(new DbResult<T>(ex));
+			return new(TOut.Wrap(new DbResult<T>(ex)));
 		}
 	}
 
-	public static ValueTask<DbResult<T>> OnNoneAsync<T, TState>(
+	public static ValueTask<TOut> OnNoneAsync<TOut, T, TState>(
 		DbResult<T> result,
 		TState state,
 		Func<TState, ValueTask> action)
+		where TOut : struct, IResultShape<TOut, T>
 	{
 		if (!result.IsNone)
 		{
-			return new(result);
+			return new(TOut.Wrap(result));
 		}
 
 		try
 		{
-			return Awaited(result, action(state));
+			return Awaited<TOut, T>(result, action(state));
 		}
 		catch (Exception ex) when (TryRun.IsCase(ex))
 		{
-			return new(new DbResult<T>(ex));
+			return new(TOut.Wrap(new DbResult<T>(ex)));
 		}
 	}
 
-	public static ValueTask<DbResult<T>> OnFailureAsync<T>(
+	public static ValueTask<TOut> OnFailureAsync<TOut, T>(
 		DbResult<T> result,
 		Func<Exception, ValueTask> action)
+		where TOut : struct, IResultShape<TOut, T>
 	{
 		if (!result.IsFailure)
 		{
-			return new(result);
+			return new(TOut.Wrap(result));
 		}
 
 		try
 		{
-			return Awaited(result, action(result.Error!));
+			return Awaited<TOut, T>(result, action(ErrorOf<TOut, T>(result)));
 		}
 		catch (Exception ex) when (TryRun.IsCase(ex))
 		{
-			return new(new DbResult<T>(ex));
+			return new(TOut.Wrap(new DbResult<T>(ex)));
 		}
 	}
 
-	public static ValueTask<DbResult<T>> OnFailureAsync<T, TState>(
+	public static ValueTask<TOut> OnFailureAsync<TOut, T, TState>(
 		DbResult<T> result,
 		TState state,
 		Func<TState, Exception, ValueTask> action)
+		where TOut : struct, IResultShape<TOut, T>
 	{
 		if (!result.IsFailure)
 		{
-			return new(result);
+			return new(TOut.Wrap(result));
 		}
 
 		try
 		{
-			return Awaited(result, action(state, result.Error!));
+			return Awaited<TOut, T>(result, action(state, ErrorOf<TOut, T>(result)));
 		}
 		catch (Exception ex) when (TryRun.IsCase(ex))
 		{
-			return new(new DbResult<T>(ex));
+			return new(TOut.Wrap(new DbResult<T>(ex)));
 		}
 	}
 
 	// A step that has completed is done at once, with nothing allocated. Any other is awaited, and what it threw becomes the failure case, except a cancellation.
-	static ValueTask<DbResult<T>> Awaited<T>(DbResult<T> result, ValueTask step)
+	static ValueTask<TOut> Awaited<TOut, T>(DbResult<T> result, ValueTask step)
+		where TOut : struct, IResultShape<TOut, T>
 	{
 		if (step.IsCompletedSuccessfully)
 		{
 			step.GetAwaiter().GetResult();
-			return new(result);
+			return new(TOut.Wrap(result));
 		}
 
-		return AwaitedStep(result, step);
+		return AwaitedStep<TOut, T>(result, step);
 	}
 
-	static async ValueTask<DbResult<T>> AwaitedStep<T>(DbResult<T> result, ValueTask step)
+	static async ValueTask<TOut> AwaitedStep<TOut, T>(DbResult<T> result, ValueTask step)
+		where TOut : struct, IResultShape<TOut, T>
 	{
 		try
 		{
 			await step.ConfigureAwait(false);
-			return result;
+			return TOut.Wrap(result);
 		}
 		catch (Exception ex) when (TryRun.IsCase(ex))
 		{
-			return new DbResult<T>(ex);
+			return TOut.Wrap(new DbResult<T>(ex));
 		}
 	}
 
-	public static DbResult<T> OrElse<T>(
+	// A failure goes to the other step. A never-assigned result is a defect in the caller's code: it passes through, as it does through Catch.
+	public static DbResult<T> OrElseError<T, TNext>(
 		DbResult<T> result,
-		Func<Exception, DbResult<T>> next)
+		Func<Exception, TNext> next)
+		where TNext : struct, IResultShape<TNext, T>
 	{
-		// A never-assigned result is a defect in the caller's code: it passes through, as it does through Catch.
 		if (!result.IsFailure || result.IsUnassigned)
 		{
 			return result;
@@ -444,7 +446,7 @@ static class DbResultOps
 
 		try
 		{
-			return next(result.Error!);
+			return next(result.Error).Core;
 		}
 		catch (Exception ex) when (TryRun.IsCase(ex))
 		{
@@ -452,9 +454,10 @@ static class DbResultOps
 		}
 	}
 
-	public static DbResult<T> OrElse<T>(
+	public static DbResult<T> OrElseNone<T, TNext>(
 		DbResult<T> result,
-		Func<DbResult<T>> next)
+		Func<TNext> next)
+		where TNext : struct, IResultShape<TNext, T>
 	{
 		if (!result.IsNone)
 		{
@@ -463,7 +466,7 @@ static class DbResultOps
 
 		try
 		{
-			return next();
+			return next().Core;
 		}
 		catch (Exception ex) when (TryRun.IsCase(ex))
 		{
@@ -471,580 +474,73 @@ static class DbResultOps
 		}
 	}
 
-	public static ValueTask<DbResult<T>> OrElseAsync<T>(
+	public static DbResult<T> OrElseValue<T>(
 		DbResult<T> result,
-		Func<ValueTask<DbResult<T>>> next)
+		Func<T> next)
 	{
 		if (!result.IsNone)
 		{
-			return new(result);
+			return result;
 		}
 
 		try
 		{
-			return Settle(next());
+			return new DbResult<T>(next());
 		}
 		catch (Exception ex) when (TryRun.IsCase(ex))
 		{
-			return new(new DbResult<T>(ex));
+			return new DbResult<T>(ex);
 		}
 	}
 
-	// ---- Per item, on list and array results ----
-
-	public static DbResult<List<U>> Select<T, U>(
-		DbResult<List<T>> result,
-		Func<T, U> map)
-	{
-		if (!result.IsSuccess)
-		{
-			return result.Forward<List<U>>();
-		}
-
-		try
-		{
-			List<T> list = result.GetValue();
-			List<U> to = new(list.Count);
-
-			foreach (T item in list)
-			{
-				to.Add(map(item));
-			}
-
-			return new DbResult<List<U>>(to);
-		}
-		catch (Exception ex) when (TryRun.IsCase(ex))
-		{
-			return new DbResult<List<U>>(ex);
-		}
-	}
-
-	public static DbResult<List<T>> Where<T>(
-		DbResult<List<T>> result,
-		Func<T, bool> test)
-	{
-		if (!result.IsSuccess)
-		{
-			return result.Forward<List<T>>();
-		}
-
-		try
-		{
-			List<T> to = [];
-
-			foreach (T item in result.GetValue())
-			{
-				if (test(item))
-				{
-					to.Add(item);
-				}
-			}
-
-			return new DbResult<List<T>>(to);
-		}
-		catch (Exception ex) when (TryRun.IsCase(ex))
-		{
-			return new DbResult<List<T>>(ex);
-		}
-	}
-
-	public static DbResult<U[]> Select<T, U>(
-		DbResult<T[]> result,
-		Func<T, U> map)
-	{
-		if (!result.IsSuccess)
-		{
-			return result.Forward<U[]>();
-		}
-
-		try
-		{
-			T[] array = result.GetValue();
-			var to = new U[array.Length];
-
-			for (int i = 0; i < array.Length; i++)
-			{
-				to[i] = map(array[i]);
-			}
-
-			return new DbResult<U[]>(to);
-		}
-		catch (Exception ex) when (TryRun.IsCase(ex))
-		{
-			return new DbResult<U[]>(ex);
-		}
-	}
-
-	public static DbResult<T[]> Where<T>(
-		DbResult<T[]> result,
-		Func<T, bool> test)
-	{
-		if (!result.IsSuccess)
-		{
-			return result.Forward<T[]>();
-		}
-
-		try
-		{
-			T[] array = result.GetValue();
-			var kept = new T[array.Length];
-			int count = 0;
-
-			foreach (T item in array)
-			{
-				if (test(item))
-				{
-					kept[count++] = item;
-				}
-			}
-
-			if (count != kept.Length)
-			{
-				Array.Resize(ref kept, count);
-			}
-
-			return new DbResult<T[]>(kept);
-		}
-		catch (Exception ex) when (TryRun.IsCase(ex))
-		{
-			return new DbResult<T[]>(ex);
-		}
-	}
-
-	// ---- Per item, awaited: one item at a time, in order ----
-
-	// A loop that stays synchronous while every function completes at once, and enters a state machine only at the first item whose task has not. The items before it have already run.
-
-	public static ValueTask<DbResult<List<U>>> SelectAsync<T, U>(
-		DbResult<List<T>> result,
-		Func<T, ValueTask<U>> map)
-	{
-		if (!result.IsSuccess)
-		{
-			return new(result.Forward<List<U>>());
-		}
-
-		try
-		{
-			List<T> list = result.GetValue();
-			List<U> to = new(list.Count);
-
-			for (int i = 0; i < list.Count; i++)
-			{
-				ValueTask<U> step = map(list[i]);
-
-				if (!step.IsCompletedSuccessfully)
-				{
-					return SelectRest(list, to, i, step, map);
-				}
-
-				to.Add(step.Result);
-			}
-
-			return new(new DbResult<List<U>>(to));
-		}
-		catch (Exception ex) when (TryRun.IsCase(ex))
-		{
-			return new(new DbResult<List<U>>(ex));
-		}
-	}
-
-	static async ValueTask<DbResult<List<U>>> SelectRest<T, U>(
-		List<T> list,
-		List<U> to,
-		int index,
-		ValueTask<U> pending,
-		Func<T, ValueTask<U>> map)
-	{
-		try
-		{
-			to.Add(await pending.ConfigureAwait(false));
-
-			for (int i = index + 1; i < list.Count; i++)
-			{
-				to.Add(await map(list[i]).ConfigureAwait(false));
-			}
-
-			return new DbResult<List<U>>(to);
-		}
-		catch (Exception ex) when (TryRun.IsCase(ex))
-		{
-			return new DbResult<List<U>>(ex);
-		}
-	}
-
-	public static ValueTask<DbResult<List<T>>> WhereAsync<T>(
-		DbResult<List<T>> result,
-		Func<T, ValueTask<bool>> test)
-	{
-		if (!result.IsSuccess)
-		{
-			return new(result.Forward<List<T>>());
-		}
-
-		try
-		{
-			List<T> list = result.GetValue();
-			List<T> to = [];
-
-			for (int i = 0; i < list.Count; i++)
-			{
-				T item = list[i];
-				ValueTask<bool> step = test(item);
-
-				if (!step.IsCompletedSuccessfully)
-				{
-					return WhereRest(list, to, i, step, test);
-				}
-
-				if (step.Result)
-				{
-					to.Add(item);
-				}
-			}
-
-			return new(new DbResult<List<T>>(to));
-		}
-		catch (Exception ex) when (TryRun.IsCase(ex))
-		{
-			return new(new DbResult<List<T>>(ex));
-		}
-	}
-
-	static async ValueTask<DbResult<List<T>>> WhereRest<T>(
-		List<T> list,
-		List<T> to,
-		int index,
-		ValueTask<bool> pending,
-		Func<T, ValueTask<bool>> test)
-	{
-		try
-		{
-			if (await pending.ConfigureAwait(false))
-			{
-				to.Add(list[index]);
-			}
-
-			for (int i = index + 1; i < list.Count; i++)
-			{
-				T item = list[i];
-
-				if (await test(item).ConfigureAwait(false))
-				{
-					to.Add(item);
-				}
-			}
-
-			return new DbResult<List<T>>(to);
-		}
-		catch (Exception ex) when (TryRun.IsCase(ex))
-		{
-			return new DbResult<List<T>>(ex);
-		}
-	}
-
-	[System.Diagnostics.CodeAnalysis.SuppressMessage("Roslynator", "RCS1229:Use async/await when necessary")]
-	public static ValueTask<DbResult<U[]>> SelectAsync<T, U>(
-		DbResult<T[]> result,
-		Func<T, ValueTask<U>> map)
-	{
-		if (!result.IsSuccess)
-		{
-			return new(result.Forward<U[]>());
-		}
-
-		try
-		{
-			T[] array = result.GetValue();
-			var to = new U[array.Length];
-
-			for (int i = 0; i < array.Length; i++)
-			{
-				ValueTask<U> step = map(array[i]);
-
-				if (!step.IsCompletedSuccessfully)
-				{
-					return SelectRest(array, to, i, step, map);
-				}
-
-				to[i] = step.Result;
-			}
-
-			return new(new DbResult<U[]>(to));
-		}
-		catch (Exception ex) when (TryRun.IsCase(ex))
-		{
-			return new(new DbResult<U[]>(ex));
-		}
-	}
-
-	static async ValueTask<DbResult<U[]>> SelectRest<T, U>(
-		T[] array,
-		U[] to,
-		int index,
-		ValueTask<U> pending,
-		Func<T, ValueTask<U>> map)
-	{
-		try
-		{
-			to[index] = await pending.ConfigureAwait(false);
-
-			for (int i = index + 1; i < array.Length; i++)
-			{
-				to[i] = await map(array[i]).ConfigureAwait(false);
-			}
-
-			return new DbResult<U[]>(to);
-		}
-		catch (Exception ex) when (TryRun.IsCase(ex))
-		{
-			return new DbResult<U[]>(ex);
-		}
-	}
-
-	public static ValueTask<DbResult<T[]>> WhereAsync<T>(
-		DbResult<T[]> result,
-		Func<T, ValueTask<bool>> test)
-	{
-		if (!result.IsSuccess)
-		{
-			return new(result.Forward<T[]>());
-		}
-
-		try
-		{
-			T[] array = result.GetValue();
-			var kept = new T[array.Length];
-			int count = 0;
-
-			for (int i = 0; i < array.Length; i++)
-			{
-				T item = array[i];
-				ValueTask<bool> step = test(item);
-
-				if (!step.IsCompletedSuccessfully)
-				{
-					return WhereRest(array, kept, count, i, step, test);
-				}
-
-				if (step.Result)
-				{
-					kept[count++] = item;
-				}
-			}
-
-			return new(new DbResult<T[]>(Trim(kept, count)));
-		}
-		catch (Exception ex) when (TryRun.IsCase(ex))
-		{
-			return new(new DbResult<T[]>(ex));
-		}
-	}
-
-	static async ValueTask<DbResult<T[]>> WhereRest<T>(
-		T[] array,
-		T[] kept,
-		int count,
-		int index,
-		ValueTask<bool> pending,
-		Func<T, ValueTask<bool>> test)
-	{
-		try
-		{
-			if (await pending.ConfigureAwait(false))
-			{
-				kept[count++] = array[index];
-			}
-
-			for (int i = index + 1; i < array.Length; i++)
-			{
-				T item = array[i];
-
-				if (await test(item).ConfigureAwait(false))
-				{
-					kept[count++] = item;
-				}
-			}
-
-			return new DbResult<T[]>(Trim(kept, count));
-		}
-		catch (Exception ex) when (TryRun.IsCase(ex))
-		{
-			return new DbResult<T[]>(ex);
-		}
-	}
-
-	static T[] Trim<T>(T[] kept, int count)
-	{
-		if (count != kept.Length)
-		{
-			Array.Resize(ref kept, count);
-		}
-
-		return kept;
-	}
-
-	// ---- Collapse: these return plain values and throw a failure ----
-
-	// Throws the failure with the stack it had.
-	static void ThrowFailure<T>(DbResult<T> result)
-		=> ExceptionDispatchInfo.Capture(result.Error!).Throw();
-
-	public static T? OrNull<T>(DbResult<T> result)
-		where T : struct
-	{
-		if (result.IsSuccess)
-		{
-			return result.GetValue();
-		}
-
-		if (!result.IsNone)
-		{
-			ThrowFailure(result);
-		}
-
-		return null;
-	}
-
-	public static T? OrDefault<T>(DbResult<T> result)
-	{
-		if (result.IsSuccess)
-		{
-			return result.GetValue();
-		}
-
-		if (!result.IsNone)
-		{
-			ThrowFailure(result);
-		}
-
-		return default;
-	}
-
-	public static T Or<T>(DbResult<T> result, T fallback)
-	{
-		if (result.IsSuccess)
-		{
-			return result.GetValue();
-		}
-
-		if (!result.IsNone)
-		{
-			ThrowFailure(result);
-		}
-
-		return fallback;
-	}
-
-	public static T Or<T>(DbResult<T> result, Func<T> fallback)
-	{
-		if (result.IsSuccess)
-		{
-			return result.GetValue();
-		}
-
-		if (!result.IsNone)
-		{
-			ThrowFailure(result);
-		}
-
-		return fallback();
-	}
-
-	public static T OrThrow<T>(DbResult<T> result)
-	{
-		if (result.IsSuccess)
-		{
-			return result.GetValue();
-		}
-
-		if (result.IsNone)
-		{
-			throw new InvalidOperationException(UnionMessages.None);
-		}
-
-		ThrowFailure(result);
-		return default!;
-	}
-
-	public static T OrThrow<T>(
+	public static ValueTask<TOut> OrElseNoneAsync<TOut, T>(
 		DbResult<T> result,
-		Func<Exception> none)
+		Func<ValueTask<TOut>> next)
+		where TOut : struct, IResultShape<TOut, T>
 	{
 		if (!result.IsNone)
 		{
-			return OrThrow(result);
+			return new(TOut.Wrap(result));
 		}
 
-		throw none() ?? new InvalidOperationException(UnionMessages.NoneFunctionGaveNull);
-	}
-
-	public static T OrThrow<T, TState>(
-		DbResult<T> result,
-		TState state,
-		Func<TState, Exception> none)
-	{
-		if (!result.IsNone)
+		try
 		{
-			return OrThrow(result);
+			return SettleAs<TOut, TOut, T>(next());
 		}
-
-		throw none(state) ?? new InvalidOperationException(UnionMessages.NoneFunctionGaveNull);
-	}
-
-	public static TResult Match<T, TResult>(
-		DbResult<T> result,
-		Func<T, TResult> value,
-		Func<TResult> none)
-	{
-		if (result.IsSuccess)
+		catch (Exception ex) when (TryRun.IsCase(ex))
 		{
-			return value(result.GetValue());
+			return new(TOut.Wrap(new DbResult<T>(ex)));
 		}
-
-		if (result.IsNone)
-		{
-			return none();
-		}
-
-		ThrowFailure(result);
-		return default!;
-	}
-
-	public static TResult Match<T, TResult>(
-		DbResult<T> result,
-		Func<T, TResult> value,
-		Func<TResult> none,
-		Func<Exception, TResult> failure)
-	{
-		if (result.IsSuccess)
-		{
-			return value(result.GetValue());
-		}
-
-		return result.IsNone
-			? none()
-			: failure(result.Error!);
 	}
 
 	// ---- Tasks ----
 
-	// A task that has completed is handed on as it is. Any other (and a task that faulted) is awaited, and what it threw becomes the failure case, except a cancellation.
-	public static ValueTask<DbResult<T>> Settle<T>(ValueTask<DbResult<T>> task)
+	// A result's task that has completed is taken at once. Any other (and one that faulted) is awaited, and what it threw becomes the failure case, except a cancellation.
+	static ValueTask<TOut> SettleAs<TOut, TIn, T>(ValueTask<TIn> task)
+		where TOut : struct, IResultShape<TOut, T>
+		where TIn : struct, IResultShape<TIn, T>
 		=> task.IsCompletedSuccessfully
-			? task
-			: Settled(task);
+			? new(TOut.Wrap(task.Result.Core))
+			: SettledAs<TOut, TIn, T>(task);
 
-	public static async ValueTask<DbResult<T>> Settled<T>(
-		ValueTask<DbResult<T>> task)
+	static async ValueTask<TOut> SettledAs<TOut, TIn, T>(ValueTask<TIn> task)
+		where TOut : struct, IResultShape<TOut, T>
+		where TIn : struct, IResultShape<TIn, T>
 	{
 		try
 		{
-			return await task.ConfigureAwait(false);
+			return TOut.Wrap((await task.ConfigureAwait(false)).Core);
 		}
 		catch (Exception ex) when (TryRun.IsCase(ex))
 		{
-			return new DbResult<T>(ex);
+			return TOut.Wrap(new DbResult<T>(ex));
 		}
 	}
+
+	// The source of a chain that can fail: what its task threw becomes the failure case. A DbOption's task cannot fail into a case, and is awaited as it is.
+	public static ValueTask<DbResult<T>> Settled<T>(ValueTask<DbResult<T>> task)
+		=> SettledAs<DbResult<T>, DbResult<T>, T>(task);
+
+	public static ValueTask<DbResult<T>> Settled<T>(ValueTask<DbTry<T>> task)
+		=> SettledAs<DbResult<T>, DbTry<T>, T>(task);
 }

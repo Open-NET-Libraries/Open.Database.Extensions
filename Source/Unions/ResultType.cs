@@ -11,7 +11,7 @@ enum Refusal : byte
 	// A task: nothing would await it.
 	Task,
 
-	// A DbResult<>: a result would hold a result.
+	// A result type: a result would hold a result.
 	Result,
 }
 
@@ -38,7 +38,7 @@ static class ResultType<T>
 			return Refusal.Task;
 		}
 
-		return type.IsGenericType && type.GetGenericTypeDefinition() == typeof(DbResult<>)
+		return TypeGuards.IsResult(type)
 			? Refusal.Result
 			: Refusal.None;
 	}
@@ -105,6 +105,19 @@ static class HandlerResult<TResult>
 
 static class TypeGuards
 {
+	public static bool IsResult(Type type)
+	{
+		if (!type.IsGenericType)
+		{
+			return false;
+		}
+
+		Type definition = type.GetGenericTypeDefinition();
+		return definition == typeof(DbResult<>)
+			|| definition == typeof(DbTry<>)
+			|| definition == typeof(DbOption<>);
+	}
+
 	// Task and what derives from it, ValueTask and ValueTask<>.
 	public static bool IsTask(Type type)
 		=> typeof(Task).IsAssignableFrom(type)

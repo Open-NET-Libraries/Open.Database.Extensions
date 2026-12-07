@@ -1,15 +1,15 @@
 namespace Open.Database.Extensions;
 
 /// <summary>
-/// The operators of <see cref="DbResultExtensions"/> on the <see cref="ValueTask{TResult}"/> of a <see cref="DbResult{T}"/>, so a chain awaits once, at its end.
+/// The operators of <see cref="DbResultExtensions"/> on the <see cref="ValueTask{TResult}"/> of a result, so a chain awaits once, at its end.
 /// </summary>
 /// <remarks>
 /// <para>
 /// Each operator is a pair: a method that checks its arguments at the call and works at once on a task that has completed (no closure, no state machine: 0 bytes with a <see langword="static"/> lambda), and a private one that awaits a task that has not.
 /// </para>
 /// <para>
-/// Where an operator takes a delegate, its rules are those of the operator on the result itself: what the delegate throws becomes the failure case, except an <see cref="OperationCanceledException"/> whose own token is canceled, which is thrown at the call when the task has already completed successfully and carried by the returned task when it has not.
-/// A collapse operator (<c>OrDefault</c>, <c>OrNull</c>, <c>Or</c>, <c>OrThrow</c>, the two-handler <c>Match</c>) returns a task that carries a failure, so the <see langword="await"/> throws it.
+/// Where an operator takes a delegate, its rules are those of the operator on the result itself: what the delegate throws becomes the failure case where there is one to return, and otherwise the <see langword="await"/> throws it.
+/// An operator that gives a plain value returns a task that carries a failure it meets, so the <see langword="await"/> throws that too.
 /// Await a task once, as with any <see cref="ValueTask{TResult}"/>.
 /// </para>
 /// <para>See <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/unions.html">Unions</see>.</para>
@@ -78,14 +78,14 @@ public static partial class DbResultTaskExtensions
 		ResultType<U>.CheckThen();
 
 		return task.IsCompletedSuccessfully
-			? new(DbResultOps.ThenNext(task.Result, next))
+			? new(DbResultOps.ThenNext<T, DbResult<U>, U>(task.Result, next))
 			: ThenAsync(task, next);
 	}
 
 	static async ValueTask<DbResult<U>> ThenAsync<T, U>(
 		ValueTask<DbResult<T>> task,
 		Func<T, DbResult<U>> next)
-		=> DbResultOps.ThenNext(
+		=> DbResultOps.ThenNext<T, DbResult<U>, U>(
 			await DbResultOps.Settled(task).ConfigureAwait(false), next);
 
 	/// <summary>
@@ -116,7 +116,7 @@ public static partial class DbResultTaskExtensions
 		ResultType<U>.CheckThen();
 
 		return task.IsCompletedSuccessfully
-			? DbResultOps.ThenNextAsync(task.Result, next)
+			? DbResultOps.ThenNextAsync<DbResult<U>, T, DbResult<U>, U>(task.Result, next)
 			: ThenAsync(task, next);
 	}
 
@@ -124,7 +124,7 @@ public static partial class DbResultTaskExtensions
 		ValueTask<DbResult<T>> task,
 		Func<T, ValueTask<DbResult<U>>> next)
 		=> await DbResultOps
-			.ThenNextAsync(
+			.ThenNextAsync<DbResult<U>, T, DbResult<U>, U>(
 				await DbResultOps.Settled(task).ConfigureAwait(false), next)
 			.ConfigureAwait(false);
 
@@ -147,7 +147,7 @@ public static partial class DbResultTaskExtensions
 		ResultType<U>.CheckThen();
 
 		return task.IsCompletedSuccessfully
-			? DbResultOps.ThenMapAsync(task.Result, map)
+			? DbResultOps.ThenMapAsync<DbResult<U>, T, U>(task.Result, map)
 			: ThenAsync(task, map);
 	}
 
@@ -155,7 +155,7 @@ public static partial class DbResultTaskExtensions
 		ValueTask<DbResult<T>> task,
 		Func<T, ValueTask<U>> map)
 		=> await DbResultOps
-			.ThenMapAsync(
+			.ThenMapAsync<DbResult<U>, T, U>(
 				await DbResultOps.Settled(task).ConfigureAwait(false), map)
 			.ConfigureAwait(false);
 
@@ -196,35 +196,45 @@ public static partial class DbResultTaskExtensions
 	// ---- Catch ----
 
 	/// <summary>
-	/// <see cref="DbResultExtensions.Catch{T}(DbResult{T}, Func{Exception, T})"/> on the task of a result: turns a failure into a value.
+	/// <see cref="DbResultExtensions.Catch{T}(DbResult{T}, Func{Exception, T})"/> on the task of a result: turns every failure into a value.
 	/// </summary>
 	/// <typeparam name="T">The type of the value.</typeparam>
 	/// <param name="task">The task of the result.</param>
 	/// <param name="recover">Gets the value to use from the exception.</param>
-	/// <returns>A task of the value <paramref name="recover"/> returns; or of the result when it is not a failure; or the failure of <paramref name="recover"/>.</returns>
+	/// <returns>A task of the value <paramref name="recover"/> returns for a failure; otherwise of the value or <see cref="None"/> of the result.</returns>
 	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-guard']/*" />
 	/// <remarks>
-	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-case']/*" />
-	/// It catches every failure a result can hold, an <see cref="OperationCanceledException"/> the terminal's own token did not cancel included. A cancellation the <paramref name="recover"/> delegate itself throws, with its own token canceled, passes through.
+	/// It catches every failure a result can hold, an <see cref="OperationCanceledException"/> the terminal's own token did not cancel included.
+	/// What <paramref name="recover"/> itself throws is not caught: the <see langword="await"/> throws it.
 	/// </remarks>
 	/// <seealso cref="DbResultExtensions.Catch{T}(DbResult{T}, Func{Exception, T})"/>
 	/// <seealso cref="Catch{T, TException}(ValueTask{DbResult{T}}, Func{TException, T})"/>
-	public static ValueTask<DbResult<T>> Catch<T>(
+	public static ValueTask<DbOption<T>> Catch<T>(
 		this ValueTask<DbResult<T>> task,
 		Func<Exception, T> recover)
 	{
 		DbResultExtensions.Need(recover, nameof(recover));
 
-		return task.IsCompletedSuccessfully
-			? new(DbResultOps.Catch(task.Result, recover))
-			: CatchAsync(task, recover);
+		if (!task.IsCompletedSuccessfully)
+		{
+			return CatchAsync(task, recover);
+		}
+
+		try
+		{
+			return new(new DbOption<T>(DbResultOps.CatchAll(task.Result, recover)));
+		}
+		catch (Exception ex)
+		{
+			return ValueTask.FromException<DbOption<T>>(ex);
+		}
 	}
 
-	static async ValueTask<DbResult<T>> CatchAsync<T>(
+	static async ValueTask<DbOption<T>> CatchAsync<T>(
 		ValueTask<DbResult<T>> task,
 		Func<Exception, T> recover)
-		=> DbResultOps.Catch(
-			await DbResultOps.Settled(task).ConfigureAwait(false), recover);
+		=> new(DbResultOps.CatchAll(
+			await DbResultOps.Settled(task).ConfigureAwait(false), recover));
 
 	/// <summary>
 	/// <see cref="DbResultExtensions.Catch{T, TException}(DbResult{T}, Func{TException, T})"/> on the task of a result: turns a failure of one exception type into a value.
@@ -392,14 +402,14 @@ public static partial class DbResultTaskExtensions
 		DbResultExtensions.Need(action, nameof(action));
 
 		return task.IsCompletedSuccessfully
-			? new(DbResultOps.OnFailure(task.Result, action))
+			? new(DbResultOps.OnFailure<DbResult<T>, T>(task.Result, action))
 			: OnFailureAsync(task, action);
 	}
 
 	static async ValueTask<DbResult<T>> OnFailureAsync<T>(
 		ValueTask<DbResult<T>> task,
 		Action<Exception> action)
-		=> DbResultOps.OnFailure(
+		=> DbResultOps.OnFailure<DbResult<T>, T>(
 			await DbResultOps.Settled(task).ConfigureAwait(false), action);
 
 	/// <summary>
@@ -428,7 +438,7 @@ public static partial class DbResultTaskExtensions
 		DbResultExtensions.Need(action, nameof(action));
 
 		return task.IsCompletedSuccessfully
-			? new(DbResultOps.OnFailure(task.Result, state, action))
+			? new(DbResultOps.OnFailure<DbResult<T>, T, TState>(task.Result, state, action))
 			: OnFailureAsync(task, state, action);
 	}
 
@@ -436,7 +446,7 @@ public static partial class DbResultTaskExtensions
 		ValueTask<DbResult<T>> task,
 		TState state,
 		Action<TState, Exception> action)
-		=> DbResultOps.OnFailure(
+		=> DbResultOps.OnFailure<DbResult<T>, T, TState>(
 			await DbResultOps.Settled(task).ConfigureAwait(false),
 			state,
 			action);
@@ -457,7 +467,7 @@ public static partial class DbResultTaskExtensions
 		DbResultExtensions.Need(action, nameof(action));
 
 		return task.IsCompletedSuccessfully
-			? DbResultOps.OnSuccessAsync(task.Result, action)
+			? DbResultOps.OnSuccessAsync<DbResult<T>, T>(task.Result, action)
 			: OnSuccessAsync(task, action);
 	}
 
@@ -465,7 +475,7 @@ public static partial class DbResultTaskExtensions
 		ValueTask<DbResult<T>> task,
 		Func<T, ValueTask> action)
 		=> await DbResultOps
-			.OnSuccessAsync(
+			.OnSuccessAsync<DbResult<T>, T>(
 				await DbResultOps.Settled(task).ConfigureAwait(false), action)
 			.ConfigureAwait(false);
 
@@ -488,7 +498,7 @@ public static partial class DbResultTaskExtensions
 		DbResultExtensions.Need(action, nameof(action));
 
 		return task.IsCompletedSuccessfully
-			? DbResultOps.OnSuccessAsync(task.Result, state, action)
+			? DbResultOps.OnSuccessAsync<DbResult<T>, T, TState>(task.Result, state, action)
 			: OnSuccessAsync(task, state, action);
 	}
 
@@ -497,7 +507,7 @@ public static partial class DbResultTaskExtensions
 		TState state,
 		Func<TState, T, ValueTask> action)
 		=> await DbResultOps
-			.OnSuccessAsync(
+			.OnSuccessAsync<DbResult<T>, T, TState>(
 				await DbResultOps.Settled(task).ConfigureAwait(false),
 				state,
 				action)
@@ -519,7 +529,7 @@ public static partial class DbResultTaskExtensions
 		DbResultExtensions.Need(action, nameof(action));
 
 		return task.IsCompletedSuccessfully
-			? DbResultOps.OnNoneAsync(task.Result, action)
+			? DbResultOps.OnNoneAsync<DbResult<T>, T>(task.Result, action)
 			: OnNoneAsync(task, action);
 	}
 
@@ -527,7 +537,7 @@ public static partial class DbResultTaskExtensions
 		ValueTask<DbResult<T>> task,
 		Func<ValueTask> action)
 		=> await DbResultOps
-			.OnNoneAsync(
+			.OnNoneAsync<DbResult<T>, T>(
 				await DbResultOps.Settled(task).ConfigureAwait(false), action)
 			.ConfigureAwait(false);
 
@@ -550,7 +560,7 @@ public static partial class DbResultTaskExtensions
 		DbResultExtensions.Need(action, nameof(action));
 
 		return task.IsCompletedSuccessfully
-			? DbResultOps.OnNoneAsync(task.Result, state, action)
+			? DbResultOps.OnNoneAsync<DbResult<T>, T, TState>(task.Result, state, action)
 			: OnNoneAsync(task, state, action);
 	}
 
@@ -559,7 +569,7 @@ public static partial class DbResultTaskExtensions
 		TState state,
 		Func<TState, ValueTask> action)
 		=> await DbResultOps
-			.OnNoneAsync(
+			.OnNoneAsync<DbResult<T>, T, TState>(
 				await DbResultOps.Settled(task).ConfigureAwait(false),
 				state,
 				action)
@@ -581,7 +591,7 @@ public static partial class DbResultTaskExtensions
 		DbResultExtensions.Need(action, nameof(action));
 
 		return task.IsCompletedSuccessfully
-			? DbResultOps.OnFailureAsync(task.Result, action)
+			? DbResultOps.OnFailureAsync<DbResult<T>, T>(task.Result, action)
 			: OnFailureAsync(task, action);
 	}
 
@@ -589,7 +599,7 @@ public static partial class DbResultTaskExtensions
 		ValueTask<DbResult<T>> task,
 		Func<Exception, ValueTask> action)
 		=> await DbResultOps
-			.OnFailureAsync(
+			.OnFailureAsync<DbResult<T>, T>(
 				await DbResultOps.Settled(task).ConfigureAwait(false), action)
 			.ConfigureAwait(false);
 
@@ -612,7 +622,7 @@ public static partial class DbResultTaskExtensions
 		DbResultExtensions.Need(action, nameof(action));
 
 		return task.IsCompletedSuccessfully
-			? DbResultOps.OnFailureAsync(task.Result, state, action)
+			? DbResultOps.OnFailureAsync<DbResult<T>, T, TState>(task.Result, state, action)
 			: OnFailureAsync(task, state, action);
 	}
 
@@ -621,7 +631,7 @@ public static partial class DbResultTaskExtensions
 		TState state,
 		Func<TState, Exception, ValueTask> action)
 		=> await DbResultOps
-			.OnFailureAsync(
+			.OnFailureAsync<DbResult<T>, T, TState>(
 				await DbResultOps.Settled(task).ConfigureAwait(false),
 				state,
 				action)
@@ -643,14 +653,14 @@ public static partial class DbResultTaskExtensions
 		DbResultExtensions.Need(next, nameof(next));
 
 		return task.IsCompletedSuccessfully
-			? new(DbResultOps.OrElse(task.Result, next))
+			? new(DbResultOps.OrElseNone<T, DbResult<T>>(task.Result, next))
 			: OrElseAsync(task, next);
 	}
 
 	static async ValueTask<DbResult<T>> OrElseAsync<T>(
 		ValueTask<DbResult<T>> task,
 		Func<DbResult<T>> next)
-		=> DbResultOps.OrElse(
+		=> DbResultOps.OrElseNone<T, DbResult<T>>(
 			await DbResultOps.Settled(task).ConfigureAwait(false), next);
 
 	/// <summary>
@@ -669,14 +679,14 @@ public static partial class DbResultTaskExtensions
 		DbResultExtensions.Need(next, nameof(next));
 
 		return task.IsCompletedSuccessfully
-			? new(DbResultOps.OrElse(task.Result, next))
+			? new(DbResultOps.OrElseError<T, DbResult<T>>(task.Result, next))
 			: OrElseAsync(task, next);
 	}
 
 	static async ValueTask<DbResult<T>> OrElseAsync<T>(
 		ValueTask<DbResult<T>> task,
 		Func<Exception, DbResult<T>> next)
-		=> DbResultOps.OrElse(
+		=> DbResultOps.OrElseError<T, DbResult<T>>(
 			await DbResultOps.Settled(task).ConfigureAwait(false), next);
 
 	/// <summary>
@@ -703,7 +713,7 @@ public static partial class DbResultTaskExtensions
 		DbResultExtensions.Need(next, nameof(next));
 
 		return task.IsCompletedSuccessfully
-			? DbResultOps.OrElseAsync(task.Result, next)
+			? DbResultOps.OrElseNoneAsync<DbResult<T>, T>(task.Result, next)
 			: OrElseAsync(task, next);
 	}
 
@@ -711,7 +721,7 @@ public static partial class DbResultTaskExtensions
 		ValueTask<DbResult<T>> task,
 		Func<ValueTask<DbResult<T>>> next)
 		=> await DbResultOps
-			.OrElseAsync(
+			.OrElseNoneAsync<DbResult<T>, T>(
 				await DbResultOps.Settled(task).ConfigureAwait(false), next)
 			.ConfigureAwait(false);
 }

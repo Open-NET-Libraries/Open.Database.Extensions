@@ -180,23 +180,15 @@ public static class UserUnionTests
 	}
 
 	[Fact]
-	public static void OrElse_WithABareCase_DoesNotCompile_CS0029_ButACastedCaseAndCatchDo()
-	{
-		Assert.Equal(["CS0029", "CS1662"], Errors("""
+	public static void OrElse_AndCatch_TakeABareCaseOfTheUnion()
+		=> Assert.Empty(Errors("""
 			static void M(DbResult<PostState> r)
 			{
-				var s = r.OrElse(static () => new Draft(0));
+				DbTry<PostState> a = r.OrElse(static () => new Draft(0));
+				DbTry<PostState> b = r.OrElse(static () => (PostState)new Draft(0));
+				DbOption<PostState> c = r.Catch(static ex => new Draft(0));
 			}
 			"""));
-
-		Assert.Empty(Errors("""
-			static void M(DbResult<PostState> r)
-			{
-				DbResult<PostState> a = r.OrElse(static () => (PostState)new Draft(0));
-				DbResult<PostState> b = r.Catch(static ex => new Draft(0));
-			}
-			"""));
-	}
 }
 
 [Collection("Allocation")]

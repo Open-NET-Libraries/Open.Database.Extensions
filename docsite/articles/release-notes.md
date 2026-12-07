@@ -2,8 +2,49 @@
 
 Version 11 is `11.0.1`. For moving a 10.x codebase, read [Coming from earlier versions](whats-new-11.md) first; this page lists each release.
 
-## Version 11.0.1
+## Unions 11.0.2
 
+Only the `Open.Database.Extensions.Unions` package changes, to `11.0.2`. Core and the other packages are unchanged, and the Unions package still pins Core `11.0.1` exactly.
+
+A result now has only the cases that can happen. A call that cannot give no row returns a `DbTry<T>` (the value or the exception) where 11.0.1 returned a `DbResult<T>`. A new `DbOption<T>` is the value or `None`. An operator exists only while the case it acts on does: one that removes a case returns the smaller type, and when one case is left the chain gives the plain value. A `DbTry<T>` and a `DbOption<T>` convert to a `DbResult<T>` where you write that type. See [Unions](unions.md).
+
+### Breaking changes: compile errors
+
+- **Fourteen terminals return a `DbTry<...>`:** `ToListAsync`, `ToArrayAsync`, `ToImmutableArrayAsync`, `ToHashSetAsync` (2 overloads), `ToDictionaryAsync` (4 overloads), `AnyAsync`, `CountAsync`, `ExecuteNonQueryAsync`, `ExecuteReturnAsync<T>` and `ExecuteOutputAsync`. `FirstAsync`, `SingleAsync` and `ExecuteScalarAsync` still return a `DbResult<T>`. A `switch` that has a `None` arm for them no longer compiles (CS8121).
+- **Operators absent on the smaller types.** On a `DbTry<T>`: `OnNone`, `OrElse(() => ...)`, `Or`, `OrDefault`, `OrNull`, `OrThrow(none)` and `Match` with a `none` handler. On a `DbOption<T>`: `OnFailure`, `Catch`, `OrElse(ex => ...)`, the three-handler `Match`, `Match(value, failure)`, `IsFailure`, `Error` and the per-item operators.
+- **Catch-all `Catch` returns a smaller type:** a `DbOption<T>` on a `DbResult<T>`, and the plain value on a `DbTry<T>`. A second `Catch` or an `OnFailure` after it does not compile: put `OnFailure` and `OnSuccess` before the `Catch`.
+- **`OrElse(() => ...)` on a `DbResult<T>` returns a `DbTry<T>`** when the function cannot give `None`: it returns a value or an exception, or only throws. `OnNone` or a `None` arm after it no longer compiles.
+- **A task does not widen.** A `DbTry<T>` converts to a `DbResult<T>`, but a `ValueTask` of one does not. A method declared to return `ValueTask<DbResult<List<T>>>` that returns `query.Try().ToListAsync(ct)` without awaiting it is error CS0029, and so is the task of that `OrElse` or of a catch-all `Catch`. Change the declared type, or make the method `async` and `await` the call.
+- **`OrElse(() => ...)` where `T` is `object`, `dynamic`, `ValueType` or `IUnion`** can be error CS0121, ambiguous, because a result converts to such a `T` and back. Give the lambda a return type: `OrElse(DbResult<object> () => ...)`.
+
+### Breaking changes: no compiler message
+
+- **A catch-all `Catch` handler that throws now leaves the chain.** In 11.0.1 the exception became the failure case. The result of a catch-all `Catch` has no failure case to hold it, so the exception is thrown from the chain, like a `throw` inside a `catch` block.
+- **`OrElse(() => default)` on a `DbResult<T>` now gives `default(T)` as a value,** in a `DbTry<T>`. Write `default(DbResult<T>)` for the old meaning. For a reference type the compiler can now warn that a `null` is returned (CS8603).
+- **A result held as `object` or `IUnion` is a `DbTry<>` or a `DbOption<>`** where the call now returns one (the fourteen terminals, that `OrElse`, a catch-all `Catch`), so `is DbResult<...>` is `false` for it.
+
+### Cancellation, a reminder
+
+This is 11.0.1 behaviour and has not changed. When the terminal's token is canceled while the call runs, a provider exception raised by that cancellation (a `SqlException`, for example) is not a failure case and is not thrown as itself: the call throws an `OperationCanceledException` that carries it as `InnerException`. A `catch (SqlException)` or a `SqlException` arm that used to see it will not; catch `OperationCanceledException`.
+
+### Migrating from 11.0.1
+
+| 11.0.1 code | Now | Fix |
+|---|---|---|
+| `await q.Try().ToListAsync(ct) switch { List<T> l => l, None or Exception => [] }` | `None or` is CS8121 | `.Catch(static ex => [])`, or an `Exception` arm alone |
+| A `None` arm after `CountAsync`, `AnyAsync`, `ExecuteNonQueryAsync` and the other `DbTry` terminals | CS8121 | delete the arm; remove the `UnreachableException` |
+| `DbResult<List<T>> r = await q.Try().ToListAsync(ct);` | still compiles | the value widens to a `DbResult<T>`; write `DbTry<List<T>>` to keep the smaller type |
+| `result.OnNone(...)`, `result.Or(...)`, `OrDefault()` on a `DbTry<T>` | CS0411 or CS1929 | the call cannot return no row: delete it, or write `DbResult<T>` where you want `None` |
+| `ValueTask<DbResult<T>> M() => ...` around a call that now gives the task of a smaller type | CS0029 | declare the smaller type, or `async` and `await` |
+| `.Catch(recover).OnFailure(...)`, `.Catch(a).Catch(b)` | CS0411 or CS1929 | `OnFailure` and the typed `Catch` go before the catch-all `Catch` |
+| `Catch(recover)` that returned a `DbResult<T>`, now a `DbOption<T>` or `T` | a `DbResult<T>` variable still compiles; `var` changes type | `Or(...)`, `OrDefault()` or a `switch` on the `DbOption<T>` ends it |
+| `Catch(ex => throw ...)` | the throw leaves the chain | return the value or handle the exception outside |
+| `OrElse(() => default)` on a `DbResult<T>` | `default(T)` as a value | `OrElse(() => default(DbResult<T>))` |
+| `OrElse(() => ...)` on a `DbResult<object>` (also `dynamic`, `ValueType`, `IUnion`) | CS0121 | `OrElse(DbResult<object> () => ...)` |
+| `result is DbResult<T>` on a terminal result held as `object` | `false` | test `DbTry<T>`, or `DbOption<T>` after a catch-all `Catch` |
+| `ex => 5` in `OrElse` on a `DbTry<T>` | stays a `DbTry<T>`; the failure case remains | use `Catch` for a value in place of every failure |
+
+## Version 11.0.1
 A dependency update, and the `Open.Database.Extensions` meta-package is published again (below). The public API and what Core, Channel and Dataflow do are unchanged; the dependencies of the shipped packages are at the newest version that supports each target framework they are built for; the one exception, `netstandard2.1`, is explained below.
 
 ### The `Open.Database.Extensions.Unions` package

@@ -56,7 +56,7 @@ public readonly struct None;
 [Union]
 [JsonConverter(typeof(DbResultJsonConverter<>))]
 [DebuggerDisplay("{ToString(),nq}")]
-public readonly struct DbResult<T> : IUnion, IEquatable<DbResult<T>>
+public readonly struct DbResult<T> : IUnion, IEquatable<DbResult<T>>, IResultShape<DbResult<T>, T>
 {
 	// The case a result holds. Unassigned is first, so a default result is one that was never assigned.
 	enum State : byte
@@ -74,7 +74,7 @@ public readonly struct DbResult<T> : IUnion, IEquatable<DbResult<T>>
 	/// <summary>
 	/// Makes the value case by hand, for a test or a fallback; a call after <c>.Try()</c> makes its own.
 	/// </summary>
-	/// <param name="value">The value; a <see langword="null"/> is the value case holding <see langword="null"/>, a found NULL, even where <typeparamref name="T"/> is not a nullable type.</param>
+	/// <param name="value">The value; a <see langword="null"/> is the value case holding <see langword="null"/>, a found NULL, even where <typeparamref name="T"/> is not a nullable type. A bare <see langword="null"/> where <typeparamref name="T"/> is <see cref="object"/> picks the exception constructor, which throws.</param>
 	public DbResult(T value)
 	{
 		_value = value;
@@ -139,6 +139,12 @@ public readonly struct DbResult<T> : IUnion, IEquatable<DbResult<T>>
 	// default(T) is null only for a reference type or a Nullable<>, and the JIT folds it, so a non-nullable value type is never boxed for the test (not even at Tier 0).
 	static bool IsNull(T? value) => default(T) is null && value is null;
 
+	DbResult<T> IResultShape<DbResult<T>, T>.Core => this;
+
+	static DbResult<T> IResultShape<DbResult<T>, T>.Wrap(DbResult<T> core) => core;
+
+	static string IResultShape<DbResult<T>, T>.NeverAssignedMessage => UnionMessages.NeverAssigned;
+
 	// The value of the value case, which can be a found NULL.
 	internal T GetValue()
 		=> _value!;
@@ -184,7 +190,7 @@ public readonly struct DbResult<T> : IUnion, IEquatable<DbResult<T>>
 	public override string ToString()
 		=> $"DbResult<{TypeNames.Of(typeof(T))}>: {Describe()}";
 
-	string Describe()
+	internal string Describe()
 		=> _state switch
 		{
 			State.Success => IsNull(_value) ? UnionMessages.FoundNull : "a value",
