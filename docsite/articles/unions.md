@@ -271,6 +271,7 @@ Without `.Try()`, returning `posts.ById(id).SingleOrDefaultAsync(ct)` from an en
 - No operator that runs for every case. Await the result and act on it; code that must also run on cancellation needs `try` and `finally`.
 - No `FirstOrDefaultAsync` or `SingleOrDefaultAsync` after `.Try()`: `FirstAsync` and `SingleAsync` give `None` for no row, and `OrDefault()` turns that into `default`.
 - A failure is one `Exception`: no list of errors and no error type of your own. For outcomes of your own, make the value [your own union](#your-own-union-as-the-result).
+- No conversion to `IObservable<T>`. For rows in an observable pipeline, use the [Dataflow package](channels-and-dataflow.md#dataflow): `AsSourceBlock()` on a mapped query, without `.Try()`, gives a source block, and TPL Dataflow's `AsObservable()` makes that block an observable.
 - No `Try(() => ...)` for code of your own, and no conversion to or from another library's option type. Inside a chain, what a function throws already becomes the failure.
 - No `Deconstruct`, no operators besides `==` and `!=`, and no conversion from a result to its value or to `bool`: use a `switch`, `TryGetValue`, `OrThrow()` or `IsSuccess`.
 - No retry, time-out policy or transaction helper: a policy goes around the call, and committing or rolling back is the caller's.
