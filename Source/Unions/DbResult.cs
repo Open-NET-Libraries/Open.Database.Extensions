@@ -74,7 +74,7 @@ public readonly struct DbResult<T> : IUnion, IEquatable<DbResult<T>>, IResultSha
 	/// <summary>
 	/// Makes the value case by hand, for a test or a fallback; a call after <c>.Try()</c> makes its own.
 	/// </summary>
-	/// <param name="value">The value; a <see langword="null"/> is the value case holding <see langword="null"/>, a found NULL, even where <typeparamref name="T"/> is not a nullable type.</param>
+	/// <param name="value">The value; a <see langword="null"/> is the value case holding <see langword="null"/>, a found NULL, even where <typeparamref name="T"/> is not a nullable type. A bare <see langword="null"/> where <typeparamref name="T"/> is <see cref="object"/> picks the exception constructor, which throws.</param>
 	public DbResult(T value)
 	{
 		_value = value;

@@ -47,7 +47,7 @@ public static class DraftJobs
 		switch (result)
 		{
 			case 0:
-				log.LogInformation("There was no post {Id} to delete.", id);
+				log.LogInformation("There was no post to delete.");
 				return;
 			case SqliteException ex when ex.SqliteErrorCode == 5:
 				log.LogWarning(ex, "The database was busy. Delete the post again later.");

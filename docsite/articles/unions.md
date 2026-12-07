@@ -113,7 +113,7 @@ An operator exists only while the case it acts on does. An operator that removes
 What removes a case:
 
 - `Catch(recover)` removes the failure. On a `DbResult<T>` it gives a `DbOption<T>`; on a `DbTry<T>` it gives the plain `T`. A second `Catch` after it does not compile, and neither does `OnFailure`: put `OnFailure` and `OnSuccess` before the `Catch`.
-- `OrElse(() => ...)` removes `None`. On a `DbResult<T>`, a function that returns a value or a `DbTry<T>` gives a `DbTry<T>`. On a `DbOption<T>`, a function that returns a value gives the plain `T`.
+- `OrElse(() => ...)` removes `None`. On a `DbResult<T>`, a function that returns a value or a `DbTry<T>` gives a `DbTry<T>`, and one that returns a `DbResult<T>` gives a `DbResult<T>`. On a `DbOption<T>`, a function that returns a value gives the plain `T`.
 - `Or`, `OrDefault`, `OrNull`, `OrThrow` and `Match` end the chain with a plain value.
 - `OnlyIf` can make `None`, so on a `DbTry<T>` it gives a `DbResult<T>` (the type widens). On a `DbOption<T>` it stays one.
 - `OrElse(ex => value)` keeps the failure case: the function can return another exception. For a value in place of every failure, use `Catch`, which removes the case.
@@ -226,7 +226,7 @@ An operator that a type does not have is not found, and the message depends on t
 
 ## Asynchronous delegates
 
-`Then`, `OnSuccess`, `OnNone` and `OnFailure` take a plain function or one that returns a `ValueTask`; an `async` lambda is awaited. Per item, `SelectAsync` and `WhereAsync` take a `ValueTask` function and await each item in order, one at a time. On the task of a result, `OrElse` also takes a function that returns a task, to run a second query. Nothing else takes one: `OnlyIf`, `Catch`, `Or(factory)`, `OrElse(ex => ...)`, the function of `OrThrow` and `OrElse` on a plain result take plain functions. To call a method that returns a `Task`, call it inside an `async` lambda and await it.
+`Then`, `OnSuccess`, `OnNone` and `OnFailure` take a plain function or one that returns a `ValueTask`; an `async` lambda is awaited. Per item, `SelectAsync` and `WhereAsync` take a `ValueTask` function and await each item in order, one at a time. On the task of a result, `OrElse` also takes a function that returns a `ValueTask` of a result, to run a second query. Nothing else takes one: `OnlyIf`, `Catch`, `Or(factory)`, `OrElse(ex => ...)`, the function of `OrThrow` and `OrElse` on a plain result take plain functions. To call a method that returns a `Task`, call it inside an `async` lambda and await it.
 
 A name ends in `Async` only where the plain name does a different job: the terminals, and `SelectAsync` and `WhereAsync` beside LINQ's `Select` and `Where`. An operator on the result itself (`Then`, `OnSuccess`, `OnNone`, `OnFailure`) never ends in `Async`: it awaits a `ValueTask` function under its own name.
 

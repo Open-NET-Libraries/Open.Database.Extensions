@@ -32,7 +32,7 @@ public readonly struct DbTry<T> : IUnion, IEquatable<DbTry<T>>, IResultShape<DbT
 	/// <summary>
 	/// Makes the value case by hand, for a test or a fallback.
 	/// </summary>
-	/// <param name="value">The value; a <see langword="null"/> is the value case holding <see langword="null"/>.</param>
+	/// <param name="value">The value; a <see langword="null"/> is the value case holding <see langword="null"/>. A bare <see langword="null"/> where <typeparamref name="T"/> is <see cref="object"/> picks the exception constructor, which throws.</param>
 	public DbTry(T value) => Core = new DbResult<T>(value);
 
 	/// <summary>

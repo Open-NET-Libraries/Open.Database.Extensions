@@ -35,6 +35,7 @@ public static class NarrowingStateTests
 		Assert.True(states == 1, $"{where}: a DbResult must be exactly one case; IsSuccess={r.IsSuccess}, IsNone={r.IsNone}, IsFailure={r.IsFailure}.");
 	}
 
+#pragma warning disable CA1822 // Instance members, so a test names the input type once, on the instance.
 	sealed class Ops<TIn>
 	{
 		public Func<Mode, TIn, Task> Op<TOut>(
@@ -64,6 +65,7 @@ public static class NarrowingStateTests
 				}
 			};
 	}
+#pragma warning restore CA1822
 
 	static async Task Each<TIn>(Mode mode, TIn[] inputs, Func<Mode, TIn, Task>[] ops)
 	{

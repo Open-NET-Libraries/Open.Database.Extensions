@@ -155,6 +155,14 @@ public static class NarrowingThrowRuleTests
 		AddAsync("R.Then(ValueTask next -> DbTry)", true, (m, ex, l) => ObsAsync(m, ResultFive, r => r.Then(NextTryAsync(ex, l)), t => t.Then(NextTryAsync(ex, l))));
 		AddAsync("R.Then(ValueTask next -> DbOption)", true, (m, ex, l) => ObsAsync(m, ResultFive, r => r.Then(NextOptionAsync(ex, l)), t => t.Then(NextOptionAsync(ex, l))));
 		Add("R.OnSuccess", true, (m, ex) => Obs(m, ResultFive, r => r.OnSuccess(ActInt(ex)), t => t.OnSuccess(ActInt(ex))));
+		Add("R.OnNone(Action)", true, (m, ex) => Obs(m, ResultNone, r => r.OnNone(Act(ex)), t => t.OnNone(Act(ex))));
+		AddAsync("R.OnNone(Func<ValueTask>)", true, (m, ex, l) => ObsAsync(m, ResultNone, r => r.OnNone(ActionAsync(ex, l)), t => t.OnNone(ActionAsync(ex, l))));
+		Add("R.Select", true, (m, ex) => Obs(m, new DbResult<List<int>>([1, 2]), r => r.Select(Map(ex)), t => t.Select(Map(ex))));
+		Add("R.Where", true, (m, ex) => Obs(m, new DbResult<List<int>>([1, 2]), r => r.Where(_ => throw ex), t => t.Where(_ => throw ex)));
+		Add("R.Select (array)", true, (m, ex) => Obs(m, new DbResult<int[]>([1, 2]), r => r.Select(Map(ex)), t => t.Select(Map(ex))));
+		Add("R.Where (array)", true, (m, ex) => Obs(m, new DbResult<int[]>([1, 2]), r => r.Where(_ => throw ex), t => t.Where(_ => throw ex)));
+		AddAsync("R.SelectAsync", true, (m, ex, l) => ObsAsync(m, new DbResult<List<int>>([1, 2]), r => r.SelectAsync(MapAsync(ex, l)), t => t.SelectAsync(MapAsync(ex, l))));
+		AddAsync("R.WhereAsync", true, (m, ex, l) => ObsAsync(m, new DbResult<List<int>>([1, 2]), r => r.WhereAsync(WhereAsync(ex, l)), t => t.WhereAsync(WhereAsync(ex, l))));
 		Add("R.OnlyIf", true, (m, ex) => Obs(m, ResultFive, r => r.OnlyIf(_ => throw ex), t => t.OnlyIf(_ => throw ex)));
 		Add("R.OrElse(Func<DbResult>)", true, (m, ex) => Obs(m, ResultNone, r => r.OrElse((Func<DbResult<int>>)(() => throw ex)), t => t.OrElse((Func<DbResult<int>>)(() => throw ex))));
 		Add("R.OrElse(Func<T>) gives a DbTry", true, (m, ex) => Obs(m, ResultNone, r => r.OrElse((Func<int>)(() => throw ex)), t => t.OrElse((Func<int>)(() => throw ex))));
@@ -164,7 +172,7 @@ public static class NarrowingThrowRuleTests
 		Add("R.OrElse(ex => DbResult)", true, (m, ex) => Obs(m, ResultFailed, r => r.OrElse((Func<Exception, DbResult<int>>)(_ => throw ex)), t => t.OrElse((Func<Exception, DbResult<int>>)(_ => throw ex))));
 		Add("R.Catch<TException>(typed)", true, (m, ex) => Obs(m, ResultFailed, r => r.Catch((InvalidOperationException _) => Map(ex)(0)), t => t.Catch((InvalidOperationException _) => Map(ex)(0))));
 		Add("R.OnFailure replaces the failure", true, (m, ex) => Obs(m, ResultFailed, r => r.OnFailure(ActEx(ex)), t => t.OnFailure(ActEx(ex))));
-		Add("R.Catch(catch-all) leaves the chain", false, (m, ex) => Obs(m, ResultFailed, r => r.Catch((Exception _) => Map(ex)(0)), t => t.Catch((Exception _) => Map(ex)(0))));
+		Add("R.Catch(catch-all) leaves the chain", false, (m, ex) => Obs(m, ResultFailed, r => r.Catch(_ => Map(ex)(0)), t => t.Catch(_ => Map(ex)(0))));
 
 		// ---- DbTry: captures, except the catch-all Catch and Match ----
 
@@ -189,9 +197,9 @@ public static class NarrowingThrowRuleTests
 		Add("E.Where (array)", true, (m, ex) => Obs(m, new DbTry<int[]>([1, 2]), r => r.Where(_ => throw ex), t => t.Where(_ => throw ex)));
 		AddAsync("E.SelectAsync", true, (m, ex, l) => ObsAsync(m, new DbTry<List<int>>([1, 2]), r => r.SelectAsync(MapAsync(ex, l)), t => t.SelectAsync(MapAsync(ex, l))));
 		AddAsync("E.WhereAsync", true, (m, ex, l) => ObsAsync(m, new DbTry<List<int>>([1, 2]), r => r.WhereAsync(WhereAsync(ex, l)), t => t.WhereAsync(WhereAsync(ex, l))));
-		Add("E.Catch(catch-all) leaves the chain", false, (m, ex) => Obs(m, TryFailed, r => r.Catch((Exception _) => Map(ex)(0)), t => t.Catch((Exception _) => Map(ex)(0))));
+		Add("E.Catch(catch-all) leaves the chain", false, (m, ex) => Obs(m, TryFailed, r => r.Catch(_ => Map(ex)(0)), t => t.Catch(_ => Map(ex)(0))));
 		Add("E.Match(value) leaves the chain", false, (m, ex) => Obs(m, TryFive, r => r.Match(Map(ex), _ => 0), t => t.Match(Map(ex), _ => 0)));
-		Add("E.Match(failure) leaves the chain", false, (m, ex) => Obs(m, TryFailed, r => r.Match(x => x, (Exception _) => Map(ex)(0)), t => t.Match(x => x, (Exception _) => Map(ex)(0))));
+		Add("E.Match(failure) leaves the chain", false, (m, ex) => Obs(m, TryFailed, r => r.Match(x => x, _ => Map(ex)(0)), t => t.Match(x => x, _ => Map(ex)(0))));
 
 		// ---- DbOption: a DbOption return leaves the chain ----
 
@@ -359,7 +367,7 @@ public static class NarrowingThrowRuleTests
 		Exception boom = new KeyNotFoundException("handler");
 
 		KeyNotFoundException thrown = Assert.Throws<KeyNotFoundException>(
-			() => ResultFailed.Catch((Exception _) => Map(boom)(0)));
+			() => ResultFailed.Catch(_ => Map(boom)(0)));
 
 		Assert.Same(boom, thrown);
 	}

@@ -28,7 +28,7 @@ public static partial class DbResultTaskExtensions
 	static async ValueTask<DbTry<List<U>>> SelectAwaited<T, U>(
 		ValueTask<DbTry<List<T>>> task,
 		Func<T, U> map)
-		=> new DbTry<List<U>>(DbResultOps.Select(await DbResultOps.Settled(task).ConfigureAwait(false), map));
+		=> new(DbResultOps.Select(await DbResultOps.Settled(task).ConfigureAwait(false), map));
 
 	/// <summary>
 	/// Keeps the items that pass the test of a list result.
@@ -53,7 +53,7 @@ public static partial class DbResultTaskExtensions
 	static async ValueTask<DbTry<List<T>>> WhereAwaited<T>(
 		ValueTask<DbTry<List<T>>> task,
 		Func<T, bool> test)
-		=> new DbTry<List<T>>(DbResultOps.Where(await DbResultOps.Settled(task).ConfigureAwait(false), test));
+		=> new(DbResultOps.Where(await DbResultOps.Settled(task).ConfigureAwait(false), test));
 
 	/// <summary>
 	/// Maps each item of an array result.
@@ -79,7 +79,7 @@ public static partial class DbResultTaskExtensions
 	static async ValueTask<DbTry<U[]>> SelectAwaited<T, U>(
 		ValueTask<DbTry<T[]>> task,
 		Func<T, U> map)
-		=> new DbTry<U[]>(DbResultOps.Select(await DbResultOps.Settled(task).ConfigureAwait(false), map));
+		=> new(DbResultOps.Select(await DbResultOps.Settled(task).ConfigureAwait(false), map));
 
 	/// <summary>
 	/// Keeps the items that pass the test of an array result.
@@ -104,7 +104,7 @@ public static partial class DbResultTaskExtensions
 	static async ValueTask<DbTry<T[]>> WhereAwaited<T>(
 		ValueTask<DbTry<T[]>> task,
 		Func<T, bool> test)
-		=> new DbTry<T[]>(DbResultOps.Where(await DbResultOps.Settled(task).ConfigureAwait(false), test));
+		=> new(DbResultOps.Where(await DbResultOps.Settled(task).ConfigureAwait(false), test));
 
 	/// <summary>
 	/// Maps each item of a list result, one at a time, in order.

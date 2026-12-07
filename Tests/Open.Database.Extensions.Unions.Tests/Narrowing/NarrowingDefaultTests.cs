@@ -136,7 +136,7 @@ public static class NarrowingDefaultTests
 		DbTry<int> d = default;
 		DbResult<int> widened = d;
 
-		Assert.True(widened == default(DbResult<int>));
+		Assert.True(widened == default);
 		AssertNeverAssignedResult(widened);
 	}
 
@@ -245,7 +245,7 @@ public static class NarrowingDefaultTests
 		DbOption<int> d = default;
 		DbResult<int> widened = d;
 
-		Assert.True(widened == default(DbResult<int>));
+		Assert.True(widened == default);
 		AssertNeverAssignedResult(widened);
 	}
 

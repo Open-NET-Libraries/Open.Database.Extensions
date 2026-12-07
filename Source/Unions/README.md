@@ -56,6 +56,9 @@ static partial class Log
     [LoggerMessage(Level = LogLevel.Error, Message = "The post could not be read.")]
     public static partial void PostNotRead(ILogger log, Exception ex);
 
+    [LoggerMessage(Level = LogLevel.Error, Message = "The drafts could not be read.")]
+    public static partial void DraftsNotRead(ILogger log, Exception ex);
+
     public static void PostNotDeleted(ILogger log, Exception ex)
         => log.LogError(ex, "The post could not be deleted.");
 }

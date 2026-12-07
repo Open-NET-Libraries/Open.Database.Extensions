@@ -20,45 +20,45 @@ public static class NarrowingTypeRuleTests
 	[Fact]
 	public static void Then_RefusesADbTryAsU_OnADbResult_ADbTry_AndADbOption()
 	{
-		Func<int, DbTry<int>> step = static x => new(x);
+		static DbTry<int> Step(int x) => new(x);
 
-		Assert.Throws<NotSupportedException>(() => new DbResult<int>(1).Then<int, DbTry<int>>(step));
-		Assert.Throws<NotSupportedException>(() => new DbTry<int>(1).Then<int, DbTry<int>>(step));
-		Assert.Throws<NotSupportedException>(() => new DbOption<int>(1).Then<int, DbTry<int>>(step));
+		Assert.Throws<NotSupportedException>(() => new DbResult<int>(1).Then<int, DbTry<int>>(Step));
+		Assert.Throws<NotSupportedException>(() => new DbTry<int>(1).Then<int, DbTry<int>>(Step));
+		Assert.Throws<NotSupportedException>(() => new DbOption<int>(1).Then<int, DbTry<int>>(Step));
 	}
 
 	[Fact]
 	public static void Then_RefusesADbOptionAsU_OnADbResult_ADbTry_AndADbOption()
 	{
-		Func<int, DbOption<int>> step = static x => new(x);
+		static DbOption<int> Step(int x) => new(x);
 
-		Assert.Throws<NotSupportedException>(() => new DbResult<int>(1).Then<int, DbOption<int>>(step));
-		Assert.Throws<NotSupportedException>(() => new DbTry<int>(1).Then<int, DbOption<int>>(step));
-		Assert.Throws<NotSupportedException>(() => new DbOption<int>(1).Then<int, DbOption<int>>(step));
+		Assert.Throws<NotSupportedException>(() => new DbResult<int>(1).Then<int, DbOption<int>>(Step));
+		Assert.Throws<NotSupportedException>(() => new DbTry<int>(1).Then<int, DbOption<int>>(Step));
+		Assert.Throws<NotSupportedException>(() => new DbOption<int>(1).Then<int, DbOption<int>>(Step));
 	}
 
 	[Fact]
 	public static void Then_StillRefusesADbResultAsU_OnTheNewTypes()
 	{
-		Func<int, DbResult<int>> step = static x => new(x);
+		static DbResult<int> Step(int x) => new(x);
 
-		Assert.Throws<NotSupportedException>(() => new DbTry<int>(1).Then<int, DbResult<int>>(step));
-		Assert.Throws<NotSupportedException>(() => new DbOption<int>(1).Then<int, DbResult<int>>(step));
+		Assert.Throws<NotSupportedException>(() => new DbTry<int>(1).Then<int, DbResult<int>>(Step));
+		Assert.Throws<NotSupportedException>(() => new DbOption<int>(1).Then<int, DbResult<int>>(Step));
 	}
 
 	[Fact]
 	public static async Task Then_RefusesAResultTypeAsU_OnTheTaskOfEachReceiver()
 	{
-		Func<int, DbTry<int>> tried = static x => new(x);
-		Func<int, DbOption<int>> option = static x => new(x);
-		Func<int, ValueTask<DbTry<int>>> triedAsync = static x => new(new DbTry<int>(x));
+		static DbTry<int> Tried(int x) => new(x);
+		static DbOption<int> Option(int x) => new(x);
+		static ValueTask<DbTry<int>> TriedAsync(int x) => new(new DbTry<int>(x));
 
-		await Assert.ThrowsAsync<NotSupportedException>(async () => await new ValueTask<DbResult<int>>(new DbResult<int>(1)).Then<int, DbTry<int>>(tried));
-		await Assert.ThrowsAsync<NotSupportedException>(async () => await new ValueTask<DbTry<int>>(new DbTry<int>(1)).Then<int, DbTry<int>>(tried));
-		await Assert.ThrowsAsync<NotSupportedException>(async () => await new ValueTask<DbTry<int>>(new DbTry<int>(1)).Then<int, DbOption<int>>(option));
-		await Assert.ThrowsAsync<NotSupportedException>(async () => await new ValueTask<DbOption<int>>(new DbOption<int>(1)).Then<int, DbOption<int>>(option));
-		await Assert.ThrowsAsync<NotSupportedException>(async () => await new ValueTask<DbOption<int>>(new DbOption<int>(1)).Then<int, DbTry<int>>(tried));
-		await Assert.ThrowsAsync<NotSupportedException>(async () => await new DbTry<int>(1).Then<int, DbTry<int>>(triedAsync));
+		await Assert.ThrowsAsync<NotSupportedException>(async () => await new ValueTask<DbResult<int>>(new DbResult<int>(1)).Then<int, DbTry<int>>(Tried));
+		await Assert.ThrowsAsync<NotSupportedException>(async () => await new ValueTask<DbTry<int>>(new DbTry<int>(1)).Then<int, DbTry<int>>(Tried));
+		await Assert.ThrowsAsync<NotSupportedException>(async () => await new ValueTask<DbTry<int>>(new DbTry<int>(1)).Then<int, DbOption<int>>(Option));
+		await Assert.ThrowsAsync<NotSupportedException>(async () => await new ValueTask<DbOption<int>>(new DbOption<int>(1)).Then<int, DbOption<int>>(Option));
+		await Assert.ThrowsAsync<NotSupportedException>(async () => await new ValueTask<DbOption<int>>(new DbOption<int>(1)).Then<int, DbTry<int>>(Tried));
+		await Assert.ThrowsAsync<NotSupportedException>(async () => await new DbTry<int>(1).Then<int, DbTry<int>>(TriedAsync));
 	}
 
 	[Fact]
@@ -160,12 +160,22 @@ public static class NarrowingTypeRuleTests
 		return null;
 	}
 
+	// What the constructor documentation warns of: with T = object a bare null is the more specific Exception.
+	[Fact]
+	public static void ABareNull_WhereTIsObject_PicksTheExceptionConstructor()
+	{
+		Assert.Throws<ArgumentNullException>(static () => new DbTry<object>(null!));
+		Assert.Throws<ArgumentNullException>(static () => new DbResult<object>(null!));
+		Assert.True(new DbTry<object>((object)null!).IsSuccess);
+		Assert.True(new DbResult<object>((object)null!).IsSuccess);
+	}
+
 	[Fact]
 	public static void NoPublicOperator_ContainsATry_ALoop_OrASwitch_CaseLogicLivesInDbResultOps()
 	{
 		// Adjust the exact check to the shipped forwarder pattern; the intent is fixed: case logic lives in DbResultOps only.
 		string? folder = SourceFolder();
-		Assert.SkipWhen(folder is null, "The Source/Unions folder was not found above the test output.");
+		Assert.True(folder is not null, "The Source/Unions folder was not found above the test output, so nothing was checked.");
 
 		string[] files =
 		[
