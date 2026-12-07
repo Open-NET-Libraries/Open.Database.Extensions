@@ -9,6 +9,7 @@ namespace Open.Database.Extensions;
 /// A shape-keeping operator turns what its delegate throws into the failure case, except an <see cref="OperationCanceledException"/> whose own token is canceled, which passes through (<see cref="TryRun.IsCase"/>).
 /// A collapse operator throws a failure with its original stack and does not catch what its own delegate throws.
 /// </remarks>
+[System.Diagnostics.CodeAnalysis.SuppressMessage("Roslynator", "RCS1229:Use async/await when necessary")]
 static class DbResultOps
 {
 	// ---- Then, OnlyIf, Catch ----
@@ -559,7 +560,7 @@ static class DbResultOps
 		try
 		{
 			T[] array = result.GetValue();
-			U[] to = new U[array.Length];
+			var to = new U[array.Length];
 
 			for (int i = 0; i < array.Length; i++)
 			{
@@ -586,7 +587,7 @@ static class DbResultOps
 		try
 		{
 			T[] array = result.GetValue();
-			T[] kept = new T[array.Length];
+			var kept = new T[array.Length];
 			int count = 0;
 
 			foreach (T item in array)
@@ -742,6 +743,7 @@ static class DbResultOps
 		}
 	}
 
+	[System.Diagnostics.CodeAnalysis.SuppressMessage("Roslynator", "RCS1229:Use async/await when necessary")]
 	public static ValueTask<DbResult<U[]>> SelectAsync<T, U>(
 		DbResult<T[]> result,
 		Func<T, ValueTask<U>> map)
@@ -754,7 +756,7 @@ static class DbResultOps
 		try
 		{
 			T[] array = result.GetValue();
-			U[] to = new U[array.Length];
+			var to = new U[array.Length];
 
 			for (int i = 0; i < array.Length; i++)
 			{
@@ -812,7 +814,7 @@ static class DbResultOps
 		try
 		{
 			T[] array = result.GetValue();
-			T[] kept = new T[array.Length];
+			var kept = new T[array.Length];
 			int count = 0;
 
 			for (int i = 0; i < array.Length; i++)

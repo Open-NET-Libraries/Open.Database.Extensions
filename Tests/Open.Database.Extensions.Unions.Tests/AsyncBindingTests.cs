@@ -39,26 +39,26 @@ public static class AsyncBindingTests
 		HashSet<Post> set = [];
 		int count = 0;
 
-		ValueTask<DbResult<Post>> a1 = r.OnSuccess(async post => await Task.Yield());
-		ValueTask<DbResult<Post>> a2 = r.OnSuccess(static async post => await Task.Yield());
-		ValueTask<DbResult<Post>> a3 = r.OnSuccess("s", static async (s, post) => await Task.Yield());
-		ValueTask<DbResult<Post>> a4 = r.OnSuccess(async ValueTask (Post post) => await Task.Yield());
+		ValueTask<DbResult<Post>> a1 = r.OnSuccess(async _ => await Task.Yield());
+		ValueTask<DbResult<Post>> a2 = r.OnSuccess(static async _ => await Task.Yield());
+		ValueTask<DbResult<Post>> a3 = r.OnSuccess("s", static async (_, __) => await Task.Yield());
+		ValueTask<DbResult<Post>> a4 = r.OnSuccess(async ValueTask (Post _) => await Task.Yield());
 		ValueTask<DbResult<Post>> a5 = r.OnSuccess(LogValueTask);
 		Func<Post, ValueTask> variable = LogValueTask;
 		ValueTask<DbResult<Post>> a6 = r.OnSuccess(variable);
-		ValueTask<DbResult<Post>> a7 = r.OnSuccess(static post => ValueTask.CompletedTask);
+		ValueTask<DbResult<Post>> a7 = r.OnSuccess(static _ => ValueTask.CompletedTask);
 
 		DbResult<Post> s1 = r.OnSuccess(static post => LogVoid(post));
 		DbResult<Post> s2 = r.OnSuccess(LogVoid);
-		DbResult<Post> s3 = r.OnSuccess("s", static (s, post) => LogVoid(post));
+		DbResult<Post> s3 = r.OnSuccess("s", static (_, post) => LogVoid(post));
 		Action<Post> action = LogVoid;
 		DbResult<Post> s4 = r.OnSuccess(action);
-		DbResult<Post> s5 = r.OnSuccess(post => seen.Add(post));
+		DbResult<Post> s5 = r.OnSuccess(seen.Add);
 		DbResult<Post> s6 = r.OnSuccess(post => set.Add(post));
-		DbResult<Post> s7 = r.OnSuccess(post => count++);
+		DbResult<Post> s7 = r.OnSuccess(_ => count++);
 
 		// A lambda that returns a Task without awaiting it binds the Action: the task is dropped. This is the gap the docs name.
-		DbResult<Post> dropped = r.OnSuccess(static post => Task.FromResult(1));
+		DbResult<Post> dropped = r.OnSuccess(static _ => Task.FromResult(1));
 
 		foreach (ValueTask<DbResult<Post>> awaited in new[] { a1, a2, a3, a4, a5, a6, a7 })
 		{
@@ -76,22 +76,22 @@ public static class AsyncBindingTests
 		ValueTask<DbResult<Post>> t = new(new DbResult<Post>(One));
 		List<Post> seen = [];
 
-		ValueTask<DbResult<Post>> a1 = t.OnSuccess(async post => await Task.Yield());
-		ValueTask<DbResult<Post>> a2 = t.OnSuccess(static async post => await Task.Yield());
-		ValueTask<DbResult<Post>> a3 = t.OnSuccess("s", static async (s, post) => await Task.Yield());
-		ValueTask<DbResult<Post>> a4 = t.OnSuccess(async ValueTask (Post post) => await Task.Yield());
+		ValueTask<DbResult<Post>> a1 = t.OnSuccess(async _ => await Task.Yield());
+		ValueTask<DbResult<Post>> a2 = t.OnSuccess(static async _ => await Task.Yield());
+		ValueTask<DbResult<Post>> a3 = t.OnSuccess("s", static async (_, __) => await Task.Yield());
+		ValueTask<DbResult<Post>> a4 = t.OnSuccess(async ValueTask (Post _) => await Task.Yield());
 		ValueTask<DbResult<Post>> a5 = t.OnSuccess(LogValueTask);
 		Func<Post, ValueTask> variable = LogValueTask;
 		ValueTask<DbResult<Post>> a6 = t.OnSuccess(variable);
-		ValueTask<DbResult<Post>> a7 = t.OnSuccess(static post => ValueTask.CompletedTask);
+		ValueTask<DbResult<Post>> a7 = t.OnSuccess(static _ => ValueTask.CompletedTask);
 
 		ValueTask<DbResult<Post>> s1 = t.OnSuccess(static post => LogVoid(post));
 		ValueTask<DbResult<Post>> s2 = t.OnSuccess(LogVoid);
-		ValueTask<DbResult<Post>> s3 = t.OnSuccess("s", static (s, post) => LogVoid(post));
+		ValueTask<DbResult<Post>> s3 = t.OnSuccess("s", static (_, post) => LogVoid(post));
 		Action<Post> action = LogVoid;
 		ValueTask<DbResult<Post>> s4 = t.OnSuccess(action);
-		ValueTask<DbResult<Post>> s5 = t.OnSuccess(post => seen.Add(post));
-		ValueTask<DbResult<Post>> dropped = t.OnSuccess(static post => Task.FromResult(1));
+		ValueTask<DbResult<Post>> s5 = t.OnSuccess(seen.Add);
+		ValueTask<DbResult<Post>> dropped = t.OnSuccess(static _ => Task.FromResult(1));
 
 		foreach (ValueTask<DbResult<Post>> task in new[] { a1, a2, a3, a4, a5, a6, a7, s1, s2, s3, s4, s5, dropped })
 		{
@@ -107,21 +107,21 @@ public static class AsyncBindingTests
 		DbResult<Post> r = new(new InvalidOperationException("x"));
 		ValueTask<DbResult<Post>> t = new(r);
 
-		ValueTask<DbResult<Post>> a1 = r.OnFailure(async ex => await Task.Yield());
-		ValueTask<DbResult<Post>> a2 = r.OnFailure("s", static async (s, ex) => await Task.Yield());
-		ValueTask<DbResult<Post>> a3 = r.OnFailure(async ValueTask (Exception ex) => await Task.Yield());
+		ValueTask<DbResult<Post>> a1 = r.OnFailure(async _ => await Task.Yield());
+		ValueTask<DbResult<Post>> a2 = r.OnFailure("s", static async (_, __) => await Task.Yield());
+		ValueTask<DbResult<Post>> a3 = r.OnFailure(async ValueTask (Exception _) => await Task.Yield());
 		ValueTask<DbResult<Post>> a4 = r.OnFailure(LogErrorValueTask);
-		ValueTask<DbResult<Post>> a5 = t.OnFailure(async ex => await Task.Yield());
-		ValueTask<DbResult<Post>> a6 = t.OnFailure("s", static async (s, ex) => await Task.Yield());
-		ValueTask<DbResult<Post>> a7 = t.OnFailure(async ValueTask (Exception ex) => await Task.Yield());
+		ValueTask<DbResult<Post>> a5 = t.OnFailure(async _ => await Task.Yield());
+		ValueTask<DbResult<Post>> a6 = t.OnFailure("s", static async (_, __) => await Task.Yield());
+		ValueTask<DbResult<Post>> a7 = t.OnFailure(async ValueTask (Exception _) => await Task.Yield());
 		ValueTask<DbResult<Post>> a8 = t.OnFailure(LogErrorValueTask);
 
 		DbResult<Post> s1 = r.OnFailure(static ex => LogError(ex));
 		DbResult<Post> s2 = r.OnFailure(LogError);
-		DbResult<Post> s3 = r.OnFailure("s", static (s, ex) => LogError(ex));
+		DbResult<Post> s3 = r.OnFailure("s", static (_, ex) => LogError(ex));
 		ValueTask<DbResult<Post>> s4 = t.OnFailure(static ex => LogError(ex));
-		ValueTask<DbResult<Post>> s5 = t.OnFailure("s", static (s, ex) => LogError(ex));
-		DbResult<Post> dropped = r.OnFailure(static ex => Task.FromResult(1));
+		ValueTask<DbResult<Post>> s5 = t.OnFailure("s", static (_, ex) => LogError(ex));
+		DbResult<Post> dropped = r.OnFailure(static _ => Task.FromResult(1));
 
 		foreach (ValueTask<DbResult<Post>> task in new[] { a1, a2, a3, a4, a5, a6, a7, a8, s4, s5 })
 		{
@@ -142,7 +142,7 @@ public static class AsyncBindingTests
 		DbResult<string> p2 = r.Then(post => new DbResult<string>(post.Title));
 		DbResult<string> p3 = r.Then(Title);
 		DbResult<string> p4 = r.Then(TitleResult);
-		DbResult<int> p5 = r.Then<Post, int>(static post => post.Id + 1);
+		DbResult<int> p5 = r.Then(static post => post.Id + 1);
 
 		ValueTask<DbResult<string>> a1 = r.Then(post => new ValueTask<DbResult<string>>(new DbResult<string>(post.Title)));
 		ValueTask<DbResult<string>> a2 = r.Then(post => new ValueTask<string>(post.Title));
@@ -157,7 +157,7 @@ public static class AsyncBindingTests
 		ValueTask<DbResult<string>> a7 = r.Then(async ValueTask<DbResult<string>> (Post post) => new DbResult<string>(post.Title));
 		ValueTask<DbResult<string>> a8 = r.Then(TitleTask);
 		ValueTask<DbResult<string>> a9 = r.Then(TitleResultTask);
-		ValueTask<DbResult<int>> a10 = r.Then<Post, int>(async post => post.Id + 1);
+		ValueTask<DbResult<int>> a10 = r.Then(async post => post.Id + 1);
 		Func<Post, ValueTask<string>> variable = TitleTask;
 		ValueTask<DbResult<string>> a11 = r.Then(variable);
 
@@ -198,7 +198,7 @@ public static class AsyncBindingTests
 		ValueTask<DbResult<string>> a5 = t.Then(async ValueTask<string> (Post post) => post.Title);
 		ValueTask<DbResult<string>> a6 = t.Then(async ValueTask<DbResult<string>> (Post post) => new DbResult<string>(post.Title));
 		ValueTask<DbResult<string>> a7 = t.Then(TitleTask);
-		ValueTask<DbResult<int>> a8 = t.Then<Post, int>(async post => post.Id + 1);
+		ValueTask<DbResult<int>> a8 = t.Then(async post => post.Id + 1);
 
 		foreach (ValueTask<DbResult<string>> task in new[] { p1, p2, p3, p4, p5, p6, a1, a2, a3, a4, a5, a6, a7 })
 		{
@@ -232,7 +232,7 @@ public static class AsyncBindingTests
 		DbResult<Switch> viaLambdaType = r.Then(Switch (post) => post.Id > 0 ? new On() : new Off());
 		DbResult<Switch> viaCast = r.Then(post => post.Id > 0 ? (Switch)new On() : new Off());
 		ValueTask<DbResult<Switch>> onTask = t.Then(Switch (post) => post.Id > 0 ? new On() : new Off());
-		ValueTask<DbResult<Switch>> onTaskAsync = t.Then(async ValueTask<Switch> (Post post) =>
+		ValueTask<DbResult<Switch>> onTaskAsync = t.Then(async ValueTask<Switch> (Post _) =>
 		{
 			await Task.Yield();
 			return new On();

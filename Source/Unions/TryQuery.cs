@@ -36,6 +36,7 @@ namespace Open.Database.Extensions;
 /// </example>
 /// <seealso cref="DbResult{T}"/>
 /// <seealso cref="TryExtensions"/>
+[System.Diagnostics.CodeAnalysis.SuppressMessage("Roslynator", "RCS1229:Use async/await when necessary")]
 public readonly struct TryQuery<T>
 {
 	readonly MappedQueryCore<T> _core;

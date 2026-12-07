@@ -24,7 +24,7 @@ public static class ThenTests
 		=> Modes.Run(
 			mode,
 			input,
-			static r => throw new NotSupportedException("A result has no async continue."),
+			static _ => throw new NotSupportedException("A result has no async continue."),
 			t => t.Then(next),
 			completesAtOnce: false);
 
@@ -105,7 +105,7 @@ public static class ThenTests
 		int calls = 0;
 
 		DbResult<int> none = await Next(mode, NoRow, x => { calls++; return new DbResult<int>(x); });
-		DbResult<int> failure = await Next(mode, Failure, x => { calls++; return new DbResult<int>(new None()); });
+		DbResult<int> failure = await Next(mode, Failure, _ => { calls++; return new DbResult<int>(new None()); });
 
 		Assert.True(none.IsNone);
 		Assert.Same(Boom, failure.Error);
@@ -118,7 +118,7 @@ public static class ThenTests
 	{
 		int third = 0;
 
-		DbResult<int> first = await Next(mode, new DbResult<int>(1), static x => new DbResult<int>(new None()));
+		DbResult<int> first = await Next(mode, new DbResult<int>(1), static _ => new DbResult<int>(new None()));
 		DbResult<int> chained = await Next(mode, first, x => { third++; return new DbResult<int>(x); });
 
 		Assert.True(chained.IsNone);
@@ -140,12 +140,12 @@ public static class ThenTests
 	[MemberData(nameof(TasksAndSuspendedNext))]
 	public static async Task AsyncContinue_AValue_GivesWhatTheNextTaskGives(Mode mode, bool nextSuspends)
 	{
-		ValueTask<DbResult<int>> Step(int x, DbResult<int> result)
+		static ValueTask<DbResult<int>> Step(int _, DbResult<int> result, bool nextSuspends)
 			=> Modes.Of(nextSuspends ? Mode.Suspended : Mode.Completed, result);
 
-		DbResult<int> value = await NextAsync(mode, new DbResult<int>(1), x => Step(x, new DbResult<int>(x + 1)));
-		DbResult<int> none = await NextAsync(mode, new DbResult<int>(1), x => Step(x, new DbResult<int>(new None())));
-		DbResult<int> failure = await NextAsync(mode, new DbResult<int>(1), x => Step(x, new DbResult<int>(Boom)));
+		DbResult<int> value = await NextAsync(mode, new DbResult<int>(1), x => Step(x, new DbResult<int>(x + 1), nextSuspends));
+		DbResult<int> none = await NextAsync(mode, new DbResult<int>(1), x => Step(x, new DbResult<int>(new None()), nextSuspends));
+		DbResult<int> failure = await NextAsync(mode, new DbResult<int>(1), x => Step(x, new DbResult<int>(Boom), nextSuspends));
 
 		Assert.Equal(2, value.OrThrow());
 		Assert.True(none.IsNone);
@@ -198,7 +198,7 @@ public static class ThenTests
 			new DbResult<int>(1),
 			static r => r.Then(static _ => new DbResult<int>(new None())),
 			t => t
-				.Then(static x => new ValueTask<DbResult<int>>(new DbResult<int>(new None())))
+				.Then(static _ => new ValueTask<DbResult<int>>(new DbResult<int>(new None())))
 				.Then(x => { second++; return new ValueTask<DbResult<int>>(new DbResult<int>(x)); }));
 
 		Assert.True(result.IsNone);
@@ -247,8 +247,8 @@ public static class ThenTests
 	{
 		int calls = 0;
 
-		DbResult<int> none = await Modes.Run(mode, NoRow, r => r.OnlyIf(x => { calls++; return true; }), t => t.OnlyIf(x => { calls++; return true; }));
-		DbResult<int> failure = await Modes.Run(mode, Failure, r => r.OnlyIf(x => { calls++; return true; }), t => t.OnlyIf(x => { calls++; return true; }));
+		DbResult<int> none = await Modes.Run(mode, NoRow, r => r.OnlyIf(_ => { calls++; return true; }), t => t.OnlyIf(_ => { calls++; return true; }));
+		DbResult<int> failure = await Modes.Run(mode, Failure, r => r.OnlyIf(_ => { calls++; return true; }), t => t.OnlyIf(_ => { calls++; return true; }));
 
 		Assert.True(none.IsNone);
 		Assert.Same(Boom, failure.Error);

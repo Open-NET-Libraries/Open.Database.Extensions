@@ -18,8 +18,6 @@ public static class AsyncOperatorTests
 		public List<string> Lines { get; } = [];
 	}
 
-	static async ValueTask Yielded() => await Task.Yield();
-
 	// ---- the four operators, in each mode ----
 
 	static Task<DbResult<T>> OnSuccess<T>(Mode mode, DbResult<T> input, Func<T, ValueTask> action, bool completesAtOnce = true)
@@ -68,7 +66,8 @@ public static class AsyncOperatorTests
 			{
 				await Task.Yield();
 				throw Boom;
-			},
+			}
+			,
 		};
 
 	static Func<T, ValueTask<U>> ThrowingMap<T, U>(int how)
@@ -80,7 +79,8 @@ public static class AsyncOperatorTests
 			{
 				await Task.Yield();
 				throw Boom;
-			},
+			}
+			,
 		};
 
 	static Func<T, ValueTask<DbResult<U>>> ThrowingNext<T, U>(int how)
@@ -92,7 +92,8 @@ public static class AsyncOperatorTests
 			{
 				await Task.Yield();
 				throw Boom;
-			},
+			}
+			,
 		};
 
 	// ---- OnSuccess ----
@@ -137,7 +138,7 @@ public static class AsyncOperatorTests
 	{
 		string? seen = "unset";
 
-		DbResult<string?> result = await OnSuccess<string?>(mode, new DbResult<string?>((string?)null), async text =>
+		DbResult<string?> result = await OnSuccess(mode, new DbResult<string?>((string?)null), async text =>
 		{
 			await Task.Yield();
 			seen = text;
@@ -158,8 +159,8 @@ public static class AsyncOperatorTests
 			return ValueTask.CompletedTask;
 		}
 
-		DbResult<int> none = await OnSuccess<int>(mode, new DbResult<int>(new None()), Count);
-		DbResult<int> failure = await OnSuccess<int>(mode, new DbResult<int>(Boom), Count);
+		DbResult<int> none = await OnSuccess(mode, new DbResult<int>(new None()), Count);
+		DbResult<int> failure = await OnSuccess(mode, new DbResult<int>(Boom), Count);
 		DbResult<int> unassigned = await OnSuccess<int>(mode, default, Count);
 
 		Assert.Equal(0, calls);
@@ -279,7 +280,7 @@ public static class AsyncOperatorTests
 		}
 
 		DbResult<int> value = await OnFailure(mode, new DbResult<int>(5), Count);
-		DbResult<int> none = await OnFailure<int>(mode, new DbResult<int>(new None()), Count);
+		DbResult<int> none = await OnFailure(mode, new DbResult<int>(new None()), Count);
 
 		Assert.Equal(0, calls);
 		Assert.Equal(5, value.OrThrow());
@@ -380,8 +381,8 @@ public static class AsyncOperatorTests
 			return new(x);
 		}
 
-		DbResult<int> none = await Then<int, int>(mode, new DbResult<int>(new None()), Count);
-		DbResult<int> failure = await Then<int, int>(mode, new DbResult<int>(Boom), Count);
+		DbResult<int> none = await Then(mode, new DbResult<int>(new None()), Count);
+		DbResult<int> failure = await Then(mode, new DbResult<int>(Boom), Count);
 		DbResult<int> unassigned = await Then<int, int>(mode, default, Count);
 
 		Assert.Equal(0, calls);
@@ -396,7 +397,7 @@ public static class AsyncOperatorTests
 	{
 		string? seen = "unset";
 
-		DbResult<string?> result = await Then<string?, string?>(mode, new DbResult<string?>((string?)null), text =>
+		DbResult<string?> result = await Then(mode, new DbResult<string?>((string?)null), text =>
 		{
 			seen = text;
 			return new ValueTask<string?>((string?)null);
@@ -428,8 +429,8 @@ public static class AsyncOperatorTests
 			await Task.Yield();
 			return new DbResult<string>($"n{x}");
 		}, completesAtOnce: false);
-		DbResult<string> none = await Then(mode, new DbResult<int>(5), static x => new ValueTask<DbResult<string>>(new DbResult<string>(new None())));
-		DbResult<string> failure = await Then(mode, new DbResult<int>(5), static x => new ValueTask<DbResult<string>>(new DbResult<string>(Boom)));
+		DbResult<string> none = await Then(mode, new DbResult<int>(5), static _ => new ValueTask<DbResult<string>>(new DbResult<string>(new None())));
+		DbResult<string> failure = await Then(mode, new DbResult<int>(5), static _ => new ValueTask<DbResult<string>>(new DbResult<string>(Boom)));
 
 		Assert.Equal("n5", value.OrThrow());
 		Assert.True(none.IsNone);
@@ -543,17 +544,17 @@ public static class AsyncOperatorTests
 		DbResult<int> result = new(5);
 		ValueTask<DbResult<int>> task = Modes.Later(result);
 
-		Assert.Equal("action", Assert.Throws<ArgumentNullException>(() => result.OnSuccess((Func<int, ValueTask>)null!)).ParamName);
-		Assert.Equal("action", Assert.Throws<ArgumentNullException>(() => result.OnSuccess("s", (Func<string, int, ValueTask>)null!)).ParamName);
-		Assert.Equal("action", Assert.Throws<ArgumentNullException>(() => result.OnFailure((Func<Exception, ValueTask>)null!)).ParamName);
-		Assert.Equal("action", Assert.Throws<ArgumentNullException>(() => result.OnFailure("s", (Func<string, Exception, ValueTask>)null!)).ParamName);
+		Assert.Equal("action", Assert.Throws<ArgumentNullException>(() => result.OnSuccess(null!)).ParamName);
+		Assert.Equal("action", Assert.Throws<ArgumentNullException>(() => result.OnSuccess("s", null!)).ParamName);
+		Assert.Equal("action", Assert.Throws<ArgumentNullException>(() => result.OnFailure(null!)).ParamName);
+		Assert.Equal("action", Assert.Throws<ArgumentNullException>(() => result.OnFailure("s", null!)).ParamName);
 		Assert.Equal("map", Assert.Throws<ArgumentNullException>(() => result.Then((Func<int, ValueTask<string>>)null!)).ParamName);
 		Assert.Equal("next", Assert.Throws<ArgumentNullException>(() => result.Then((Func<int, ValueTask<DbResult<string>>>)null!)).ParamName);
 
-		Assert.Equal("action", Assert.Throws<ArgumentNullException>(() => task.OnSuccess((Func<int, ValueTask>)null!)).ParamName);
-		Assert.Equal("action", Assert.Throws<ArgumentNullException>(() => task.OnSuccess("s", (Func<string, int, ValueTask>)null!)).ParamName);
-		Assert.Equal("action", Assert.Throws<ArgumentNullException>(() => task.OnFailure((Func<Exception, ValueTask>)null!)).ParamName);
-		Assert.Equal("action", Assert.Throws<ArgumentNullException>(() => task.OnFailure("s", (Func<string, Exception, ValueTask>)null!)).ParamName);
+		Assert.Equal("action", Assert.Throws<ArgumentNullException>(() => task.OnSuccess(null!)).ParamName);
+		Assert.Equal("action", Assert.Throws<ArgumentNullException>(() => task.OnSuccess("s", null!)).ParamName);
+		Assert.Equal("action", Assert.Throws<ArgumentNullException>(() => task.OnFailure(null!)).ParamName);
+		Assert.Equal("action", Assert.Throws<ArgumentNullException>(() => task.OnFailure("s", null!)).ParamName);
 		Assert.Equal("map", Assert.Throws<ArgumentNullException>(() => task.Then((Func<int, ValueTask<string>>)null!)).ParamName);
 	}
 }

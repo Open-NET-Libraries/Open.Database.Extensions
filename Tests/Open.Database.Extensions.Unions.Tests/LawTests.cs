@@ -97,6 +97,7 @@ public static class LawTests
 		{
 			int calls = 0;
 			DbResult<int> F(int x) { calls++; return new DbResult<int>(x); }
+
 			long G(int x) { calls++; return x; }
 
 			Func<int, DbResult<int>> f = F;
@@ -125,8 +126,8 @@ public static class LawTests
 	{
 		foreach (DbResult<int> state in States)
 		{
-			DbResult<int> kept = await Modes.Run(mode, state, static r => r.OnlyIf(static x => true), static t => t.OnlyIf(static x => true));
-			DbResult<int> dropped = await Modes.Run(mode, state, static r => r.OnlyIf(static x => false), static t => t.OnlyIf(static x => false));
+			DbResult<int> kept = await Modes.Run(mode, state, static r => r.OnlyIf(static _ => true), static t => t.OnlyIf(static _ => true));
+			DbResult<int> dropped = await Modes.Run(mode, state, static r => r.OnlyIf(static _ => false), static t => t.OnlyIf(static _ => false));
 
 			Assert.True(kept == state);
 			Assert.True(IsValue(state) ? dropped.IsNone : dropped == state);
@@ -139,8 +140,8 @@ public static class LawTests
 	{
 		foreach (DbResult<int> state in States)
 		{
-			DbResult<int> done = await Modes.Run(mode, state, static r => r.OnSuccess(static x => { }), static t => t.OnSuccess(static x => { }));
-			DbResult<int> failed = await Modes.Run(mode, state, static r => r.OnFailure(static ex => { }), static t => t.OnFailure(static ex => { }));
+			DbResult<int> done = await Modes.Run(mode, state, static r => r.OnSuccess(static _ => { }), static t => t.OnSuccess(static _ => { }));
+			DbResult<int> failed = await Modes.Run(mode, state, static r => r.OnFailure(static _ => { }), static t => t.OnFailure(static _ => { }));
 
 			Assert.True(done == state);
 			Assert.True(failed == state);
@@ -202,8 +203,8 @@ public static class LawTests
 	{
 		foreach (DbResult<List<int>> state in ListStates)
 		{
-			DbResult<List<int>> kept = await Modes.Run(mode, state, static r => r.Where(static x => true), static t => t.Where(static x => true));
-			DbResult<List<int>> dropped = await Modes.Run(mode, state, static r => r.Where(static x => false), static t => t.Where(static x => false));
+			DbResult<List<int>> kept = await Modes.Run(mode, state, static r => r.Where(static _ => true), static t => t.Where(static _ => true));
+			DbResult<List<int>> dropped = await Modes.Run(mode, state, static r => r.Where(static _ => false), static t => t.Where(static _ => false));
 
 			SameItems(state, kept);
 

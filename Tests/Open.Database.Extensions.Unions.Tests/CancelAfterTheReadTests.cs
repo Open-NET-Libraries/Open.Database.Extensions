@@ -25,7 +25,7 @@ public static class CancelAfterTheReadTests
 
 		async Task Run<T>(string name, Func<ValueTask<DbResult<T>>> terminal)
 		{
-			using CancellationTokenSource source = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+			using var source = CancellationTokenSource.CreateLinkedTokenSource(Ct);
 			DbResult<T> result = await CancelAfter(source, terminal());
 
 			// The chain's own cancellation is canceled now, and the result is still the value.
@@ -55,7 +55,7 @@ public static class CancelAfterTheReadTests
 	{
 		using BlogDatabase db = new();
 		PostCommands posts = new(db.Factory);
-		using CancellationTokenSource source = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+		using var source = CancellationTokenSource.CreateLinkedTokenSource(Ct);
 
 		DbResult<List<Post>> read = await posts.ByAuthor(1).Try().ToListAsync(source.Token);
 		await source.CancelAsync();
@@ -63,8 +63,10 @@ public static class CancelAfterTheReadTests
 		// What was read is a value, and stays one; the token's cancellation is seen only by a call made after it.
 		Assert.True(read.IsSuccess);
 		Assert.Equal(2, read.OrThrow().Count);
-		#pragma warning disable CA2012 // The call throws before it returns a ValueTask; there is nothing to await.
+#pragma warning disable CA2012 // The call throws before it returns a ValueTask; there is nothing to await.
+#pragma warning disable RCS1021 // Convert lambda expression body to expression body
 		Assert.Throws<OperationCanceledException>(() => { _ = posts.ByAuthor(1).Try().ToListAsync(source.Token); });
+#pragma warning restore RCS1021 // Convert lambda expression body to expression body
 #pragma warning restore CA2012
 	}
 }

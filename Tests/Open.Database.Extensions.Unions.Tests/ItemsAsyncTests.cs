@@ -130,8 +130,8 @@ public static class ItemsAsyncTests
 	public static async Task AnEmptyCollection_StaysAnEmptyCollection_NotNone(Mode mode, bool array)
 	{
 		DbResult<int[]> selected = await SelectAsync(mode, array, Items(), static x => new ValueTask<int>(x));
-		DbResult<int[]> filtered = await WhereAsync(mode, array, Items(), static x => new ValueTask<bool>(true));
-		DbResult<int[]> none = await WhereAsync(mode, array, Items(1, 2), static x => new ValueTask<bool>(false));
+		DbResult<int[]> filtered = await WhereAsync(mode, array, Items(), static _ => new ValueTask<bool>(true));
+		DbResult<int[]> none = await WhereAsync(mode, array, Items(1, 2), static _ => new ValueTask<bool>(false));
 
 		Assert.True(selected.IsSuccess);
 		Assert.Empty(selected.OrThrow());
@@ -151,8 +151,10 @@ public static class ItemsAsyncTests
 			calls++;
 			return new(x);
 		}
+
 		ValueTask<bool> Test(int x)
 		{
+			ArgumentOutOfRangeException.ThrowIfNegative(x);
 			calls++;
 			return new(true);
 		}
@@ -174,7 +176,7 @@ public static class ItemsAsyncTests
 	public static async Task AFunctionThatReturnsADefaultValueTask_GivesTheDefaultOfItsType(Mode mode, bool array)
 	{
 		DbResult<string?[]> selected = await SelectAsync<int, string?>(mode, array, Items(1, 2), static _ => default);
-		DbResult<int[]> filtered = await WhereAsync<int>(mode, array, Items(1, 2), static _ => default);
+		DbResult<int[]> filtered = await WhereAsync(mode, array, Items(1, 2), static _ => default);
 
 		Assert.Equal([null, null], selected.OrThrow());
 		Assert.Empty(filtered.OrThrow());
@@ -292,7 +294,7 @@ public static class ItemsAsyncTests
 				throw canceled;
 			}, completesAtOnce: false));
 		await Assert.ThrowsAnyAsync<OperationCanceledException>(
-			async () => await WhereAsync<int>(mode, array, Items(0, 1, 2), x => throw canceled, completesAtOnce: false));
+			async () => await WhereAsync(mode, array, Items(0, 1, 2), _ => throw canceled, completesAtOnce: false));
 
 		Assert.Equal([0], calls);
 	}
@@ -329,7 +331,7 @@ public static class ItemsAsyncTests
 			calls++;
 			return new ValueTask<int>(x);
 		}));
-		await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await array.WhereAsync(x =>
+		await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await array.WhereAsync(_ =>
 		{
 			calls++;
 			return new ValueTask<bool>(true);
@@ -349,13 +351,13 @@ public static class ItemsAsyncTests
 		ValueTask<DbResult<int[]>> arrayTask = new(array);
 
 		Assert.Equal("map", Assert.Throws<ArgumentNullException>(() => list.SelectAsync((Func<int, ValueTask<string>>)null!)).ParamName);
-		Assert.Equal("test", Assert.Throws<ArgumentNullException>(() => list.WhereAsync((Func<int, ValueTask<bool>>)null!)).ParamName);
+		Assert.Equal("test", Assert.Throws<ArgumentNullException>(() => list.WhereAsync(null!)).ParamName);
 		Assert.Equal("map", Assert.Throws<ArgumentNullException>(() => array.SelectAsync((Func<int, ValueTask<string>>)null!)).ParamName);
-		Assert.Equal("test", Assert.Throws<ArgumentNullException>(() => array.WhereAsync((Func<int, ValueTask<bool>>)null!)).ParamName);
+		Assert.Equal("test", Assert.Throws<ArgumentNullException>(() => array.WhereAsync(null!)).ParamName);
 		Assert.Equal("map", Assert.Throws<ArgumentNullException>(() => listTask.SelectAsync((Func<int, ValueTask<string>>)null!)).ParamName);
-		Assert.Equal("test", Assert.Throws<ArgumentNullException>(() => listTask.WhereAsync((Func<int, ValueTask<bool>>)null!)).ParamName);
+		Assert.Equal("test", Assert.Throws<ArgumentNullException>(() => listTask.WhereAsync(null!)).ParamName);
 		Assert.Equal("map", Assert.Throws<ArgumentNullException>(() => arrayTask.SelectAsync((Func<int, ValueTask<string>>)null!)).ParamName);
-		Assert.Equal("test", Assert.Throws<ArgumentNullException>(() => arrayTask.WhereAsync((Func<int, ValueTask<bool>>)null!)).ParamName);
+		Assert.Equal("test", Assert.Throws<ArgumentNullException>(() => arrayTask.WhereAsync(null!)).ParamName);
 	}
 
 	// ---- the synchronous forms are untouched ----
@@ -423,17 +425,6 @@ public static class ItemsAsyncTests
 		Assert.Equal([items[0]], (await w6).OrThrow());
 		Assert.Equal(["one", "two"], (await a5).OrThrow());
 		Assert.Equal(["one", "two"], (await a7).OrThrow());
-	}
-
-	static void AssertErrors(List<string> mismatches, string body, params string[] ids)
-	{
-		var found = ShapeCompileTests.Diagnose(body);
-		string[] errors = [.. found.Where(static d => d.Severity == Microsoft.CodeAnalysis.DiagnosticSeverity.Error).Select(static d => d.Id).Distinct().Order()];
-
-		if (!ids.Order().SequenceEqual(errors))
-		{
-			mismatches.Add($"{body} => expected [{string.Join(", ", ids)}], got [{string.Join(", ", errors)}]: {ShapeCompileTests.Show(found)}");
-		}
 	}
 
 	// Which error Roslyn reports depends on the receiver and on Core's reader SelectAsync that is also in scope, so what is pinned is that the call does not compile.
@@ -505,14 +496,14 @@ public static class ItemsAsyncTests
 	{
 		DbResult<int[]> input = Items(1, 2, 3, 4);
 
-		DbResult<int[]> all = await WhereAsync(mode, array, input, static x => new ValueTask<bool>(true));
-		DbResult<int[]> nothing = await WhereAsync(mode, array, input, static x => new ValueTask<bool>(false));
+		DbResult<int[]> all = await WhereAsync(mode, array, input, static _ => new ValueTask<bool>(true));
+		DbResult<int[]> nothing = await WhereAsync(mode, array, input, static _ => new ValueTask<bool>(false));
 
 		Assert.Equal(input.OrThrow(), all.OrThrow());
 		Assert.True(nothing.IsSuccess);
 		Assert.Empty(nothing.OrThrow());
-		Assert.Equal(input.Where(static x => true).OrThrow(), all.OrThrow());
-		Assert.Empty(input.Where(static x => false).OrThrow());
+		Assert.Equal(input.Where(static _ => true).OrThrow(), all.OrThrow());
+		Assert.Empty(input.Where(static _ => false).OrThrow());
 	}
 
 	[Theory]
@@ -523,7 +514,7 @@ public static class ItemsAsyncTests
 		var failed = new DbResult<int[]>(ex);
 
 		DbResult<int[]> none = await SelectAsync(mode, array, new DbResult<int[]>(new None()), static x => new ValueTask<int>(x));
-		DbResult<int[]> failure = await WhereAsync(mode, array, failed, static x => new ValueTask<bool>(true));
+		DbResult<int[]> failure = await WhereAsync(mode, array, failed, static _ => new ValueTask<bool>(true));
 		DbResult<int[]> failureSelected = await SelectAsync(mode, array, failed, static x => new ValueTask<int>(x));
 		DbResult<int[]> unassigned = await SelectAsync(mode, array, default(DbResult<int[]>), static x => new ValueTask<int>(x));
 

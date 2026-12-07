@@ -16,7 +16,9 @@ public static class PathTests
 	{
 		readonly TaskCompletionSource<bool>? _gate = suspends ? Modes.Gate<bool>() : null;
 
+#pragma warning disable RCS1210 // Return completed task instead of returning null
 		public Task? Gate => _gate?.Task;
+#pragma warning restore RCS1210 // Return completed task instead of returning null
 
 		public TryQuery<SynPost> Rows(int rows, int skip = 0)
 			=> skip == 0
@@ -183,7 +185,7 @@ public static class PathTests
 		var thrown = new InvalidOperationException("The key selector failed.");
 
 		DbResult<Dictionary<int, SynPost>> result = await run.Settle(
-			run.Rows(3).ToDictionaryAsync<int>(p => throw thrown, Ct));
+			run.Rows(3).ToDictionaryAsync<int>(_ => throw thrown, Ct));
 
 		Assert.Same(thrown, result.Error);
 	}

@@ -11,7 +11,9 @@ public static class ToStringTests
 
 	const string FoundNull = "a found NULL (a value that is null). Add a null arm, or declare the type nullable.";
 
+#pragma warning disable RCS1194 // Implement exception constructors
 	sealed class MyException : Exception;
+#pragma warning restore RCS1194 // Implement exception constructors
 
 	// ---- one test for each state ----
 

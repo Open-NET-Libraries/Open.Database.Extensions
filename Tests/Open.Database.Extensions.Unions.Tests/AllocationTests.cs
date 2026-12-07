@@ -1,7 +1,5 @@
 #pragma warning disable CA2012 // The terminals measured here complete on the calling thread; the one read that suspends is waited on as a task.
 
-using System.Diagnostics;
-
 namespace Open.Database.Extensions.Unions.Tests;
 
 [CollectionDefinition("Allocation", DisableParallelization = true)]
@@ -115,7 +113,7 @@ public static class AllocationTests
 		BoundCall<ScalarKind<int>> scalar = Posts.CommentCountAsInt(1);
 
 		Alloc.AssertZero(() => Sink<TryScalar<int>>.Value = scalar.Try());
-		Alloc.AssertZero(() => Sink<DbResult<string>>.Value = Five.Then(static x => "s"));
+		Alloc.AssertZero(() => Sink<DbResult<string>>.Value = Five.Then(static _ => "s"));
 	}
 
 	// ---- reading a result ----
@@ -286,10 +284,10 @@ public static class AllocationTests
 	public static void OnlyIf_OnSuccess_OnFailure_OrElse_OnAResult_WithAStaticLambda_AllocateNothing()
 	{
 		Alloc.AssertZero(() => Sink<DbResult<int>>.Value = Five.OnlyIf(static x => x > 1));
-		Alloc.AssertZero(() => Sink<DbResult<int>>.Value = Five.OnSuccess(Sink<int>.Value, static (s, x) => Sink<int>.Value = x));
-		Alloc.AssertZero(() => Sink<DbResult<int>>.Value = Failed.OnFailure(Sink<int>.Value, static (s, ex) => Sink<int>.Value = s));
+		Alloc.AssertZero(() => Sink<DbResult<int>>.Value = Five.OnSuccess(Sink<int>.Value, static (_, x) => Sink<int>.Value = x));
+		Alloc.AssertZero(() => Sink<DbResult<int>>.Value = Failed.OnFailure(Sink<int>.Value, static (s, _) => Sink<int>.Value = s));
 		Alloc.AssertZero(() => Sink<DbResult<int>>.Value = NoRow.OrElse(static () => 2));
-		Alloc.AssertZero(() => Sink<DbResult<int>>.Value = Failed.Catch(static ex => 3));
+		Alloc.AssertZero(() => Sink<DbResult<int>>.Value = Failed.Catch(static _ => 3));
 	}
 
 	[Fact]
@@ -297,10 +295,10 @@ public static class AllocationTests
 	{
 		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = new ValueTask<DbResult<int>>(Five).Then(static x => x + 1));
 		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = new ValueTask<DbResult<int>>(Five).OnlyIf(static x => x > 1));
-		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = new ValueTask<DbResult<int>>(Five).OnSuccess(Sink<int>.Value, static (s, x) => Sink<int>.Value = x));
-		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = new ValueTask<DbResult<int>>(Failed).OnFailure(Sink<int>.Value, static (s, ex) => Sink<int>.Value = s));
+		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = new ValueTask<DbResult<int>>(Five).OnSuccess(Sink<int>.Value, static (_, x) => Sink<int>.Value = x));
+		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = new ValueTask<DbResult<int>>(Failed).OnFailure(Sink<int>.Value, static (s, _) => Sink<int>.Value = s));
 		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = new ValueTask<DbResult<int>>(NoRow).OrElse(static () => 2));
-		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = new ValueTask<DbResult<int>>(Failed).Catch(static ex => 3));
+		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = new ValueTask<DbResult<int>>(Failed).Catch(static _ => 3));
 	}
 
 	[Fact]
@@ -311,8 +309,8 @@ public static class AllocationTests
 		Alloc.AssertZero(() => Sink<int>.Value = NoRow.Or(7));
 		Alloc.AssertZero(() => Sink<int>.Value = Five.OrThrow());
 		Alloc.AssertZero(() => Sink<int>.Value = Five.Match(static x => x, static () => 0));
-		Alloc.AssertZero(() => Sink<int>.Value = Five.Match(static x => x, static () => 0, static ex => -1));
-		Alloc.AssertZero(() => Sink<int>.Value = Failed.Match(static x => x, static () => 0, static ex => -1));
+		Alloc.AssertZero(() => Sink<int>.Value = Five.Match(static x => x, static () => 0, static _ => -1));
+		Alloc.AssertZero(() => Sink<int>.Value = Failed.Match(static x => x, static () => 0, static _ => -1));
 	}
 
 	// ---- terminals against Core's, on the synchronous path: exact ----

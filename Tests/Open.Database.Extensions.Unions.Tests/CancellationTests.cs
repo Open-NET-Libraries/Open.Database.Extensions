@@ -37,7 +37,7 @@ public static class CancellationTests
 		MappedQuery<SynPost> query,
 		Func<MappedQuery<SynPost>, CancellationToken, Task> terminal)
 	{
-		using CancellationTokenSource source = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+		using var source = CancellationTokenSource.CreateLinkedTokenSource(Ct);
 		Task running = terminal(query, source.Token);
 		Assert.False(running.IsCompleted, "The read is waiting for the refill.");
 		await source.CancelAsync();
@@ -56,7 +56,7 @@ public static class CancellationTests
 		var providerError = new InvalidOperationException("The provider says something else.");
 		IDbConnectionFactory<StubConnection> factory = StubConnection.Factory(
 			new() { ThrowsWhenCanceled = providerError });
-		using CancellationTokenSource source = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+		using var source = CancellationTokenSource.CreateLinkedTokenSource(Ct);
 
 		ValueTask<DbResult<int>> running = DbNonQuery
 			.Text("update x set y = 1")
@@ -80,7 +80,7 @@ public static class CancellationTests
 		var providerError = new InvalidOperationException("The provider says something else.");
 		IDbConnectionFactory<StubConnection> factory = StubConnection.Factory(
 			new() { ThrowsWhenCanceled = providerError });
-		using CancellationTokenSource source = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+		using var source = CancellationTokenSource.CreateLinkedTokenSource(Ct);
 
 		ValueTask<DbResult<int>> running = DbQuery
 			.Text("select 1")
@@ -101,7 +101,7 @@ public static class CancellationTests
 	[Fact]
 	public static async Task ACanceledOperationCanceledException_ThatCarriesTheTerminalsToken_IsThrownAsItIs()
 	{
-		using CancellationTokenSource source = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+		using var source = CancellationTokenSource.CreateLinkedTokenSource(Ct);
 		var cancellation = new OperationCanceledException("The provider canceled it.", source.Token);
 		IDbConnectionFactory<StubConnection> factory = StubConnection.Factory(
 			new() { ThrowsWhenCanceled = cancellation });
@@ -160,7 +160,7 @@ public static class CancellationTests
 		// The terminal goes by its own token, not by the exception's.
 		var cancellation = new OperationCanceledException("Someone else's.", CanceledToken());
 		IDbConnectionFactory<StubConnection> factory = ThrowsCancellation(cancellation);
-		using CancellationTokenSource live = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+		using var live = CancellationTokenSource.CreateLinkedTokenSource(Ct);
 
 		DbResult<int> result = await DbNonQuery
 			.Text("update x set y = 1")

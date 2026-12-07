@@ -109,7 +109,7 @@ static class TypeGuards
 	public static bool IsTask(Type type)
 		=> typeof(Task).IsAssignableFrom(type)
 		|| type == typeof(ValueTask)
-		|| (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(ValueTask<>));
+		|| type.IsGenericType && type.GetGenericTypeDefinition() == typeof(ValueTask<>);
 }
 
 // The name of a type as C# reads it, with no backtick: generic arguments in angle brackets, an array as Post[], a nested type by its own name.

@@ -251,9 +251,9 @@ public static class CollapseTests
 	{
 		List<string> ran = [];
 
-		await Modes.Collapse(mode, new DbResult<int>(3), r => r.Match(x => { ran.Add("value"); return 0; }, () => { ran.Add("none"); return 0; }, ex => { ran.Add("failure"); return 0; }), t => t.Match(x => { ran.Add("value"); return 0; }, () => { ran.Add("none"); return 0; }, ex => { ran.Add("failure"); return 0; }));
-		await Modes.Collapse(mode, new DbResult<int>(new None()), r => r.Match(x => { ran.Add("value"); return 0; }, () => { ran.Add("none"); return 0; }, ex => { ran.Add("failure"); return 0; }), t => t.Match(x => { ran.Add("value"); return 0; }, () => { ran.Add("none"); return 0; }, ex => { ran.Add("failure"); return 0; }));
-		await Modes.Collapse(mode, new DbResult<int>(new Exception()), r => r.Match(x => { ran.Add("value"); return 0; }, () => { ran.Add("none"); return 0; }, ex => { ran.Add("failure"); return 0; }), t => t.Match(x => { ran.Add("value"); return 0; }, () => { ran.Add("none"); return 0; }, ex => { ran.Add("failure"); return 0; }));
+		await Modes.Collapse(mode, new DbResult<int>(3), r => r.Match(_ => { ran.Add("value"); return 0; }, () => { ran.Add("none"); return 0; }, _ => { ran.Add("failure"); return 0; }), t => t.Match(_ => { ran.Add("value"); return 0; }, () => { ran.Add("none"); return 0; }, _ => { ran.Add("failure"); return 0; }));
+		await Modes.Collapse(mode, new DbResult<int>(new None()), r => r.Match(_ => { ran.Add("value"); return 0; }, () => { ran.Add("none"); return 0; }, _ => { ran.Add("failure"); return 0; }), t => t.Match(_ => { ran.Add("value"); return 0; }, () => { ran.Add("none"); return 0; }, _ => { ran.Add("failure"); return 0; }));
+		await Modes.Collapse(mode, new DbResult<int>(new Exception()), r => r.Match(_ => { ran.Add("value"); return 0; }, () => { ran.Add("none"); return 0; }, _ => { ran.Add("failure"); return 0; }), t => t.Match(_ => { ran.Add("value"); return 0; }, () => { ran.Add("none"); return 0; }, _ => { ran.Add("failure"); return 0; }));
 
 		Assert.Equal(["value", "none", "failure"], ran);
 	}

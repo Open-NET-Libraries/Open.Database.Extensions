@@ -44,7 +44,7 @@ public static class Tier0ChildProcessTests
 		Task<string> output = process.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken);
 		Task<string> error = process.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken);
 
-		using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+		using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
 		timeout.CancelAfter(TimeSpan.FromMinutes(3));
 
 		try

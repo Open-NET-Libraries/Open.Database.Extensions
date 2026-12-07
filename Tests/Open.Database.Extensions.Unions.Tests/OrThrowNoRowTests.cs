@@ -86,11 +86,11 @@ public static class OrThrowNoRowTests
 		DbResult<int> result = new(5);
 		ValueTask<DbResult<int>> task = new(result);
 
-		Assert.Equal("none", Assert.Throws<ArgumentNullException>(() => result.OrThrow((Func<Exception>)null!)).ParamName);
-		Assert.Equal("none", Assert.Throws<ArgumentNullException>(() => result.OrThrow("s", (Func<string, Exception>)null!)).ParamName);
+		Assert.Equal("none", Assert.Throws<ArgumentNullException>(() => result.OrThrow(null!)).ParamName);
+		Assert.Equal("none", Assert.Throws<ArgumentNullException>(() => result.OrThrow("s", null!)).ParamName);
 #pragma warning disable CA2012 // The call throws before it returns a ValueTask.
-		Assert.Equal("none", Assert.Throws<ArgumentNullException>(() => task.OrThrow((Func<Exception>)null!)).ParamName);
-		Assert.Equal("none", Assert.Throws<ArgumentNullException>(() => task.OrThrow("s", (Func<string, Exception>)null!)).ParamName);
+		Assert.Equal("none", Assert.Throws<ArgumentNullException>(() => task.OrThrow(null!)).ParamName);
+		Assert.Equal("none", Assert.Throws<ArgumentNullException>(() => task.OrThrow("s", null!)).ParamName);
 #pragma warning restore CA2012
 	}
 

@@ -1,6 +1,6 @@
+using Open.Database.Extensions.Benchmarks;
 using System.Data;
 using System.Data.Common;
-using Open.Database.Extensions.Benchmarks;
 
 namespace Open.Database.Extensions.Unions.Tests;
 
@@ -30,7 +30,7 @@ public static class Synthetic
 		int refillMicroseconds = 30_000,
 		Task? gate = null)
 	{
-		SyntheticTable table = SyntheticTable.Create(3, rows);
+		var table = SyntheticTable.Create(3, rows);
 		SyntheticOptions options = suspends
 			? new() { BufferRows = 1, RefillCostUs = refillMicroseconds, RefillGate = gate }
 			: new();
