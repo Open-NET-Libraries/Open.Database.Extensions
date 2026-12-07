@@ -89,7 +89,7 @@ public static class Pipelines
 		#region unions_side_effects
 		DbResult<Post> result = await posts.ById(id)
 			.Try().SingleAsync(ct)
-			.ThenDo(log, Log.PostRead)
+			.OnSuccess(log, Log.PostRead)
 			.OnNone(log, Log.NoSuchPost)
 			.OnFailure(log, Log.PostNotRead);
 		#endregion

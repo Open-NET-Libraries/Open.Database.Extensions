@@ -327,7 +327,7 @@ public static class UnionsChecks
 		await DraftJobs.TryAsync(posts, log, tried, ct);
 		await DraftJobs.TryEarlyReturnAsync(posts, log, early, ct);
 		check(today is [{ Id: 2 }] && tried.SequenceEqual(today) && early.SequenceEqual(today), "unions job: the three ways to read the drafts find the one draft");
-		check(logs.Samples is [{ Level: LogLevel.Information, Message: "1 drafts to process." }], "unions job: ThenDo logs the drafts it found");
+		check(logs.Samples is [{ Level: LogLevel.Information, Message: "1 drafts to process." }], "unions job: OnSuccess logs the drafts it found");
 
 		CapturedLogs failures = new();
 		log = Logger(failures);
@@ -398,7 +398,7 @@ public static class UnionsChecks
 		await Pipelines.SideEffectsAsync(posts, effectLog, 1, ct);
 		await Pipelines.SideEffectsAsync(posts, effectLog, 99, ct);
 		await Pipelines.SideEffectsAsync(broken, effectLog, 1, ct);
-		check(effects.Samples.Select(static e => e.Message).SequenceEqual(["The post was read.", "There is no such post.", "The post could not be read."]) && effects.Errors.Count == 1, "unions side effects: ThenDo for the value, OnNone for no row, OnFailure for the failure");
+		check(effects.Samples.Select(static e => e.Message).SequenceEqual(["The post was read.", "There is no such post.", "The post could not be read."]) && effects.Errors.Count == 1, "unions side effects: OnSuccess for the value, OnNone for no row, OnFailure for the failure");
 
 		// Catch with a typed lambda catches that exception type, and only that.
 		DbResult<List<Post>> recovered = await DraftJobs.TryCatchTypedAsync(broken, ct);

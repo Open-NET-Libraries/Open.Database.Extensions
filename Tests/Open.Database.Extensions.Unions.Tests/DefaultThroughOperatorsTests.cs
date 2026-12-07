@@ -66,12 +66,12 @@ public static class DefaultThroughOperatorsTests
 
 	[Theory]
 	[MemberData(nameof(Modes.All), MemberType = typeof(Modes))]
-	public static async Task ThenDo_PassesADefaultResultOn_AsAFailure(Mode mode)
+	public static async Task OnSuccess_PassesADefaultResultOn_AsAFailure(Mode mode)
 	{
 		int calls = 0;
 		Action<int> action = x => calls++;
 
-		DbResult<int> result = await Modes.Run(mode, default(DbResult<int>), r => r.ThenDo(action), t => t.ThenDo(action));
+		DbResult<int> result = await Modes.Run(mode, default(DbResult<int>), r => r.OnSuccess(action), t => t.OnSuccess(action));
 
 		AssertNeverAssignedFailure(result);
 		Assert.Equal(0, calls);

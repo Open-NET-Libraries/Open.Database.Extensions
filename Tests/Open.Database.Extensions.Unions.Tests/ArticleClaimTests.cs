@@ -50,7 +50,7 @@ public static class ArticleClaimTests
 	// An async lambda around a method that returns a Task is awaited, on a plain result too: it is not async void.
 	[Theory]
 	[InlineData("OnFailure")]
-	[InlineData("ThenDo")]
+	[InlineData("OnSuccess")]
 	public static void AnAsyncLambdaAroundATaskMethod_OnAPlainResult_BindsTheValueTaskForm(string name)
 		=> Assert.Empty(ShapeCompileTests.Diagnose(
 			$"static Task LogAsync(object o) => Task.CompletedTask; static ValueTask<DbResult<int>> M(DbResult<int> r) => r.{name}(async x => await LogAsync(x));"));

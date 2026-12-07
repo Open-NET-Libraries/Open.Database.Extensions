@@ -165,7 +165,7 @@ public static class OnNoneTests
 	[InlineData("static ValueTask<DbResult<int>> M(DbResult<int> r) => r.OnNone(LogValueTask);")]
 	[InlineData("static ValueTask<DbResult<int>> M(DbResult<int> r) => r.OnNone(\"s\", static async s => await Task.Yield());")]
 	[InlineData("static ValueTask<DbResult<int>> M(ValueTask<DbResult<int>> t) => t.OnNone(() => { }).OnNone(async () => await LogAsync()).OnNone(\"s\", static s => { }).OnNone(\"s\", static async s => await Task.Yield());")]
-	// A lambda that only throws binds the ValueTask form on a plain result, as it does for ThenDo and OnFailure.
+	// A lambda that only throws binds the ValueTask form on a plain result, as it does for OnSuccess and OnFailure.
 	[InlineData("static ValueTask<DbResult<int>> M(DbResult<int> r) => r.OnNone(() => throw new InvalidOperationException());")]
 	public static void EveryShape_BindsAsItReads(string method)
 		=> Assert.Empty(ShapeCompileTests.Diagnose(Members + method));

@@ -42,7 +42,7 @@ static class UnionMessages
 		= "Return the value's own type from the delegate.";
 
 	public const string ThenTask
-		= "Then does not await a Task. Write async x => await Step(x), which Then awaits, or return a ValueTask. For a step that returns nothing, use ThenDo.";
+		= "Then does not await a Task. Write async x => await Step(x), which Then awaits, or return a ValueTask. For a step that returns nothing, use OnSuccess.";
 
 	public const string ThenResult
 		= "A result cannot hold another result. Remove the type arguments from Then; it flattens a result-returning step by itself.";

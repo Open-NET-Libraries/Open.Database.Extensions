@@ -3,7 +3,7 @@
 
 namespace Open.Database.Extensions.Unions.Tests;
 
-// Pinned at compile time: which overload the call forms people write bind to, on a result and on the task of one, now that ThenDo, OnFailure and Then also take a function that returns a ValueTask.
+// Pinned at compile time: which overload the call forms people write bind to, on a result and on the task of one, now that OnSuccess, OnFailure and Then also take a function that returns a ValueTask.
 // Each local is explicitly typed, so a call that bound to another overload would not compile.
 // What must not compile is compiled in memory with Roslyn, as ShapeCompileTests does.
 [ExcludeFromCodeCoverage]
@@ -29,36 +29,36 @@ public static class AsyncBindingTests
 
 	static ValueTask LogErrorValueTask(Exception ex) => ValueTask.CompletedTask;
 
-	// ---- ThenDo ----
+	// ---- OnSuccess ----
 
 	[Fact]
-	public static async Task ThenDo_OnAResult_AnAsyncShape_BindsTheAwaitedForm_AndASynchronousShape_KeepsTheAction()
+	public static async Task OnSuccess_OnAResult_AnAsyncShape_BindsTheAwaitedForm_AndASynchronousShape_KeepsTheAction()
 	{
 		DbResult<Post> r = new(One);
 		List<Post> seen = [];
 		HashSet<Post> set = [];
 		int count = 0;
 
-		ValueTask<DbResult<Post>> a1 = r.ThenDo(async post => await Task.Yield());
-		ValueTask<DbResult<Post>> a2 = r.ThenDo(static async post => await Task.Yield());
-		ValueTask<DbResult<Post>> a3 = r.ThenDo("s", static async (s, post) => await Task.Yield());
-		ValueTask<DbResult<Post>> a4 = r.ThenDo(async ValueTask (Post post) => await Task.Yield());
-		ValueTask<DbResult<Post>> a5 = r.ThenDo(LogValueTask);
+		ValueTask<DbResult<Post>> a1 = r.OnSuccess(async post => await Task.Yield());
+		ValueTask<DbResult<Post>> a2 = r.OnSuccess(static async post => await Task.Yield());
+		ValueTask<DbResult<Post>> a3 = r.OnSuccess("s", static async (s, post) => await Task.Yield());
+		ValueTask<DbResult<Post>> a4 = r.OnSuccess(async ValueTask (Post post) => await Task.Yield());
+		ValueTask<DbResult<Post>> a5 = r.OnSuccess(LogValueTask);
 		Func<Post, ValueTask> variable = LogValueTask;
-		ValueTask<DbResult<Post>> a6 = r.ThenDo(variable);
-		ValueTask<DbResult<Post>> a7 = r.ThenDo(static post => ValueTask.CompletedTask);
+		ValueTask<DbResult<Post>> a6 = r.OnSuccess(variable);
+		ValueTask<DbResult<Post>> a7 = r.OnSuccess(static post => ValueTask.CompletedTask);
 
-		DbResult<Post> s1 = r.ThenDo(static post => LogVoid(post));
-		DbResult<Post> s2 = r.ThenDo(LogVoid);
-		DbResult<Post> s3 = r.ThenDo("s", static (s, post) => LogVoid(post));
+		DbResult<Post> s1 = r.OnSuccess(static post => LogVoid(post));
+		DbResult<Post> s2 = r.OnSuccess(LogVoid);
+		DbResult<Post> s3 = r.OnSuccess("s", static (s, post) => LogVoid(post));
 		Action<Post> action = LogVoid;
-		DbResult<Post> s4 = r.ThenDo(action);
-		DbResult<Post> s5 = r.ThenDo(post => seen.Add(post));
-		DbResult<Post> s6 = r.ThenDo(post => set.Add(post));
-		DbResult<Post> s7 = r.ThenDo(post => count++);
+		DbResult<Post> s4 = r.OnSuccess(action);
+		DbResult<Post> s5 = r.OnSuccess(post => seen.Add(post));
+		DbResult<Post> s6 = r.OnSuccess(post => set.Add(post));
+		DbResult<Post> s7 = r.OnSuccess(post => count++);
 
 		// A lambda that returns a Task without awaiting it binds the Action: the task is dropped. This is the gap the docs name.
-		DbResult<Post> dropped = r.ThenDo(static post => Task.FromResult(1));
+		DbResult<Post> dropped = r.OnSuccess(static post => Task.FromResult(1));
 
 		foreach (ValueTask<DbResult<Post>> awaited in new[] { a1, a2, a3, a4, a5, a6, a7 })
 		{
@@ -71,27 +71,27 @@ public static class AsyncBindingTests
 	}
 
 	[Fact]
-	public static async Task ThenDo_OnTheTaskOfAResult_AnAsyncShape_BindsTheAwaitedForm_AndASynchronousShape_KeepsTheAction()
+	public static async Task OnSuccess_OnTheTaskOfAResult_AnAsyncShape_BindsTheAwaitedForm_AndASynchronousShape_KeepsTheAction()
 	{
 		ValueTask<DbResult<Post>> t = new(new DbResult<Post>(One));
 		List<Post> seen = [];
 
-		ValueTask<DbResult<Post>> a1 = t.ThenDo(async post => await Task.Yield());
-		ValueTask<DbResult<Post>> a2 = t.ThenDo(static async post => await Task.Yield());
-		ValueTask<DbResult<Post>> a3 = t.ThenDo("s", static async (s, post) => await Task.Yield());
-		ValueTask<DbResult<Post>> a4 = t.ThenDo(async ValueTask (Post post) => await Task.Yield());
-		ValueTask<DbResult<Post>> a5 = t.ThenDo(LogValueTask);
+		ValueTask<DbResult<Post>> a1 = t.OnSuccess(async post => await Task.Yield());
+		ValueTask<DbResult<Post>> a2 = t.OnSuccess(static async post => await Task.Yield());
+		ValueTask<DbResult<Post>> a3 = t.OnSuccess("s", static async (s, post) => await Task.Yield());
+		ValueTask<DbResult<Post>> a4 = t.OnSuccess(async ValueTask (Post post) => await Task.Yield());
+		ValueTask<DbResult<Post>> a5 = t.OnSuccess(LogValueTask);
 		Func<Post, ValueTask> variable = LogValueTask;
-		ValueTask<DbResult<Post>> a6 = t.ThenDo(variable);
-		ValueTask<DbResult<Post>> a7 = t.ThenDo(static post => ValueTask.CompletedTask);
+		ValueTask<DbResult<Post>> a6 = t.OnSuccess(variable);
+		ValueTask<DbResult<Post>> a7 = t.OnSuccess(static post => ValueTask.CompletedTask);
 
-		ValueTask<DbResult<Post>> s1 = t.ThenDo(static post => LogVoid(post));
-		ValueTask<DbResult<Post>> s2 = t.ThenDo(LogVoid);
-		ValueTask<DbResult<Post>> s3 = t.ThenDo("s", static (s, post) => LogVoid(post));
+		ValueTask<DbResult<Post>> s1 = t.OnSuccess(static post => LogVoid(post));
+		ValueTask<DbResult<Post>> s2 = t.OnSuccess(LogVoid);
+		ValueTask<DbResult<Post>> s3 = t.OnSuccess("s", static (s, post) => LogVoid(post));
 		Action<Post> action = LogVoid;
-		ValueTask<DbResult<Post>> s4 = t.ThenDo(action);
-		ValueTask<DbResult<Post>> s5 = t.ThenDo(post => seen.Add(post));
-		ValueTask<DbResult<Post>> dropped = t.ThenDo(static post => Task.FromResult(1));
+		ValueTask<DbResult<Post>> s4 = t.OnSuccess(action);
+		ValueTask<DbResult<Post>> s5 = t.OnSuccess(post => seen.Add(post));
+		ValueTask<DbResult<Post>> dropped = t.OnSuccess(static post => Task.FromResult(1));
 
 		foreach (ValueTask<DbResult<Post>> task in new[] { a1, a2, a3, a4, a5, a6, a7, s1, s2, s3, s4, s5, dropped })
 		{
@@ -264,12 +264,12 @@ public static class AsyncBindingTests
 	}
 
 	[Fact]
-	public static void ATaskLambda_InThenDoOrOnFailure_DoesNotCompile_OnBothReceivers()
+	public static void ATaskLambda_InOnSuccessOrOnFailure_DoesNotCompile_OnBothReceivers()
 	{
 		List<string> bad = [];
-		AssertErrors(bad, "static void M(DbResult<Post> r) { r.ThenDo(async Task (Post p) => { await Task.Yield(); }); }", "CS8934");
-		AssertErrors(bad, "static void M(ValueTask<DbResult<Post>> t) { t.ThenDo(async Task (Post p) => { await Task.Yield(); }); }", "CS1929");
-		AssertErrors(bad, "static void M(DbResult<Post> r) { r.ThenDo(\"s\", async Task (string s, Post p) => { await Task.Yield(); }); }", "CS8934");
+		AssertErrors(bad, "static void M(DbResult<Post> r) { r.OnSuccess(async Task (Post p) => { await Task.Yield(); }); }", "CS8934");
+		AssertErrors(bad, "static void M(ValueTask<DbResult<Post>> t) { t.OnSuccess(async Task (Post p) => { await Task.Yield(); }); }", "CS1929");
+		AssertErrors(bad, "static void M(DbResult<Post> r) { r.OnSuccess(\"s\", async Task (string s, Post p) => { await Task.Yield(); }); }", "CS8934");
 		AssertErrors(bad, "static void M(DbResult<Post> r) { r.OnFailure(async Task (Exception e) => { await Task.Yield(); }); }", "CS8934");
 		AssertErrors(bad, "static void M(ValueTask<DbResult<Post>> t) { t.OnFailure(async Task (Exception e) => { await Task.Yield(); }); }", "CS8934");
 		AssertErrors(bad, "static void M(ValueTask<DbResult<Post>> t) { t.OnFailure(\"s\", async Task (string s, Exception e) => { await Task.Yield(); }); }", "CS8934");
@@ -278,11 +278,11 @@ public static class AsyncBindingTests
 	}
 
 	[Fact]
-	public static void ATaskMethodGroup_InThenDoOrOnFailure_DoesNotCompile_OnBothReceivers()
+	public static void ATaskMethodGroup_InOnSuccessOrOnFailure_DoesNotCompile_OnBothReceivers()
 	{
 		List<string> bad = [];
-		AssertErrors(bad, "static Task Log(Post p) => Task.CompletedTask; static void M(DbResult<Post> r) { r.ThenDo(Log); }", "CS0407");
-		AssertErrors(bad, "static Task Log(Post p) => Task.CompletedTask; static void M(ValueTask<DbResult<Post>> t) { t.ThenDo(Log); }", "CS0407");
+		AssertErrors(bad, "static Task Log(Post p) => Task.CompletedTask; static void M(DbResult<Post> r) { r.OnSuccess(Log); }", "CS0407");
+		AssertErrors(bad, "static Task Log(Post p) => Task.CompletedTask; static void M(ValueTask<DbResult<Post>> t) { t.OnSuccess(Log); }", "CS0407");
 		AssertErrors(bad, "static Task Log(Exception e) => Task.CompletedTask; static void M(DbResult<Post> r) { r.OnFailure(Log); }", "CS0407");
 		AssertErrors(bad, "static Task Log(Exception e) => Task.CompletedTask; static void M(ValueTask<DbResult<Post>> t) { t.OnFailure(Log); }", "CS0407");
 
@@ -290,11 +290,11 @@ public static class AsyncBindingTests
 	}
 
 	[Fact]
-	public static void ThenDo_AndOnFailure_WithANullLiteral_BindAnOverload_AndWarnAboutTheNull()
+	public static void OnSuccess_AndOnFailure_WithANullLiteral_BindAnOverload_AndWarnAboutTheNull()
 	{
 		foreach (string call in new[]
 		{
-			"r.ThenDo(null)", "t.ThenDo(null)", "r.ThenDo(\"s\", null)", "t.ThenDo(\"s\", null)",
+			"r.OnSuccess(null)", "t.OnSuccess(null)", "r.OnSuccess(\"s\", null)", "t.OnSuccess(\"s\", null)",
 			"r.OnFailure(null)", "t.OnFailure(null)", "r.OnFailure(\"s\", null)", "t.OnFailure(\"s\", null)",
 		})
 		{
@@ -326,16 +326,16 @@ public static class AsyncBindingTests
 		Assert.True(bad.Count == 0, string.Join(Environment.NewLine, bad));
 	}
 
-	// A lambda that only throws, or answers default, fits every overload of its shape. Where a ValueTask form exists (ThenDo, OnFailure) it binds that one on the plain receiver;
+	// A lambda that only throws, or answers default, fits every overload of its shape. Where a ValueTask form exists (OnSuccess, OnFailure) it binds that one on the plain receiver;
 	// where none does (Catch, Or, OnlyIf, plain OrElse) it must keep binding the synchronous one, so a future overload cannot break these.
 	[Fact]
-	public static void AThrowOnlyLambda_OnThenDoAndOnFailure_OfAPlainResult_BindsTheValueTaskForm()
+	public static void AThrowOnlyLambda_OnOnSuccessAndOnFailure_OfAPlainResult_BindsTheValueTaskForm()
 	{
 		var found = ShapeCompileTests.Diagnose("""
 			static void M(DbResult<int> r)
 			{
 				ValueTask<DbResult<int>> a = r.OnFailure(ex => throw new InvalidOperationException());
-				ValueTask<DbResult<int>> b = r.ThenDo(x => throw new InvalidOperationException());
+				ValueTask<DbResult<int>> b = r.OnSuccess(x => throw new InvalidOperationException());
 				ValueTask<DbResult<int>> c = r.OnFailure(ex => { throw new InvalidOperationException(); });
 			}
 			""");

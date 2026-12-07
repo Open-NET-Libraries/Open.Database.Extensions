@@ -10,7 +10,7 @@ namespace Open.Database.Extensions;
 /// The same operators exist on the <see cref="ValueTask{TResult}"/> of a result in <see cref="DbResultTaskExtensions"/>, so a chain awaits once, at its end; the example below is that task chain.
 /// </para>
 /// <para>
-/// An operator that keeps the shape (<c>Then</c>, <c>OnlyIf</c>, <c>Catch</c>, <c>ThenDo</c>, <c>OnNone</c>, <c>OnFailure</c>, <c>OrElse</c>, <c>Select</c>, <c>Where</c>) turns what its delegate throws into the failure case.
+/// An operator that keeps the shape (<c>Then</c>, <c>OnlyIf</c>, <c>Catch</c>, <c>OnSuccess</c>, <c>OnNone</c>, <c>OnFailure</c>, <c>OrElse</c>, <c>Select</c>, <c>Where</c>) turns what its delegate throws into the failure case.
 /// The exception is an <see cref="OperationCanceledException"/> whose own token is canceled: it is thrown again, so a cancellation is never a case.
 /// A delegate that is <see langword="null"/> is refused at the call with <see cref="ArgumentNullException"/>.
 /// </para>
@@ -229,7 +229,7 @@ public static partial class DbResultExtensions
 		return DbResultOps.Catch(result, recover);
 	}
 
-	// ---- ThenDo, OnNone, OnFailure, OrElse ----
+	// ---- OnSuccess, OnNone, OnFailure, OrElse ----
 
 	/// <summary>
 	/// Runs an action on the value, and passes the result on unchanged. It does not run on <see cref="None"/> or a failure.
@@ -247,17 +247,17 @@ public static partial class DbResultExtensions
 	/// <code language="csharp">
 	/// DbResult&lt;List&lt;Post&gt;&gt; read = await posts.Drafts()
 	///     .Try().ToListAsync(ct)
-	///     .ThenDo(log, static (log, drafts) => log.LogInformation("{Count} drafts to process.", drafts.Count));
+	///     .OnSuccess(log, static (log, drafts) => log.LogInformation("{Count} drafts to process.", drafts.Count));
 	/// </code>
 	/// </example>
-	/// <seealso cref="ThenDo{T, TState}(DbResult{T}, TState, Action{TState, T})"/>
+	/// <seealso cref="OnSuccess{T, TState}(DbResult{T}, TState, Action{TState, T})"/>
 	/// <seealso cref="OnFailure{T}(DbResult{T}, Action{Exception})"/>
-	public static DbResult<T> ThenDo<T>(
+	public static DbResult<T> OnSuccess<T>(
 		this DbResult<T> result,
 		Action<T> action)
 	{
 		Need(action, nameof(action));
-		return DbResultOps.ThenDo(result, action);
+		return DbResultOps.OnSuccess(result, action);
 	}
 
 	/// <summary>
@@ -277,18 +277,18 @@ public static partial class DbResultExtensions
 	/// <code language="csharp">
 	/// DbResult&lt;List&lt;Post&gt;&gt; read = await posts.Drafts()
 	///     .Try().ToListAsync(ct)
-	///     .ThenDo(log, static (log, list) => log.LogInformation("{Count} drafts", list.Count));
+	///     .OnSuccess(log, static (log, list) => log.LogInformation("{Count} drafts", list.Count));
 	/// </code>
 	/// </example>
-	/// <seealso cref="ThenDo{T}(DbResult{T}, Action{T})"/>
+	/// <seealso cref="OnSuccess{T}(DbResult{T}, Action{T})"/>
 	/// <seealso cref="OnFailure{T, TState}(DbResult{T}, TState, Action{TState, Exception})"/>
-	public static DbResult<T> ThenDo<T, TState>(
+	public static DbResult<T> OnSuccess<T, TState>(
 		this DbResult<T> result,
 		TState state,
 		Action<TState, T> action)
 	{
 		Need(action, nameof(action));
-		return DbResultOps.ThenDo(result, state, action);
+		return DbResultOps.OnSuccess(result, state, action);
 	}
 
 	/// <summary>
@@ -400,7 +400,7 @@ public static partial class DbResultExtensions
 	/// </code>
 	/// </example>
 	/// <seealso cref="OnFailure{T}(DbResult{T}, Action{Exception})"/>
-	/// <seealso cref="ThenDo{T, TState}(DbResult{T}, TState, Action{TState, T})"/>
+	/// <seealso cref="OnSuccess{T, TState}(DbResult{T}, TState, Action{TState, T})"/>
 	public static DbResult<T> OnFailure<T, TState>(
 		this DbResult<T> result,
 		TState state,
@@ -421,13 +421,13 @@ public static partial class DbResultExtensions
 	/// <remarks>
 	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-case']/*" />
 	/// </remarks>
-	/// <seealso cref="ThenDo{T}(DbResult{T}, Action{T})"/>
-	public static ValueTask<DbResult<T>> ThenDo<T>(
+	/// <seealso cref="OnSuccess{T}(DbResult{T}, Action{T})"/>
+	public static ValueTask<DbResult<T>> OnSuccess<T>(
 		this DbResult<T> result,
 		Func<T, ValueTask> action)
 	{
 		Need(action, nameof(action));
-		return DbResultOps.ThenDoAsync(result, action);
+		return DbResultOps.OnSuccessAsync(result, action);
 	}
 
 	/// <summary>
@@ -443,14 +443,14 @@ public static partial class DbResultExtensions
 	/// <remarks>
 	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-case']/*" />
 	/// </remarks>
-	/// <seealso cref="ThenDo{T, TState}(DbResult{T}, TState, Action{TState, T})"/>
-	public static ValueTask<DbResult<T>> ThenDo<T, TState>(
+	/// <seealso cref="OnSuccess{T, TState}(DbResult{T}, TState, Action{TState, T})"/>
+	public static ValueTask<DbResult<T>> OnSuccess<T, TState>(
 		this DbResult<T> result,
 		TState state,
 		Func<TState, T, ValueTask> action)
 	{
 		Need(action, nameof(action));
-		return DbResultOps.ThenDoAsync(result, state, action);
+		return DbResultOps.OnSuccessAsync(result, state, action);
 	}
 
 	/// <summary>

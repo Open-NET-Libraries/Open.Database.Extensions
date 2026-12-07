@@ -70,8 +70,8 @@ public static class OperatorDelegateTests
 		new("OnlyIf", Value, true, true, t => r => r.OnlyIf(Test(t)), t => r => r.OnlyIf(Test(t))),
 		new("Catch", Failed, true, true, t => r => r.Catch(Recover(t)), t => r => r.Catch(Recover(t))),
 		new("Catch<TException>", Failed, true, true, t => r => r.Catch<int, Exception>(Recover(t)), t => r => r.Catch<int, Exception>(Recover(t))),
-		new("ThenDo", Value, true, true, t => r => r.ThenDo(Do(t)), t => r => r.ThenDo(Do(t))),
-		new("ThenDo(state)", Value, true, true, t => r => r.ThenDo("s", DoWith(t)), t => r => r.ThenDo("s", DoWith(t))),
+		new("OnSuccess", Value, true, true, t => r => r.OnSuccess(Do(t)), t => r => r.OnSuccess(Do(t))),
+		new("OnSuccess(state)", Value, true, true, t => r => r.OnSuccess("s", DoWith(t)), t => r => r.OnSuccess("s", DoWith(t))),
 		new("OnFailure", Failed, true, true, t => r => r.OnFailure(Fail(t)), t => r => r.OnFailure(Fail(t))),
 		new("OnFailure(state)", Failed, true, true, t => r => r.OnFailure("s", FailWith(t)), t => r => r.OnFailure("s", FailWith(t))),
 		new("OrElse", NoRow, true, true, t => r => r.OrElse(Else(t)), t => r => r.OrElse(Else(t))),
@@ -243,8 +243,8 @@ public static class OperatorDelegateTests
 		Refused("test", () => r.OnlyIf(null!));
 		Refused("recover", () => r.Catch((Func<Exception, int>)null!));
 		Refused("recover", () => r.Catch<int, InvalidOperationException>(null!));
-		Refused("action", () => r.ThenDo((Action<int>)null!));
-		Refused("action", () => r.ThenDo("s", (Action<string, int>)null!));
+		Refused("action", () => r.OnSuccess((Action<int>)null!));
+		Refused("action", () => r.OnSuccess("s", (Action<string, int>)null!));
 		Refused("action", () => r.OnFailure((Action<Exception>)null!));
 		Refused("action", () => r.OnFailure("s", (Action<string, Exception>)null!));
 		Refused("next", () => r.OrElse((Func<DbResult<int>>)null!));
@@ -261,8 +261,8 @@ public static class OperatorDelegateTests
 		Refused("test", () => t.OnlyIf(null!));
 		Refused("recover", () => t.Catch((Func<Exception, int>)null!));
 		Refused("recover", () => t.Catch<int, InvalidOperationException>(null!));
-		Refused("action", () => t.ThenDo((Action<int>)null!));
-		Refused("action", () => t.ThenDo("s", (Action<string, int>)null!));
+		Refused("action", () => t.OnSuccess((Action<int>)null!));
+		Refused("action", () => t.OnSuccess("s", (Action<string, int>)null!));
 		Refused("action", () => t.OnFailure((Action<Exception>)null!));
 		Refused("action", () => t.OnFailure("s", (Action<string, Exception>)null!));
 		Refused("next", () => t.OrElse((Func<DbResult<int>>)null!));

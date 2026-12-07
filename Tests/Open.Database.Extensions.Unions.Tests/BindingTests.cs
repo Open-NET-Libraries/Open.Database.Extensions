@@ -101,19 +101,19 @@ public static class BindingTests
 		Assert.Equal(4, (await viaAsyncLambda).OrThrow());
 	}
 
-	// ---- ThenDo ----
+	// ---- OnSuccess ----
 
 	[Fact]
-	public static async Task ThenDo_BindsBothOverloads_OnAResultAndATask()
+	public static async Task OnSuccess_BindsBothOverloads_OnAResultAndATask()
 	{
 		Log log = new();
 		DbResult<int> r = new(3);
 		ValueTask<DbResult<int>> t = new(new DbResult<int>(3));
 
-		DbResult<int> plain = r.ThenDo(x => log.Lines.Add($"a{x}"));
-		DbResult<int> plainWithState = r.ThenDo(log, static (log, x) => log.Lines.Add($"b{x}"));
-		DbResult<int> task = await t.ThenDo(x => log.Lines.Add($"c{x}"));
-		DbResult<int> taskWithState = await t.ThenDo(log, static (log, x) => log.Lines.Add($"d{x}"));
+		DbResult<int> plain = r.OnSuccess(x => log.Lines.Add($"a{x}"));
+		DbResult<int> plainWithState = r.OnSuccess(log, static (log, x) => log.Lines.Add($"b{x}"));
+		DbResult<int> task = await t.OnSuccess(x => log.Lines.Add($"c{x}"));
+		DbResult<int> taskWithState = await t.OnSuccess(log, static (log, x) => log.Lines.Add($"d{x}"));
 
 		Assert.Equal(["a3", "b3", "c3", "d3"], log.Lines);
 		Assert.Equal(3, plain.OrThrow() + plainWithState.OrThrow() + task.OrThrow() + taskWithState.OrThrow() - 9);

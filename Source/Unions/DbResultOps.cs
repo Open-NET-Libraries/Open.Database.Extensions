@@ -164,9 +164,9 @@ static class DbResultOps
 		}
 	}
 
-	// ---- ThenDo, OnNone, OnFailure, OrElse ----
+	// ---- OnSuccess, OnNone, OnFailure, OrElse ----
 
-	public static DbResult<T> ThenDo<T>(
+	public static DbResult<T> OnSuccess<T>(
 		DbResult<T> result,
 		Action<T> action)
 	{
@@ -186,7 +186,7 @@ static class DbResultOps
 		}
 	}
 
-	public static DbResult<T> ThenDo<T, TState>(
+	public static DbResult<T> OnSuccess<T, TState>(
 		DbResult<T> result,
 		TState state,
 		Action<TState, T> action)
@@ -289,7 +289,7 @@ static class DbResultOps
 		}
 	}
 
-	public static ValueTask<DbResult<T>> ThenDoAsync<T>(
+	public static ValueTask<DbResult<T>> OnSuccessAsync<T>(
 		DbResult<T> result,
 		Func<T, ValueTask> action)
 	{
@@ -308,7 +308,7 @@ static class DbResultOps
 		}
 	}
 
-	public static ValueTask<DbResult<T>> ThenDoAsync<T, TState>(
+	public static ValueTask<DbResult<T>> OnSuccessAsync<T, TState>(
 		DbResult<T> result,
 		TState state,
 		Func<TState, T, ValueTask> action)

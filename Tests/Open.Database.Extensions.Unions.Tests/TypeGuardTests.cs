@@ -136,7 +136,7 @@ public static class TypeGuardTests
 	// ---- a task or a result as the type of a result: Then, Try, Match ----
 
 	const string ThenTask
-		= "Then does not await a Task. Write async x => await Step(x), which Then awaits, or return a ValueTask. For a step that returns nothing, use ThenDo.";
+		= "Then does not await a Task. Write async x => await Step(x), which Then awaits, or return a ValueTask. For a step that returns nothing, use OnSuccess.";
 
 	const string ThenResult
 		= "A result cannot hold another result. Remove the type arguments from Then; it flattens a result-returning step by itself.";

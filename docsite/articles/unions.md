@@ -11,7 +11,7 @@ dotnet add package Open.Database.Extensions.Unions
 
 The package brings Core with it, at the exact version it was built with, because it reads Core internals that are not a stable contract. Its namespace is `Open.Database.Extensions`: adding the package is all it takes.
 
-<div style="overflow-x: auto; margin: 1rem 0;"><img src="../images/unions-flow.svg" alt="A call after .Try() gives a value, None or an Exception. Then, ThenDo and OnlyIf act on a value, and Select on a list value; OnNone and OrElse act on None; Catch and OnFailure act on an Exception, and so does OrElse when its function takes it. A switch, or OrDefault, Or, OrThrow or Match, ends the chain." style="display: block; width: 100%; min-width: 600px; height: auto;"></div>
+<div style="overflow-x: auto; margin: 1rem 0;"><img src="../images/unions-flow.svg" alt="A call after .Try() gives a value, None or an Exception. Then, OnSuccess and OnlyIf act on a value, and Select on a list value; OnNone and OrElse act on None; Catch and OnFailure act on an Exception, and so does OrElse when its function takes it. A switch, or OrDefault, Or, OrThrow or Match, ends the chain." style="display: block; width: 100%; min-width: 600px; height: auto;"></div>
 
 One arm for each case, and nothing is thrown for no row or for a read that failed:
 
@@ -78,7 +78,7 @@ Operators run on a `DbResult<T>` and on the `ValueTask<DbResult<T>>` a terminal 
 | `Then(map)` | the value | `map(value)`; `None` and a failure pass on |
 | `Then(next)` | the value | the `DbResult` that `next` returns, or the one a query inside it returns: never nested |
 | `OnlyIf(test)` | the value | the value, or `None` when the test is `false` |
-| `ThenDo(action)` | the value (a found NULL gives `null`) | the same result |
+| `OnSuccess(action)` | the value (a found NULL gives `null`) | the same result |
 | `OnNone(action)` | `None` | the same result |
 | `OnFailure(action)` | a failure | the same result |
 | `OrElse(next)` | `None` only | what `next` returns: a second query, a value or `None` |
@@ -87,9 +87,9 @@ Operators run on a `DbResult<T>` and on the `ValueTask<DbResult<T>>` a terminal 
 | `Select(map)`, `Where(test)` | each item of a `List<T>` or `T[]`, in one pass, as LINQ does | a new list or array |
 | `SelectAsync(map)`, `WhereAsync(test)` | each item of a `List<T>` or `T[]`, one at a time, in order; the function returns a `ValueTask` | a result task holding the new list or array |
 
-The names tell them apart: `ThenDo`, `OnNone` and `OnFailure` look and pass the result on; `OrElse` and `Catch` put another result or value in the place of a case; `OrDefault`, `OrNull`, `Or` and `OrThrow` end the chain. The function says which case `OrElse` acts on: `() => ...` no row, `ex => ...` a failure. `OnNone` runs for any `None` that reaches it, one that `OnlyIf` made too, so its place in the chain matters.
+The names tell them apart: `OnSuccess`, `OnNone` and `OnFailure` look and pass the result on; `OrElse` and `Catch` put another result or value in the place of a case; `OrDefault`, `OrNull`, `Or` and `OrThrow` end the chain. The function says which case `OrElse` acts on: `() => ...` no row, `ex => ...` a failure. `OnNone` runs for any `None` that reaches it, one that `OnlyIf` made too, so its place in the chain matters.
 
-A delegate that throws becomes the failure case. `ThenDo`, `OnNone`, `OnFailure` and `OrThrow(none)` have an overload that passes a state, so a logging call is a static method or a static lambda and allocates nothing; a lambda that captures its logger allocates at every call.
+A delegate that throws becomes the failure case. `OnSuccess`, `OnNone`, `OnFailure` and `OrThrow(none)` have an overload that passes a state, so a logging call is a static method or a static lambda and allocates nothing; a lambda that captures its logger allocates at every call.
 
 One side effect for each case, written in the order of the cases (any order compiles):
 
@@ -136,7 +136,7 @@ For an exception of your own on no row:
 | In other libraries | Here |
 |---|---|
 | `Map`, `Bind` | `Then`. (Here `Map<T>()` is Core's step that maps a row's columns to a type, before `.Try()`; it does not transform a result.) |
-| `Tap` | `ThenDo` |
+| `Tap` | `OnSuccess` |
 | `Ensure` | `OnlyIf`, which gives no row, not an error; for an error, return the exception from `Then` |
 | Recover | `Catch` for a value in place of a failure, `OrElse` for no row |
 | `MapError`, `Compensate` | `OrElse(ex => ...)` |
@@ -145,18 +145,18 @@ For an exception of your own on no row:
 
 ## Asynchronous delegates
 
-`Then`, `ThenDo`, `OnNone` and `OnFailure` take a plain function or one that returns a `ValueTask`, under the same name; an `async` lambda is awaited. Per item, `SelectAsync` and `WhereAsync` take a `ValueTask` function and await each item in order, one at a time. On the task of a result, `OrElse` also takes a function that returns a task, to run a second query. Nothing else takes one: `OnlyIf`, `Catch`, `Or(factory)`, `OrElse(ex => ...)`, the function of `OrThrow` and `OrElse` on a plain result take plain functions. To call a method that returns a `Task`, call it inside an `async` lambda and await it.
+`Then`, `OnSuccess`, `OnNone` and `OnFailure` take a plain function or one that returns a `ValueTask`, under the same name; an `async` lambda is awaited. Per item, `SelectAsync` and `WhereAsync` take a `ValueTask` function and await each item in order, one at a time. On the task of a result, `OrElse` also takes a function that returns a task, to run a second query. Nothing else takes one: `OnlyIf`, `Catch`, `Or(factory)`, `OrElse(ex => ...)`, the function of `OrThrow` and `OrElse` on a plain result take plain functions. To call a method that returns a `Task`, call it inside an `async` lambda and await it.
 
-A name ends in `Async` only where the plain name does a different job: the terminals, and `SelectAsync` and `WhereAsync` beside LINQ's `Select` and `Where`. An operator on the result itself (`Then`, `ThenDo`, `OnNone`, `OnFailure`) never ends in `Async`: it awaits a `ValueTask` function under its own name.
+A name ends in `Async` only where the plain name does a different job: the terminals, and `SelectAsync` and `WhereAsync` beside LINQ's `Select` and `Where`. An operator on the result itself (`Then`, `OnSuccess`, `OnNone`, `OnFailure`) never ends in `Async`: it awaits a `ValueTask` function under its own name.
 
-On a plain `DbResult<T>`, a `ThenDo`, `OnNone`, `OnFailure` or `Then` with an `async` function returns a `ValueTask` that you must await; a plain function returns a result. Not awaited, the step runs unobserved and its failure is lost.
+On a plain `DbResult<T>`, a `OnSuccess`, `OnNone`, `OnFailure` or `Then` with an `async` function returns a `ValueTask` that you must await; a plain function returns a result. Not awaited, the step runs unobserved and its failure is lost.
 
 The package refuses a task where a result's value belongs: both refusals throw `NotSupportedException` at the call, with the fix in the message.
 
-- `Then` refuses a delegate that returns a task, such as `x => LoadAsync(x)`: write `async x => await LoadAsync(x)`, which it awaits, or return a `ValueTask`. For a step that returns nothing, use `ThenDo`.
+- `Then` refuses a delegate that returns a task, such as `x => LoadAsync(x)`: write `async x => await LoadAsync(x)`, which it awaits, or return a `ValueTask`. For a step that returns nothing, use `OnSuccess`.
 - `Match` refuses a handler that returns a task, because it would not await the handler and an exception inside it would be lost. There is no asynchronous `Match`. Await the query first, or `switch` and await the arm.
 
-The guards see a task only where it is the delegate's own return type. A task typed `object`, or inside another type (a user's union included), is not detected and is not awaited. A list of tasks is a value; a single task where a value belongs is a missing `await`. So per-item `Select` is not guarded, while `Then` and `Match` refuse a task as their own result. In a synchronous `ThenDo`, `OnNone` or `OnFailure`, a function that returns a `Task` without `async`, such as `ThenDo(post => Task.Delay(1))`, drops the task: nothing waits for it, and an exception in it shows only as an unobserved-task event.
+The guards see a task only where it is the delegate's own return type. A task typed `object`, or inside another type (a user's union included), is not detected and is not awaited. A list of tasks is a value; a single task where a value belongs is a missing `await`. So per-item `Select` is not guarded, while `Then` and `Match` refuse a task as their own result. In a synchronous `OnSuccess`, `OnNone` or `OnFailure`, a function that returns a `Task` without `async`, such as `OnSuccess(post => Task.Delay(1))`, drops the task: nothing waits for it, and an exception in it shows only as an unobserved-task event.
 
 ## A found NULL against no row
 
@@ -238,7 +238,7 @@ Three shapes do not compile, and the fix is one line each:
 
 A read that completes without waiting costs exactly what Core's call costs. The allocation tests (a synthetic and a stub provider, not SQL Server) measure the same bytes for every terminal as for the Core call that does the same work (for `FirstAsync` and `SingleAsync`, both Core's `...OrDefaultAsync` and its `FirstAsync` or `SingleAsync`). A read that suspends costs more than Core's call. The package's own allocation test reports that case and asserts nothing about it, so no figure is quoted here. Timing was not measured.
 
-`.Try()`, a `switch` on the result, and the operators with static lambdas or static methods allocate nothing. A lambda that captures allocates its closure at every call, on the success path too. The asynchronous `Then`, `ThenDo`, `OnNone` and `OnFailure` with a static lambda allocate nothing when the function completes at once, and `SelectAsync` and `WhereAsync` then cost the bytes of `Select` and `Where`. Reading the `Value` member directly boxes a value type: use a `switch`.
+`.Try()`, a `switch` on the result, and the operators with static lambdas or static methods allocate nothing. A lambda that captures allocates its closure at every call, on the success path too. The asynchronous `Then`, `OnSuccess`, `OnNone` and `OnFailure` with a static lambda allocate nothing when the function completes at once, and `SelectAsync` and `WhereAsync` then cost the bytes of `Select` and `Where`. Reading the `Value` member directly boxes a value type: use a `switch`.
 
 ## What is possible
 
@@ -248,7 +248,7 @@ Each scenario is a compiled sample, written today and with `.Try()`, and checked
 |---|---|---|
 | One post or 404, minimal API | [UnionsEndpoints.cs](https://github.com/Open-NET-Libraries/Open.Database.Extensions/blob/master/docsite/samples/UnionsEndpoints.cs) | The 404, a failure arm the compiler checks, and `OnFailure` keeps the log out of the arm |
 | The same in an MVC action | [UnionsMvc.cs](https://github.com/Open-NET-Libraries/Open.Database.Extensions/blob/master/docsite/samples/UnionsMvc.cs) | The same |
-| A background job | [UnionsJobs.cs](https://github.com/Open-NET-Libraries/Open.Database.Extensions/blob/master/docsite/samples/UnionsJobs.cs) | `OnFailure`, `ThenDo` and `Catch` |
+| A background job | [UnionsJobs.cs](https://github.com/Open-NET-Libraries/Open.Database.Extensions/blob/master/docsite/samples/UnionsJobs.cs) | `OnFailure`, `OnSuccess` and `Catch` |
 | A pipeline across queries, a second query on `None` | [UnionsPipelines.cs](https://github.com/Open-NET-Libraries/Open.Database.Extensions/blob/master/docsite/samples/UnionsPipelines.cs) | The strongest case; `OrElse` is longer than `??=` and keeps the three-case shape |
 | List processing, a scalar that can be NULL or have no row | [UnionsLists.cs](https://github.com/Open-NET-Libraries/Open.Database.Extensions/blob/master/docsite/samples/UnionsLists.cs) | Per-item operators; more lines for the scalar, and the only form that tells NULL from no row |
 | A write, a conflict | [UnionsEndpoints.cs](https://github.com/Open-NET-Libraries/Open.Database.Extensions/blob/master/docsite/samples/UnionsEndpoints.cs) | `OnlyIf` for the 404; arms for subtypes |

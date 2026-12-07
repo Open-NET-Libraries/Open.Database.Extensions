@@ -57,7 +57,7 @@ public static class DraftJobs
 		#region unions_job_try_early_return
 		DbResult<List<Post>> result = await posts.Drafts()
 			.Try().ToListAsync(ct)
-			.ThenDo(log, Log.DraftsRead)
+			.OnSuccess(log, Log.DraftsRead)
 			.OnFailure(log, Log.DraftsNotRead);
 		if (result is not List<Post> drafts)
 		{

@@ -260,36 +260,36 @@ public static partial class DbResultTaskExtensions
 		=> DbResultOps.Catch(
 			await DbResultOps.Settled(task).ConfigureAwait(false), recover);
 
-	// ---- ThenDo, OnNone, OnFailure, OrElse ----
+	// ---- OnSuccess, OnNone, OnFailure, OrElse ----
 
 	/// <summary>
-	/// <see cref="DbResultExtensions.ThenDo{T}(DbResult{T}, Action{T})"/> on the task of a result: runs an action on the value and passes the result on unchanged.
+	/// <see cref="DbResultExtensions.OnSuccess{T}(DbResult{T}, Action{T})"/> on the task of a result: runs an action on the value and passes the result on unchanged.
 	/// </summary>
 	/// <typeparam name="T">The type of the value.</typeparam>
 	/// <param name="task">The task of the result.</param>
 	/// <param name="action">The side effect; a found NULL is passed to it as <see langword="null"/>. A capturing lambda is allocated at every call: use the overload that passes a state.</param>
 	/// <returns>A task of the result; or of the failure of <paramref name="action"/>.</returns>
 	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-guard']/*" />
-	/// <seealso cref="ThenDo{T, TState}(ValueTask{DbResult{T}}, TState, Action{TState, T})"/>
-	public static ValueTask<DbResult<T>> ThenDo<T>(
+	/// <seealso cref="OnSuccess{T, TState}(ValueTask{DbResult{T}}, TState, Action{TState, T})"/>
+	public static ValueTask<DbResult<T>> OnSuccess<T>(
 		this ValueTask<DbResult<T>> task,
 		Action<T> action)
 	{
 		DbResultExtensions.Need(action, nameof(action));
 
 		return task.IsCompletedSuccessfully
-			? new(DbResultOps.ThenDo(task.Result, action))
-			: ThenDoAsync(task, action);
+			? new(DbResultOps.OnSuccess(task.Result, action))
+			: OnSuccessAsync(task, action);
 	}
 
-	static async ValueTask<DbResult<T>> ThenDoAsync<T>(
+	static async ValueTask<DbResult<T>> OnSuccessAsync<T>(
 		ValueTask<DbResult<T>> task,
 		Action<T> action)
-		=> DbResultOps.ThenDo(
+		=> DbResultOps.OnSuccess(
 			await DbResultOps.Settled(task).ConfigureAwait(false), action);
 
 	/// <summary>
-	/// <see cref="DbResultExtensions.ThenDo{T, TState}(DbResult{T}, TState, Action{TState, T})"/> on the task of a result: runs an action on the value with a state, and passes the result on unchanged. With a <see langword="static"/> lambda a completed task costs 0 bytes.
+	/// <see cref="DbResultExtensions.OnSuccess{T, TState}(DbResult{T}, TState, Action{TState, T})"/> on the task of a result: runs an action on the value with a state, and passes the result on unchanged. With a <see langword="static"/> lambda a completed task costs 0 bytes.
 	/// </summary>
 	/// <typeparam name="T">The type of the value.</typeparam>
 	/// <typeparam name="TState">The type of the state, such as a logger. A value type is not boxed.</typeparam>
@@ -298,8 +298,8 @@ public static partial class DbResultTaskExtensions
 	/// <param name="action">The side effect; it gets the state and the value.</param>
 	/// <returns>A task of the result; or of the failure of <paramref name="action"/>.</returns>
 	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-guard']/*" />
-	/// <seealso cref="ThenDo{T}(ValueTask{DbResult{T}}, Action{T})"/>
-	public static ValueTask<DbResult<T>> ThenDo<T, TState>(
+	/// <seealso cref="OnSuccess{T}(ValueTask{DbResult{T}}, Action{T})"/>
+	public static ValueTask<DbResult<T>> OnSuccess<T, TState>(
 		this ValueTask<DbResult<T>> task,
 		TState state,
 		Action<TState, T> action)
@@ -307,15 +307,15 @@ public static partial class DbResultTaskExtensions
 		DbResultExtensions.Need(action, nameof(action));
 
 		return task.IsCompletedSuccessfully
-			? new(DbResultOps.ThenDo(task.Result, state, action))
-			: ThenDoAsync(task, state, action);
+			? new(DbResultOps.OnSuccess(task.Result, state, action))
+			: OnSuccessAsync(task, state, action);
 	}
 
-	static async ValueTask<DbResult<T>> ThenDoAsync<T, TState>(
+	static async ValueTask<DbResult<T>> OnSuccessAsync<T, TState>(
 		ValueTask<DbResult<T>> task,
 		TState state,
 		Action<TState, T> action)
-		=> DbResultOps.ThenDo(
+		=> DbResultOps.OnSuccess(
 			await DbResultOps.Settled(task).ConfigureAwait(false),
 			state,
 			action);
@@ -442,35 +442,35 @@ public static partial class DbResultTaskExtensions
 			action);
 
 	/// <summary>
-	/// <see cref="DbResultExtensions.ThenDo{T}(DbResult{T}, Func{T, ValueTask})"/> on the task of a result: runs an async action on the value, awaits it, and passes the result on unchanged.
+	/// <see cref="DbResultExtensions.OnSuccess{T}(DbResult{T}, Func{T, ValueTask})"/> on the task of a result: runs an async action on the value, awaits it, and passes the result on unchanged.
 	/// </summary>
 	/// <typeparam name="T">The type of the value.</typeparam>
 	/// <param name="task">The task of the result.</param>
 	/// <param name="action">The side effect; a found NULL is passed to it as <see langword="null"/>. An <see langword="async"/> lambda is awaited; a lambda that returns a <see cref="Task"/> without awaiting it is not. A capturing lambda is allocated at every call: use the overload that passes a state.</param>
 	/// <returns>A task of the result; or of the failure of <paramref name="action"/>.</returns>
 	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-guard']/*" />
-	/// <seealso cref="ThenDo{T}(ValueTask{DbResult{T}}, Action{T})"/>
-	public static ValueTask<DbResult<T>> ThenDo<T>(
+	/// <seealso cref="OnSuccess{T}(ValueTask{DbResult{T}}, Action{T})"/>
+	public static ValueTask<DbResult<T>> OnSuccess<T>(
 		this ValueTask<DbResult<T>> task,
 		Func<T, ValueTask> action)
 	{
 		DbResultExtensions.Need(action, nameof(action));
 
 		return task.IsCompletedSuccessfully
-			? DbResultOps.ThenDoAsync(task.Result, action)
-			: ThenDoAsync(task, action);
+			? DbResultOps.OnSuccessAsync(task.Result, action)
+			: OnSuccessAsync(task, action);
 	}
 
-	static async ValueTask<DbResult<T>> ThenDoAsync<T>(
+	static async ValueTask<DbResult<T>> OnSuccessAsync<T>(
 		ValueTask<DbResult<T>> task,
 		Func<T, ValueTask> action)
 		=> await DbResultOps
-			.ThenDoAsync(
+			.OnSuccessAsync(
 				await DbResultOps.Settled(task).ConfigureAwait(false), action)
 			.ConfigureAwait(false);
 
 	/// <summary>
-	/// <see cref="DbResultExtensions.ThenDo{T, TState}(DbResult{T}, TState, Func{TState, T, ValueTask})"/> on the task of a result: runs an async action on the value with a state, awaits it, and passes the result on unchanged. With a <see langword="static"/> lambda that completes at once a completed task costs 0 bytes.
+	/// <see cref="DbResultExtensions.OnSuccess{T, TState}(DbResult{T}, TState, Func{TState, T, ValueTask})"/> on the task of a result: runs an async action on the value with a state, awaits it, and passes the result on unchanged. With a <see langword="static"/> lambda that completes at once a completed task costs 0 bytes.
 	/// </summary>
 	/// <typeparam name="T">The type of the value.</typeparam>
 	/// <typeparam name="TState">The type of the state, such as a logger. A value type is not boxed.</typeparam>
@@ -479,8 +479,8 @@ public static partial class DbResultTaskExtensions
 	/// <param name="action">The side effect; it gets the state and the value. An <see langword="async"/> lambda is awaited.</param>
 	/// <returns>A task of the result; or of the failure of <paramref name="action"/>.</returns>
 	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-guard']/*" />
-	/// <seealso cref="ThenDo{T, TState}(ValueTask{DbResult{T}}, TState, Action{TState, T})"/>
-	public static ValueTask<DbResult<T>> ThenDo<T, TState>(
+	/// <seealso cref="OnSuccess{T, TState}(ValueTask{DbResult{T}}, TState, Action{TState, T})"/>
+	public static ValueTask<DbResult<T>> OnSuccess<T, TState>(
 		this ValueTask<DbResult<T>> task,
 		TState state,
 		Func<TState, T, ValueTask> action)
@@ -488,16 +488,16 @@ public static partial class DbResultTaskExtensions
 		DbResultExtensions.Need(action, nameof(action));
 
 		return task.IsCompletedSuccessfully
-			? DbResultOps.ThenDoAsync(task.Result, state, action)
-			: ThenDoAsync(task, state, action);
+			? DbResultOps.OnSuccessAsync(task.Result, state, action)
+			: OnSuccessAsync(task, state, action);
 	}
 
-	static async ValueTask<DbResult<T>> ThenDoAsync<T, TState>(
+	static async ValueTask<DbResult<T>> OnSuccessAsync<T, TState>(
 		ValueTask<DbResult<T>> task,
 		TState state,
 		Func<TState, T, ValueTask> action)
 		=> await DbResultOps
-			.ThenDoAsync(
+			.OnSuccessAsync(
 				await DbResultOps.Settled(task).ConfigureAwait(false),
 				state,
 				action)
