@@ -129,7 +129,7 @@ public static partial class DbResultExtensions
 	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-guard']/*" />
 	/// <remarks>
 	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-case']/*" />
-	/// It catches every failure a result can hold, an <see cref="OperationCanceledException"/> the terminal's own token did not cancel included, but not one whose own token is canceled: that passes through.
+	/// It catches every failure a result can hold, an <see cref="OperationCanceledException"/> the terminal's own token did not cancel included. A cancellation the <paramref name="recover"/> delegate itself throws, with its own token canceled, passes through.
 	/// A <c>Catch</c> that returns a fallback without logging hides bugs in the delegates before it: log first, with <see cref="OnFailure{T}(DbResult{T}, Action{Exception})"/>.
 	/// </remarks>
 	/// <example>

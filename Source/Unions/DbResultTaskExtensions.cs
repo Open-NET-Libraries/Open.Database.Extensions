@@ -8,7 +8,7 @@ namespace Open.Database.Extensions;
 /// Each operator is a pair: a method that checks its arguments at the call and works at once on a task that has completed (no closure, no state machine: 0 bytes with a <see langword="static"/> lambda), and a private one that awaits a task that has not.
 /// </para>
 /// <para>
-/// Where an operator takes a delegate, its rules are those of the operator on the result itself: what the delegate throws becomes the failure case, except an <see cref="OperationCanceledException"/> whose own token is canceled, which is thrown at the call when the task has already completed and carried by the returned task when it has not.
+/// Where an operator takes a delegate, its rules are those of the operator on the result itself: what the delegate throws becomes the failure case, except an <see cref="OperationCanceledException"/> whose own token is canceled, which is thrown at the call when the task has already completed successfully and carried by the returned task when it has not.
 /// A collapse operator (<c>OrDefault</c>, <c>Or</c>, <c>OrThrow</c>, the two-handler <c>Match</c>) returns a task that carries a failure, so the <see langword="await"/> throws it.
 /// Await a task once, as with any <see cref="ValueTask{TResult}"/>.
 /// </para>
