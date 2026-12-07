@@ -467,4 +467,34 @@ public static partial class DbResultExtensions
 		Need(next, nameof(next));
 		return DbResultOps.OrElse(result, next);
 	}
+
+	/// <summary>
+	/// Continues from a failure: takes the result of another step in its place. A value and <see cref="None"/> pass on as they are.
+	/// </summary>
+	/// <typeparam name="T">The type of the value.</typeparam>
+	/// <param name="result">The result.</param>
+	/// <param name="next">Gets the other result from the exception. Return a value to recover, <c>new None()</c> for no row, the same exception to keep the failure, or another exception to replace it.</param>
+	/// <returns>What <paramref name="next"/> returns when <paramref name="result"/> is a failure; otherwise <paramref name="result"/>; or the failure of <paramref name="next"/>.</returns>
+	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-guard']/*" />
+	/// <remarks>
+	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-case']/*" />
+	/// A result that was never assigned is a defect in the code, not a failure of the database: it passes on as it is, and <paramref name="next"/> does not run.
+	/// Where the answer to a failure is a value, <c>Catch</c> says the same with less.
+	/// </remarks>
+	/// <example>
+	/// <code language="csharp">
+	/// DbResult&lt;Post&gt; post = await posts.BySlug(slug)
+	///     .Try().SingleAsync(ct)
+	///     .OrElse(ex => ex is TimeoutException ? new None() : ex);
+	/// </code>
+	/// </example>
+	/// <seealso cref="Catch{T}(DbResult{T}, Func{Exception, T})"/>
+	/// <seealso cref="OrElse{T}(DbResult{T}, Func{DbResult{T}})"/>
+	public static DbResult<T> OrElse<T>(
+		this DbResult<T> result,
+		Func<Exception, DbResult<T>> next)
+	{
+		Need(next, nameof(next));
+		return DbResultOps.OrElse(result, next);
+	}
 }

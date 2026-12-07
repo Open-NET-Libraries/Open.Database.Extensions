@@ -536,6 +536,32 @@ public static partial class DbResultTaskExtensions
 			await DbResultOps.Settled(task).ConfigureAwait(false), next);
 
 	/// <summary>
+	/// <see cref="DbResultExtensions.OrElse{T}(DbResult{T}, Func{Exception, DbResult{T}})"/> on the task of a result: when it is a failure, takes the result of another step in its place.
+	/// </summary>
+	/// <typeparam name="T">The type of the value.</typeparam>
+	/// <param name="task">The task of the result.</param>
+	/// <param name="next">Gets the other result from the exception: a value, <c>new None()</c>, the same exception or another one.</param>
+	/// <returns>A task of what <paramref name="next"/> returns when the result is a failure; otherwise of the result; or the failure of <paramref name="next"/>.</returns>
+	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-guard']/*" />
+	/// <seealso cref="DbResultExtensions.OrElse{T}(DbResult{T}, Func{Exception, DbResult{T}})"/>
+	public static ValueTask<DbResult<T>> OrElse<T>(
+		this ValueTask<DbResult<T>> task,
+		Func<Exception, DbResult<T>> next)
+	{
+		DbResultExtensions.Need(next, nameof(next));
+
+		return task.IsCompletedSuccessfully
+			? new(DbResultOps.OrElse(task.Result, next))
+			: OrElseAsync(task, next);
+	}
+
+	static async ValueTask<DbResult<T>> OrElseAsync<T>(
+		ValueTask<DbResult<T>> task,
+		Func<Exception, DbResult<T>> next)
+		=> DbResultOps.OrElse(
+			await DbResultOps.Settled(task).ConfigureAwait(false), next);
+
+	/// <summary>
 	/// <see cref="DbResultExtensions.OrElse{T}(DbResult{T}, Func{DbResult{T}})"/> on the task of a result: when there is no row, runs another step, such as a second query. The second step runs only for no row, not after a failure.
 	/// </summary>
 	/// <typeparam name="T">The type of the value.</typeparam>

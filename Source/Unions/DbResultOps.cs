@@ -353,6 +353,26 @@ static class DbResultOps
 
 	public static DbResult<T> OrElse<T>(
 		DbResult<T> result,
+		Func<Exception, DbResult<T>> next)
+	{
+		// A never-assigned result is a defect in the caller's code: it passes through, as it does through Catch.
+		if (!result.IsFailure || result.IsUnassigned)
+		{
+			return result;
+		}
+
+		try
+		{
+			return next(result.Error!);
+		}
+		catch (Exception ex) when (TryRun.IsCase(ex))
+		{
+			return new DbResult<T>(ex);
+		}
+	}
+
+	public static DbResult<T> OrElse<T>(
+		DbResult<T> result,
 		Func<DbResult<T>> next)
 	{
 		if (!result.IsNone)
