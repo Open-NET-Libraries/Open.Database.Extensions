@@ -12,7 +12,7 @@ public static class ThenTests
 
 	static DbResult<int> Failure => new(Boom);
 
-	static DbResult<int> NoRow => new(new None());
+	static DbResult<int> NoneResult => new(new None());
 
 	static Task<DbResult<U>> Map<T, U>(Mode mode, DbResult<T> input, Func<T, U> map)
 		=> Modes.Run(mode, input, r => r.Then(map), t => t.Then(map));
@@ -45,7 +45,7 @@ public static class ThenTests
 	{
 		int calls = 0;
 
-		DbResult<string> none = await Map(mode, NoRow, x => { calls++; return $"n{x}"; });
+		DbResult<string> none = await Map(mode, NoneResult, x => { calls++; return $"n{x}"; });
 		DbResult<string> failure = await Map(mode, Failure, x => { calls++; return $"n{x}"; });
 
 		Assert.True(none.IsNone);
@@ -104,7 +104,7 @@ public static class ThenTests
 	{
 		int calls = 0;
 
-		DbResult<int> none = await Next(mode, NoRow, x => { calls++; return new DbResult<int>(x); });
+		DbResult<int> none = await Next(mode, NoneResult, x => { calls++; return new DbResult<int>(x); });
 		DbResult<int> failure = await Next(mode, Failure, x => { calls++; return new DbResult<int>(new None()); });
 
 		Assert.True(none.IsNone);
@@ -158,7 +158,7 @@ public static class ThenTests
 	{
 		int calls = 0;
 
-		DbResult<int> none = await NextAsync<int, int>(mode, NoRow, x => { calls++; return new(new DbResult<int>(x)); });
+		DbResult<int> none = await NextAsync<int, int>(mode, NoneResult, x => { calls++; return new(new DbResult<int>(x)); });
 		DbResult<int> failure = await NextAsync<int, int>(mode, Failure, x => { calls++; return new(new DbResult<int>(x)); });
 
 		Assert.True(none.IsNone);
@@ -247,7 +247,7 @@ public static class ThenTests
 	{
 		int calls = 0;
 
-		DbResult<int> none = await Modes.Run(mode, NoRow, r => r.OnlyIf(x => { calls++; return true; }), t => t.OnlyIf(x => { calls++; return true; }));
+		DbResult<int> none = await Modes.Run(mode, NoneResult, r => r.OnlyIf(x => { calls++; return true; }), t => t.OnlyIf(x => { calls++; return true; }));
 		DbResult<int> failure = await Modes.Run(mode, Failure, r => r.OnlyIf(x => { calls++; return true; }), t => t.OnlyIf(x => { calls++; return true; }));
 
 		Assert.True(none.IsNone);
@@ -284,7 +284,7 @@ public static class ThenTests
 
 		Assert.Equal(ObjectFix, ThrowsFor(mode, Failure, map));
 		Assert.Equal(ObjectFix, ThrowsFor(mode, new DbResult<int>(1), next));
-		Assert.Equal(ObjectFix, ThrowsFor(mode, NoRow, map));
+		Assert.Equal(ObjectFix, ThrowsFor(mode, NoneResult, map));
 	}
 
 	[Theory]

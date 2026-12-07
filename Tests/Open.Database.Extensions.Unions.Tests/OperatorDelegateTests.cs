@@ -20,7 +20,7 @@ public static class OperatorDelegateTests
 
 	static DbResult<int> Failed => new(Original);
 
-	static DbResult<int> NoRow => new(new None());
+	static DbResult<int> NoneResult => new(new None());
 
 	// Typed delegates: the throw happens inside the delegate the operator runs.
 	static Func<int, int> Map(Action t) => x => { t(); return x; };
@@ -74,9 +74,9 @@ public static class OperatorDelegateTests
 		new("OnSuccess(state)", Value, true, true, t => r => r.OnSuccess("s", DoWith(t)), t => r => r.OnSuccess("s", DoWith(t))),
 		new("OnFailure", Failed, true, true, t => r => r.OnFailure(Fail(t)), t => r => r.OnFailure(Fail(t))),
 		new("OnFailure(state)", Failed, true, true, t => r => r.OnFailure("s", FailWith(t)), t => r => r.OnFailure("s", FailWith(t))),
-		new("OrElse", NoRow, true, true, t => r => r.OrElse(Else(t)), t => r => r.OrElse(Else(t))),
-		new("OrElse(async)", NoRow, false, false, null, t => r => r.OrElse(ElseAsync(t))),
-		new("OrElse(async, awaited)", NoRow, false, false, null, t => r => r.OrElse(ElseAwaited(t))),
+		new("OrElse", NoneResult, true, true, t => r => r.OrElse(Else(t)), t => r => r.OrElse(Else(t))),
+		new("OrElse(async)", NoneResult, false, false, null, t => r => r.OrElse(ElseAsync(t))),
+		new("OrElse(async, awaited)", NoneResult, false, false, null, t => r => r.OrElse(ElseAwaited(t))),
 	];
 
 	static Op Get(string name)
@@ -312,7 +312,7 @@ public static class OperatorDelegateTests
 	{
 		// The guard comes first: a missing delegate is a mistake in the code, not a case of the result.
 		Refused("map", () => Failed.Then((Func<int, int>)null!));
-		Refused("map", () => NoRow.Then((Func<int, int>)null!));
+		Refused("map", () => NoneResult.Then((Func<int, int>)null!));
 		Refused("map", () => default(DbResult<int>).Then((Func<int, int>)null!));
 		Refused("recover", () => Value.Catch((Func<Exception, int>)null!));
 		Refused("next", () => Value.OrElse((Func<DbResult<int>>)null!));

@@ -10,7 +10,7 @@ public static class CollapseTests
 	const string NeverAssigned
 		= "This DbResult was never assigned. Return a value, new None(), or an exception.";
 
-	const string NoRow
+	const string NoneMessage
 		= "The query returned no row. Use OrDefault or Or to accept that, or Match to handle it.";
 
 	// An exception that has been thrown, so it has a stack trace to keep.
@@ -173,7 +173,7 @@ public static class CollapseTests
 		InvalidOperationException ex = await Rethrown(
 			async () => await Modes.Collapse(mode, new DbResult<int>(new None()), static r => r.OrThrow(), static t => t.OrThrow()));
 
-		Assert.Equal(NoRow, ex.Message);
+		Assert.Equal(NoneMessage, ex.Message);
 		Assert.Contains("OrDefault", ex.Message);
 	}
 

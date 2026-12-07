@@ -53,7 +53,7 @@ public readonly struct TryScalar<T>
 					call.Params,
 					static (command, token) => command.ExecuteScalarAsync(token),
 					static value => value is null
-						? DbResult<T>.NoRows
+						? new DbResult<T>(new None())
 						: new DbResult<T>(RowMap<T>.ConvertScalar(value)),
 					cancellationToken),
 				cancellationToken);

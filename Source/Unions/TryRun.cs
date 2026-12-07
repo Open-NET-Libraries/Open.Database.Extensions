@@ -103,7 +103,7 @@ static class TryRun
 		public static DbResult<T> Convert((bool Found, T? Item) input)
 			=> input.Found
 				? new DbResult<T>(input.Item!)
-				: DbResult<T>.NoRows;
+				: new DbResult<T>(new None());
 	}
 
 	/// <summary>The output is already a result.</summary>

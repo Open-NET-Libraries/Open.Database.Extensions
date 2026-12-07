@@ -7,7 +7,7 @@ namespace Open.Database.Extensions.Unions.Tests;
 public static class OnNoneTests
 {
 	static readonly InvalidOperationException Boom = new("x");
-	static readonly DbResult<int> NoRow = new(new None());
+	static readonly DbResult<int> NoneResult = new(new None());
 
 	// The four forms, each in the three modes. A form passes "s" as its state, and the action records what it got.
 	public static TheoryData<Mode, int> Forms
@@ -76,7 +76,7 @@ public static class OnNoneTests
 	{
 		List<string?> seen = [];
 
-		DbResult<int> result = await OnNone(mode, form, NoRow, seen.Add);
+		DbResult<int> result = await OnNone(mode, form, NoneResult, seen.Add);
 
 		Assert.True(result.IsNone);
 		Assert.Equal(form % 2 == 0 ? null : "s", Assert.Single(seen));
@@ -119,7 +119,7 @@ public static class OnNoneTests
 	{
 		NotSupportedException thrown = new("thrown");
 
-		DbResult<int> result = await OnNone(mode, form, NoRow, _ => throw thrown);
+		DbResult<int> result = await OnNone(mode, form, NoneResult, _ => throw thrown);
 
 		Assert.Same(thrown, result.Error);
 	}
@@ -133,18 +133,18 @@ public static class OnNoneTests
 		OperationCanceledException canceled = new(source.Token);
 
 		await Assert.ThrowsAnyAsync<OperationCanceledException>(
-			() => OnNone(mode, form, NoRow, _ => throw canceled));
+			() => OnNone(mode, form, NoneResult, _ => throw canceled));
 	}
 
 	[Fact]
 	public static void AMissingAction_IsRefusedAtTheCall_OnBothReceivers()
 	{
-		ValueTask<DbResult<int>> task = new(NoRow);
+		ValueTask<DbResult<int>> task = new(NoneResult);
 
-		Assert.Equal("action", Assert.Throws<ArgumentNullException>(() => NoRow.OnNone((Action)null!)).ParamName);
-		Assert.Equal("action", Assert.Throws<ArgumentNullException>(() => NoRow.OnNone("s", (Action<string>)null!)).ParamName);
-		Assert.Equal("action", Assert.Throws<ArgumentNullException>(() => NoRow.OnNone((Func<ValueTask>)null!)).ParamName);
-		Assert.Equal("action", Assert.Throws<ArgumentNullException>(() => NoRow.OnNone("s", (Func<string, ValueTask>)null!)).ParamName);
+		Assert.Equal("action", Assert.Throws<ArgumentNullException>(() => NoneResult.OnNone((Action)null!)).ParamName);
+		Assert.Equal("action", Assert.Throws<ArgumentNullException>(() => NoneResult.OnNone("s", (Action<string>)null!)).ParamName);
+		Assert.Equal("action", Assert.Throws<ArgumentNullException>(() => NoneResult.OnNone((Func<ValueTask>)null!)).ParamName);
+		Assert.Equal("action", Assert.Throws<ArgumentNullException>(() => NoneResult.OnNone("s", (Func<string, ValueTask>)null!)).ParamName);
 		Assert.Equal("action", Assert.Throws<ArgumentNullException>(() => task.OnNone((Action)null!)).ParamName);
 		Assert.Equal("action", Assert.Throws<ArgumentNullException>(() => task.OnNone("s", (Action<string>)null!)).ParamName);
 		Assert.Equal("action", Assert.Throws<ArgumentNullException>(() => task.OnNone((Func<ValueTask>)null!)).ParamName);
@@ -175,16 +175,16 @@ public static class OnNoneTests
 [ExcludeFromCodeCoverage]
 public static class OnNoneAllocationTests
 {
-	static readonly DbResult<int> NoRow = new(new None());
+	static readonly DbResult<int> NoneResult = new(new None());
 	static readonly DbResult<int> Five = new(5);
 
 	[Fact]
 	public static void WithAStaticLambda_ItAllocatesNothing()
 	{
-		Alloc.AssertZero(() => Sink<DbResult<int>>.Value = NoRow.OnNone(static () => { }));
-		Alloc.AssertZero(() => Sink<DbResult<int>>.Value = NoRow.OnNone(Sink<int>.Value, static s => { }));
-		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = NoRow.OnNone(static () => ValueTask.CompletedTask));
-		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = new ValueTask<DbResult<int>>(NoRow).OnNone(static () => ValueTask.CompletedTask));
+		Alloc.AssertZero(() => Sink<DbResult<int>>.Value = NoneResult.OnNone(static () => { }));
+		Alloc.AssertZero(() => Sink<DbResult<int>>.Value = NoneResult.OnNone(Sink<int>.Value, static s => { }));
+		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = NoneResult.OnNone(static () => ValueTask.CompletedTask));
+		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = new ValueTask<DbResult<int>>(NoneResult).OnNone(static () => ValueTask.CompletedTask));
 		Alloc.AssertZero(() => Sink<DbResult<int>>.Value = Five.OnNone(static () => { }));
 	}
 }

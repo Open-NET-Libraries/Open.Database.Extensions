@@ -75,7 +75,7 @@ public static class Alloc
 public static class AllocationTests
 {
 	static readonly DbResult<int> Five = new(5);
-	static readonly DbResult<int> NoRow = new(new None());
+	static readonly DbResult<int> NoneResult = new(new None());
 	static readonly DbResult<int> Failed = new(new InvalidOperationException("x"));
 
 	// Only built from, never executed against: the SQLite factory never opens a connection here.
@@ -132,7 +132,7 @@ public static class AllocationTests
 			};
 
 		Alloc.AssertZero(() => Sink<int>.Value = Read(Five));
-		Alloc.AssertZero(() => Sink<int>.Value = Read(NoRow));
+		Alloc.AssertZero(() => Sink<int>.Value = Read(NoneResult));
 		Alloc.AssertZero(() => Sink<int>.Value = Read(Failed));
 	}
 
@@ -151,7 +151,7 @@ public static class AllocationTests
 	public static void TryGetValue_AllocatesNothing()
 	{
 		Alloc.AssertZero(() => Sink<int>.Value = Five.TryGetValue(out int v) ? v : 0);
-		Alloc.AssertZero(() => Sink<bool>.Value = NoRow.TryGetValue(out None _));
+		Alloc.AssertZero(() => Sink<bool>.Value = NoneResult.TryGetValue(out None _));
 		Alloc.AssertZero(() => Sink<bool>.Value = Failed.TryGetValue(out Exception? e) && e is not null);
 	}
 
@@ -243,7 +243,7 @@ public static class AllocationTests
 	public static void ADiscardArm_AllocatesNothing()
 	{
 		Alloc.AssertZero(() => Sink<int>.Value = DiscardArm(Five));
-		Alloc.AssertZero(() => Sink<int>.Value = DiscardArm(NoRow));
+		Alloc.AssertZero(() => Sink<int>.Value = DiscardArm(NoneResult));
 		Alloc.AssertZero(() => Sink<int>.Value = DiscardArm(Failed));
 	}
 
@@ -251,7 +251,7 @@ public static class AllocationTests
 	public static void AnExceptionSubtypeArm_BeforeException_AllocatesNothing()
 	{
 		Alloc.AssertZero(() => Sink<int>.Value = SubtypeBeforeException(Five));
-		Alloc.AssertZero(() => Sink<int>.Value = SubtypeBeforeException(NoRow));
+		Alloc.AssertZero(() => Sink<int>.Value = SubtypeBeforeException(NoneResult));
 		Alloc.AssertZero(() => Sink<int>.Value = SubtypeBeforeException(Failed));
 	}
 
@@ -259,7 +259,7 @@ public static class AllocationTests
 	public static void ASwitchStatement_AllocatesNothing()
 	{
 		Alloc.AssertZero(() => Sink<int>.Value = SwitchStatement(Five));
-		Alloc.AssertZero(() => Sink<int>.Value = SwitchStatement(NoRow));
+		Alloc.AssertZero(() => Sink<int>.Value = SwitchStatement(NoneResult));
 		Alloc.AssertZero(() => Sink<int>.Value = SwitchStatement(Failed));
 	}
 
@@ -267,7 +267,7 @@ public static class AllocationTests
 	public static void IsPatterns_AllocateNothing()
 	{
 		Alloc.AssertZero(() => Sink<int>.Value = IsPatterns(Five));
-		Alloc.AssertZero(() => Sink<int>.Value = IsPatterns(NoRow));
+		Alloc.AssertZero(() => Sink<int>.Value = IsPatterns(NoneResult));
 		Alloc.AssertZero(() => Sink<int>.Value = IsPatterns(Failed));
 	}
 
@@ -278,7 +278,7 @@ public static class AllocationTests
 	{
 		Alloc.AssertZero(() => Sink<DbResult<int>>.Value = Five.Then(static x => x + 1));
 		Alloc.AssertZero(() => Sink<DbResult<int>>.Value = Five.Then(static x => new DbResult<int>(x + 1)));
-		Alloc.AssertZero(() => Sink<DbResult<int>>.Value = NoRow.Then(static x => x + 1));
+		Alloc.AssertZero(() => Sink<DbResult<int>>.Value = NoneResult.Then(static x => x + 1));
 		Alloc.AssertZero(() => Sink<DbResult<int>>.Value = Failed.Then(static x => x + 1));
 	}
 
@@ -288,7 +288,7 @@ public static class AllocationTests
 		Alloc.AssertZero(() => Sink<DbResult<int>>.Value = Five.OnlyIf(static x => x > 1));
 		Alloc.AssertZero(() => Sink<DbResult<int>>.Value = Five.OnSuccess(Sink<int>.Value, static (s, x) => Sink<int>.Value = x));
 		Alloc.AssertZero(() => Sink<DbResult<int>>.Value = Failed.OnFailure(Sink<int>.Value, static (s, ex) => Sink<int>.Value = s));
-		Alloc.AssertZero(() => Sink<DbResult<int>>.Value = NoRow.OrElse(static () => 2));
+		Alloc.AssertZero(() => Sink<DbResult<int>>.Value = NoneResult.OrElse(static () => 2));
 		Alloc.AssertZero(() => Sink<DbResult<int>>.Value = Failed.Catch(static ex => 3));
 	}
 
@@ -299,7 +299,7 @@ public static class AllocationTests
 		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = new ValueTask<DbResult<int>>(Five).OnlyIf(static x => x > 1));
 		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = new ValueTask<DbResult<int>>(Five).OnSuccess(Sink<int>.Value, static (s, x) => Sink<int>.Value = x));
 		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = new ValueTask<DbResult<int>>(Failed).OnFailure(Sink<int>.Value, static (s, ex) => Sink<int>.Value = s));
-		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = new ValueTask<DbResult<int>>(NoRow).OrElse(static () => 2));
+		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = new ValueTask<DbResult<int>>(NoneResult).OrElse(static () => 2));
 		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = new ValueTask<DbResult<int>>(Failed).Catch(static ex => 3));
 	}
 
@@ -307,8 +307,8 @@ public static class AllocationTests
 	public static void TheCollapses_OnAResult_AllocateNothing()
 	{
 		Alloc.AssertZero(() => Sink<int>.Value = Five.OrDefault());
-		Alloc.AssertZero(() => Sink<int>.Value = NoRow.OrDefault());
-		Alloc.AssertZero(() => Sink<int>.Value = NoRow.Or(7));
+		Alloc.AssertZero(() => Sink<int>.Value = NoneResult.OrDefault());
+		Alloc.AssertZero(() => Sink<int>.Value = NoneResult.Or(7));
 		Alloc.AssertZero(() => Sink<int>.Value = Five.OrThrow());
 		Alloc.AssertZero(() => Sink<int>.Value = Five.Match(static x => x, static () => 0));
 		Alloc.AssertZero(() => Sink<int>.Value = Five.Match(static x => x, static () => 0, static ex => -1));
