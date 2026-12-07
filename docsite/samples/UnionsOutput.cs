@@ -1,5 +1,4 @@
 using System.Data.Common;
-using System.Diagnostics;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Extensions.Logging;
@@ -20,6 +19,33 @@ public sealed class PublishCommands(SqlConnectionFactory connectionFactory)
 		=> PublishQuery
 			.Using(connectionFactory)
 			.AddParam(id);
+}
+
+// The return code of a stored procedure, read as the call's result.
+public sealed class DeleteCommands(SqlConnectionFactory connectionFactory)
+{
+	static readonly DbNonQuery DeleteQuery
+		= DbNonQuery.Procedure("delete_post");
+
+	public BoundCall<NonQueryKind> Delete(int id)
+		=> DeleteQuery
+			.Using(connectionFactory)
+			.AddParam(id);
+}
+
+public static class DeleteEndpoints
+{
+	public static async Task<Results<NoContent, NotFound, ProblemHttpResult>> TryAsync(int id, DeleteCommands posts, ILogger<DeleteCommands> log, CancellationToken ct)
+		#region unions_delete_return
+		=> await posts.Delete(id)
+			.Try().ExecuteReturnAsync<int>(ct)
+			.OnFailure(log, Log.PostNotDeleted) switch
+			{
+				0 => TypedResults.NoContent(),
+				1 => TypedResults.NotFound(),
+				int or Exception => TypedResults.Problem(statusCode: 500),
+			};
+		#endregion
 }
 
 public static class PublishEndpoints
@@ -49,7 +75,6 @@ public static class PublishEndpoints
 			.OnFailure(log, Log.PostNotPublished) switch
 			{
 				int revision => TypedResults.Ok(revision),
-				None => throw new UnreachableException("An output call always gives a value or a failure."),
 				Exception => TypedResults.Problem(statusCode: 500),
 			};
 		#endregion
