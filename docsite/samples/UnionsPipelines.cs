@@ -63,10 +63,10 @@ public static class Pipelines
 	public static async Task<DbResult<Post>> FailureOrElseAsync(PostCommands posts, int id, CancellationToken ct)
 	{
 		#region unions_failure_orelse
-		// A database error is answered as no row; any other failure stays the failure it was.
+		// A database error is replaced by one that names the post; any other failure stays the failure it was.
 		DbResult<Post> post = await posts.ById(id)
 			.Try().SingleAsync(ct)
-			.OrElse(ex => ex is DbException ? new None() : ex);
+			.OrElse(ex => ex is DbException ? new InvalidOperationException($"Post {id} could not be read.", ex) : ex);
 		#endregion
 
 		return post;

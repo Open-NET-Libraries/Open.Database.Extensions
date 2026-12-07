@@ -90,7 +90,7 @@ The operators that return a plain value end a chain:
 | `OrNull()`, for a value type | `null` | thrown |
 | `Or(value)`, `Or(factory)` | the fallback | thrown |
 | `OrThrow()` | throws `InvalidOperationException` | thrown |
-| `OrThrow(noRow)`, `OrThrow(state, noRow)` | throws the exception your function returns | thrown |
+| `OrThrow(noRow)`, `OrThrow(state, noRow)` | throws the exception your function returns; `InvalidOperationException` if it returns `null` | thrown |
 | `Match(value, none)` | the `none` handler | thrown |
 | `Match(value, none, failure)` | the `none` handler | the `failure` handler; nothing is thrown |
 
@@ -100,11 +100,11 @@ A failure is thrown again with its original stack. `Or(null)` does not compile f
 
 [!code-csharp[](../samples/UnionsPipelines.cs#unions_slug_try)]
 
-`OrElse` with a function that takes the exception acts on a failure instead. What the function returns is the result, so it can recover, answer no row, keep the failure or replace it:
+`OrElse` with a function that takes the exception acts on a failure instead, here to replace one:
 
 [!code-csharp[](../samples/UnionsPipelines.cs#unions_failure_orelse)]
 
-`OrThrow` can throw an exception of your own for no row, and still throws a failure as it is:
+For an exception of your own on no row:
 
 [!code-csharp[](../samples/UnionsPipelines.cs#unions_orthrow_norow)]
 
@@ -196,7 +196,7 @@ The conflict arm matches SQLite's constraint code. `DbException.SqlState` is `nu
 
 ### Returning a result by mistake
 
-A `DbResult` is not data: writing or reading one as JSON throws `NotSupportedException` ("Switch on it, or collapse it (OrDefault, Or, OrThrow, Match), before returning it."). An endpoint that returns one by mistake answers 500, never a truncated 200. On Kestrel the samples measure a 500 in both environments, with the exception logged as an error: in Development the body is the developer exception page, and in Production it is empty. Only `System.Text.Json` is refused: another serializer is not stopped, so collapse the result first.
+A `DbResult` is not data: writing or reading one as JSON throws `NotSupportedException` ("Switch on it, or collapse it (OrDefault, Or, OrThrow, Match), before returning it."). An endpoint that returns one by mistake answers 500, never a truncated 200. On Kestrel the samples measure a 500 in both environments, with the exception logged as an error: in Development the body is the developer exception page, and in Production it is empty. Only `System.Text.Json` is refused: another serializer is not stopped.
 
 ## Your own union as the result
 

@@ -389,7 +389,7 @@ public static class UnionsChecks
 			check(await Scalars.SlugTryAsync(slugPosts, 1, ct) == "first-post" && await Scalars.SlugTryAsync(slugPosts, 5, ct) == "No slug yet." && await Scalars.SlugTryAsync(slugPosts, 99, ct) == "No such post." && await Scalars.SlugTryAsync(new PostCommands(BlogDatabase.BrokenFactory), 1, ct) == "The slug could not be read.", "unions scalar: a nullable text column reaches the null arm for a found NULL, None for no row");
 		}
 		// OrElse on a failure, and OrThrow with the caller's exception for no row.
-		check(await Pipelines.FailureOrElseAsync(broken, 1, ct) is None && await Pipelines.FailureOrElseAsync(posts, 1, ct) is Post { Id: 1 } && await Pipelines.FailureOrElseAsync(posts, 99, ct) is None, "unions OrElse: a database error is answered as no row, and a value and no row pass through");
+		check((await Pipelines.FailureOrElseAsync(broken, 1, ct)).Error is InvalidOperationException { InnerException: SqliteException } && await Pipelines.FailureOrElseAsync(posts, 1, ct) is Post { Id: 1 } && await Pipelines.FailureOrElseAsync(posts, 99, ct) is None, "unions OrElse: a database error is replaced, and a value and no row pass through");
 		check((await Pipelines.OrThrowNoRowAsync(posts, 1, ct)).Id == 1 && await CaughtAsync(() => Pipelines.OrThrowNoRowAsync(posts, 99, ct)) is KeyNotFoundException && await CaughtAsync(() => Pipelines.OrThrowNoRowAsync(broken, 1, ct)) is SqliteException, "unions OrThrow: the caller's exception for no row, and a failure as it is");
 
 		// Catch with a typed lambda catches that exception type, and only that.
