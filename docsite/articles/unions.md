@@ -11,6 +11,8 @@ dotnet add package Open.Database.Extensions.Unions
 
 The package brings Core with it, at the exact version it was built with, because it reads Core internals that are not a stable contract. Its namespace is `Open.Database.Extensions`: adding the package is all it takes.
 
+<div style="overflow-x: auto; margin: 1rem 0;"><img src="../images/unions-flow.svg" alt="A call after .Try() gives a value, None or an Exception. Then, ThenDo, OnlyIf and Select act on a value; OrElse acts on None; Catch and OnFailure act on an Exception. A switch, or OrDefault, Or, OrThrow or Match, ends the chain." style="display: block; width: 100%; min-width: 600px; height: auto;"></div>
+
 One arm for each case, and nothing is thrown for a post that is not there or a read that failed:
 
 [!code-csharp[](../samples/UnionsEndpoints.cs#unions_post_switch)]
@@ -37,13 +39,15 @@ After `.Try()` the three outcomes are three arms, and the compiler asks for each
 
 The shape is fixed: a fourth case would break every exhaustive `switch`. Write the type in `TryGetValue(out Post? post)`: `out var` does not bind to the three overloads. `Value` and `HasValue` exist for the compiler's union support: `Value` is typed `object` and boxes a value type, so use a `switch`, `Match` or `TryGetValue`.
 
+Two results are equal when `==`, `!=` or `Equals` say so: the state is the same, the value is equal by its own `Equals`, and a failure is the same exception object. Comparing does not box a value type.
+
 A `default(DbResult<T>)` is a failure ("never assigned"), never `None`. It counts as a failure everywhere: `IsFailure` is `true`, `Error` gives a new exception each time it is read, and `Catch` does not recover it.
 
 After `.Try()`, what the database or the mapping throws becomes a case; a mistake in the call and cancellation still throw. A null argument, a call Core refuses and the [type rule](#the-type-rule) throw at the call, and [cancellation](#cancellation) always throws.
 
 ## Terminals
 
-`.Try()` goes on a mapped query (`Map<T>()`, with or without `Skip` and `Take`), a mapped command or table, a bound scalar, non-query or output call, and an expressive command. The terminal that follows takes the same cancellation token as before, and gives a result:
+`.Try()` goes on a mapped query (`Map<T>()`, with or without `Skip` and `Take`), a mapped command or table, a bound scalar, non-query or output call. The terminal that follows takes the same cancellation token as before, and gives a result:
 
 | Terminal | Value | `None` | Failure |
 |---|---|---|---|
@@ -68,9 +72,12 @@ Operators run on a `DbResult<T>` and on the `ValueTask<DbResult<T>>` a terminal 
 | `OnFailure(action)` | a failure | the same result |
 | `OrElse(next)` | `None` only | what `next` returns: a second query, a value or `None` |
 | `Catch(recover)`, `Catch((DbException ex) => ...)` | a failure, or one of that exception type | a value |
-| `Select(map)`, `Where(test)` | each item of a `List<T>` or `T[]` | the same kind of collection |
+| `Select(map)`, `Where(test)` | each item of a `List<T>` or `T[]`, at once, as LINQ does | a new list or array |
+| `SelectAsync(map)`, `WhereAsync(test)` | each item of a `List<T>` or `T[]`, one at a time, in order; the function returns a `ValueTask` | a result task holding the new list or array |
 
 A delegate that throws becomes the failure case. `ThenDo` and `OnFailure` have an overload that passes a state, so a logging call is a static lambda and allocates nothing; a lambda that captures its logger allocates at every call.
+
+`Select` and `Where` are for a list or array result only. They act on each item exactly as LINQ does: at once, giving a new list (or array), with `None` and a failure passing through. So `Select(async post => ...)` gives a list of tasks, as it does in LINQ; use `SelectAsync`. It awaits each item in turn: `Try().ToListAsync(ct).SelectAsync(async post => await LabelAsync(post, ct))` gives a `DbResult<List<string>>` once every item is done. The first item that throws makes the result that failure, and the items after it do not run. `SelectAsync` and `WhereAsync` take no token: capture it in the lambda. Query syntax (`from post in result select ...`) is not supported on a result; on a single-value result `Select` gives a compiler message that mentions `IDataRecord`: use `Then`.
 
 `Then` covers a transform and a result-returning step, by what the delegate returns. Do not write its type arguments: `Then<int, DbResult<int>>(...)` would ask for a result inside a result, which is refused. A conditional that returns two cases of a union needs a lambda return type or a cast.
 
@@ -107,13 +114,18 @@ A failure is thrown again with its original stack. `Or(null)` does not compile f
 
 ## Asynchronous delegates
 
-A plain `DbResult<T>` with a delegate that returns a `ValueTask` gives a result task: await it.
+`Then`, `ThenDo` and `OnFailure` take a plain function or one that returns a `ValueTask`, under the same name; an `async` lambda is awaited. Per item, `SelectAsync` and `WhereAsync` take a `ValueTask` function and await each item in order, one at a time. To call a method that returns a `Task`, call it inside an `async` lambda and await it.
 
-In a synchronous `ThenDo` or `OnFailure`, a lambda that returns a `Task` without awaiting it is not awaited. Nothing waits for it, and an exception in it shows only as an unobserved-task event.
+A name ends in `Async` only where the plain name does a different job: the terminals, and `SelectAsync` and `WhereAsync` beside LINQ's `Select` and `Where`.
 
-`Match` has no asynchronous form. Do the asynchronous work before it, or switch and await the arm.
+On a plain `DbResult<T>`, a `ThenDo`, `OnFailure` or `Then` with an `async` function returns a `ValueTask` that you must await; a plain function returns a result, as before.
 
-The guards see a task only where it is the delegate's own return type. A task inside another type, a user's union included, is not detected and is not awaited.
+The package refuses a task where a result's value belongs, and tells you the fix:
+
+- `Then` refuses a delegate that returns a task: write `async x => await Step(x)`, which it awaits, or return a `ValueTask`. For a step that returns nothing, use `ThenDo`.
+- `Match` refuses a handler that returns a task, and so has no asynchronous form: it would not await the handler, and an exception inside it would be lost. Await the query first, or `switch` and await the arm.
+
+The guards see a task only where it is the delegate's own return type. A task typed `object`, or inside another type (a user's union included), is not detected and is not awaited. In a synchronous `ThenDo` or `OnFailure`, a function that returns a `Task` without `async`, such as `ThenDo(post => Task.Delay(1))`, drops the task: nothing waits for it, and an exception in it shows only as an unobserved-task event.
 
 ## A found NULL against no row
 
@@ -182,7 +194,7 @@ A task inside a union is not detected and is not awaited, as for any other type.
 
 ## The type rule
 
-`T` must not be `object`, `None` or an exception type: a result could not tell those from its other cases. `.Try()` and `Then` throw `NotSupportedException` for them, with the fix in the message. Because the check sits at `.Try()`, a `MappedQuery<object>` is refused even when only `ToListAsync` follows. A result made by hand (`new DbResult<object>(...)`) is not checked.
+`T` must not be `object`, `None`, an exception type, a task or a `DbResult`: a result could not tell those from its other cases, and a task held in a result is a missing `await`. `.Try()` and `Then` throw `NotSupportedException` for them, with the fix in the message. Because the check sits at `.Try()`, a `MappedQuery<object>` is refused even when only `ToListAsync` follows. A result made by hand (`new DbResult<object>(...)`) is not checked.
 
 ## What it costs
 
@@ -209,7 +221,7 @@ Without `.Try()`, returning `posts.ById(id).SingleOrDefaultAsync(ct)` from an en
 
 ## Not in this version
 
-- Streams, pooled buffers and pooled streams, synchronous terminals, and the untyped `ExecuteScalarAsync()` have no `.Try()` form. `.Try()` is not on `ExpressiveSqlCommand` of the SQL Server package; a declared query covers it.
-- `Select` and `Where` per item exist for `List<T>` and `T[]` only; use `Then` on the others.
+- Streams, pooled buffers and pooled streams, synchronous terminals, and the untyped `ExecuteScalarAsync()` have no `.Try()` form. A command made inline has none either: a declared `DbNonQuery` is the write that takes `.Try()`.
+- No `MatchAsync`, and no `Task` forms of the operators: a `ValueTask` function is the asynchronous form.
 - No web helpers: an endpoint or an action writes the plain `switch` above. A separate web library may come later; it is not part of this package.
 - No analyzer yet for a discarded result or for the type rule.

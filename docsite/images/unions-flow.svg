@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 340" role="img" aria-labelledby="t d">
+  <title id="t">After .Try(): three cases, and what acts on each</title>
+  <desc id="d">A call after .Try() gives one of three cases: a value, None (no row) or an Exception. Then, ThenDo, OnlyIf and Select act on a value; OrElse acts on None; Catch and OnFailure act on an Exception. Each gives a result again, so a chain awaits once, at the end. A switch, or OrDefault, Or, OrThrow or Match, ends the chain.</desc>
+  <style>
+    :root {
+      --bg1: #eef2f7; --edge: #cdd6e2; --ink: #263040; --ink2: #3c4759; --mute: #6a778a;
+      --glass: #f7f9fc; --glassT: #fbfcfe; --gline: #b9c4d3;
+      --a: #c0507a; --a3: #9c3a60; --at: #a53a64; --onA: #ffffff;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg1: #1b2434; --edge: #34425a; --ink: #d6dee9; --ink2: #b4bfcf; --mute: #8592a6;
+        --glass: #2b3850; --glassT: #34435e; --gline: #4b5b77;
+        --a: #e07fa3; --a3: #b85a80; --at: #ee93b2; --onA: #1b2434;
+      }
+    }
+    text { font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; fill: var(--ink); font-size: 14px; }
+    .frame { fill: var(--bg1); stroke: var(--edge); stroke-width: 2; }
+    .title { font-size: 18px; font-weight: 600; }
+    .head { font-size: 12px; font-weight: 600; fill: var(--mute); letter-spacing: .6px; text-transform: uppercase; }
+    .mono { font-family: ui-monospace, "Cascadia Code", "SF Mono", Consolas, Menlo, monospace; font-size: 12.5px; fill: var(--ink2); }
+    .mid { text-anchor: middle; }
+    .call { fill: var(--glassT); stroke: var(--gline); stroke-width: 2; }
+    .op { fill: var(--glassT); stroke: var(--gline); stroke-width: 2; }
+    .end { fill: var(--glass); stroke: var(--a); stroke-width: 2; }
+    .val { fill: var(--a); }
+    .exc { fill: var(--a3); }
+    .none { fill: none; stroke: var(--mute); stroke-width: 2.4; stroke-dasharray: 6 4; }
+    .onA { fill: var(--onA); font-weight: 600; }
+    .strong { font-weight: 600; }
+    .arrow { fill: none; stroke: var(--mute); stroke-width: 2; marker-end: url(#ar); }
+    .note { font-size: 13px; fill: var(--ink2); }
+  </style>
+  <defs>
+    <marker id="ar" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--mute)"/></marker>
+  </defs>
+  <rect class="frame" x="1" y="1" width="798" height="338" rx="12"/>
+  <text class="title" x="20" y="32">After .Try(): three cases, and what acts on each</text>
+
+  <text class="head" x="20" y="66">The call</text>
+  <text class="head" x="230" y="66">The result</text>
+  <text class="head" x="380" y="66">Acts on it</text>
+  <text class="head" x="660" y="66">Ends the chain</text>
+
+  <rect class="call" x="20" y="130" width="170" height="70" rx="10"/>
+  <text class="mono mid" x="105" y="160">posts.ById(id)</text>
+  <text class="mono mid" x="105" y="180">.Try().SingleAsync(ct)</text>
+
+  <path class="arrow" d="M190 165C210 165 210 102 228 102"/>
+  <path class="arrow" d="M190 165H228"/>
+  <path class="arrow" d="M190 165C210 165 210 238 228 238"/>
+
+  <rect class="val" x="230" y="80" width="120" height="44" rx="8"/>
+  <text class="onA mid" x="290" y="99">value</text>
+  <text class="mono mid onA" x="290" y="115" style="fill: var(--onA); font-weight: 400">Post post</text>
+  <rect class="none" x="230" y="148" width="120" height="44" rx="8"/>
+  <text class="strong mid" x="290" y="167">None</text>
+  <text class="mono mid" x="290" y="183">no row</text>
+  <rect class="exc" x="230" y="216" width="120" height="44" rx="8"/>
+  <text class="onA mid" x="290" y="235">Exception</text>
+  <text class="mono mid onA" x="290" y="251" style="fill: var(--onA); font-weight: 400">was thrown</text>
+
+  <path class="arrow" d="M350 102H378"/>
+  <path class="arrow" d="M350 170H378"/>
+  <path class="arrow" d="M350 238H378"/>
+
+  <rect class="op" x="380" y="80" width="250" height="44" rx="8"/>
+  <text class="mono mid" x="505" y="107" style="font-size: 12.5px">Then · ThenDo · OnlyIf · Select</text>
+  <rect class="op" x="380" y="148" width="250" height="44" rx="8"/>
+  <text class="mono mid" x="505" y="175" style="font-size: 12.5px">OrElse</text>
+  <rect class="op" x="380" y="216" width="250" height="44" rx="8"/>
+  <text class="mono mid" x="505" y="243" style="font-size: 12.5px">Catch · OnFailure</text>
+
+  <path class="arrow" d="M630 102H658"/>
+  <path class="arrow" d="M630 170H658"/>
+  <path class="arrow" d="M630 238H658"/>
+
+  <rect class="end" x="660" y="80" width="120" height="180" rx="10"/>
+  <text class="strong mid" x="720" y="130">switch</text>
+  <text class="note mid" x="720" y="158">or</text>
+  <text class="mono mid" x="720" y="182">OrDefault</text>
+  <text class="mono mid" x="720" y="200">Or · OrThrow</text>
+  <text class="mono mid" x="720" y="218">Match</text>
+
+  <text class="note" x="230" y="296">Each operator gives a result again, so a chain awaits once, at the end.</text>
+  <text class="note" x="230" y="316">A case an operator does not act on passes through unchanged.</text>
+</svg>
