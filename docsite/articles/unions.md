@@ -11,7 +11,7 @@ dotnet add package Open.Database.Extensions.Unions
 
 The package brings Core with it, at the exact version it was built with, because it reads Core internals that are not a stable contract. Its namespace is `Open.Database.Extensions`: adding the package is all it takes.
 
-<div style="overflow-x: auto; margin: 1rem 0;"><img src="../images/unions-flow.svg" alt="A terminal after .Try() gives a DbResult, with a value, None or an Exception, or a DbTry, with a value or an Exception. Then, OnSuccess and OnlyIf act on a value; OnNone and OrElse act on None; Catch and OnFailure act on an Exception. Catch removes the failure case and OrElse removes None, so the result gets smaller: a DbOption has a value or None, and one case left is the plain value. A switch, or OrDefault, Or, OrThrow or Match, ends the chain." style="display: block; width: 100%; min-width: 600px; height: auto;"></div>
+<div style="overflow-x: auto; margin: 1rem 0;"><img src="../images/unions-flow.svg" alt="A terminal after .Try() gives a DbResult (a value, None or an Exception) for First, Single and Scalar, or a DbTry (a value or an Exception) for lists, Any, Count, non-query, return and output. OrElse with a function that gives a value removes None, so a DbResult becomes a DbTry. A catch-all Catch removes the failure: a DbResult becomes a DbOption (a value or None) and a DbTry becomes the plain value. Or, OrDefault, OrNull, OrThrow and Match give the plain value. OnSuccess, OnNone and OnFailure keep every case." style="display: block; width: 100%; min-width: 600px; height: auto;"></div>
 
 One arm for each case, and nothing is thrown for no row or for a read that failed:
 

@@ -7,7 +7,7 @@ The reference is generated from the code and its XML documentation on every buil
 | `Open.Database.Extensions.Core` | Expressive commands, `DbQuery` and `Map<T>()`, for any ADO.NET provider. Provider-agnostic. |
 | `Open.Database.Extensions.Channel` | Reading into `System.Threading.Channels` channels. |
 | `Open.Database.Extensions.Dataflow` | Reading into TPL Dataflow blocks. |
-| `Open.Database.Extensions.Unions` | `DbResult<T>` and `.Try()`: a result you `switch` on. Needs .NET 11. |
+| `Open.Database.Extensions.Unions` | `.Try()` and a result you `switch` on: `First`, `Single` and `Scalar` can give the value, no row, or the exception; every other call gives the value or the exception. Needs .NET 11. |
 | `Open.Database.Extensions.MSSqlClient` | `SqlConnectionFactory` and SQL Server specializations on `Microsoft.Data.SqlClient`. |
 
 Start from the [namespaces](xref:Open.Database.Extensions) in the table of contents.
