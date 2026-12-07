@@ -5,8 +5,9 @@ namespace Open.Database.Extensions;
 /// </summary>
 /// <remarks>
 /// <para>
-/// What returns a <see cref="DbResult{T}"/> does not throw; what returns a plain value (<c>OrDefault</c>, <c>Or</c>, <c>OrThrow</c> and the two-handler <c>Match</c>) can.
-/// The same operators exist on the <see cref="ValueTask{TResult}"/> of a result in <see cref="DbResultTaskExtensions"/>, so a chain awaits once, at its end.
+/// After <c>.Try()</c>, an operator gives a case instead of throwing what its delegate threw; it still throws, at the call, for a <see langword="null"/> delegate and a type the package refuses (<see cref="NotSupportedException"/>), and the cancellation of the terminal's token is never a case.
+/// What returns a plain value (<c>OrDefault</c>, <c>Or</c>, <c>OrThrow</c> and the two-handler <c>Match</c>) can throw a failure.
+/// The same operators exist on the <see cref="ValueTask{TResult}"/> of a result in <see cref="DbResultTaskExtensions"/>, so a chain awaits once, at its end; the example below is that task chain.
 /// </para>
 /// <para>
 /// An operator that keeps the shape (<c>Then</c>, <c>OnlyIf</c>, <c>Catch</c>, <c>ThenDo</c>, <c>OnFailure</c>, <c>OrElse</c>, <c>Select</c>, <c>Where</c>) turns what its delegate throws into the failure case.
@@ -225,6 +226,13 @@ public static partial class DbResultExtensions
 	/// <remarks>
 	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-case']/*" />
 	/// </remarks>
+	/// <example>
+	/// <code language="csharp">
+	/// DbResult&lt;List&lt;Post&gt;&gt; read = await posts.Drafts()
+	///     .Try().ToListAsync(ct)
+	///     .ThenDo(log, static (log, list) => log.LogInformation("{Count} drafts", list.Count));
+	/// </code>
+	/// </example>
 	/// <seealso cref="ThenDo{T}(DbResult{T}, Action{T})"/>
 	/// <seealso cref="OnFailure{T, TState}(DbResult{T}, TState, Action{TState, Exception})"/>
 	public static DbResult<T> ThenDo<T, TState>(
@@ -253,7 +261,7 @@ public static partial class DbResultExtensions
 	/// <code language="csharp">
 	/// DbResult&lt;Post&gt; post = await posts.ById(id)
 	///     .Try().SingleAsync(ct)
-	///     .OnFailure(ex => log.LogError(ex, "The post could not be read."));
+	///     .OnFailure(static ex => Console.Error.WriteLine(ex.Message));
 	/// </code>
 	/// </example>
 	/// <seealso cref="OnFailure{T, TState}(DbResult{T}, TState, Action{TState, Exception})"/>

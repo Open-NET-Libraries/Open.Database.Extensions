@@ -110,6 +110,15 @@ public static partial class DbResultExtensions
 	/// <returns>What the handler of the case returns.</returns>
 	/// <exception cref="ArgumentNullException">A handler is <see langword="null"/>. This is thrown at the call, before anything runs.</exception>
 	/// <remarks>What a handler throws is not caught.</remarks>
+	/// <example>
+	/// <code language="csharp">
+	/// DbResult&lt;Post&gt; result = await posts.ById(id).Try().SingleAsync(ct);
+	/// IResult answer = result.Match&lt;Post, IResult&gt;(
+	///     static post => Results.Ok(post),
+	///     static () => Results.NotFound(),
+	///     static ex => Results.Problem());
+	/// </code>
+	/// </example>
 	/// <seealso cref="Match{T, TResult}(DbResult{T}, Func{T, TResult}, Func{TResult})"/>
 	public static TResult Match<T, TResult>(
 		this DbResult<T> result,

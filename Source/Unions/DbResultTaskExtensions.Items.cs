@@ -13,7 +13,9 @@ public static partial class DbResultTaskExtensions
 	/// <param name="map">Maps an item.</param>
 	/// <returns>A task of a list of the mapped items; or <see cref="None"/> or the failure of the result, or the failure of <paramref name="map"/>.</returns>
 	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-guard']/*" />
+	/// <seealso cref="DbResultExtensions.Select{T, U}(DbResult{List{T}}, Func{T, U})"/>
 	/// <seealso cref="Where{T}(ValueTask{DbResult{List{T}}}, Func{T, bool})"/>
+	/// <seealso cref="Select{T, U}(ValueTask{DbResult{T[]}}, Func{T, U})"/>
 	public static ValueTask<DbResult<List<U>>> Select<T, U>(
 		this ValueTask<DbResult<List<T>>> task,
 		Func<T, U> map)
@@ -39,7 +41,16 @@ public static partial class DbResultTaskExtensions
 	/// <param name="test">Tests an item.</param>
 	/// <returns>A task of a list of the items that pass; or <see cref="None"/> or the failure of the result, or the failure of <paramref name="test"/>.</returns>
 	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-guard']/*" />
+	/// <example>
+	/// <code language="csharp">
+	/// DbResult&lt;List&lt;Post&gt;&gt; published = await posts.ByAuthor(authorId)
+	///     .Try().ToListAsync(ct)
+	///     .Where(static post => post.IsPublished);
+	/// </code>
+	/// </example>
+	/// <seealso cref="DbResultExtensions.Where{T}(DbResult{List{T}}, Func{T, bool})"/>
 	/// <seealso cref="Select{T, U}(ValueTask{DbResult{List{T}}}, Func{T, U})"/>
+	/// <seealso cref="Where{T}(ValueTask{DbResult{T[]}}, Func{T, bool})"/>
 	public static ValueTask<DbResult<List<T>>> Where<T>(
 		this ValueTask<DbResult<List<T>>> task,
 		Func<T, bool> test)
@@ -66,7 +77,9 @@ public static partial class DbResultTaskExtensions
 	/// <param name="map">Maps an item.</param>
 	/// <returns>A task of an array of the mapped items; or <see cref="None"/> or the failure of the result, or the failure of <paramref name="map"/>.</returns>
 	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-guard']/*" />
+	/// <seealso cref="DbResultExtensions.Select{T, U}(DbResult{T[]}, Func{T, U})"/>
 	/// <seealso cref="Where{T}(ValueTask{DbResult{T[]}}, Func{T, bool})"/>
+	/// <seealso cref="Select{T, U}(ValueTask{DbResult{List{T}}}, Func{T, U})"/>
 	public static ValueTask<DbResult<U[]>> Select<T, U>(
 		this ValueTask<DbResult<T[]>> task,
 		Func<T, U> map)
@@ -92,7 +105,9 @@ public static partial class DbResultTaskExtensions
 	/// <param name="test">Tests an item.</param>
 	/// <returns>A task of an array of the items that pass; or <see cref="None"/> or the failure of the result, or the failure of <paramref name="test"/>.</returns>
 	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-guard']/*" />
+	/// <seealso cref="DbResultExtensions.Where{T}(DbResult{T[]}, Func{T, bool})"/>
 	/// <seealso cref="Select{T, U}(ValueTask{DbResult{T[]}}, Func{T, U})"/>
+	/// <seealso cref="Where{T}(ValueTask{DbResult{List{T}}}, Func{T, bool})"/>
 	public static ValueTask<DbResult<T[]>> Where<T>(
 		this ValueTask<DbResult<T[]>> task,
 		Func<T, bool> test)

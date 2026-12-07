@@ -25,6 +25,7 @@ public static partial class DbResultExtensions
 	/// </code>
 	/// </example>
 	/// <seealso cref="Where{T}(DbResult{List{T}}, Func{T, bool})"/>
+	/// <seealso cref="Select{T, U}(DbResult{T[]}, Func{T, U})"/>
 	public static DbResult<List<U>> Select<T, U>(
 		this DbResult<List<T>> result,
 		Func<T, U> map)
@@ -44,7 +45,15 @@ public static partial class DbResultExtensions
 	/// <remarks>
 	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-case']/*" />
 	/// </remarks>
+	/// <example>
+	/// <code language="csharp">
+	/// DbResult&lt;List&lt;Post&gt;&gt; published = await posts.ByAuthor(authorId)
+	///     .Try().ToListAsync(ct)
+	///     .Where(static post => post.IsPublished);
+	/// </code>
+	/// </example>
 	/// <seealso cref="Select{T, U}(DbResult{List{T}}, Func{T, U})"/>
+	/// <seealso cref="Where{T}(DbResult{T[]}, Func{T, bool})"/>
 	public static DbResult<List<T>> Where<T>(
 		this DbResult<List<T>> result,
 		Func<T, bool> test)
@@ -66,6 +75,7 @@ public static partial class DbResultExtensions
 	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-case']/*" />
 	/// </remarks>
 	/// <seealso cref="Where{T}(DbResult{T[]}, Func{T, bool})"/>
+	/// <seealso cref="Select{T, U}(DbResult{List{T}}, Func{T, U})"/>
 	public static DbResult<U[]> Select<T, U>(
 		this DbResult<T[]> result,
 		Func<T, U> map)
@@ -86,6 +96,7 @@ public static partial class DbResultExtensions
 	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-case']/*" />
 	/// </remarks>
 	/// <seealso cref="Select{T, U}(DbResult{T[]}, Func{T, U})"/>
+	/// <seealso cref="Where{T}(DbResult{List{T}}, Func{T, bool})"/>
 	public static DbResult<T[]> Where<T>(
 		this DbResult<T[]> result,
 		Func<T, bool> test)

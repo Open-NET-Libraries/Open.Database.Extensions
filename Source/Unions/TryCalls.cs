@@ -32,6 +32,8 @@ public readonly struct TryScalar<T>
 	/// or the failure that was thrown, which is the case for a NULL read into a non-nullable <typeparamref name="T"/> (<see cref="ValueMappingException"/>).
 	/// </returns>
 	/// <include file="Unions.docs.xml" path="docs/members[@name='default-call']/*" />
+	/// <seealso cref="TryExtensions.Try{T}(BoundCall{ScalarKind{T}})"/>
+	/// <seealso cref="TryQuery{T}.FirstAsync(CancellationToken)"/>
 	public ValueTask<DbResult<T>> ExecuteScalarAsync(
 		CancellationToken cancellationToken = default)
 	{
@@ -147,7 +149,7 @@ public readonly struct TryNonQuery
 /// <summary>
 /// The stage after <c>.Try()</c> on a bound call that declares output parameters: its terminal runs the write and reads them.
 /// </summary>
-/// <typeparam name="TOut">What the outputs are read as.</typeparam>
+/// <typeparam name="TOut">What the outputs are read as. It must not be <see cref="object"/>, <see cref="None"/> or an exception type: <c>.Try()</c> throws <see cref="NotSupportedException"/> for them.</typeparam>
 /// <remarks>
 /// Made by <see cref="TryExtensions.Try{TOut}(BoundCall{OutputKind{TOut}})"/>.
 /// <para>See <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/unions.html">Unions</see>.</para>
@@ -171,8 +173,10 @@ public readonly struct TryOutput<TOut>
 	/// Runs the write and reads its output parameters (and return code) as the definition declared them.
 	/// </summary>
 	/// <include file="Unions.docs.xml" path="docs/members[@name='token']/*" />
-	/// <returns>A task of the result: the outputs, never <see cref="None"/>; or the failure that was thrown, which is the case for a value that does not convert (<see cref="ValueMappingException"/>) and for an output that matches no parameter.</returns>
+	/// <returns>A task of the result: the outputs, never <see cref="None"/>; or the failure that was thrown, which is the case for a value that does not convert (<see cref="ValueMappingException"/>) and for an output that matches no parameter or two that match one (Core's <see cref="InvalidOperationException"/>, thrown before the command runs).</returns>
 	/// <include file="Unions.docs.xml" path="docs/members[@name='default-call']/*" />
+	/// <seealso cref="TryExtensions.Try{TOut}(BoundCall{OutputKind{TOut}})"/>
+	/// <seealso cref="TryNonQuery.ExecuteReturnAsync{T}(CancellationToken)"/>
 	public ValueTask<DbResult<TOut>> ExecuteOutputAsync(
 		CancellationToken cancellationToken = default)
 	{
@@ -221,6 +225,8 @@ public readonly struct TryCommand
 	/// <include file="Unions.docs.xml" path="docs/members[@name='token']/*" />
 	/// <returns>A task of the result: the number of rows affected as the provider reports it (a value even when it is 0, and never <see cref="None"/>); or the failure that was thrown.</returns>
 	/// <exception cref="InvalidOperationException">The stage is a <see langword="default"/> value: it was not made by <c>.Try()</c> on a command. This is thrown by the terminal, not turned into a failure.</exception>
+	/// <seealso cref="TryExtensions.Try(ExpressiveDbCommand)"/>
+	/// <seealso cref="TryNonQuery.ExecuteNonQueryAsync(CancellationToken)"/>
 	public ValueTask<DbResult<int>> ExecuteNonQueryAsync(
 		CancellationToken cancellationToken = default)
 	{

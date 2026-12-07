@@ -136,6 +136,15 @@ public static partial class DbResultTaskExtensions
 	/// <param name="test">Tests the value; a found NULL is passed to it as <see langword="null"/>.</param>
 	/// <returns>A task of the result when the test is true; <see cref="None"/> when it is false; or the failure of the result or of <paramref name="test"/>.</returns>
 	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-guard']/*" />
+	/// <example>
+	/// <code language="csharp">
+	/// DbResult&lt;Post&gt; published = await posts.ById(id)
+	///     .Try().SingleAsync(ct)
+	///     .OnlyIf(static post => post.IsPublished);
+	/// </code>
+	/// </example>
+	/// <seealso cref="DbResultExtensions.OnlyIf{T}(DbResult{T}, Func{T, bool})"/>
+	/// <seealso cref="Then{T, U}(ValueTask{DbResult{T}}, Func{T, U})"/>
 	public static ValueTask<DbResult<T>> OnlyIf<T>(
 		this ValueTask<DbResult<T>> task,
 		Func<T, bool> test)
@@ -163,6 +172,11 @@ public static partial class DbResultTaskExtensions
 	/// <param name="recover">Gets the value to use from the exception.</param>
 	/// <returns>A task of the value <paramref name="recover"/> returns; or of the result when it is not a failure; or the failure of <paramref name="recover"/>.</returns>
 	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-guard']/*" />
+	/// <remarks>
+	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-case']/*" />
+	/// It catches every failure a result can hold, an <see cref="OperationCanceledException"/> the terminal's own token did not cancel included. A cancellation the <paramref name="recover"/> delegate itself throws, with its own token canceled, passes through.
+	/// </remarks>
+	/// <seealso cref="DbResultExtensions.Catch{T}(DbResult{T}, Func{Exception, T})"/>
 	/// <seealso cref="Catch{T, TException}(ValueTask{DbResult{T}}, Func{TException, T})"/>
 	public static ValueTask<DbResult<T>> Catch<T>(
 		this ValueTask<DbResult<T>> task,
@@ -185,11 +199,16 @@ public static partial class DbResultTaskExtensions
 	/// <see cref="DbResultExtensions.Catch{T, TException}(DbResult{T}, Func{TException, T})"/> on the task of a result: turns a failure of one exception type into a value.
 	/// </summary>
 	/// <typeparam name="T">The type of the value.</typeparam>
-	/// <typeparam name="TException">The type of exception to catch.</typeparam>
+	/// <typeparam name="TException">The type of exception to catch, which may be <see cref="OperationCanceledException"/>.</typeparam>
 	/// <param name="task">The task of the result.</param>
 	/// <param name="recover">Gets the value to use from the exception.</param>
 	/// <returns>A task of the value <paramref name="recover"/> returns; or of the result when it is not a failure of that type; or the failure of <paramref name="recover"/>.</returns>
 	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-guard']/*" />
+	/// <remarks>
+	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-case']/*" />
+	/// Both type parameters are named unless the lambda types its parameter: <c>.Catch((DbException ex) =&gt; ...)</c>.
+	/// </remarks>
+	/// <seealso cref="DbResultExtensions.Catch{T, TException}(DbResult{T}, Func{TException, T})"/>
 	/// <seealso cref="Catch{T}(ValueTask{DbResult{T}}, Func{Exception, T})"/>
 	public static ValueTask<DbResult<T>> Catch<T, TException>(
 		this ValueTask<DbResult<T>> task,

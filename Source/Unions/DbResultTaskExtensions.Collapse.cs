@@ -11,6 +11,9 @@ public static partial class DbResultTaskExtensions
 	/// <typeparam name="T">The type of the value.</typeparam>
 	/// <param name="task">The task of the result.</param>
 	/// <returns>A task of the value; of <c>default(T)</c> for <see cref="None"/>, which is 0 for an <see cref="int"/>. A failure is carried by the task, with its original stack, so the <see langword="await"/> throws it.</returns>
+	/// <seealso cref="DbResultExtensions.OrDefault{T}(DbResult{T})"/>
+	/// <seealso cref="Or{T}(ValueTask{DbResult{T}}, T)"/>
+	/// <seealso cref="OrThrow{T}(ValueTask{DbResult{T}})"/>
 	public static ValueTask<T?> OrDefault<T>(this ValueTask<DbResult<T>> task)
 	{
 		if (!task.IsCompletedSuccessfully)
@@ -38,6 +41,9 @@ public static partial class DbResultTaskExtensions
 	/// <param name="task">The task of the result.</param>
 	/// <param name="fallback">The value for <see cref="None"/>.</param>
 	/// <returns>A task of the value, or of <paramref name="fallback"/> for <see cref="None"/>. A failure is carried by the task, with its original stack, so the <see langword="await"/> throws it.</returns>
+	/// <seealso cref="DbResultExtensions.Or{T}(DbResult{T}, T)"/>
+	/// <seealso cref="Or{T}(ValueTask{DbResult{T}}, Func{T})"/>
+	/// <seealso cref="OrDefault{T}(ValueTask{DbResult{T}})"/>
 	public static ValueTask<T> Or<T>(this ValueTask<DbResult<T>> task, T fallback)
 	{
 		if (!task.IsCompletedSuccessfully)
@@ -68,6 +74,9 @@ public static partial class DbResultTaskExtensions
 	/// <param name="fallback">Makes the value for <see cref="None"/>; it runs only then.</param>
 	/// <returns>A task of the value, or of what <paramref name="fallback"/> returns for <see cref="None"/>. A failure is carried by the task, with its original stack, so the <see langword="await"/> throws it; so is what <paramref name="fallback"/> throws.</returns>
 	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-guard']/*" />
+	/// <seealso cref="DbResultExtensions.Or{T}(DbResult{T}, Func{T})"/>
+	/// <seealso cref="Or{T}(ValueTask{DbResult{T}}, T)"/>
+	/// <seealso cref="OrDefault{T}(ValueTask{DbResult{T}})"/>
 	public static ValueTask<T> Or<T>(
 		this ValueTask<DbResult<T>> task,
 		Func<T> fallback)
@@ -100,6 +109,9 @@ public static partial class DbResultTaskExtensions
 	/// <typeparam name="T">The type of the value.</typeparam>
 	/// <param name="task">The task of the result.</param>
 	/// <returns>A task of the value. For <see cref="None"/> it carries an <see cref="InvalidOperationException"/> that says to use <c>OrDefault</c>, <c>Or</c> or <c>Match</c>; a failure is carried with its original stack. The <see langword="await"/> throws either.</returns>
+	/// <seealso cref="DbResultExtensions.OrThrow{T}(DbResult{T})"/>
+	/// <seealso cref="OrDefault{T}(ValueTask{DbResult{T}})"/>
+	/// <seealso cref="Match{T, TResult}(ValueTask{DbResult{T}}, Func{T, TResult}, Func{TResult}, Func{Exception, TResult})"/>
 	public static ValueTask<T> OrThrow<T>(this ValueTask<DbResult<T>> task)
 	{
 		if (!task.IsCompletedSuccessfully)
@@ -168,9 +180,20 @@ public static partial class DbResultTaskExtensions
 	/// <param name="task">The task of the result.</param>
 	/// <param name="value">Handles the value; a found NULL is passed to it as <see langword="null"/>.</param>
 	/// <param name="none">Handles no row.</param>
-	/// <param name="failure">Handles the failure.</param>
+	/// <param name="failure">Handles a failure, which includes a result that was never assigned: that gives it the "never assigned" exception.</param>
 	/// <returns>A task of what the handler of the case returns; a failure is not thrown. What a handler throws is carried by the task.</returns>
 	/// <exception cref="ArgumentNullException">A handler is <see langword="null"/>. This is thrown at the call, before anything runs.</exception>
+	/// <example>
+	/// <code language="csharp">
+	/// IResult answer = await posts.ById(id)
+	///     .Try().SingleAsync(ct)
+	///     .Match&lt;Post, IResult&gt;(
+	///         static post => Results.Ok(post),
+	///         static () => Results.NotFound(),
+	///         static ex => Results.Problem());
+	/// </code>
+	/// </example>
+	/// <seealso cref="DbResultExtensions.Match{T, TResult}(DbResult{T}, Func{T, TResult}, Func{TResult}, Func{Exception, TResult})"/>
 	/// <seealso cref="Match{T, TResult}(ValueTask{DbResult{T}}, Func{T, TResult}, Func{TResult})"/>
 	public static ValueTask<TResult> Match<T, TResult>(
 		this ValueTask<DbResult<T>> task,

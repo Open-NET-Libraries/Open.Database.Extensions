@@ -10,7 +10,7 @@ namespace Open.Database.Extensions;
 /// <para>
 /// Made by <see cref="TryExtensions.Try{T}(MappedQuery{T})"/> and its overloads for the other query types; it is rarely written by name.
 /// A terminal runs the query as the same terminal of the query does, with the same connection handling and the same cost on a read that completes at once.
-/// What it throws, apart from a cancellation and a misuse (see each terminal), is the failure case of the result.
+/// What it throws, apart from a cancellation and a misuse (see each terminal), is the failure case of the result; for a collecting terminal that includes an exception thrown by a selector or a comparer.
 /// </para>
 /// <para>
 /// Which case a terminal can give:
@@ -41,7 +41,7 @@ public readonly struct TryQuery<T>
 	internal TryQuery(MappedQueryCore<T> core) => _core = core;
 
 	/// <summary>
-	/// Reads the first row.
+	/// Reads the first row, for a query that can return several of which you want one; any further rows are not read into the result.
 	/// </summary>
 	/// <include file="Unions.docs.xml" path="docs/members[@name='token']/*" />
 	/// <returns>A task of the result: the row; <see cref="None"/> when there is no row; or the failure that was thrown.</returns>
@@ -65,7 +65,7 @@ public readonly struct TryQuery<T>
 	}
 
 	/// <summary>
-	/// Reads the only row.
+	/// Reads the only row, for a query that is expected to return exactly one (a lookup by key, for example): more than one row is a failure, not a quiet pick of the first.
 	/// </summary>
 	/// <include file="Unions.docs.xml" path="docs/members[@name='token']/*" />
 	/// <returns>A task of the result: the row; <see cref="None"/> when there is no row; or the failure that was thrown, which is the case when there is more than one row.</returns>
@@ -327,7 +327,7 @@ public readonly struct TryQuery<T>
 	}
 
 	/// <summary>
-	/// Tells whether the query returns any row.
+	/// Tells whether the query returns any row: it stops at the first row without mapping it, where <see cref="CountAsync(CancellationToken)"/> reads every row.
 	/// </summary>
 	/// <include file="Unions.docs.xml" path="docs/members[@name='token']/*" />
 	/// <returns>A task of the result: <see langword="true"/> or <see langword="false"/>, never <see cref="None"/>; or the failure that was thrown.</returns>

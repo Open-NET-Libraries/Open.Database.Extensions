@@ -23,7 +23,9 @@ public readonly struct None;
 /// <remarks>
 /// <para>
 /// A <see cref="DbResult{T}"/> is a C# union of exactly three cases, so a <see langword="switch"/> with an arm for each is complete, and the compiler says when one is missing.
-/// What returns a result does not throw; what returns a plain value (<c>OrDefault</c>, <c>Or</c>, <c>OrThrow</c> and the two-handler <c>Match</c>) can.
+/// After <c>.Try()</c>, a call gives a case instead of throwing what the database or the mapping threw.
+/// It still throws, at the call, for a <see langword="null"/> argument, a <see langword="default"/> stage and a type the package refuses; what returns a plain value (<c>OrDefault</c>, <c>Or</c>, <c>OrThrow</c> and the two-handler <c>Match</c>) can throw a failure.
+/// The cancellation of the terminal's token always throws and is never a case, which is why a <see langword="switch"/> with three arms is complete.
 /// </para>
 /// <para>
 /// A <see langword="default"/> result is a failure ("never assigned"), never <see cref="None"/>.
@@ -61,7 +63,7 @@ public readonly struct DbResult<T> : IUnion
 	readonly byte _state;
 
 	/// <summary>
-	/// Makes the value case.
+	/// Makes the value case by hand, for a test or a fallback; a call after <c>.Try()</c> makes its own.
 	/// </summary>
 	/// <param name="value">The value; a <see langword="null"/> is the value case holding <see langword="null"/>, a found NULL, even where <typeparamref name="T"/> is not a nullable type.</param>
 	public DbResult(T value)
@@ -73,7 +75,7 @@ public readonly struct DbResult<T> : IUnion
 	/// <summary>
 	/// Makes the no-row case.
 	/// </summary>
-	/// <param name="none">The case.</param>
+	/// <param name="none">Pass <c>new None()</c>; it carries nothing.</param>
 	[SuppressMessage("Style", "IDE0060:Remove unused parameter", Justification = "A union has one constructor for each of its case types, and None carries nothing.")]
 	public DbResult(None none) => _state = NoRow;
 
@@ -178,6 +180,9 @@ public readonly struct DbResult<T> : IUnion
 	/// </summary>
 	/// <param name="none">The case.</param>
 	/// <returns><see langword="true"/> for <see cref="None"/>; otherwise, <see langword="false"/>.</returns>
+	/// <seealso cref="IsNone"/>
+	/// <seealso cref="TryGetValue(out T)"/>
+	/// <seealso cref="TryGetValue(out Exception)"/>
 	public bool TryGetValue(out None none)
 	{
 		none = default;
@@ -189,6 +194,10 @@ public readonly struct DbResult<T> : IUnion
 	/// </summary>
 	/// <param name="error">The exception; a new "never assigned" exception for a <see langword="default"/> result.</param>
 	/// <returns><see langword="true"/> for a failure; otherwise, <see langword="false"/>.</returns>
+	/// <seealso cref="IsFailure"/>
+	/// <seealso cref="Error"/>
+	/// <seealso cref="TryGetValue(out T)"/>
+	/// <seealso cref="TryGetValue(out None)"/>
 	public bool TryGetValue([MaybeNullWhen(false)] out Exception error)
 	{
 		error = Error;
@@ -204,6 +213,12 @@ public readonly struct DbResult<T> : IUnion
 /// Switch on the result, or collapse it (<c>OrDefault</c>, <c>Or</c>, <c>OrThrow</c>, <c>Match</c>), before it is returned.
 /// <para>See <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/unions.html">Unions</see>.</para>
 /// </remarks>
+/// <example>
+/// <code language="csharp">
+/// Post? post = await posts.ById(id).Try().SingleAsync(ct).OrDefault();
+/// </code>
+/// </example>
+/// <seealso cref="DbResult{T}"/>
 public sealed class DbResultJsonConverter<T> : JsonConverter<DbResult<T>>
 {
 	/// <summary>
