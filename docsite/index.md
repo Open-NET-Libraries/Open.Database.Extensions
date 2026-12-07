@@ -53,6 +53,7 @@ The stream method has no `async`, `await` or `using`: the stream opens the conne
 | See how it differs from Dapper | [Coming from Dapper](articles/coming-from-dapper.md) |
 | Return rows from an ASP.NET Core controller with no service layer | [A controller with no service layer](articles/no-service-layer.md) |
 | Stream rows into a channel or a dataflow block | [Channels and Dataflow](articles/channels-and-dataflow.md) |
+| Get a result you `switch` on: the value, no row, or the exception (preview, .NET 11) | [Unions](articles/unions.md) |
 | Know why an async call reads rows synchronously | [Why reads are synchronous](articles/async-reads.md) |
 | Know who opens, closes and disposes a connection | [Who owns the connection](articles/who-owns-the-connection.md) |
 | Look up a type or a method | [API reference](api/index.md) |

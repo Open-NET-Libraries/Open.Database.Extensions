@@ -9,13 +9,14 @@
             "Core/*.csproj",
             "Channel/*.csproj",
             "Dataflow/*.csproj",
-            "MSSqlClient/*.csproj"
+            "MSSqlClient/*.csproj",
+            "Unions/*.csproj"
           ]
         }
       ],
       "output": "api",
       "properties": {
-        "TargetFramework": "net10.0"
+        "TargetFramework": "net11.0"
       },
       "namespaceLayout": "flattened",
       "memberLayout": "separatePages",

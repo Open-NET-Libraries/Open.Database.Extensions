@@ -6,6 +6,10 @@ Version 11 is `11.0.1`. For moving a 10.x codebase, read [Coming from earlier ve
 
 A dependency update, and the `Open.Database.Extensions` meta-package is published again (below). The public API and what Core, Channel and Dataflow do are unchanged; the dependencies of the shipped packages are at the newest version that supports each target framework they are built for; the one exception, `netstandard2.1`, is explained below.
 
+### The `Open.Database.Extensions.Unions` package (preview)
+
+`Open.Database.Extensions.Unions` is a new package, published as the preview `11.0.1-preview.1`, and it needs .NET 11. After `.Try()`, a call returns a `DbResult<T>`: the value, `None` (no row), or the exception that was thrown, as a C# union you `switch` on. Nothing in the other packages changes: a call without `.Try()` behaves as before. See [Unions](unions.md).
+
 ### The `Open.Database.Extensions` package
 
 `Open.Database.Extensions` is published again. It is a meta-package: it installs `Open.Database.Extensions.Core` 11.0.1 and nothing else, so it is the same library as installing Core directly, and Core's source generator and build targets reach a project that references only the meta-package. Version 11.0.0 published four packages (Core, MSSqlClient, Channel, Dataflow) and not this one.

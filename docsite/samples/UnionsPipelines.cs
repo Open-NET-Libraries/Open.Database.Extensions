@@ -1,0 +1,61 @@
+using Open.Database.Extensions;
+
+namespace Samples.Unions;
+
+// A pipeline across queries, and a second query when the first finds nothing.
+public static class Pipelines
+{
+	public static async Task<string?> BylineTodayAsync(PostCommands posts, AuthorCommands authors, int id, CancellationToken ct)
+	{
+		#region unions_byline_today
+		string? byline = null;
+		Post? post = await posts.ById(id).SingleOrDefaultAsync(ct);
+		if (post is not null)
+		{
+			Author? author = await authors.ById(post.AuthorId).SingleOrDefaultAsync(ct);
+			if (author is not null)
+			{
+				byline = $"{post.Title}, by {author.Name}";
+			}
+		}
+		#endregion
+
+		return byline;
+	}
+
+	public static async Task<string?> BylineTryAsync(PostCommands posts, AuthorCommands authors, int id, CancellationToken ct)
+	{
+		#region unions_byline_try
+		string? byline = await posts.ById(id)
+			.Try().SingleAsync(ct)
+			.Then(post => authors.ById(post.AuthorId)
+				.Try().SingleAsync(ct)
+				.Then(author => $"{post.Title}, by {author.Name}"))
+			.OrDefault(); // not found: null; failed: the exception is thrown here
+		#endregion
+
+		return byline;
+	}
+
+	public static async Task<Post?> BySlugTodayAsync(PostCommands posts, string slug, CancellationToken ct)
+	{
+		#region unions_slug_today
+		Post? post = await posts.BySlug(slug).SingleOrDefaultAsync(ct);
+		post ??= await posts.ByFormerSlug(slug).SingleOrDefaultAsync(ct);
+		#endregion
+
+		return post;
+	}
+
+	public static async Task<DbResult<Post>> BySlugTryAsync(PostCommands posts, string slug, CancellationToken ct)
+	{
+		#region unions_slug_try
+		DbResult<Post> post = await posts.BySlug(slug)
+			.Try().SingleAsync(ct)
+			.OrElse(() => posts.ByFormerSlug(slug)
+				.Try().SingleAsync(ct));
+		#endregion
+
+		return post;
+	}
+}
