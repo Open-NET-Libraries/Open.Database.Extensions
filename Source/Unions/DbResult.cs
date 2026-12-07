@@ -11,7 +11,7 @@ namespace Open.Database.Extensions;
 /// </summary>
 /// <remarks>
 /// Make one with <c>new None()</c>; it converts to a <see cref="DbResult{T}"/> of any type.
-/// A <see cref="None"/> is never the type of a result's value: <c>DbResult&lt;None&gt;</c> is refused where a result is made.
+/// A <see cref="None"/> is never the type of a result's value: <c>DbResult&lt;None&gt;</c> is refused by <c>.Try()</c> and <c>Then</c>; a result made by hand is not checked.
 /// <para>See <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/unions.html">Unions</see>.</para>
 /// </remarks>
 /// <seealso cref="DbResult{T}"/>
@@ -63,7 +63,7 @@ public readonly struct DbResult<T> : IUnion
 	/// <summary>
 	/// Makes the value case.
 	/// </summary>
-	/// <param name="value">The value; a <see langword="null"/> of a nullable <typeparamref name="T"/> is a found NULL.</param>
+	/// <param name="value">The value; a <see langword="null"/> is the value case holding <see langword="null"/>, a found NULL, even where <typeparamref name="T"/> is not a nullable type.</param>
 	public DbResult(T value)
 	{
 		_value = value;

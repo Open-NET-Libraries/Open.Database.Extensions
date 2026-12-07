@@ -44,7 +44,7 @@ Two rules say what can throw:
 | `ToListAsync`, `ToArrayAsync`, `ToImmutableArrayAsync`, `ToHashSetAsync`, `ToDictionaryAsync` | the collection, possibly empty | never | anything thrown |
 | `AnyAsync`, `CountAsync` | `bool`, `int` | never | anything thrown |
 | `ExecuteScalarAsync` | the value; a NULL into a nullable `T` is the value case holding `null` | no row | anything thrown; a NULL into a non-nullable `T` |
-| `ExecuteNonQueryAsync`, `ExecuteReturnAsync<T>`, `ExecuteOutputAsync` | rows affected, the return code, the outputs | never | anything thrown |
+| `ExecuteNonQueryAsync`, `ExecuteReturnAsync<T>`, `ExecuteOutputAsync` | rows affected, the return code, the outputs | never | anything thrown (a call Core refuses throws at the call) |
 
 A `switch` still has a `None` arm where `None` cannot happen. Throw an `UnreachableException` in it, or end with `Match` or `OrThrow`, which have no such arm.
 
@@ -97,12 +97,12 @@ For a nullable `T`, test `IsSuccess`: `TryGetValue(out T)` is `false` for a foun
 
 ## Cancellation
 
-The terminal looks at its own token (the one passed to it) when it catches an exception. If that token is canceled, the terminal throws; it never gives a case, so a `switch` has three arms and no fourth for cancellation. A token that is canceled before the call throws too.
+The terminal looks at its own token (the one passed to it) when it catches an exception. If that token is canceled and the call does not finish with a value, the terminal throws; it never gives a case, so a `switch` has three arms and no fourth for cancellation. A token that is canceled before the call throws too.
 
 - What is thrown is the `OperationCanceledException` the call raised. Any other exception raised at the same moment (a provider's own cancel error) is wrapped in an `OperationCanceledException` that keeps it as the inner exception, so a `catch (DbException)` around the call does not see it.
 - An `OperationCanceledException` while the token is not canceled (a provider timeout, for example) is an ordinary failure, and `Catch` catches it.
 - An operator turns what its delegate throws into the failure case, except an `OperationCanceledException` whose own token is canceled: that one is thrown again. So a terminal run inside `Then` or `OrElse` throws its cancellation through the whole chain. The rule goes by the exception's own token, so any canceled `OperationCanceledException` passes through, not only a terminal's.
-- `OnFailure` never sees a cancellation: the terminal threw it, so there is no result to pass on.
+- An operator on a task that has already completed throws the cancellation at the call; on one that is still running, the returned task carries it. Either way the `await` throws it. the terminal threw it, so there is no result to pass on.
 
 ## Failures and logging
 

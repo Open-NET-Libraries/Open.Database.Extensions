@@ -9,10 +9,10 @@
 <docs>
   <members name="token">
     <param name="cancellationToken">
-      The token that governs the call. When it is canceled the terminal throws, whatever the provider did; a cancellation is never a case of the result.
+      The token that governs the call. When it is canceled and the call does not finish with a value, the terminal throws, whatever the provider threw; a call that finishes with a value before the cancellation is seen returns it. A cancellation is never a case of the result.
     </param>
     <exception cref="System.OperationCanceledException">
-      <paramref name="cancellationToken"/> is canceled, before the call or while it runs. It is thrown as it is when it already is one with this token; any other exception the provider threw is its inner exception.
+      <paramref name="cancellationToken"/> is canceled, before the call or while it runs. It is thrown as it is when the provider raised an <see cref="System.OperationCanceledException"/> whose own token is canceled; any other exception the provider threw is its inner exception.
     </exception>
   </members>
 
@@ -40,7 +40,4 @@
     </para>
   </members>
 
-  <members name="article">
-    <seealso href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/unions.html">Unions</seealso>
-  </members>
 </docs>
