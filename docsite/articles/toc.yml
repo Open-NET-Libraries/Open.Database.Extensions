@@ -24,6 +24,7 @@
     items:
     - href: no-service-layer-minimal-apis.md
   - href: channels-and-dataflow.md
+  - href: unions.md
 - name: Topics
   items:
   - href: async-reads.md

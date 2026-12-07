@@ -75,12 +75,19 @@ jobs:
           ODX_REQUIRE_SQL: 1
         run: dotnet test --project Tests/Open.Database.Extensions.Core.Tests -c ${{ matrix.configuration }} -f ${{ matrix.tfm }} --report-xunit-trx --report-xunit-trx-filename ${{ matrix.name }}.trx --results-directory TestResults/${{ matrix.name }}
 
+      - name: Run the Unions tests (${{ matrix.name }})
+        env:
+          ODX_REQUIRE_SQL: 1
+        run: dotnet test --project Tests/Open.Database.Extensions.Unions.Tests -c ${{ matrix.configuration }} -f ${{ matrix.tfm }} --report-xunit-trx --report-xunit-trx-filename unions-${{ matrix.name }}.trx --results-directory TestResults/unions-${{ matrix.name }}
+
       - name: Upload the TRX files
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: trx-${{ matrix.name }}
-          path: TestResults/${{ matrix.name }}/*.trx
+          path: |
+            TestResults/${{ matrix.name }}/*.trx
+            TestResults/unions-${{ matrix.name }}/*.trx
 
   legacy-compiler:
     name: Test older C# language versions
@@ -192,7 +199,7 @@ jobs:
           # The version prefix of Source/Directory.Build.props, so a version change there never leaves this step behind.
           $prefix = ([xml](Get-Content Source/Directory.Build.props -Raw)).Project.PropertyGroup.VersionPrefix | Where-Object { $_ } | Select-Object -First 1
           $feed = Join-Path $env:RUNNER_TEMP 'feed'
-          $siblings = 'MSSqlClient', 'Channel', 'Dataflow', 'Extensions'
+          $siblings = 'MSSqlClient', 'Channel', 'Dataflow', 'Extensions', 'Unions'
           foreach ($project in @('Core') + $siblings) {
             # GeneratePackageOnBuild (Source/Directory.Build.props) stops `dotnet pack` building first, which a clean checkout needs.
             dotnet pack "Source/$project" -c Release -o $feed -p:VersionSuffix=$suffix -p:GeneratePackageOnBuild=false
@@ -223,6 +230,8 @@ jobs:
               if ($dependencies | Where-Object { $_.exclude -match 'Analyzers|Build' }) { throw "$id keeps Core's generator or build targets from its consumers" }
               # The dependency is on the same version as the package, and the package carries the README and the icon (Source/Directory.Build.props).
               if ($dependencies | Where-Object { $_.version -notlike "*$prefix-$suffix*" }) { throw "$id depends on a version of Core other than $prefix-$suffix" }
+              # The Unions package reads Core's internals, so it asks for exactly this Core: [x.y.z], where a project reference packs as "x.y.z or later".
+              if ($project -eq 'Unions' -and ($dependencies | Where-Object { $_.version -ne "[$prefix-$suffix]" })) { throw "$id must depend on exactly Core [$prefix-$suffix]" }
               foreach ($entry in 'README.md', 'logo.png') {
                 if (-not $package.GetEntry($entry)) { throw "The $id package has no $entry" }
               }
@@ -301,8 +310,8 @@ jobs:
       - name: dotnet format style and analyzers (any finding fails the run)
         run: |
           $projects = @(
-            'Source\Core', 'Source\MSSqlClient', 'Source\Channel', 'Source\Dataflow', 'Source\Extensions',
-            'Tests\Open.Database.Extensions.Core.Tests', 'Tests\Open.Database.Extensions.LegacyCompiler.Tests', 'docsite\samples', 'Benchmarks\Open.Database.Extensions.Benchmarks',
+            'Source\Core', 'Source\MSSqlClient', 'Source\Channel', 'Source\Dataflow', 'Source\Extensions', 'Source\Unions',
+            'Tests\Open.Database.Extensions.Core.Tests', 'Tests\Open.Database.Extensions.Unions.Tests', 'Tests\Open.Database.Extensions.LegacyCompiler.Tests', 'docsite\samples', 'Benchmarks\Open.Database.Extensions.Benchmarks',
             'Source\Generator', 'Source\Generator.Roslyn5', 'Tests\Open.Database.Extensions.Generator.Models', 'Tests\Open.Database.Extensions.Generator.Tests', 'Benchmarks\Open.Database.Extensions.Benchmarks.Generated')
           $failures = @()
           foreach ($project in $projects) {
@@ -347,7 +356,7 @@ jobs:
       # Each library project, the test project and the benchmark projects are listed with their transitive packages.
       - name: List vulnerable packages (any finding fails the run)
         run: |
-          $projects = @(Get-ChildItem Source -Recurse -Filter *.csproj) + @(Get-Item Tests/Open.Database.Extensions.Core.Tests/*.csproj) + @(Get-ChildItem Benchmarks -Recurse -Filter *.csproj)
+          $projects = @(Get-ChildItem Source -Recurse -Filter *.csproj) + @(Get-Item Tests/Open.Database.Extensions.Core.Tests/*.csproj) + @(Get-Item Tests/Open.Database.Extensions.Unions.Tests/*.csproj) + @(Get-ChildItem Benchmarks -Recurse -Filter *.csproj)
           $failures = @()
           foreach ($project in $projects) {
             $output = (dotnet list $project.FullName package --vulnerable --include-transitive 2>&1 | Out-String)

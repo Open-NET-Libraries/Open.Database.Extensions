@@ -64,6 +64,9 @@ public sealed class SyntheticOptions
 	/// <summary>Microseconds a refill takes: the sync Read spins for it, the async ReadAsync completes from another thread after it. 0 = no wait (the async path still hands off).</summary>
 	public int RefillCostUs { get; init; } = DefaultRefillCostUs;
 
+	/// <summary>When set, an async refill of ReadAsync ends only after this task has completed as well as the refill time has passed (a canceled token still ends it at once). For a test that must see the read as not complete, with no race against the refill time. Null (the default) = the refill time alone.</summary>
+	public Task? RefillGate { get; init; }
+
 	/// <summary>With BufferRows &gt; 0: the refill is paid by the first ASYNC column read (IsDBNullAsync or GetFieldValueAsync) of the boundary row instead of by Read or ReadAsync. Read and ReadAsync then never wait, and a sync getter never waits (this models async-getter reading only). Default false.</summary>
 	public bool BoundaryInGetter { get; init; }
 
@@ -407,6 +410,7 @@ public sealed class SyntheticReader : DbDataReader
 	readonly bool _boundaryInGetter;
 	bool _getterRefillPending;
 	readonly long _openStart, _refillTicks;
+	readonly Task? _refillGate;
 	readonly bool _sequential;
 
 	// Diagnostic control (ODX_SYN_NOSEQ=1): the reader ignores SequentialAccess, so the per-cell order check never runs and an access-mode difference between two variants disappears.
@@ -428,6 +432,7 @@ public sealed class SyntheticReader : DbDataReader
 		_bufferRows = Math.Max(0, options.BufferRows);
 		_boundaryInGetter = options.BoundaryInGetter;
 		_refillTicks = (long)(Math.Max(0, options.RefillCostUs) * Stopwatch.Frequency / 1_000_000d);
+		_refillGate = options.RefillGate;
 	}
 
 	public override int Depth => 0;
@@ -485,7 +490,7 @@ public sealed class SyntheticReader : DbDataReader
 		{
 			// The buffer ran out: return a Task that is not complete and let the timer thread finish it after the refill time.
 			_refillsAsync++;
-			var request = new ReadRefillRequest(this, Stopwatch.GetTimestamp() + _refillTicks, cancellationToken);
+			var request = new ReadRefillRequest(this, Stopwatch.GetTimestamp() + _refillTicks, cancellationToken, _refillGate);
 			RefillTimer.Schedule(request);
 			return request.Result;
 		}

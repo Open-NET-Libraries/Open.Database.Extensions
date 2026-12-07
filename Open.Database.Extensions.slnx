@@ -10,6 +10,7 @@
     <Project Path="Tests/Open.Database.Extensions.Generator.Models/Open.Database.Extensions.Generator.Models.csproj" />
     <Project Path="Tests/Open.Database.Extensions.Generator.Tests/Open.Database.Extensions.Generator.Tests.csproj" />
     <Project Path="Tests/Open.Database.Extensions.LegacyCompiler.Tests/Open.Database.Extensions.LegacyCompiler.Tests.csproj" />
+    <Project Path="Tests/Open.Database.Extensions.Unions.Tests/Open.Database.Extensions.Unions.Tests.csproj" />
   </Folder>
   <Project Path="Source/Channel/Open.Database.Extensions.Channel.csproj" />
   <Project Path="Source/Core/Open.Database.Extensions.Core.csproj" />
@@ -18,4 +19,5 @@
   <Project Path="Source/Generator/Open.Database.Extensions.Generator.csproj" />
   <Project Path="Source/Generator.Roslyn5/Open.Database.Extensions.Generator.Roslyn5.csproj" />
   <Project Path="Source/MSSqlClient/Open.Database.Extensions.MSSqlClient.csproj" />
+  <Project Path="Source/Unions/Open.Database.Extensions.Unions.csproj" />
 </Solution>

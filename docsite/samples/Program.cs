@@ -734,6 +734,7 @@ Db.Seed();
 await NoServiceLayerChecks.RunAsync(Check);
 await NoServiceLayerLifetimeChecks.RunAsync(Check);
 await ReturnedBufferChecks.RunAsync(Check);
+await Samples.Unions.UnionsChecks.RunAsync(Check);
 
 // Definition-first: the same queries declared once (Defined.cs).
 Db.Seed();
