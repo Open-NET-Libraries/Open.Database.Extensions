@@ -27,6 +27,28 @@ public static partial class DbResultExtensions
 		=> DbResultOps.OrDefault(result);
 
 	/// <summary>
+	/// Collapses a result of a value type to a nullable one: the value, or <see langword="null"/> for no row. A failure is thrown.
+	/// </summary>
+	/// <typeparam name="T">The type of the value. A result whose type is already nullable does not need this: <c>OrDefault</c> gives <see langword="null"/> for it.</typeparam>
+	/// <param name="result">The result.</param>
+	/// <returns>The value, or <see langword="null"/> for <see cref="None"/>.</returns>
+	/// <remarks>
+	/// <c>OrDefault</c> on a <c>DbResult&lt;int&gt;</c> gives <c>0</c> for no row, which a found <c>0</c> also gives; this keeps the two apart.
+	/// </remarks>
+	/// <exception cref="Exception">The failure of <paramref name="result"/>, thrown again with its original stack. A result that was never assigned throws an <see cref="InvalidOperationException"/>.</exception>
+	/// <example>
+	/// <code language="csharp">
+	/// int? views = await posts.ViewsOf(id)
+	///     .Try().ExecuteScalarAsync(ct)
+	///     .OrNull();
+	/// </code>
+	/// </example>
+	/// <seealso cref="OrDefault{T}(DbResult{T})"/>
+	public static T? OrNull<T>(this DbResult<T> result)
+		where T : struct
+		=> DbResultOps.OrNull(result);
+
+	/// <summary>
 	/// Collapses the result to its value, or <paramref name="fallback"/> for no row. A failure is thrown.
 	/// </summary>
 	/// <typeparam name="T">The type of the value.</typeparam>
@@ -66,6 +88,54 @@ public static partial class DbResultExtensions
 	/// <seealso cref="OrDefault{T}(DbResult{T})"/>
 	public static T OrThrow<T>(this DbResult<T> result)
 		=> DbResultOps.OrThrow(result);
+
+	/// <summary>
+	/// Collapses the result to its value, and throws your own exception for no row. A failure is thrown as it is.
+	/// </summary>
+	/// <typeparam name="T">The type of the value.</typeparam>
+	/// <param name="result">The result.</param>
+	/// <param name="none">Makes the exception to throw for <see cref="None"/>. It runs only for no row.</param>
+	/// <returns>The value.</returns>
+	/// <exception cref="ArgumentNullException"><paramref name="none"/> is <see langword="null"/>.</exception>
+	/// <exception cref="InvalidOperationException">The result was never assigned, or <paramref name="none"/> returned <see langword="null"/>.</exception>
+	/// <exception cref="Exception">What <paramref name="none"/> returns, for no row; or the failure of <paramref name="result"/>, thrown again with its original stack.</exception>
+	/// <example>
+	/// <code language="csharp">
+	/// Post post = await posts.ById(id)
+	///     .Try().SingleAsync(ct)
+	///     .OrThrow(id, static id => new KeyNotFoundException($"No post {id}."));
+	/// </code>
+	/// </example>
+	/// <seealso cref="OrThrow{T}(DbResult{T})"/>
+	public static T OrThrow<T>(
+		this DbResult<T> result,
+		Func<Exception> none)
+	{
+		Need(none, nameof(none));
+		return DbResultOps.OrThrow(result, none);
+	}
+
+	/// <summary>
+	/// <see cref="OrThrow{T}(DbResult{T}, Func{Exception})"/> with a state passed to the function, so a static lambda captures nothing.
+	/// </summary>
+	/// <typeparam name="T">The type of the value.</typeparam>
+	/// <typeparam name="TState">The type of the state.</typeparam>
+	/// <param name="result">The result.</param>
+	/// <param name="state">What <paramref name="none"/> gets, such as the key that was looked for.</param>
+	/// <param name="none">Makes the exception to throw for <see cref="None"/>. It runs only for no row.</param>
+	/// <returns>The value.</returns>
+	/// <exception cref="ArgumentNullException"><paramref name="none"/> is <see langword="null"/>.</exception>
+	/// <exception cref="InvalidOperationException">The result was never assigned, or <paramref name="none"/> returned <see langword="null"/>.</exception>
+	/// <exception cref="Exception">What <paramref name="none"/> returns, for no row; or the failure of <paramref name="result"/>, thrown again with its original stack.</exception>
+	/// <seealso cref="OrThrow{T}(DbResult{T}, Func{Exception})"/>
+	public static T OrThrow<T, TState>(
+		this DbResult<T> result,
+		TState state,
+		Func<TState, Exception> none)
+	{
+		Need(none, nameof(none));
+		return DbResultOps.OrThrow(result, state, none);
+	}
 
 	/// <summary>
 	/// Collapses the result to one value: one handler for a value and one for no row. A failure is thrown.

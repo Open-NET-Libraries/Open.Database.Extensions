@@ -15,12 +15,12 @@ public static class AsyncAllocationTests
 	static ValueTask<DbResult<T>> Completed<T>(DbResult<T> result) => new(result);
 
 	[Fact]
-	public static void ThenDo_WithAFunctionThatCompletesAtOnce_AllocatesNothing_OnBothReceivers()
+	public static void OnSuccess_WithAFunctionThatCompletesAtOnce_AllocatesNothing_OnBothReceivers()
 	{
-		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = Five.ThenDo(static x => ValueTask.CompletedTask));
-		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = Five.ThenDo(Sink<int>.Value, static (s, x) => ValueTask.CompletedTask));
-		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = Completed(Five).ThenDo(static x => ValueTask.CompletedTask));
-		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = Completed(Five).ThenDo(Sink<int>.Value, static (s, x) => ValueTask.CompletedTask));
+		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = Five.OnSuccess(static x => ValueTask.CompletedTask));
+		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = Five.OnSuccess(Sink<int>.Value, static (s, x) => ValueTask.CompletedTask));
+		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = Completed(Five).OnSuccess(static x => ValueTask.CompletedTask));
+		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = Completed(Five).OnSuccess(Sink<int>.Value, static (s, x) => ValueTask.CompletedTask));
 	}
 
 	[Fact]
@@ -35,10 +35,10 @@ public static class AsyncAllocationTests
 	[Fact]
 	public static void TheAsyncForms_OnTheStatesThatSkipTheFunction_AllocateNothing()
 	{
-		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = NoRow.ThenDo(static x => ValueTask.CompletedTask));
-		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = Failed.ThenDo(static x => ValueTask.CompletedTask));
+		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = NoRow.OnSuccess(static x => ValueTask.CompletedTask));
+		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = Failed.OnSuccess(static x => ValueTask.CompletedTask));
 		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = Five.OnFailure(static ex => ValueTask.CompletedTask));
-		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = Completed(NoRow).ThenDo(static x => ValueTask.CompletedTask));
+		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = Completed(NoRow).OnSuccess(static x => ValueTask.CompletedTask));
 		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = Completed(Five).OnFailure(static ex => ValueTask.CompletedTask));
 		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = NoRow.Then(static x => new ValueTask<int>(x)));
 		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = Failed.Then(static x => new ValueTask<DbResult<int>>(new DbResult<int>(x))));
@@ -140,7 +140,7 @@ public static class AsyncAllocationTests
 	public static async Task TheSuspendedPaths_AreReported()
 	{
 		double baseline = await PerCall(static async () => await Task.Yield());
-		double thenDo = await PerCall(static async () => Sink<DbResult<int>>.Value = await Five.ThenDo(static async x => await Task.Yield()));
+		double onSuccess = await PerCall(static async () => Sink<DbResult<int>>.Value = await Five.OnSuccess(static async x => await Task.Yield()));
 		double then = await PerCall(static async () => Sink<DbResult<int>>.Value = await Five.Then(static x => Yielded(x)));
 		double onFailure = await PerCall(static async () => Sink<DbResult<int>>.Value = await Failed.OnFailure(static async ex => await Task.Yield()));
 		double suspendedReceiver = await PerCall(static async () => Sink<DbResult<int>>.Value = await Modes.Later(Five).Then(static x => x + 1));
@@ -150,6 +150,6 @@ public static class AsyncAllocationTests
 		double selectAsyncArray = await PerCall(static async () => Sink<DbResult<int[]>>.Value = await Array.SelectAsync(static x => Yielded(x)));
 		double whereAsyncArray = await PerCall(static async () => Sink<DbResult<int[]>>.Value = await Array.WhereAsync(static x => YieldedTest(x)));
 
-		Alloc.Report($"ALLOC suspended paths, bytes per call over all threads (a bare Task.Yield await costs {baseline:0.#}): ThenDo {thenDo:0.#}; Then(ValueTask<U>) {then:0.#}; OnFailure {onFailure:0.#}; suspended receiver, plain Then {suspendedReceiver:0.#}; suspended receiver, Then(ValueTask<U>) {suspendedThen:0.#}; SelectAsync list of 4 {selectAsync:0.#}; WhereAsync list of 4 {whereAsync:0.#}; SelectAsync array of 4 {selectAsyncArray:0.#}; WhereAsync array of 4 {whereAsyncArray:0.#}");
+		Alloc.Report($"ALLOC suspended paths, bytes per call over all threads (a bare Task.Yield await costs {baseline:0.#}): OnSuccess {onSuccess:0.#}; Then(ValueTask<U>) {then:0.#}; OnFailure {onFailure:0.#}; suspended receiver, plain Then {suspendedReceiver:0.#}; suspended receiver, Then(ValueTask<U>) {suspendedThen:0.#}; SelectAsync list of 4 {selectAsync:0.#}; WhereAsync list of 4 {whereAsync:0.#}; SelectAsync array of 4 {selectAsyncArray:0.#}; WhereAsync array of 4 {whereAsyncArray:0.#}");
 	}
 }

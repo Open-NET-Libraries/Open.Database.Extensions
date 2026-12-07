@@ -327,7 +327,7 @@ public static class UnionsChecks
 		await DraftJobs.TryAsync(posts, log, tried, ct);
 		await DraftJobs.TryEarlyReturnAsync(posts, log, early, ct);
 		check(today is [{ Id: 2 }] && tried.SequenceEqual(today) && early.SequenceEqual(today), "unions job: the three ways to read the drafts find the one draft");
-		check(logs.Samples is [{ Level: LogLevel.Information, Message: "1 drafts to process." }], "unions job: ThenDo logs the drafts it found");
+		check(logs.Samples is [{ Level: LogLevel.Information, Message: "1 drafts to process." }], "unions job: OnSuccess logs the drafts it found");
 
 		CapturedLogs failures = new();
 		log = Logger(failures);
@@ -388,6 +388,18 @@ public static class UnionsChecks
 			await slugPosts.Add(new Post(5, 1, "Untitled", false)).Try().ExecuteNonQueryAsync(ct);
 			check(await Scalars.SlugTryAsync(slugPosts, 1, ct) == "first-post" && await Scalars.SlugTryAsync(slugPosts, 5, ct) == "No slug yet." && await Scalars.SlugTryAsync(slugPosts, 99, ct) == "No such post." && await Scalars.SlugTryAsync(new PostCommands(BlogDatabase.BrokenFactory), 1, ct) == "The slug could not be read.", "unions scalar: a nullable text column reaches the null arm for a found NULL, None for no row");
 		}
+		// OrElse on a failure, and OrThrow with the caller's exception for no row.
+		check((await Pipelines.FailureOrElseAsync(broken, 1, ct)).Error is InvalidOperationException { InnerException: SqliteException } && await Pipelines.FailureOrElseAsync(posts, 1, ct) is Post { Id: 1 } && await Pipelines.FailureOrElseAsync(posts, 99, ct) is None, "unions OrElse: a database error is replaced, and a value and no row pass through");
+		check((await Pipelines.OrThrowNoRowAsync(posts, 1, ct)).Id == 1 && await CaughtAsync(() => Pipelines.OrThrowNoRowAsync(posts, 99, ct)) is KeyNotFoundException && await CaughtAsync(() => Pipelines.OrThrowNoRowAsync(broken, 1, ct)) is SqliteException, "unions OrThrow: the caller's exception for no row, and a failure as it is");
+
+		// One side effect for each case.
+		CapturedLogs effects = new();
+		ILogger<PostCommands> effectLog = Logger(effects);
+		await Pipelines.SideEffectsAsync(posts, effectLog, 1, ct);
+		await Pipelines.SideEffectsAsync(posts, effectLog, 99, ct);
+		await Pipelines.SideEffectsAsync(broken, effectLog, 1, ct);
+		check(effects.Samples.Select(static e => e.Message).SequenceEqual(["The post was read.", "There is no such post.", "The post could not be read."]) && effects.Errors.Count == 1, "unions side effects: OnSuccess for the value, OnNone for no row, OnFailure for the failure");
+
 		// Catch with a typed lambda catches that exception type, and only that.
 		DbResult<List<Post>> recovered = await DraftJobs.TryCatchTypedAsync(broken, ct);
 		DbResult<List<Post>> passedThrough = await broken.Drafts().Try().ToListAsync(ct).Catch((InvalidOperationException ex) => []);

@@ -283,10 +283,10 @@ public static class AllocationTests
 	}
 
 	[Fact]
-	public static void OnlyIf_ThenDo_OnFailure_OrElse_OnAResult_WithAStaticLambda_AllocateNothing()
+	public static void OnlyIf_OnSuccess_OnFailure_OrElse_OnAResult_WithAStaticLambda_AllocateNothing()
 	{
 		Alloc.AssertZero(() => Sink<DbResult<int>>.Value = Five.OnlyIf(static x => x > 1));
-		Alloc.AssertZero(() => Sink<DbResult<int>>.Value = Five.ThenDo(Sink<int>.Value, static (s, x) => Sink<int>.Value = x));
+		Alloc.AssertZero(() => Sink<DbResult<int>>.Value = Five.OnSuccess(Sink<int>.Value, static (s, x) => Sink<int>.Value = x));
 		Alloc.AssertZero(() => Sink<DbResult<int>>.Value = Failed.OnFailure(Sink<int>.Value, static (s, ex) => Sink<int>.Value = s));
 		Alloc.AssertZero(() => Sink<DbResult<int>>.Value = NoRow.OrElse(static () => 2));
 		Alloc.AssertZero(() => Sink<DbResult<int>>.Value = Failed.Catch(static ex => 3));
@@ -297,7 +297,7 @@ public static class AllocationTests
 	{
 		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = new ValueTask<DbResult<int>>(Five).Then(static x => x + 1));
 		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = new ValueTask<DbResult<int>>(Five).OnlyIf(static x => x > 1));
-		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = new ValueTask<DbResult<int>>(Five).ThenDo(Sink<int>.Value, static (s, x) => Sink<int>.Value = x));
+		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = new ValueTask<DbResult<int>>(Five).OnSuccess(Sink<int>.Value, static (s, x) => Sink<int>.Value = x));
 		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = new ValueTask<DbResult<int>>(Failed).OnFailure(Sink<int>.Value, static (s, ex) => Sink<int>.Value = s));
 		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = new ValueTask<DbResult<int>>(NoRow).OrElse(static () => 2));
 		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = new ValueTask<DbResult<int>>(Failed).Catch(static ex => 3));

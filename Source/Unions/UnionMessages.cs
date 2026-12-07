@@ -14,6 +14,9 @@ static class UnionMessages
 	public const string NoRow
 		= "The query returned no row. Use OrDefault or Or to accept that, or Match to handle it.";
 
+	public const string NoRowFunctionGaveNull
+		= "The none function returned null. Return the exception to throw for no row.";
+
 	public const string Json
 		= "A DbResult cannot be written as JSON. Switch on it, or collapse it (OrDefault, Or, OrThrow, Match), before returning it.";
 
@@ -39,7 +42,7 @@ static class UnionMessages
 		= "Return the value's own type from the delegate.";
 
 	public const string ThenTask
-		= "Then does not await a Task. Write async x => await Step(x), which Then awaits, or return a ValueTask. For a step that returns nothing, use ThenDo.";
+		= "Then does not await a Task. Write async x => await Step(x), which Then awaits, or return a ValueTask. For a step that returns nothing, use OnSuccess.";
 
 	public const string ThenResult
 		= "A result cannot hold another result. Remove the type arguments from Then; it flattens a result-returning step by itself.";

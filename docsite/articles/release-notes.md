@@ -8,7 +8,7 @@ A dependency update, and the `Open.Database.Extensions` meta-package is publishe
 
 ### The `Open.Database.Extensions.Unions` package
 
-`Open.Database.Extensions.Unions` is a new package, `11.0.1`, a stable release, and it needs .NET 11. After `.Try()`, a call returns a `DbResult<T>`: the value, `None` (no row), or the exception that was thrown, as a C# union you `switch` on. Nothing in the other packages changes: a call without `.Try()` behaves as before. See [Unions](unions.md).
+`Open.Database.Extensions.Unions` is a new package, `11.0.1`, a stable release, and it needs .NET 11. After `.Try()`, a call returns a `DbResult<T>`: the value, `None` (no row), or the exception that was thrown, as a C# union you `switch` on. `OnSuccess`, `OnNone` and `OnFailure` run a side effect for one case and pass the result on. Nothing in the other packages changes: a call without `.Try()` behaves as before. See [Unions](unions.md).
 
 ### The `Open.Database.Extensions` package
 

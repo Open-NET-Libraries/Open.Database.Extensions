@@ -10,7 +10,7 @@ public static class CancelAfterTheReadTests
 	static async Task<DbResult<T>> CancelAfter<T>(CancellationTokenSource source, ValueTask<DbResult<T>> terminal)
 	{
 		// The cancel happens inside the chain, after the terminal's read: the step that follows must still see the value.
-		DbResult<T> result = await terminal.ThenDo(source, static (source, _) => source.Cancel());
+		DbResult<T> result = await terminal.OnSuccess(source, static (source, _) => source.Cancel());
 		return result;
 	}
 

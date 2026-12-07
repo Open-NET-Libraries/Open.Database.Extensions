@@ -117,7 +117,7 @@ public static class LawTests
 		}
 	}
 
-	// ---- OnlyIf, ThenDo, OrElse ----
+	// ---- OnlyIf, OnSuccess, OrElse ----
 
 	[Theory]
 	[MemberData(nameof(Modes.All), MemberType = typeof(Modes))]
@@ -135,11 +135,11 @@ public static class LawTests
 
 	[Theory]
 	[MemberData(nameof(Modes.All), MemberType = typeof(Modes))]
-	public static async Task ThenDo_AndOnFailure_LeaveTheResultAsItWas_InEveryState(Mode mode)
+	public static async Task OnSuccess_AndOnFailure_LeaveTheResultAsItWas_InEveryState(Mode mode)
 	{
 		foreach (DbResult<int> state in States)
 		{
-			DbResult<int> done = await Modes.Run(mode, state, static r => r.ThenDo(static x => { }), static t => t.ThenDo(static x => { }));
+			DbResult<int> done = await Modes.Run(mode, state, static r => r.OnSuccess(static x => { }), static t => t.OnSuccess(static x => { }));
 			DbResult<int> failed = await Modes.Run(mode, state, static r => r.OnFailure(static ex => { }), static t => t.OnFailure(static ex => { }));
 
 			Assert.True(done == state);

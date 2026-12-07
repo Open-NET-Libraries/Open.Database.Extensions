@@ -1,7 +1,7 @@
 #pragma warning disable CA2012 // The null-argument checks throw from inside a lambda before a ValueTask exists; nothing here is stored or awaited twice.
 namespace Open.Database.Extensions.Unions.Tests;
 
-// ThenDo, OnFailure (each with and without a state) and Then, given a function that returns a ValueTask: the function is awaited before the chain continues,
+// OnSuccess, OnFailure (each with and without a state) and Then, given a function that returns a ValueTask: the function is awaited before the chain continues,
 // on a result and on the task of one, completed and suspended. What it throws, or what its task faults with, is the failure case, except a cancellation.
 [ExcludeFromCodeCoverage]
 public static class AsyncOperatorTests
@@ -22,11 +22,11 @@ public static class AsyncOperatorTests
 
 	// ---- the four operators, in each mode ----
 
-	static Task<DbResult<T>> ThenDo<T>(Mode mode, DbResult<T> input, Func<T, ValueTask> action, bool completesAtOnce = true)
-		=> Modes.RunAsync(mode, input, r => r.ThenDo(action), t => t.ThenDo(action), completesAtOnce);
+	static Task<DbResult<T>> OnSuccess<T>(Mode mode, DbResult<T> input, Func<T, ValueTask> action, bool completesAtOnce = true)
+		=> Modes.RunAsync(mode, input, r => r.OnSuccess(action), t => t.OnSuccess(action), completesAtOnce);
 
-	static Task<DbResult<T>> ThenDo<T, TState>(Mode mode, DbResult<T> input, TState state, Func<TState, T, ValueTask> action, bool completesAtOnce = true)
-		=> Modes.RunAsync(mode, input, r => r.ThenDo(state, action), t => t.ThenDo(state, action), completesAtOnce);
+	static Task<DbResult<T>> OnSuccess<T, TState>(Mode mode, DbResult<T> input, TState state, Func<TState, T, ValueTask> action, bool completesAtOnce = true)
+		=> Modes.RunAsync(mode, input, r => r.OnSuccess(state, action), t => t.OnSuccess(state, action), completesAtOnce);
 
 	static Task<DbResult<T>> OnFailure<T>(Mode mode, DbResult<T> input, Func<Exception, ValueTask> action, bool completesAtOnce = true)
 		=> Modes.RunAsync(mode, input, r => r.OnFailure(action), t => t.OnFailure(action), completesAtOnce);
@@ -95,15 +95,15 @@ public static class AsyncOperatorTests
 			},
 		};
 
-	// ---- ThenDo ----
+	// ---- OnSuccess ----
 
 	[Theory]
 	[MemberData(nameof(Modes.All), MemberType = typeof(Modes))]
-	public static async Task ThenDo_IsAwaited_BeforeTheChainContinues(Mode mode)
+	public static async Task OnSuccess_IsAwaited_BeforeTheChainContinues(Mode mode)
 	{
 		List<string> order = [];
 
-		DbResult<int> result = await ThenDo(mode, new DbResult<int>(5), async x =>
+		DbResult<int> result = await OnSuccess(mode, new DbResult<int>(5), async x =>
 		{
 			order.Add($"start {x}");
 			await Task.Yield();
@@ -117,11 +117,11 @@ public static class AsyncOperatorTests
 
 	[Theory]
 	[MemberData(nameof(Modes.All), MemberType = typeof(Modes))]
-	public static async Task ThenDo_AFunctionThatCompletesAtOnce_CompletesAtOnce(Mode mode)
+	public static async Task OnSuccess_AFunctionThatCompletesAtOnce_CompletesAtOnce(Mode mode)
 	{
 		List<int> seen = [];
 
-		DbResult<int> result = await ThenDo(mode, new DbResult<int>(5), x =>
+		DbResult<int> result = await OnSuccess(mode, new DbResult<int>(5), x =>
 		{
 			seen.Add(x);
 			return ValueTask.CompletedTask;
@@ -133,11 +133,11 @@ public static class AsyncOperatorTests
 
 	[Theory]
 	[MemberData(nameof(Modes.All), MemberType = typeof(Modes))]
-	public static async Task ThenDo_AFoundNull_GivesTheFunctionNull(Mode mode)
+	public static async Task OnSuccess_AFoundNull_GivesTheFunctionNull(Mode mode)
 	{
 		string? seen = "unset";
 
-		DbResult<string?> result = await ThenDo<string?>(mode, new DbResult<string?>((string?)null), async text =>
+		DbResult<string?> result = await OnSuccess<string?>(mode, new DbResult<string?>((string?)null), async text =>
 		{
 			await Task.Yield();
 			seen = text;
@@ -149,7 +149,7 @@ public static class AsyncOperatorTests
 
 	[Theory]
 	[MemberData(nameof(Modes.All), MemberType = typeof(Modes))]
-	public static async Task ThenDo_DoesNotRun_OnNone_AFailure_OrAnUnassignedResult(Mode mode)
+	public static async Task OnSuccess_DoesNotRun_OnNone_AFailure_OrAnUnassignedResult(Mode mode)
 	{
 		int calls = 0;
 		ValueTask Count(int _)
@@ -158,9 +158,9 @@ public static class AsyncOperatorTests
 			return ValueTask.CompletedTask;
 		}
 
-		DbResult<int> none = await ThenDo<int>(mode, new DbResult<int>(new None()), Count);
-		DbResult<int> failure = await ThenDo<int>(mode, new DbResult<int>(Boom), Count);
-		DbResult<int> unassigned = await ThenDo<int>(mode, default, Count);
+		DbResult<int> none = await OnSuccess<int>(mode, new DbResult<int>(new None()), Count);
+		DbResult<int> failure = await OnSuccess<int>(mode, new DbResult<int>(Boom), Count);
+		DbResult<int> unassigned = await OnSuccess<int>(mode, default, Count);
 
 		Assert.Equal(0, calls);
 		Assert.True(none.IsNone);
@@ -170,29 +170,29 @@ public static class AsyncOperatorTests
 
 	[Theory]
 	[MemberData(nameof(Failing))]
-	public static async Task ThenDo_AFunctionThatFails_IsTheFailure(Mode mode, int how)
+	public static async Task OnSuccess_AFunctionThatFails_IsTheFailure(Mode mode, int how)
 	{
-		DbResult<int> result = await ThenDo(mode, new DbResult<int>(5), Throwing<int>(how), completesAtOnce: how != 2);
+		DbResult<int> result = await OnSuccess(mode, new DbResult<int>(5), Throwing<int>(how), completesAtOnce: how != 2);
 
 		Assert.Same(Boom, result.Error);
 	}
 
 	[Theory]
 	[MemberData(nameof(Modes.All), MemberType = typeof(Modes))]
-	public static async Task ThenDo_ADefaultValueTask_IsDoneAtOnce(Mode mode)
+	public static async Task OnSuccess_ADefaultValueTask_IsDoneAtOnce(Mode mode)
 	{
-		DbResult<int> result = await ThenDo(mode, new DbResult<int>(5), static _ => default);
+		DbResult<int> result = await OnSuccess(mode, new DbResult<int>(5), static _ => default);
 
 		Assert.Equal(5, result.OrThrow());
 	}
 
 	[Theory]
 	[MemberData(nameof(Modes.All), MemberType = typeof(Modes))]
-	public static async Task ThenDoWithState_GetsTheStateAndTheValue_AndIsAwaited(Mode mode)
+	public static async Task OnSuccessWithState_GetsTheStateAndTheValue_AndIsAwaited(Mode mode)
 	{
 		Log log = new();
 
-		DbResult<int> result = await ThenDo(mode, new DbResult<int>(5), log, static async (log, x) =>
+		DbResult<int> result = await OnSuccess(mode, new DbResult<int>(5), log, static async (log, x) =>
 		{
 			await Task.Yield();
 			log.Lines.Add($"value {x}");
@@ -204,7 +204,7 @@ public static class AsyncOperatorTests
 
 	[Theory]
 	[MemberData(nameof(Modes.All), MemberType = typeof(Modes))]
-	public static async Task ThenDoWithState_DoesNotRun_OnNone_AFailure_OrAnUnassignedResult(Mode mode)
+	public static async Task OnSuccessWithState_DoesNotRun_OnNone_AFailure_OrAnUnassignedResult(Mode mode)
 	{
 		Log log = new();
 		static ValueTask Add(Log log, int _)
@@ -213,20 +213,20 @@ public static class AsyncOperatorTests
 			return ValueTask.CompletedTask;
 		}
 
-		await ThenDo(mode, new DbResult<int>(new None()), log, Add);
-		await ThenDo(mode, new DbResult<int>(Boom), log, Add);
-		await ThenDo<int, Log>(mode, default, log, Add);
+		await OnSuccess(mode, new DbResult<int>(new None()), log, Add);
+		await OnSuccess(mode, new DbResult<int>(Boom), log, Add);
+		await OnSuccess<int, Log>(mode, default, log, Add);
 
 		Assert.Empty(log.Lines);
 	}
 
 	[Theory]
 	[MemberData(nameof(Failing))]
-	public static async Task ThenDoWithState_AFunctionThatFails_IsTheFailure(Mode mode, int how)
+	public static async Task OnSuccessWithState_AFunctionThatFails_IsTheFailure(Mode mode, int how)
 	{
 		Func<int, ValueTask> inner = Throwing<int>(how);
 
-		DbResult<int> result = await ThenDo(mode, new DbResult<int>(5), "state", (_, x) => inner(x), completesAtOnce: how != 2);
+		DbResult<int> result = await OnSuccess(mode, new DbResult<int>(5), "state", (_, x) => inner(x), completesAtOnce: how != 2);
 
 		Assert.Same(Boom, result.Error);
 	}
@@ -511,7 +511,7 @@ public static class AsyncOperatorTests
 		Func<int, ValueTask<int>> map = ThrowMap;
 
 		await Assert.ThrowsAnyAsync<OperationCanceledException>(
-			async () => await ThenDo(mode, new DbResult<int>(5), action, completesAtOnce: false));
+			async () => await OnSuccess(mode, new DbResult<int>(5), action, completesAtOnce: false));
 		await Assert.ThrowsAnyAsync<OperationCanceledException>(
 			async () => await OnFailure(mode, new DbResult<int>(Boom), onFailure, completesAtOnce: false));
 		await Assert.ThrowsAnyAsync<OperationCanceledException>(
@@ -526,11 +526,11 @@ public static class AsyncOperatorTests
 		using CancellationTokenSource other = new();
 		OperationCanceledException withAnotherToken = new(other.Token);
 
-		DbResult<int> viaThenDo = await ThenDo(mode, new DbResult<int>(5), _ => throw uncanceled);
+		DbResult<int> viaOnSuccess = await OnSuccess(mode, new DbResult<int>(5), _ => throw uncanceled);
 		DbResult<int> viaOnFailure = await OnFailure(mode, new DbResult<int>(Boom), _ => throw withAnotherToken);
 		DbResult<int> viaThen = await Then<int, int>(mode, new DbResult<int>(5), _ => throw withAnotherToken);
 
-		Assert.Same(uncanceled, viaThenDo.Error);
+		Assert.Same(uncanceled, viaOnSuccess.Error);
 		Assert.Same(withAnotherToken, viaOnFailure.Error);
 		Assert.Same(withAnotherToken, viaThen.Error);
 	}
@@ -543,15 +543,15 @@ public static class AsyncOperatorTests
 		DbResult<int> result = new(5);
 		ValueTask<DbResult<int>> task = Modes.Later(result);
 
-		Assert.Equal("action", Assert.Throws<ArgumentNullException>(() => result.ThenDo((Func<int, ValueTask>)null!)).ParamName);
-		Assert.Equal("action", Assert.Throws<ArgumentNullException>(() => result.ThenDo("s", (Func<string, int, ValueTask>)null!)).ParamName);
+		Assert.Equal("action", Assert.Throws<ArgumentNullException>(() => result.OnSuccess((Func<int, ValueTask>)null!)).ParamName);
+		Assert.Equal("action", Assert.Throws<ArgumentNullException>(() => result.OnSuccess("s", (Func<string, int, ValueTask>)null!)).ParamName);
 		Assert.Equal("action", Assert.Throws<ArgumentNullException>(() => result.OnFailure((Func<Exception, ValueTask>)null!)).ParamName);
 		Assert.Equal("action", Assert.Throws<ArgumentNullException>(() => result.OnFailure("s", (Func<string, Exception, ValueTask>)null!)).ParamName);
 		Assert.Equal("map", Assert.Throws<ArgumentNullException>(() => result.Then((Func<int, ValueTask<string>>)null!)).ParamName);
 		Assert.Equal("next", Assert.Throws<ArgumentNullException>(() => result.Then((Func<int, ValueTask<DbResult<string>>>)null!)).ParamName);
 
-		Assert.Equal("action", Assert.Throws<ArgumentNullException>(() => task.ThenDo((Func<int, ValueTask>)null!)).ParamName);
-		Assert.Equal("action", Assert.Throws<ArgumentNullException>(() => task.ThenDo("s", (Func<string, int, ValueTask>)null!)).ParamName);
+		Assert.Equal("action", Assert.Throws<ArgumentNullException>(() => task.OnSuccess((Func<int, ValueTask>)null!)).ParamName);
+		Assert.Equal("action", Assert.Throws<ArgumentNullException>(() => task.OnSuccess("s", (Func<string, int, ValueTask>)null!)).ParamName);
 		Assert.Equal("action", Assert.Throws<ArgumentNullException>(() => task.OnFailure((Func<Exception, ValueTask>)null!)).ParamName);
 		Assert.Equal("action", Assert.Throws<ArgumentNullException>(() => task.OnFailure("s", (Func<string, Exception, ValueTask>)null!)).ParamName);
 		Assert.Equal("map", Assert.Throws<ArgumentNullException>(() => task.Then((Func<int, ValueTask<string>>)null!)).ParamName);

@@ -34,11 +34,11 @@ public static class Lists
 			.Try().ToListAsync(ct)
 			.Where(static post => post.IsPublished)
 			.Select(static post => post.Title)
-			.OnFailure(log, static (log, ex) => log.LogError(ex, "The titles could not be read.")) switch
-		{
-			List<string> list => list,
-			None or Exception => [],
-		};
+			.OnFailure(log, Log.TitlesNotRead) switch
+			{
+				List<string> list => list,
+				None or Exception => [],
+			};
 		#endregion
 
 		return titles;
@@ -50,7 +50,7 @@ public static class Scalars
 	public static async Task<string> CommentsTodayAsync(PostCommands posts, int id, CancellationToken ct)
 	{
 		#region unions_comments_today
-		// NULL and no row are both null.
+		// A found NULL and no row are both null.
 		int? count = await posts.CommentCount(id).ExecuteScalarAsync(ct);
 		string text = count is int n ? $"{n} comments" : "No statistics yet.";
 		#endregion
@@ -78,12 +78,12 @@ public static class Scalars
 		// A text column that can be NULL: declare it nullable and give the found NULL its own arm.
 		string text = await posts.SlugOf(id)
 			.Try().ExecuteScalarAsync(ct) switch
-		{
-			string slug => slug,
-			null => "No slug yet.", // found NULL
-			None => "No such post.",
-			Exception => "The slug could not be read.",
-		};
+			{
+				string slug => slug,
+				null => "No slug yet.", // found NULL
+				None => "No such post.",
+				Exception => "The slug could not be read.",
+			};
 		#endregion
 
 		return text;

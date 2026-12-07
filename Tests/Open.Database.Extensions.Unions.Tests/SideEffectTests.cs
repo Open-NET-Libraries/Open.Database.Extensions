@@ -1,6 +1,6 @@
 namespace Open.Database.Extensions.Unions.Tests;
 
-// ThenDo, OnFailure (each with and without a state) and OrElse (both delegate forms), on a result and on the task of one.
+// OnSuccess, OnFailure (each with and without a state) and OrElse (both delegate forms), on a result and on the task of one.
 [ExcludeFromCodeCoverage]
 public static class SideEffectTests
 {
@@ -15,22 +15,22 @@ public static class SideEffectTests
 		public List<string> Lines { get; } = [];
 	}
 
-	// ---- ThenDo ----
+	// ---- OnSuccess ----
 
-	static Task<DbResult<T>> ThenDo<T>(Mode mode, DbResult<T> input, Action<T> action)
-		=> Modes.Run(mode, input, r => r.ThenDo(action), t => t.ThenDo(action));
+	static Task<DbResult<T>> OnSuccess<T>(Mode mode, DbResult<T> input, Action<T> action)
+		=> Modes.Run(mode, input, r => r.OnSuccess(action), t => t.OnSuccess(action));
 
-	static Task<DbResult<T>> ThenDo<T, TState>(Mode mode, DbResult<T> input, TState state, Action<TState, T> action)
-		=> Modes.Run(mode, input, r => r.ThenDo(state, action), t => t.ThenDo(state, action));
+	static Task<DbResult<T>> OnSuccess<T, TState>(Mode mode, DbResult<T> input, TState state, Action<TState, T> action)
+		=> Modes.Run(mode, input, r => r.OnSuccess(state, action), t => t.OnSuccess(state, action));
 
 	[Theory]
 	[MemberData(nameof(Modes.All), MemberType = typeof(Modes))]
-	public static async Task ThenDo_RunsOnceWithTheValue_AndTheResultComesOutUnchanged(Mode mode)
+	public static async Task OnSuccess_RunsOnceWithTheValue_AndTheResultComesOutUnchanged(Mode mode)
 	{
 		List<int> seen = [];
 		var input = new DbResult<int>(5);
 
-		DbResult<int> result = await ThenDo(mode, input, seen.Add);
+		DbResult<int> result = await OnSuccess(mode, input, seen.Add);
 
 		Assert.Equal([5], seen);
 		Assert.Equal(5, result.OrThrow());
@@ -39,12 +39,12 @@ public static class SideEffectTests
 
 	[Theory]
 	[MemberData(nameof(Modes.All), MemberType = typeof(Modes))]
-	public static async Task ThenDo_AFoundNull_GivesTheActionNull(Mode mode)
+	public static async Task OnSuccess_AFoundNull_GivesTheActionNull(Mode mode)
 	{
 		int calls = 0;
 		string? seen = "unset";
 
-		DbResult<string?> result = await ThenDo<string?>(mode, new DbResult<string?>((string?)null), text =>
+		DbResult<string?> result = await OnSuccess<string?>(mode, new DbResult<string?>((string?)null), text =>
 		{
 			calls++;
 			seen = text;
@@ -57,13 +57,13 @@ public static class SideEffectTests
 
 	[Theory]
 	[MemberData(nameof(Modes.All), MemberType = typeof(Modes))]
-	public static async Task ThenDo_DoesNotRun_OnNone_AFailure_OrAnUnassignedResult(Mode mode)
+	public static async Task OnSuccess_DoesNotRun_OnNone_AFailure_OrAnUnassignedResult(Mode mode)
 	{
 		int calls = 0;
 
-		DbResult<int> none = await ThenDo<int>(mode, new DbResult<int>(new None()), _ => calls++);
-		DbResult<int> failure = await ThenDo<int>(mode, new DbResult<int>(Boom), _ => calls++);
-		DbResult<int> unassigned = await ThenDo<int>(mode, default, _ => calls++);
+		DbResult<int> none = await OnSuccess<int>(mode, new DbResult<int>(new None()), _ => calls++);
+		DbResult<int> failure = await OnSuccess<int>(mode, new DbResult<int>(Boom), _ => calls++);
+		DbResult<int> unassigned = await OnSuccess<int>(mode, default, _ => calls++);
 
 		Assert.Equal(0, calls);
 		Assert.True(none.IsNone);
@@ -74,11 +74,11 @@ public static class SideEffectTests
 
 	[Theory]
 	[MemberData(nameof(Modes.All), MemberType = typeof(Modes))]
-	public static async Task ThenDoWithState_GetsTheStateAndTheValue_Once_AndTheResultIsUnchanged(Mode mode)
+	public static async Task OnSuccessWithState_GetsTheStateAndTheValue_Once_AndTheResultIsUnchanged(Mode mode)
 	{
 		Log log = new();
 
-		DbResult<int> result = await ThenDo(mode, new DbResult<int>(5), log, static (log, x) => log.Lines.Add($"value {x}"));
+		DbResult<int> result = await OnSuccess(mode, new DbResult<int>(5), log, static (log, x) => log.Lines.Add($"value {x}"));
 
 		Assert.Equal(["value 5"], log.Lines);
 		Assert.Equal(5, result.OrThrow());
@@ -86,11 +86,11 @@ public static class SideEffectTests
 
 	[Theory]
 	[MemberData(nameof(Modes.All), MemberType = typeof(Modes))]
-	public static async Task ThenDoWithState_AFoundNull_GivesTheActionNull(Mode mode)
+	public static async Task OnSuccessWithState_AFoundNull_GivesTheActionNull(Mode mode)
 	{
 		Log log = new();
 
-		DbResult<string?> result = await ThenDo(
+		DbResult<string?> result = await OnSuccess(
 			mode,
 			new DbResult<string?>((string?)null),
 			log,
@@ -102,25 +102,25 @@ public static class SideEffectTests
 
 	[Theory]
 	[MemberData(nameof(Modes.All), MemberType = typeof(Modes))]
-	public static async Task ThenDoWithState_DoesNotRun_OnNone_AFailure_OrADefaultResult(Mode mode)
+	public static async Task OnSuccessWithState_DoesNotRun_OnNone_AFailure_OrADefaultResult(Mode mode)
 	{
 		Log log = new();
 
-		await ThenDo(mode, new DbResult<int>(new None()), log, static (log, x) => log.Lines.Add("none"));
-		await ThenDo(mode, new DbResult<int>(Boom), log, static (log, x) => log.Lines.Add("failure"));
-		await ThenDo(mode, default(DbResult<int>), log, static (log, x) => log.Lines.Add("default"));
+		await OnSuccess(mode, new DbResult<int>(new None()), log, static (log, x) => log.Lines.Add("none"));
+		await OnSuccess(mode, new DbResult<int>(Boom), log, static (log, x) => log.Lines.Add("failure"));
+		await OnSuccess(mode, default(DbResult<int>), log, static (log, x) => log.Lines.Add("default"));
 
 		Assert.Empty(log.Lines);
 	}
 
 	[Theory]
 	[MemberData(nameof(Modes.All), MemberType = typeof(Modes))]
-	public static async Task ThenDoWithState_ANullState_IsPassedOn(Mode mode)
+	public static async Task OnSuccessWithState_ANullState_IsPassedOn(Mode mode)
 	{
 		bool called = false;
 		string? seen = "unset";
 
-		await ThenDo<int, string?>(mode, new DbResult<int>(1), null, (state, x) =>
+		await OnSuccess<int, string?>(mode, new DbResult<int>(1), null, (state, x) =>
 		{
 			called = true;
 			seen = state;
@@ -132,11 +132,11 @@ public static class SideEffectTests
 
 	[Theory]
 	[MemberData(nameof(Modes.All), MemberType = typeof(Modes))]
-	public static async Task ThenDoWithState_AValueTypeState_IsPassedAsItIs(Mode mode)
+	public static async Task OnSuccessWithState_AValueTypeState_IsPassedAsItIs(Mode mode)
 	{
 		int seen = 0;
 
-		await ThenDo(mode, new DbResult<int>(1), 42, (state, x) => seen = state + x);
+		await OnSuccess(mode, new DbResult<int>(1), 42, (state, x) => seen = state + x);
 
 		Assert.Equal(43, seen);
 	}

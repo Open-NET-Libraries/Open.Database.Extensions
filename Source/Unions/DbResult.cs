@@ -25,7 +25,7 @@ public readonly struct None;
 /// <para>
 /// A <see cref="DbResult{T}"/> is a C# union of exactly three cases, so a <see langword="switch"/> with an arm for each is complete, and the compiler says when one is missing.
 /// After <c>.Try()</c>, a call gives a case instead of throwing what the database or the mapping threw.
-/// It still throws, at the call, for a <see langword="null"/> argument, a <see langword="default"/> stage and a type the package refuses; what returns a plain value (<c>OrDefault</c>, <c>Or</c>, <c>OrThrow</c> and the two-handler <c>Match</c>) can throw a failure.
+/// It still throws, at the call, for a <see langword="null"/> argument, a <see langword="default"/> stage and a type the package refuses; what returns a plain value (<c>OrDefault</c>, <c>OrNull</c>, <c>Or</c>, <c>OrThrow</c> and the two-handler <c>Match</c>) can throw a failure.
 /// The cancellation of the terminal's token always throws and is never a case, which is why a <see langword="switch"/> with three arms is complete.
 /// </para>
 /// <para>
@@ -116,6 +116,7 @@ public readonly struct DbResult<T> : IUnion, IEquatable<DbResult<T>>
 	/// Gets whether this is the failure case: an exception that was thrown, or a result that was never assigned.
 	/// </summary>
 	/// <value><see langword="true"/> for a failure and for a <see langword="default"/> result; otherwise, <see langword="false"/>.</value>
+	[MemberNotNullWhen(true, nameof(Error))]
 	public bool IsFailure => _state is Failed or Unassigned;
 
 	/// <summary>

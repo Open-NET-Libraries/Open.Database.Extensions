@@ -164,9 +164,9 @@ static class DbResultOps
 		}
 	}
 
-	// ---- ThenDo, OnFailure, OrElse ----
+	// ---- OnSuccess, OnNone, OnFailure, OrElse ----
 
-	public static DbResult<T> ThenDo<T>(
+	public static DbResult<T> OnSuccess<T>(
 		DbResult<T> result,
 		Action<T> action)
 	{
@@ -186,7 +186,7 @@ static class DbResultOps
 		}
 	}
 
-	public static DbResult<T> ThenDo<T, TState>(
+	public static DbResult<T> OnSuccess<T, TState>(
 		DbResult<T> result,
 		TState state,
 		Action<TState, T> action)
@@ -199,6 +199,47 @@ static class DbResultOps
 		try
 		{
 			action(state, result.GetValue());
+			return result;
+		}
+		catch (Exception ex) when (TryRun.IsCase(ex))
+		{
+			return new DbResult<T>(ex);
+		}
+	}
+
+	public static DbResult<T> OnNone<T>(
+		DbResult<T> result,
+		Action action)
+	{
+		if (!result.IsNone)
+		{
+			return result;
+		}
+
+		try
+		{
+			action();
+			return result;
+		}
+		catch (Exception ex) when (TryRun.IsCase(ex))
+		{
+			return new DbResult<T>(ex);
+		}
+	}
+
+	public static DbResult<T> OnNone<T, TState>(
+		DbResult<T> result,
+		TState state,
+		Action<TState> action)
+	{
+		if (!result.IsNone)
+		{
+			return result;
+		}
+
+		try
+		{
+			action(state);
 			return result;
 		}
 		catch (Exception ex) when (TryRun.IsCase(ex))
@@ -248,7 +289,7 @@ static class DbResultOps
 		}
 	}
 
-	public static ValueTask<DbResult<T>> ThenDoAsync<T>(
+	public static ValueTask<DbResult<T>> OnSuccessAsync<T>(
 		DbResult<T> result,
 		Func<T, ValueTask> action)
 	{
@@ -267,7 +308,7 @@ static class DbResultOps
 		}
 	}
 
-	public static ValueTask<DbResult<T>> ThenDoAsync<T, TState>(
+	public static ValueTask<DbResult<T>> OnSuccessAsync<T, TState>(
 		DbResult<T> result,
 		TState state,
 		Func<TState, T, ValueTask> action)
@@ -280,6 +321,45 @@ static class DbResultOps
 		try
 		{
 			return Awaited(result, action(state, result.GetValue()));
+		}
+		catch (Exception ex) when (TryRun.IsCase(ex))
+		{
+			return new(new DbResult<T>(ex));
+		}
+	}
+
+	public static ValueTask<DbResult<T>> OnNoneAsync<T>(
+		DbResult<T> result,
+		Func<ValueTask> action)
+	{
+		if (!result.IsNone)
+		{
+			return new(result);
+		}
+
+		try
+		{
+			return Awaited(result, action());
+		}
+		catch (Exception ex) when (TryRun.IsCase(ex))
+		{
+			return new(new DbResult<T>(ex));
+		}
+	}
+
+	public static ValueTask<DbResult<T>> OnNoneAsync<T, TState>(
+		DbResult<T> result,
+		TState state,
+		Func<TState, ValueTask> action)
+	{
+		if (!result.IsNone)
+		{
+			return new(result);
+		}
+
+		try
+		{
+			return Awaited(result, action(state));
 		}
 		catch (Exception ex) when (TryRun.IsCase(ex))
 		{
@@ -344,6 +424,26 @@ static class DbResultOps
 		{
 			await step.ConfigureAwait(false);
 			return result;
+		}
+		catch (Exception ex) when (TryRun.IsCase(ex))
+		{
+			return new DbResult<T>(ex);
+		}
+	}
+
+	public static DbResult<T> OrElse<T>(
+		DbResult<T> result,
+		Func<Exception, DbResult<T>> next)
+	{
+		// A never-assigned result is a defect in the caller's code: it passes through, as it does through Catch.
+		if (!result.IsFailure || result.IsUnassigned)
+		{
+			return result;
+		}
+
+		try
+		{
+			return next(result.Error!);
 		}
 		catch (Exception ex) when (TryRun.IsCase(ex))
 		{
@@ -788,6 +888,22 @@ static class DbResultOps
 	static void ThrowFailure<T>(DbResult<T> result)
 		=> ExceptionDispatchInfo.Capture(result.Error!).Throw();
 
+	public static T? OrNull<T>(DbResult<T> result)
+		where T : struct
+	{
+		if (result.IsSuccess)
+		{
+			return result.GetValue();
+		}
+
+		if (!result.IsNone)
+		{
+			ThrowFailure(result);
+		}
+
+		return null;
+	}
+
 	public static T? OrDefault<T>(DbResult<T> result)
 	{
 		if (result.IsSuccess)
@@ -847,6 +963,31 @@ static class DbResultOps
 
 		ThrowFailure(result);
 		return default!;
+	}
+
+	public static T OrThrow<T>(
+		DbResult<T> result,
+		Func<Exception> none)
+	{
+		if (!result.IsNone)
+		{
+			return OrThrow(result);
+		}
+
+		throw none() ?? new InvalidOperationException(UnionMessages.NoRowFunctionGaveNull);
+	}
+
+	public static T OrThrow<T, TState>(
+		DbResult<T> result,
+		TState state,
+		Func<TState, Exception> none)
+	{
+		if (!result.IsNone)
+		{
+			return OrThrow(result);
+		}
+
+		throw none(state) ?? new InvalidOperationException(UnionMessages.NoRowFunctionGaveNull);
 	}
 
 	public static TResult Match<T, TResult>(

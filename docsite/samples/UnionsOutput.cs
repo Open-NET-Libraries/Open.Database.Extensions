@@ -46,10 +46,11 @@ public static class PublishEndpoints
 		#region unions_publish_try
 		=> await posts.Publish(id)
 			.Try().ExecuteOutputAsync(ct)
-			.OnFailure(log, static (log, ex) => log.LogError(ex, "The post could not be published."))
-			.Match<int, Results<Ok<int>, ProblemHttpResult>>(
-				static revision => TypedResults.Ok(revision),
-				static () => throw new UnreachableException("An output call has no no-row case."),
-				static _ => TypedResults.Problem(statusCode: 500));
+			.OnFailure(log, Log.PostNotPublished) switch
+			{
+				int revision => TypedResults.Ok(revision),
+				None => throw new UnreachableException("An output call has no no-row case."),
+				Exception => TypedResults.Problem(statusCode: 500),
+			};
 		#endregion
 }

@@ -1,3 +1,5 @@
+using System.Data.Common;
+using Microsoft.Extensions.Logging;
 using Open.Database.Extensions;
 
 namespace Samples.Unions;
@@ -31,7 +33,7 @@ public static class Pipelines
 			.Then(post => authors.ById(post.AuthorId)
 				.Try().SingleAsync(ct)
 				.Then(author => $"{post.Title}, by {author.Name}"))
-			.OrDefault(); // not found: null; failed: the exception is thrown here
+			.OrDefault(); // no row: null; a failure is thrown here
 		#endregion
 
 		return byline;
@@ -50,12 +52,48 @@ public static class Pipelines
 	public static async Task<DbResult<Post>> BySlugTryAsync(PostCommands posts, string slug, CancellationToken ct)
 	{
 		#region unions_slug_try
-		DbResult<Post> post = await posts.BySlug(slug)
+		DbResult<Post> result = await posts.BySlug(slug)
 			.Try().SingleAsync(ct)
 			.OrElse(() => posts.ByFormerSlug(slug)
 				.Try().SingleAsync(ct));
 		#endregion
 
+		return result;
+	}
+
+	public static async Task<DbResult<Post>> FailureOrElseAsync(PostCommands posts, int id, CancellationToken ct)
+	{
+		#region unions_failure_orelse
+		// A database error is replaced by one that names the post; any other failure stays the failure it was.
+		DbResult<Post> result = await posts.ById(id)
+			.Try().SingleAsync(ct)
+			.OrElse(ex => ex is DbException ? new InvalidOperationException($"Post {id} could not be read.", ex) : ex);
+		#endregion
+
+		return result;
+	}
+
+	public static async Task<Post> OrThrowNoRowAsync(PostCommands posts, int id, CancellationToken ct)
+	{
+		#region unions_orthrow_norow
+		Post post = await posts.ById(id)
+			.Try().SingleAsync(ct)
+			.OrThrow(id, static id => new KeyNotFoundException($"No post {id}."));
+		#endregion
+
 		return post;
+	}
+
+	public static async Task<DbResult<Post>> SideEffectsAsync(PostCommands posts, ILogger<PostCommands> log, int id, CancellationToken ct)
+	{
+		#region unions_side_effects
+		DbResult<Post> result = await posts.ById(id)
+			.Try().SingleAsync(ct)
+			.OnSuccess(log, Log.PostRead)
+			.OnNone(log, Log.NoSuchPost)
+			.OnFailure(log, Log.PostNotRead);
+		#endregion
+
+		return result;
 	}
 }
