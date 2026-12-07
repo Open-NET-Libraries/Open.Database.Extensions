@@ -13,6 +13,9 @@ public static class ThrownAtTheCallTests
 
 	sealed record Created(int PostId);
 
+	const string DefaultQuery
+		= "This query is a default value; it was not created by Map<T>(). Create the query with Map<T>(), then call .Try() on it.";
+
 	const string DefaultCommand
 		= "This TryCommand was not made by .Try(); a default value cannot be used. Call .Try() on the command.";
 
@@ -116,7 +119,7 @@ public static class ThrownAtTheCallTests
 				() => query.AnyAsync(Ct).AsTaskValue(),
 				() => query.CountAsync(Ct).AsTaskValue(),
 			},
-			call => Assert.Throws<InvalidOperationException>(() => call()));
+			call => Assert.Equal(DefaultQuery, Assert.Throws<InvalidOperationException>(() => call()).Message));
 	}
 
 	[Fact]

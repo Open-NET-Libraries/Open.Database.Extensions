@@ -112,6 +112,15 @@ public static class TypeGuardTests
 		Assert.Throws<InvalidOperationException>(() => DbNonQuery.Procedure("dbo.P").Output<Exception>("total"));
 	}
 
+	// Core refuses None as well, when the definition is declared (Output<None>() has no member, Output<None>("x") is a model), so a call of this type
+	// reaches .Try() only as a default value: the guard sits before anything looks at what the call is bound to.
+	[Fact]
+	public static void AnOutput_OfNone_IsRefusedAtTry_EvenForADefaultCall()
+	{
+		BoundCall<OutputKind<None>> call = default;
+
+		AssertRefused("None", TryFix, () => call.Try());
+	}
 	[Fact]
 	public static void AMappedQuery_OfTheBlogModel_IsAccepted()
 	{

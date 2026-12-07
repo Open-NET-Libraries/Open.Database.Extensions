@@ -50,7 +50,8 @@ public readonly struct TryQuery<T>
 	public ValueTask<DbResult<T>> FirstAsync(
 		CancellationToken cancellationToken = default)
 	{
-		_core.EnsureCommand();
+		TryRun.EnsureBound(_core);
+		cancellationToken.ThrowIfCancellationRequested();
 
 		try
 		{
@@ -73,7 +74,8 @@ public readonly struct TryQuery<T>
 	public ValueTask<DbResult<T>> SingleAsync(
 		CancellationToken cancellationToken = default)
 	{
-		_core.EnsureCommand();
+		TryRun.EnsureBound(_core);
+		cancellationToken.ThrowIfCancellationRequested();
 
 		try
 		{
@@ -96,7 +98,8 @@ public readonly struct TryQuery<T>
 	public ValueTask<DbResult<List<T>>> ToListAsync(
 		CancellationToken cancellationToken = default)
 	{
-		_core.EnsureCommand();
+		TryRun.EnsureBound(_core);
+		cancellationToken.ThrowIfCancellationRequested();
 
 		try
 		{
@@ -119,7 +122,8 @@ public readonly struct TryQuery<T>
 	public ValueTask<DbResult<T[]>> ToArrayAsync(
 		CancellationToken cancellationToken = default)
 	{
-		_core.EnsureCommand();
+		TryRun.EnsureBound(_core);
+		cancellationToken.ThrowIfCancellationRequested();
 
 		try
 		{
@@ -142,7 +146,8 @@ public readonly struct TryQuery<T>
 	public ValueTask<DbResult<ImmutableArray<T>>> ToImmutableArrayAsync(
 		CancellationToken cancellationToken = default)
 	{
-		_core.EnsureCommand();
+		TryRun.EnsureBound(_core);
+		cancellationToken.ThrowIfCancellationRequested();
 
 		try
 		{
@@ -182,7 +187,8 @@ public readonly struct TryQuery<T>
 		IEqualityComparer<T>? comparer,
 		CancellationToken cancellationToken = default)
 	{
-		_core.EnsureCommand();
+		TryRun.EnsureBound(_core);
+		cancellationToken.ThrowIfCancellationRequested();
 
 		try
 		{
@@ -234,7 +240,8 @@ public readonly struct TryQuery<T>
 			throw UnionMessages.Missing(nameof(keySelector));
 		}
 
-		_core.EnsureCommand();
+		TryRun.EnsureBound(_core);
+		cancellationToken.ThrowIfCancellationRequested();
 
 		try
 		{
@@ -300,7 +307,8 @@ public readonly struct TryQuery<T>
 			throw UnionMessages.Missing(nameof(valueSelector));
 		}
 
-		_core.EnsureCommand();
+		TryRun.EnsureBound(_core);
+		cancellationToken.ThrowIfCancellationRequested();
 
 		try
 		{
@@ -328,7 +336,8 @@ public readonly struct TryQuery<T>
 	public ValueTask<DbResult<bool>> AnyAsync(
 		CancellationToken cancellationToken = default)
 	{
-		_core.EnsureCommand();
+		TryRun.EnsureBound(_core);
+		cancellationToken.ThrowIfCancellationRequested();
 
 		try
 		{
@@ -351,7 +360,8 @@ public readonly struct TryQuery<T>
 	public ValueTask<DbResult<int>> CountAsync(
 		CancellationToken cancellationToken = default)
 	{
-		_core.EnsureCommand();
+		TryRun.EnsureBound(_core);
+		cancellationToken.ThrowIfCancellationRequested();
 
 		try
 		{

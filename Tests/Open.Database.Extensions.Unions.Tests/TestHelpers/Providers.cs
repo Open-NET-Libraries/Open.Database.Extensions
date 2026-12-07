@@ -96,6 +96,12 @@ public sealed class StubOptions
 
 	/// <summary>The value a scalar read gives.</summary>
 	public object? Scalar { get; init; } = 5;
+
+	/// <summary>When set, the value the return-code parameter holds after a call.</summary>
+	public object? ReturnCode { get; init; }
+
+	/// <summary>When set, the value every output parameter holds after a call.</summary>
+	public object? OutputValue { get; init; }
 }
 
 [ExcludeFromCodeCoverage]
@@ -138,6 +144,27 @@ public sealed class StubCommand(StubConnection connection, StubOptions options)
 			? throw error
 			: throw new NotSupportedException();
 
+	// What a server does when a call ends: the parameters that carry a value back are filled.
+	void Deliver()
+	{
+		if (options.ReturnCode is null && options.OutputValue is null)
+		{
+			return;
+		}
+
+		foreach (DbParameter parameter in DbParameterCollection)
+		{
+			if (parameter.Direction == ParameterDirection.ReturnValue)
+			{
+				parameter.Value = options.ReturnCode;
+			}
+			else if (parameter.Direction is ParameterDirection.Output or ParameterDirection.InputOutput)
+			{
+				parameter.Value = options.OutputValue;
+			}
+		}
+	}
+
 	async Task<T> Answer<T>(T value, CancellationToken cancellationToken)
 	{
 		if (options.ThrowsWhenCanceled is { } error)
@@ -157,6 +184,7 @@ public sealed class StubCommand(StubConnection connection, StubOptions options)
 			await Task.Delay(20, CancellationToken.None);
 		}
 
+		Deliver();
 		return value;
 	}
 }

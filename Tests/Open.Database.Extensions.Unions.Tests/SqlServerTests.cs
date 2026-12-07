@@ -187,6 +187,19 @@ public static class SqlServerTests
 		Assert.IsType<SqlException>(rows.Error);
 	}
 
+	// ---- a token that is already canceled ----
+
+	[Fact]
+	public static void ACanceledToken_ThrowsAtTheCall_OnEveryTerminal_AndOpensNoConnection()
+	{
+		LocalDbFixture.SkipUnlessAvailable();
+		using CancellationTokenSource source = new();
+		source.Cancel();
+		using CanceledCalls calls = new(static () => LocalDbFixture.Create(), source.Token);
+
+		calls.AssertEveryTerminalThrowsAtTheCall(source.Token);
+	}
+
 	// ---- the cancellation of SqlClient (A11.7) ----
 	// SqlClient cancels a running command by throwing a SqlException, which is not an OperationCanceledException.
 	// The terminal's own token is canceled, so the call throws an OperationCanceledException that carries the token and wraps SqlClient's exception.

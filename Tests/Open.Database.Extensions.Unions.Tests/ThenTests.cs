@@ -334,6 +334,58 @@ public static class ThenTests
 		Assert.Equal(ObjectFix, ex.Message);
 	}
 
+	[Fact]
+	public static void Then_AsyncContinue_ToNone_OnATask_Throws_WithTheFix()
+	{
+		Func<int, ValueTask<DbResult<None>>> next = static _ => new(new DbResult<None>(new None()));
+		var task = new ValueTask<DbResult<int>>(new DbResult<int>(1));
+
+#pragma warning disable CA2012 // The call throws before it returns a ValueTask.
+		NotSupportedException ex = Assert.Throws<NotSupportedException>(() => task.Then(next));
+#pragma warning restore CA2012
+
+		Assert.Equal(
+			"A DbResult<None> cannot tell a value from no row or a failure. Return the value's own type from the delegate.",
+			ex.Message);
+	}
+
+	[Fact]
+	public static void Then_AsyncContinue_ToAnExceptionType_OnATask_Throws_WithTheFix()
+	{
+		Func<int, ValueTask<DbResult<InvalidOperationException>>> specific
+			= static _ => new(new DbResult<InvalidOperationException>(new InvalidOperationException()));
+		Func<int, ValueTask<DbResult<Exception>>> general
+			= static _ => new(new DbResult<Exception>(new Exception()));
+		var task = new ValueTask<DbResult<int>>(new DbResult<int>(1));
+
+#pragma warning disable CA2012 // The calls throw before they return a ValueTask.
+		NotSupportedException forSpecific = Assert.Throws<NotSupportedException>(() => task.Then(specific));
+		NotSupportedException forGeneral = Assert.Throws<NotSupportedException>(() => task.Then(general));
+#pragma warning restore CA2012
+
+		Assert.Equal(
+			"A DbResult<InvalidOperationException> cannot tell a value from no row or a failure. Return the value's own type from the delegate.",
+			forSpecific.Message);
+		Assert.Equal(
+			"A DbResult<Exception> cannot tell a value from no row or a failure. Return the value's own type from the delegate.",
+			forGeneral.Message);
+	}
+
+	[Theory]
+	[MemberData(nameof(Modes.Tasks), MemberType = typeof(Modes))]
+	public static void Then_OnATask_ToNone_OrAnExceptionType_Throws_WithTheFix_EvenOnAFailedInput(Mode mode)
+	{
+		// The receiver is the task of a result (completed or not), and the input a failure: the check runs at the call, before the input is looked at.
+		Func<int, None> toNone = static _ => new None();
+		Func<int, DbResult<InvalidOperationException>> toException = static _ => new DbResult<InvalidOperationException>(new InvalidOperationException());
+
+		Assert.Equal(
+			"A DbResult<None> cannot tell a value from no row or a failure. Return the value's own type from the delegate.",
+			ThrowsFor(mode, Failure, toNone));
+		Assert.Equal(
+			"A DbResult<InvalidOperationException> cannot tell a value from no row or a failure. Return the value's own type from the delegate.",
+			ThrowsFor(mode, Failure, toException));
+	}
 	// The message of the exception that Then throws at the call, in the form (a result or the task of one) the mode names.
 	static string ThrowsFor<T, U>(Mode mode, DbResult<T> input, Func<T, U> map)
 		=> mode == Mode.Plain

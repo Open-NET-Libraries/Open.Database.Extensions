@@ -39,6 +39,8 @@ public readonly struct TryScalar<T>
 		DbQuery definition = call.Definition;
 		object source = call.SourceCore;
 
+		cancellationToken.ThrowIfCancellationRequested();
+
 		try
 		{
 			// A capture is refused at .Try(), so none is run here.
@@ -95,6 +97,7 @@ public readonly struct TryNonQuery
 		CancellationToken cancellationToken = default)
 	{
 		TryRun.EnsureBound(_call);
+		cancellationToken.ThrowIfCancellationRequested();
 
 		try
 		{
@@ -126,6 +129,7 @@ public readonly struct TryNonQuery
 		ReturnCode<T>.ThrowUnlessScalar();
 		_call.Captures?.ThrowIfReturnBeside(cancellationToken);
 		TryRun.EnsureBound(_call);
+		cancellationToken.ThrowIfCancellationRequested();
 
 		try
 		{
@@ -173,6 +177,7 @@ public readonly struct TryOutput<TOut>
 		CancellationToken cancellationToken = default)
 	{
 		TryRun.EnsureBound(_call);
+		cancellationToken.ThrowIfCancellationRequested();
 
 		try
 		{
@@ -221,6 +226,8 @@ public readonly struct TryCommand
 	{
 		ExpressiveDbCommand command = _command
 			?? throw new InvalidOperationException(UnionMessages.DefaultCommand);
+
+		cancellationToken.ThrowIfCancellationRequested();
 
 		try
 		{

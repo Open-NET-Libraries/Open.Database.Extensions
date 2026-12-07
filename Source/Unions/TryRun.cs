@@ -51,6 +51,19 @@ static class TryRun
 	public static void EnsureBound<TKind>(BoundCall<TKind> call)
 		=> _ = call.Call.Definition;
 
+	// The same refusal for a rows query: Core's own check, with this package's message (which says what to do) in its place.
+	public static void EnsureBound<T>(MappedQueryCore<T> core)
+	{
+		try
+		{
+			core.EnsureCommand();
+		}
+		catch (InvalidOperationException ex)
+		{
+			throw new InvalidOperationException(UnionMessages.DefaultQuery, ex);
+		}
+	}
+
 	/// <summary>
 	/// Tells whether an operator turns this exception, thrown by its delegate, into the failure case.
 	/// </summary>

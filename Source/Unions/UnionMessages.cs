@@ -23,6 +23,9 @@ static class UnionMessages
 	public const string DefaultCommand
 		= "This TryCommand was not made by .Try(); a default value cannot be used. Call .Try() on the command.";
 
+	public const string DefaultQuery
+		= "This query is a default value; it was not created by Map<T>(). Create the query with Map<T>(), then call .Try() on it.";
+
 	public const string DelegateHint
 		= "Pass the delegate the operator runs.";
 

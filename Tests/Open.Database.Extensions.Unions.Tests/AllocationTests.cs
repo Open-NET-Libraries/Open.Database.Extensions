@@ -315,31 +315,85 @@ public static class AllocationTests
 		Alloc.AssertZero(() => Sink<int>.Value = Failed.Match(static x => x, static () => 0, static ex => -1));
 	}
 
-	// ---- terminals against Core's, on the synchronous path: report-only ----
+	// ---- terminals against Core's, on the synchronous path: exact ----
 
-	[Fact]
-	public static void ATerminal_OnTheSynchronousPath_ComparedWithCores_IsReported()
+	// One terminal of the package and the call of Core that does the same work, each measured on the calling thread over calls that complete at once.
+	static (string Name, long Core, long Tried) Compare<TCore, TTried>(
+		string name,
+		Func<ValueTask<TCore>> core,
+		Func<ValueTask<TTried>> tried)
 	{
-		BoundCall<ScalarKind<int>> scalar = DbQuery
-			.Text("select 1")
-			.Scalar<int>()
-			.Using(StubConnection.Factory(new StubOptions()));
-		BoundCall<NonQueryKind> write = DbNonQuery
-			.Text("delete from posts")
-			.Using(StubConnection.Factory(new StubOptions()));
-		CancellationToken ct = CancellationToken.None;
-
-		long coreScalar = Alloc.Measure(() => Sink<int>.Value = scalar.ExecuteScalarAsync(ct).GetAwaiter().GetResult(), 2_000);
-		long tryScalar = Alloc.Measure(() => Sink<DbResult<int>>.Value = scalar.Try().ExecuteScalarAsync(ct).GetAwaiter().GetResult(), 2_000);
-		long coreWrite = Alloc.Measure(() => Sink<int>.Value = write.ExecuteNonQueryAsync(ct).GetAwaiter().GetResult(), 2_000);
-		long tryWrite = Alloc.Measure(() => Sink<DbResult<int>>.Value = write.Try().ExecuteNonQueryAsync(ct).GetAwaiter().GetResult(), 2_000);
+		const int calls = 2_000;
+		long coreBytes = Alloc.Measure(() => Sink<TCore>.Value = core().GetAwaiter().GetResult(), calls);
+		long triedBytes = Alloc.Measure(() => Sink<TTried>.Value = tried().GetAwaiter().GetResult(), calls);
 
 		Alloc.Report(
-			$"ALLOC terminals per call (2000 calls): scalar core={coreScalar / 2000.0:0.##} try={tryScalar / 2000.0:0.##}; write core={coreWrite / 2000.0:0.##} try={tryWrite / 2000.0:0.##}");
-		Assert.InRange(tryScalar - coreScalar, long.MinValue, 2_000L * 128);
-		Assert.InRange(tryWrite - coreWrite, long.MinValue, 2_000L * 128);
+			$"ALLOC {name} per call ({calls} calls): core={coreBytes / (double)calls:0.##} try={triedBytes / (double)calls:0.##}");
+		return (name, coreBytes, triedBytes);
 	}
 
+	static List<(string Name, long Core, long Tried)> TheRowsTerminals()
+	{
+		MappedQuery<SynPost> one = Synthetic.Query.Using(Synthetic.Factory(1, suspends: false));
+		MappedQuery<SynPost> three = Synthetic.Query.Using(Synthetic.Factory(3, suspends: false));
+		TryQuery<SynPost> tryOne = one.Try();
+		TryQuery<SynPost> tryThree = three.Try();
+		CancellationToken ct = CancellationToken.None;
+
+		return
+		[
+			Compare("FirstAsync against FirstOrDefaultAsync", () => one.FirstOrDefaultAsync(ct), () => tryOne.FirstAsync(ct)),
+			Compare("FirstAsync against FirstAsync", () => one.FirstAsync(ct), () => tryOne.FirstAsync(ct)),
+			Compare("SingleAsync against SingleOrDefaultAsync", () => one.SingleOrDefaultAsync(ct), () => tryOne.SingleAsync(ct)),
+			Compare("SingleAsync against SingleAsync", () => one.SingleAsync(ct), () => tryOne.SingleAsync(ct)),
+			Compare("ToListAsync", () => three.ToListAsync(ct), () => tryThree.ToListAsync(ct)),
+			Compare("ToArrayAsync", () => three.ToArrayAsync(ct), () => tryThree.ToArrayAsync(ct)),
+			Compare("ToImmutableArrayAsync", () => three.ToImmutableArrayAsync(ct), () => tryThree.ToImmutableArrayAsync(ct)),
+			Compare("ToHashSetAsync", () => three.ToHashSetAsync(ct), () => tryThree.ToHashSetAsync(ct)),
+			Compare("ToDictionaryAsync(key)", () => three.ToDictionaryAsync(static p => p.Id, ct), () => tryThree.ToDictionaryAsync(static p => p.Id, ct)),
+			Compare("ToDictionaryAsync(key, value)", () => three.ToDictionaryAsync(static p => p.Id, static p => p.Title, ct), () => tryThree.ToDictionaryAsync(static p => p.Id, static p => p.Title, ct)),
+			Compare("AnyAsync", () => three.AnyAsync(ct), () => tryThree.AnyAsync(ct)),
+			Compare("CountAsync", () => three.CountAsync(ct), () => tryThree.CountAsync(ct)),
+		];
+	}
+
+	static List<(string Name, long Core, long Tried)> TheCallTerminals()
+	{
+		IDbConnectionFactory<StubConnection> factory = StubConnection.Factory(new StubOptions { ReturnCode = 7, OutputValue = 9 });
+		BoundCall<ScalarKind<int>> scalar = DbQuery.Text("select 1").Scalar<int>().Using(factory);
+		BoundCall<NonQueryKind> write = DbNonQuery.Text("delete from posts").Using(factory);
+		BoundCall<OutputKind<int?>> output = DbNonQuery.Procedure("dbo.P").Output<int?>("total").Using(factory);
+		using StubConnection connection = new(new StubOptions());
+		ExpressiveDbCommand command = new(connection, System.Data.CommandType.Text, "delete from posts");
+		CancellationToken ct = CancellationToken.None;
+
+		return
+		[
+			Compare("ExecuteScalarAsync", () => scalar.ExecuteScalarAsync(ct), () => scalar.Try().ExecuteScalarAsync(ct)),
+			Compare("ExecuteNonQueryAsync", () => write.ExecuteNonQueryAsync(ct), () => write.Try().ExecuteNonQueryAsync(ct)),
+			Compare("ExecuteReturnAsync<int>", () => write.ExecuteReturnAsync<int>(ct), () => write.Try().ExecuteReturnAsync<int>(ct)),
+			Compare("ExecuteOutputAsync", () => output.ExecuteOutputAsync(ct), () => output.Try().ExecuteOutputAsync(ct)),
+			Compare("TryCommand.ExecuteNonQueryAsync", () => command.ExecuteNonQueryAsync(ct), () => command.Try().ExecuteNonQueryAsync(ct)),
+		];
+	}
+
+	[Fact]
+	public static void TheRowsTerminals_OnTheSynchronousPath_AllocateExactlyWhatCoresCallAllocates()
+	{
+		foreach ((string name, long core, long tried) in TheRowsTerminals())
+		{
+			Assert.True(core == tried, $"{name}: core {core} B, try {tried} B over 2000 calls.");
+		}
+	}
+
+	[Fact]
+	public static void TheCallTerminals_OnTheSynchronousPath_AllocateExactlyWhatCoresCallAllocates()
+	{
+		foreach ((string name, long core, long tried) in TheCallTerminals())
+		{
+			Assert.True(core == tried, $"{name}: core {core} B, try {tried} B over 2000 calls.");
+		}
+	}
 	[Fact]
 	public static void ASuspendedRead_ComparedWithCores_IsReported()
 	{

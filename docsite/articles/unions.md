@@ -50,7 +50,7 @@ A `switch` still has a `None` arm where `None` cannot happen. Throw an `Unreacha
 
 ## Operators
 
-Operators run on a `DbResult<T>` and on the `ValueTask<DbResult<T>>` a terminal returns, so a chain awaits once, at the end. Those that keep the shape return a `DbResult`:
+Operators run on a `DbResult<T>` and on the `ValueTask<DbResult<T>>` a terminal returns, so a chain awaits once, at the end. A terminal's task is a `ValueTask` and is awaited once: a second `await` is flagged by analyzer CA2012. Those that keep the shape return a `DbResult`:
 
 | Operator | Runs on | Gives |
 |---|---|---|
@@ -97,9 +97,9 @@ For a nullable `T`, test `IsSuccess`: `TryGetValue(out T)` is `false` for a foun
 
 ## Cancellation
 
-The terminal looks at its own token (the one passed to it) when it catches an exception. If that token is canceled and the call fails, the terminal throws; a call that finishes before the cancellation is seen returns what it found. The token's cancellation is never a case, so a `switch` has three arms and no fourth for cancellation. A token that is canceled before the call throws too.
+The terminal throws when its own token (the one passed to it) is canceled. A token canceled before the call throws at the call, before anything runs. A token canceled while the call runs throws when the call fails. A cancellation that arrives after the read has finished is not seen: the call returns what it found. The token's cancellation is never a case, so a `switch` has three arms and no fourth for cancellation.
 
-- What is thrown is the `OperationCanceledException` the call raised. Any other exception raised at the same moment (a provider's own cancel error) is wrapped in an `OperationCanceledException` that keeps it as the inner exception, so a `catch (DbException)` around the call does not see it.
+- When the call is canceled while it runs, what is thrown is the `OperationCanceledException` the call raised. Any other exception raised at the same moment (a provider's own cancel error) is wrapped in an `OperationCanceledException` that keeps it as the inner exception, so a `catch (DbException)` around the call does not see it.
 - An `OperationCanceledException` while the token is not canceled (a provider timeout, for example) is an ordinary failure, and `Catch` catches it.
 - An operator turns what its delegate throws into the failure case, except an `OperationCanceledException` whose own token is canceled: that one is thrown again. So a terminal run inside `Then` or `OrElse` throws its cancellation through the whole chain. The rule goes by the exception's own token, so any canceled `OperationCanceledException` passes through, not only a terminal's.
 - An operator throws the cancellation at the call when its task has already completed successfully; otherwise (a task still running, or one that completed with a failure) the returned task carries it. Either way the `await` throws it.
@@ -133,7 +133,7 @@ A `DbResult` is not data: writing or reading one as JSON throws `NotSupportedExc
 
 ## What it costs
 
-A read that completes without waiting costs what Core's call costs: the same bytes. A read that suspends costs more: in the spike's allocation test (a synthetic provider in which all 200 of 200 calls suspended, not SQL Server) a `FirstAsync` allocated 1873 B against 1760 B for Core's `FirstOrDefaultAsync`, which is 113 B (6%) more. Timing was not measured.
+A read that completes without waiting costs exactly what Core's call costs. The allocation tests (a synthetic and a stub provider, not SQL Server) measure the same bytes for every terminal as for the Core call that does the same work (for `FirstAsync` and `SingleAsync`, both Core's `...OrDefaultAsync` and its `FirstAsync` or `SingleAsync`). A read that suspends costs more: in the spike's allocation test (a synthetic provider in which all 200 of 200 calls suspended, not SQL Server) a `FirstAsync` allocated 1873 B against 1760 B for Core's `FirstOrDefaultAsync`, which is 113 B (6%) more. Timing was not measured.
 
 `.Try()`, a `switch` on the result, and the operators with static lambdas allocate nothing. A lambda that captures allocates its closure at every call, on the success path too (80 B measured for a capturing `Then`). A direct read of the hidden `Value` member boxes a value type: use a `switch`.
 
