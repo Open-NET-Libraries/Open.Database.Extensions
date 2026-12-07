@@ -78,6 +78,19 @@ public static class ToStringTests
 		}
 	}
 
+	[Fact]
+	public static void AConversionFromANullValue_IsAFoundNull_NotNoRow_AndNotAnException()
+	{
+		Post? missing = null;
+
+		DbResult<Post> result = missing!;
+
+		Assert.True(result.IsSuccess);
+		Assert.False(result.IsNone);
+		Assert.False(result.IsFailure);
+		Assert.Contains("a found NULL", result.ToString());
+	}
+
 	// ---- the debugger shows the same text ----
 
 	[Fact]

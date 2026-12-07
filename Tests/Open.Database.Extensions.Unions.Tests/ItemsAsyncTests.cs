@@ -474,4 +474,57 @@ public static class ItemsAsyncTests
 
 		Assert.True(found.Length == 0, ShapeCompileTests.Show(found));
 	}
+
+	// ---- laws, each also against the synchronous form with the same function ----
+
+	[Theory]
+	[MemberData(nameof(ModesAndKinds))]
+	public static async Task SelectAsync_OfTheIdentity_GivesAnEqualCollection_AndComposes_LikeSelect(Mode mode, bool array)
+	{
+		DbResult<int[]> input = Items(1, 2, 3, 4);
+		Func<int, int> f = static x => x + 1;
+		Func<int, int> g = static x => x * 3;
+
+		DbResult<int[]> identity = await SelectAsync(mode, array, input, static x => new ValueTask<int>(x));
+		DbResult<int[]> twice = await SelectAsync(mode, array, await SelectAsync(mode, array, input, x => new ValueTask<int>(f(x))), x => new ValueTask<int>(g(x)));
+		DbResult<int[]> once = await SelectAsync(mode, array, input, x => new ValueTask<int>(g(f(x))));
+
+		Assert.Equal(input.OrThrow(), identity.OrThrow());
+		Assert.Equal(once.OrThrow(), twice.OrThrow());
+		Assert.Equal(input.Select(f).Select(g).OrThrow(), twice.OrThrow());
+	}
+
+	[Theory]
+	[MemberData(nameof(ModesAndKinds))]
+	public static async Task WhereAsync_OfAlwaysTrue_GivesAnEqualCollection_OfAlwaysFalse_AnEmptyOne_LikeWhere(Mode mode, bool array)
+	{
+		DbResult<int[]> input = Items(1, 2, 3, 4);
+
+		DbResult<int[]> all = await WhereAsync(mode, array, input, static x => new ValueTask<bool>(true));
+		DbResult<int[]> nothing = await WhereAsync(mode, array, input, static x => new ValueTask<bool>(false));
+
+		Assert.Equal(input.OrThrow(), all.OrThrow());
+		Assert.True(nothing.IsSuccess);
+		Assert.Empty(nothing.OrThrow());
+		Assert.Equal(input.Where(static x => true).OrThrow(), all.OrThrow());
+		Assert.Empty(input.Where(static x => false).OrThrow());
+	}
+
+	[Theory]
+	[MemberData(nameof(ModesAndKinds))]
+	public static async Task NoRow_AFailure_AndAnUnassignedResult_PassThrough_AsTheSameCase_AndTheSameExceptionObject(Mode mode, bool array)
+	{
+		var ex = new InvalidOperationException("same");
+		var failed = new DbResult<int[]>(ex);
+
+		DbResult<int[]> none = await SelectAsync(mode, array, new DbResult<int[]>(new None()), static x => new ValueTask<int>(x));
+		DbResult<int[]> failure = await WhereAsync(mode, array, failed, static x => new ValueTask<bool>(true));
+		DbResult<int[]> failureSelected = await SelectAsync(mode, array, failed, static x => new ValueTask<int>(x));
+		DbResult<int[]> unassigned = await SelectAsync(mode, array, default(DbResult<int[]>), static x => new ValueTask<int>(x));
+
+		Assert.True(none.IsNone);
+		Assert.Same(ex, failure.Error);
+		Assert.Same(ex, failureSelected.Error);
+		Assert.Equal(NeverAssigned, unassigned.Error!.Message);
+	}
 }

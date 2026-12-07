@@ -46,12 +46,12 @@ public static partial class DbResultExtensions
 	/// Continues from the value: maps it to another value. <see cref="None"/> and a failure pass on unchanged.
 	/// </summary>
 	/// <typeparam name="T">The type of the value.</typeparam>
-	/// <typeparam name="U">The type the value is mapped to. It must not be <see cref="object"/>, <see cref="None"/> or an exception type.</typeparam>
+	/// <typeparam name="U">The type the value is mapped to. It must not be <see cref="object"/>, <see cref="None"/>, an exception type, a task or a <see cref="DbResult{T}"/>.</typeparam>
 	/// <param name="result">The result.</param>
 	/// <param name="map">Maps the value; a found NULL is passed to it as <see langword="null"/>.</param>
 	/// <returns>The mapped value; or <see cref="None"/> or the failure of <paramref name="result"/>, or the failure of <paramref name="map"/>.</returns>
 	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-guard']/*" />
-	/// <exception cref="NotSupportedException"><typeparamref name="U"/> is <see cref="object"/>, <see cref="None"/> or an exception type, which a result could not tell from its other cases. Return the value's own type from the delegate.</exception>
+	/// <exception cref="NotSupportedException"><typeparamref name="U"/> is <see cref="object"/>, <see cref="None"/>, an exception type, a task or a <see cref="DbResult{T}"/>, which a result could not tell from its other cases. Return the value's own type from the delegate.</exception>
 	/// <remarks>
 	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-case']/*" />
 	/// A delegate that returns a <see cref="DbResult{T}"/> is the other overload, which does not nest the result.
@@ -71,12 +71,12 @@ public static partial class DbResultExtensions
 	/// Continues from the value: runs a step that has a result of its own (another query, for example). <see cref="None"/> and a failure pass on unchanged, so the first <see cref="None"/> or failure wins and the result is never nested.
 	/// </summary>
 	/// <typeparam name="T">The type of the value.</typeparam>
-	/// <typeparam name="U">The type of the next result's value. It must not be <see cref="object"/>, <see cref="None"/> or an exception type.</typeparam>
+	/// <typeparam name="U">The type of the next result's value. It must not be <see cref="object"/>, <see cref="None"/>, an exception type, a task or a <see cref="DbResult{T}"/>.</typeparam>
 	/// <param name="result">The result.</param>
 	/// <param name="next">Gets the next result from the value; a found NULL is passed to it as <see langword="null"/>.</param>
 	/// <returns>What <paramref name="next"/> returns; or <see cref="None"/> or the failure of <paramref name="result"/>, or the failure of <paramref name="next"/>.</returns>
 	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-guard']/*" />
-	/// <exception cref="NotSupportedException"><typeparamref name="U"/> is <see cref="object"/>, <see cref="None"/> or an exception type, which a result could not tell from its other cases. Return the value's own type from the delegate.</exception>
+	/// <exception cref="NotSupportedException"><typeparamref name="U"/> is <see cref="object"/>, <see cref="None"/>, an exception type, a task or a <see cref="DbResult{T}"/>, which a result could not tell from its other cases. Return the value's own type from the delegate.</exception>
 	/// <remarks>
 	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-case']/*" />
 	/// </remarks>
@@ -241,7 +241,7 @@ public static partial class DbResultExtensions
 	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-guard']/*" />
 	/// <remarks>
 	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-case']/*" />
-	/// An action that must be awaited belongs in <see cref="Then{T, U}(DbResult{T}, Func{T, DbResult{U}})"/>.
+	/// An action that must be awaited: pass an <see langword="async"/> lambda or a function that returns a <see cref="ValueTask"/>. A lambda that returns a <see cref="Task"/> without <see langword="async"/> binds this overload, and the task is dropped.
 	/// </remarks>
 	/// <example>
 	/// <code language="csharp">

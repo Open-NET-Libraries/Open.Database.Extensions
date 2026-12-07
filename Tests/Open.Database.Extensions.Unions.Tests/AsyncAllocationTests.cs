@@ -101,4 +101,55 @@ public static class AsyncAllocationTests
 		Assert.Equal(selectArray, selectArrayAsync);
 		Assert.True(whereArrayAsync <= whereArray, $"WhereAsync on an array allocated {whereArrayAsync / (double)iterations:0.##} B per call, the synchronous form {whereArray / (double)iterations:0.##} B.");
 	}
+
+	// The suspended paths are reported, not asserted: the function yields once, so the operator needs a state machine, and the figures are what a user pays for the await.
+	// Measured over every thread (the continuation runs on the pool), sequentially, after a warm-up.
+	static async Task<double> PerCall(Func<Task> call)
+	{
+		const int calls = 3_000;
+
+		for (int i = 0; i < 500; i++)
+		{
+			await call();
+		}
+
+		GC.Collect();
+		long before = GC.GetTotalAllocatedBytes(precise: true);
+
+		for (int i = 0; i < calls; i++)
+		{
+			await call();
+		}
+
+		return (GC.GetTotalAllocatedBytes(precise: true) - before) / (double)calls;
+	}
+
+	static async ValueTask<int> Yielded(int x)
+	{
+		await Task.Yield();
+		return x + 1;
+	}
+
+	static async ValueTask<bool> YieldedTest(int x)
+	{
+		await Task.Yield();
+		return x > 1;
+	}
+
+	[Fact]
+	public static async Task TheSuspendedPaths_AreReported()
+	{
+		double baseline = await PerCall(static async () => await Task.Yield());
+		double thenDo = await PerCall(static async () => Sink<DbResult<int>>.Value = await Five.ThenDo(static async x => await Task.Yield()));
+		double then = await PerCall(static async () => Sink<DbResult<int>>.Value = await Five.Then(static x => Yielded(x)));
+		double onFailure = await PerCall(static async () => Sink<DbResult<int>>.Value = await Failed.OnFailure(static async ex => await Task.Yield()));
+		double suspendedReceiver = await PerCall(static async () => Sink<DbResult<int>>.Value = await Modes.Later(Five).Then(static x => x + 1));
+		double suspendedThen = await PerCall(static async () => Sink<DbResult<int>>.Value = await Modes.Later(Five).Then(static x => Yielded(x)));
+		double selectAsync = await PerCall(static async () => Sink<DbResult<List<int>>>.Value = await List.SelectAsync(static x => Yielded(x)));
+		double whereAsync = await PerCall(static async () => Sink<DbResult<List<int>>>.Value = await List.WhereAsync(static x => YieldedTest(x)));
+		double selectAsyncArray = await PerCall(static async () => Sink<DbResult<int[]>>.Value = await Array.SelectAsync(static x => Yielded(x)));
+		double whereAsyncArray = await PerCall(static async () => Sink<DbResult<int[]>>.Value = await Array.WhereAsync(static x => YieldedTest(x)));
+
+		Alloc.Report($"ALLOC suspended paths, bytes per call over all threads (a bare Task.Yield await costs {baseline:0.#}): ThenDo {thenDo:0.#}; Then(ValueTask<U>) {then:0.#}; OnFailure {onFailure:0.#}; suspended receiver, plain Then {suspendedReceiver:0.#}; suspended receiver, Then(ValueTask<U>) {suspendedThen:0.#}; SelectAsync list of 4 {selectAsync:0.#}; WhereAsync list of 4 {whereAsync:0.#}; SelectAsync array of 4 {selectAsyncArray:0.#}; WhereAsync array of 4 {whereAsyncArray:0.#}");
+	}
 }

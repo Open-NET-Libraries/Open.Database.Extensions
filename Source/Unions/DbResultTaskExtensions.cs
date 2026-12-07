@@ -34,12 +34,12 @@ public static partial class DbResultTaskExtensions
 	/// <see cref="DbResultExtensions.Then{T, U}(DbResult{T}, Func{T, U})"/> on the task of a result: maps the value to another value.
 	/// </summary>
 	/// <typeparam name="T">The type of the value.</typeparam>
-	/// <typeparam name="U">The type the value is mapped to. It must not be <see cref="object"/>, <see cref="None"/> or an exception type.</typeparam>
+	/// <typeparam name="U">The type the value is mapped to. It must not be <see cref="object"/>, <see cref="None"/>, an exception type, a task or a <see cref="DbResult{T}"/>.</typeparam>
 	/// <param name="task">The task of the result.</param>
 	/// <param name="map">Maps the value; a found NULL is passed to it as <see langword="null"/>.</param>
 	/// <returns>A task of the mapped value; or <see cref="None"/> or the failure of the result, or the failure of <paramref name="map"/>.</returns>
 	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-guard']/*" />
-	/// <exception cref="NotSupportedException"><typeparamref name="U"/> is <see cref="object"/>, <see cref="None"/> or an exception type. Return the value's own type from the delegate.</exception>
+	/// <exception cref="NotSupportedException"><typeparamref name="U"/> is <see cref="object"/>, <see cref="None"/>, an exception type, a task or a <see cref="DbResult{T}"/>. Return the value's own type from the delegate.</exception>
 	/// <seealso cref="Then{T, U}(ValueTask{DbResult{T}}, Func{T, ValueTask{DbResult{U}}})"/>
 	public static ValueTask<DbResult<U>> Then<T, U>(
 		this ValueTask<DbResult<T>> task,
@@ -63,12 +63,12 @@ public static partial class DbResultTaskExtensions
 	/// <see cref="DbResultExtensions.Then{T, U}(DbResult{T}, Func{T, DbResult{U}})"/> on the task of a result: continues with a step that has a result of its own. The result is never nested.
 	/// </summary>
 	/// <typeparam name="T">The type of the value.</typeparam>
-	/// <typeparam name="U">The type of the next result's value. It must not be <see cref="object"/>, <see cref="None"/> or an exception type.</typeparam>
+	/// <typeparam name="U">The type of the next result's value. It must not be <see cref="object"/>, <see cref="None"/>, an exception type, a task or a <see cref="DbResult{T}"/>.</typeparam>
 	/// <param name="task">The task of the result.</param>
 	/// <param name="next">Gets the next result from the value; a found NULL is passed to it as <see langword="null"/>.</param>
 	/// <returns>A task of what <paramref name="next"/> returns; or <see cref="None"/> or the failure of the result, or the failure of <paramref name="next"/>.</returns>
 	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-guard']/*" />
-	/// <exception cref="NotSupportedException"><typeparamref name="U"/> is <see cref="object"/>, <see cref="None"/> or an exception type. Return the value's own type from the delegate.</exception>
+	/// <exception cref="NotSupportedException"><typeparamref name="U"/> is <see cref="object"/>, <see cref="None"/>, an exception type, a task or a <see cref="DbResult{T}"/>. Return the value's own type from the delegate.</exception>
 	/// <seealso cref="Then{T, U}(ValueTask{DbResult{T}}, Func{T, ValueTask{DbResult{U}}})"/>
 	public static ValueTask<DbResult<U>> Then<T, U>(
 		this ValueTask<DbResult<T>> task,
@@ -92,12 +92,12 @@ public static partial class DbResultTaskExtensions
 	/// <see cref="DbResultExtensions.Then{T, U}(DbResult{T}, Func{T, DbResult{U}})"/> on the task of a result: continues with an async step, such as another query. The result is never nested.
 	/// </summary>
 	/// <typeparam name="T">The type of the value.</typeparam>
-	/// <typeparam name="U">The type of the next result's value. It must not be <see cref="object"/>, <see cref="None"/> or an exception type.</typeparam>
+	/// <typeparam name="U">The type of the next result's value. It must not be <see cref="object"/>, <see cref="None"/>, an exception type, a task or a <see cref="DbResult{T}"/>.</typeparam>
 	/// <param name="task">The task of the result.</param>
 	/// <param name="next">Starts the next step from the value; a found NULL is passed to it as <see langword="null"/>. A task of it that throws is the failure case, except a cancellation.</param>
 	/// <returns>A task of what the step produces; or <see cref="None"/> or the failure of the result, or the failure of <paramref name="next"/>.</returns>
 	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-guard']/*" />
-	/// <exception cref="NotSupportedException"><typeparamref name="U"/> is <see cref="object"/>, <see cref="None"/> or an exception type. Return the value's own type from the delegate.</exception>
+	/// <exception cref="NotSupportedException"><typeparamref name="U"/> is <see cref="object"/>, <see cref="None"/>, an exception type, a task or a <see cref="DbResult{T}"/>. Return the value's own type from the delegate.</exception>
 	/// <example>
 	/// <code language="csharp">
 	/// DbResult&lt;string&gt; byline = await posts.ById(id)

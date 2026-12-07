@@ -130,8 +130,8 @@ static class TryRun
 			? new ValueTask<DbResult<TOut>>(TConv.Convert(task.Result))
 			: Await<TIn, TOut, TConv>(task, cancellationToken);
 
-	// The one suspending path of every terminal. The pooling builder keeps its state machine for the next call: a suspended read costs about 113 bytes more than Core's,
-	// where an unpooled one costs about 313 (measured on the synthetic provider). The builder's cache is the runtime's, small and bounded, with no timer.
+	// The one suspending path of every terminal. The pooling builder keeps its state machine for the next call: a suspended read of five rows costs about 12 to 20 bytes more than Core's,
+	// where an unpooled one costs about 200 (measured across threads on the synthetic provider, against an A/A run). The builder's cache is the runtime's, small and bounded, with no timer.
 	// It relies on the ordinary rule that a ValueTask is awaited once.
 	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<DbResult<TOut>> Await<TIn, TOut, TConv>(

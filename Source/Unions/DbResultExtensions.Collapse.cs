@@ -77,6 +77,7 @@ public static partial class DbResultExtensions
 	/// <param name="none">Handles no row.</param>
 	/// <returns>What the handler of the case returns.</returns>
 	/// <exception cref="ArgumentNullException">A handler is <see langword="null"/>. This is thrown at the call, before anything runs.</exception>
+	/// <exception cref="NotSupportedException"><typeparamref name="TResult"/> is a <see cref="Task"/>, a <see cref="ValueTask"/> or a <see cref="ValueTask{TResult}"/>: <c>Match</c> does not await what a handler returns, so an exception inside it would be lost, and there is no asynchronous <c>Match</c>. Await the result first, or <see langword="switch"/> on it and await the arm.</exception>
 	/// <exception cref="Exception">The failure of <paramref name="result"/>, thrown again with its original stack, which the app's exception handler can answer; for a result that was never assigned, an <see cref="InvalidOperationException"/>. What a handler throws is not caught.</exception>
 	/// <example>
 	/// <code language="csharp">
@@ -110,6 +111,7 @@ public static partial class DbResultExtensions
 	/// <param name="failure">Handles the failure; a result that was never assigned gives it the "never assigned" exception.</param>
 	/// <returns>What the handler of the case returns.</returns>
 	/// <exception cref="ArgumentNullException">A handler is <see langword="null"/>. This is thrown at the call, before anything runs.</exception>
+	/// <exception cref="NotSupportedException"><typeparamref name="TResult"/> is a <see cref="Task"/>, a <see cref="ValueTask"/> or a <see cref="ValueTask{TResult}"/>: <c>Match</c> does not await what a handler returns, so an exception inside it would be lost, and there is no asynchronous <c>Match</c>. Await the result first, or <see langword="switch"/> on it and await the arm.</exception>
 	/// <remarks>What a handler throws is not caught.</remarks>
 	/// <example>
 	/// <code language="csharp">

@@ -33,7 +33,7 @@ public readonly struct None;
 /// A nullable <typeparamref name="T"/> that was read as NULL is the value case holding <see langword="null"/>: <see cref="IsSuccess"/> is <see langword="true"/> and a <see langword="switch"/> reaches its <see langword="null"/> arm.
 /// </para>
 /// <para>
-/// <typeparamref name="T"/> must not be <see cref="object"/>, <see cref="None"/> or an exception type, since a result could not tell those from its other cases.
+/// <typeparamref name="T"/> must not be <see cref="object"/>, <see cref="None"/>, an exception type, a task or a <see cref="DbResult{T}"/>, since a result could not tell those from its other cases.
 /// <c>.Try()</c> and <c>Then</c> throw <see cref="NotSupportedException"/> for them; a result made by hand with <c>new DbResult&lt;object&gt;(...)</c> is not checked.
 /// A result is not data: writing or reading one as JSON throws <see cref="NotSupportedException"/>.
 /// </para>
