@@ -808,6 +808,22 @@ static class DbResultOps
 	static void ThrowFailure<T>(DbResult<T> result)
 		=> ExceptionDispatchInfo.Capture(result.Error!).Throw();
 
+	public static T? OrNull<T>(DbResult<T> result)
+		where T : struct
+	{
+		if (result.IsSuccess)
+		{
+			return result.GetValue();
+		}
+
+		if (!result.IsNone)
+		{
+			ThrowFailure(result);
+		}
+
+		return null;
+	}
+
 	public static T? OrDefault<T>(DbResult<T> result)
 	{
 		if (result.IsSuccess)

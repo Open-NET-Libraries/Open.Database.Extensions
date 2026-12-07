@@ -67,6 +67,7 @@ static Open.Database.Extensions.DbResultExtensions.Or<T>(this Open.Database.Exte
 static Open.Database.Extensions.DbResultExtensions.OrDefault<T>(this Open.Database.Extensions.DbResult<T> result) -> T?
 static Open.Database.Extensions.DbResultExtensions.OrElse<T>(this Open.Database.Extensions.DbResult<T> result, System.Func<Open.Database.Extensions.DbResult<T>>! next) -> Open.Database.Extensions.DbResult<T>
 static Open.Database.Extensions.DbResultExtensions.OrElse<T>(this Open.Database.Extensions.DbResult<T> result, System.Func<System.Exception!, Open.Database.Extensions.DbResult<T>>! next) -> Open.Database.Extensions.DbResult<T>
+static Open.Database.Extensions.DbResultExtensions.OrNull<T>(this Open.Database.Extensions.DbResult<T> result) -> T?
 static Open.Database.Extensions.DbResultExtensions.OrThrow<T, TState>(this Open.Database.Extensions.DbResult<T> result, TState state, System.Func<TState, System.Exception!>! noRow) -> T
 static Open.Database.Extensions.DbResultExtensions.OrThrow<T>(this Open.Database.Extensions.DbResult<T> result) -> T
 static Open.Database.Extensions.DbResultExtensions.OrThrow<T>(this Open.Database.Extensions.DbResult<T> result, System.Func<System.Exception!>! noRow) -> T
@@ -101,6 +102,7 @@ static Open.Database.Extensions.DbResultTaskExtensions.OrDefault<T>(this System.
 static Open.Database.Extensions.DbResultTaskExtensions.OrElse<T>(this System.Threading.Tasks.ValueTask<Open.Database.Extensions.DbResult<T>> task, System.Func<Open.Database.Extensions.DbResult<T>>! next) -> System.Threading.Tasks.ValueTask<Open.Database.Extensions.DbResult<T>>
 static Open.Database.Extensions.DbResultTaskExtensions.OrElse<T>(this System.Threading.Tasks.ValueTask<Open.Database.Extensions.DbResult<T>> task, System.Func<System.Exception!, Open.Database.Extensions.DbResult<T>>! next) -> System.Threading.Tasks.ValueTask<Open.Database.Extensions.DbResult<T>>
 static Open.Database.Extensions.DbResultTaskExtensions.OrElse<T>(this System.Threading.Tasks.ValueTask<Open.Database.Extensions.DbResult<T>> task, System.Func<System.Threading.Tasks.ValueTask<Open.Database.Extensions.DbResult<T>>>! next) -> System.Threading.Tasks.ValueTask<Open.Database.Extensions.DbResult<T>>
+static Open.Database.Extensions.DbResultTaskExtensions.OrNull<T>(this System.Threading.Tasks.ValueTask<Open.Database.Extensions.DbResult<T>> task) -> System.Threading.Tasks.ValueTask<T?>
 static Open.Database.Extensions.DbResultTaskExtensions.OrThrow<T, TState>(this System.Threading.Tasks.ValueTask<Open.Database.Extensions.DbResult<T>> task, TState state, System.Func<TState, System.Exception!>! noRow) -> System.Threading.Tasks.ValueTask<T>
 static Open.Database.Extensions.DbResultTaskExtensions.OrThrow<T>(this System.Threading.Tasks.ValueTask<Open.Database.Extensions.DbResult<T>> task) -> System.Threading.Tasks.ValueTask<T>
 static Open.Database.Extensions.DbResultTaskExtensions.OrThrow<T>(this System.Threading.Tasks.ValueTask<Open.Database.Extensions.DbResult<T>> task, System.Func<System.Exception!>! noRow) -> System.Threading.Tasks.ValueTask<T>
