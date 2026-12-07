@@ -208,7 +208,7 @@ public static class SqlServerTests
 	public static async Task ACanceledNonQuery_ThrowsAnOperationCanceledException_WrappingSqlClientsException()
 	{
 		LocalDbFixture.SkipUnlessAvailable();
-		using CancellationTokenSource cts = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+		using var cts = CancellationTokenSource.CreateLinkedTokenSource(Ct);
 		cts.CancelAfter(TimeSpan.FromMilliseconds(300));
 
 		OperationCanceledException thrown = await Assert.ThrowsAnyAsync<OperationCanceledException>(
@@ -227,7 +227,7 @@ public static class SqlServerTests
 	public static async Task ACanceledScalar_ThrowsAnOperationCanceledException_WrappingSqlClientsException()
 	{
 		LocalDbFixture.SkipUnlessAvailable();
-		using CancellationTokenSource cts = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+		using var cts = CancellationTokenSource.CreateLinkedTokenSource(Ct);
 		cts.CancelAfter(TimeSpan.FromMilliseconds(300));
 
 		OperationCanceledException thrown = await Assert.ThrowsAnyAsync<OperationCanceledException>(
@@ -246,7 +246,7 @@ public static class SqlServerTests
 	public static async Task ACanceledRowsQuery_ThrowsAnOperationCanceledException_NotAFailureCase()
 	{
 		LocalDbFixture.SkipUnlessAvailable();
-		using CancellationTokenSource cts = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+		using var cts = CancellationTokenSource.CreateLinkedTokenSource(Ct);
 		cts.CancelAfter(TimeSpan.FromMilliseconds(300));
 
 		OperationCanceledException thrown = await Assert.ThrowsAnyAsync<OperationCanceledException>(

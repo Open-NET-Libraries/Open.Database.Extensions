@@ -1,4 +1,3 @@
-using System.Data;
 using System.Data.Common;
 
 namespace Open.Database.Extensions.Unions.Tests;
@@ -16,6 +15,7 @@ public sealed class CanceledCalls
 
 	int _created;
 
+	/// <summary>Construct a CanceledCalls</summary>
 	/// <param name="create">Makes a connection. Not opened by this class.</param>
 	/// <param name="token">The token every terminal is given.</param>
 	public CanceledCalls(Func<DbConnection> create, CancellationToken token)
@@ -43,7 +43,7 @@ public sealed class CanceledCalls
 			new("ToHashSetAsync()", () => query.ToHashSetAsync(token).AsTaskValue()),
 			new("ToHashSetAsync(comparer)", () => query.ToHashSetAsync(null, token).AsTaskValue()),
 			new("ToDictionaryAsync(key)", () => query.ToDictionaryAsync(static i => i.Id, token).AsTaskValue()),
-			new("ToDictionaryAsync(key, comparer)", () => query.ToDictionaryAsync(static i => i.Id, (IEqualityComparer<int>?)null, token).AsTaskValue()),
+			new("ToDictionaryAsync(key, comparer)", () => query.ToDictionaryAsync(static i => i.Id, null, token).AsTaskValue()),
 			new("ToDictionaryAsync(key, value)", () => query.ToDictionaryAsync(static i => i.Id, static i => i.Id, token).AsTaskValue()),
 			new("ToDictionaryAsync(key, value, comparer)", () => query.ToDictionaryAsync(static i => i.Id, static i => i.Id, null, token).AsTaskValue()),
 			new("AnyAsync", () => query.AnyAsync(token).AsTaskValue()),
@@ -79,7 +79,9 @@ public sealed class CanceledCalls
 		{
 			// A synchronous Assert.Throws: a terminal that returned a faulted task would not throw here.
 #pragma warning disable CA2012 // The call is expected to throw before it returns a ValueTask.
+#pragma warning disable RCS1021 // Convert lambda expression body to expression body
 			Exception? thrown = Record.Exception(() => { _ = call.Value(); });
+#pragma warning restore RCS1021 // Convert lambda expression body to expression body
 #pragma warning restore CA2012
 
 			Assert.True(thrown is not null, $"{call.Key} returned a task; it must throw at the call.");

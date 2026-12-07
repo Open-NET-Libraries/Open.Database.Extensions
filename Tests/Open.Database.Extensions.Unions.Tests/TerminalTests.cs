@@ -159,7 +159,7 @@ public static class TerminalTests
 		using Rig failing = new(start, Scenario.Failing);
 
 		DbResult<HashSet<Post>> collapsed = await two.Query.ToHashSetAsync(new AllEqual<Post>(), Ct);
-		DbResult<HashSet<Post>> byDefault = await two.Query.ToHashSetAsync((IEqualityComparer<Post>?)null, Ct);
+		DbResult<HashSet<Post>> byDefault = await two.Query.ToHashSetAsync(null, Ct);
 		DbResult<HashSet<Post>> none = await empty.Query.ToHashSetAsync(new AllEqual<Post>(), Ct);
 		DbResult<HashSet<Post>> failure = await failing.Query.ToHashSetAsync(new AllEqual<Post>(), Ct);
 
@@ -267,11 +267,11 @@ public static class TerminalTests
 		var thrown = new InvalidOperationException("The key selector failed.");
 
 		DbResult<Dictionary<int, Post>> keyOnly = await two.Query.ToDictionaryAsync<int>(
-			p => throw thrown, Ct);
+			_ => throw thrown, Ct);
 		DbResult<Dictionary<int, Post>> withComparer = await two.Query.ToDictionaryAsync<int>(
-			p => throw thrown, null, Ct);
+			_ => throw thrown, null, Ct);
 		DbResult<Dictionary<int, string>> withValue = await two.Query.ToDictionaryAsync(
-			int (Post p) => throw thrown, static p => p.Title, Ct);
+			int (Post _) => throw thrown, static p => p.Title, Ct);
 
 		Assert.Same(thrown, keyOnly.Error);
 		Assert.Same(thrown, withComparer.Error);
@@ -287,7 +287,7 @@ public static class TerminalTests
 
 		DbResult<Dictionary<int, string>> result = await two.Query.ToDictionaryAsync(
 			static p => p.Id,
-			string (Post p) => throw thrown,
+			string (Post _) => throw thrown,
 			Ct);
 
 		Assert.Same(thrown, result.Error);

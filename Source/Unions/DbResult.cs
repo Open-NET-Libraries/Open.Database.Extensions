@@ -86,6 +86,7 @@ public readonly struct DbResult<T> : IUnion, IEquatable<DbResult<T>>
 	/// </summary>
 	/// <param name="none">Pass <c>new None()</c>; it carries nothing.</param>
 	[SuppressMessage("Style", "IDE0060:Remove unused parameter", Justification = "A union has one constructor for each of its case types, and None carries nothing.")]
+	[SuppressMessage("Roslynator", "RCS1163:Unused parameter")]
 	public DbResult(None none) => _state = State.None;
 
 	/// <summary>

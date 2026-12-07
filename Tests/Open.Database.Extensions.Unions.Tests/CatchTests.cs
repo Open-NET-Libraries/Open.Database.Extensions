@@ -17,8 +17,8 @@ public static class CatchTests
 		=> Modes.Run(
 			mode,
 			input,
-			r => r.Catch<int, TException>(recover),
-			t => t.Catch<int, TException>(recover));
+			r => r.Catch(recover),
+			t => t.Catch(recover));
 
 	[Theory]
 	[MemberData(nameof(Modes.All), MemberType = typeof(Modes))]
@@ -56,7 +56,7 @@ public static class CatchTests
 	{
 		int calls = 0;
 
-		DbResult<int> result = await Catch(mode, default, ex =>
+		DbResult<int> result = await Catch(mode, default, _ =>
 		{
 			calls++;
 			return 9;

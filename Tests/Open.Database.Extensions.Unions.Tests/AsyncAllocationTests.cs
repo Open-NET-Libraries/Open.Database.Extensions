@@ -17,29 +17,29 @@ public static class AsyncAllocationTests
 	[Fact]
 	public static void OnSuccess_WithAFunctionThatCompletesAtOnce_AllocatesNothing_OnBothReceivers()
 	{
-		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = Five.OnSuccess(static x => ValueTask.CompletedTask));
-		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = Five.OnSuccess(Sink<int>.Value, static (s, x) => ValueTask.CompletedTask));
-		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = Completed(Five).OnSuccess(static x => ValueTask.CompletedTask));
-		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = Completed(Five).OnSuccess(Sink<int>.Value, static (s, x) => ValueTask.CompletedTask));
+		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = Five.OnSuccess(static _ => ValueTask.CompletedTask));
+		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = Five.OnSuccess(Sink<int>.Value, static (_, __) => ValueTask.CompletedTask));
+		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = Completed(Five).OnSuccess(static _ => ValueTask.CompletedTask));
+		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = Completed(Five).OnSuccess(Sink<int>.Value, static (_, _) => ValueTask.CompletedTask));
 	}
 
 	[Fact]
 	public static void OnFailure_WithAFunctionThatCompletesAtOnce_AllocatesNothing_OnBothReceivers()
 	{
-		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = Failed.OnFailure(static ex => ValueTask.CompletedTask));
-		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = Failed.OnFailure(Sink<int>.Value, static (s, ex) => ValueTask.CompletedTask));
-		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = Completed(Failed).OnFailure(static ex => ValueTask.CompletedTask));
-		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = Completed(Failed).OnFailure(Sink<int>.Value, static (s, ex) => ValueTask.CompletedTask));
+		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = Failed.OnFailure(static _ => ValueTask.CompletedTask));
+		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = Failed.OnFailure(Sink<int>.Value, static (_, __) => ValueTask.CompletedTask));
+		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = Completed(Failed).OnFailure(static _ => ValueTask.CompletedTask));
+		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = Completed(Failed).OnFailure(Sink<int>.Value, static (_, __) => ValueTask.CompletedTask));
 	}
 
 	[Fact]
 	public static void TheAsyncForms_OnTheStatesThatSkipTheFunction_AllocateNothing()
 	{
-		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = NoneResult.OnSuccess(static x => ValueTask.CompletedTask));
-		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = Failed.OnSuccess(static x => ValueTask.CompletedTask));
-		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = Five.OnFailure(static ex => ValueTask.CompletedTask));
-		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = Completed(NoneResult).OnSuccess(static x => ValueTask.CompletedTask));
-		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = Completed(Five).OnFailure(static ex => ValueTask.CompletedTask));
+		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = NoneResult.OnSuccess(static _ => ValueTask.CompletedTask));
+		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = Failed.OnSuccess(static _ => ValueTask.CompletedTask));
+		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = Five.OnFailure(static _ => ValueTask.CompletedTask));
+		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = Completed(NoneResult).OnSuccess(static _ => ValueTask.CompletedTask));
+		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = Completed(Five).OnFailure(static _ => ValueTask.CompletedTask));
 		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = NoneResult.Then(static x => new ValueTask<int>(x)));
 		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = Failed.Then(static x => new ValueTask<DbResult<int>>(new DbResult<int>(x))));
 	}
@@ -140,9 +140,9 @@ public static class AsyncAllocationTests
 	public static async Task TheSuspendedPaths_AreReported()
 	{
 		double baseline = await PerCall(static async () => await Task.Yield());
-		double onSuccess = await PerCall(static async () => Sink<DbResult<int>>.Value = await Five.OnSuccess(static async x => await Task.Yield()));
+		double onSuccess = await PerCall(static async () => Sink<DbResult<int>>.Value = await Five.OnSuccess(static async _ => await Task.Yield()));
 		double then = await PerCall(static async () => Sink<DbResult<int>>.Value = await Five.Then(static x => Yielded(x)));
-		double onFailure = await PerCall(static async () => Sink<DbResult<int>>.Value = await Failed.OnFailure(static async ex => await Task.Yield()));
+		double onFailure = await PerCall(static async () => Sink<DbResult<int>>.Value = await Failed.OnFailure(static async _ => await Task.Yield()));
 		double suspendedReceiver = await PerCall(static async () => Sink<DbResult<int>>.Value = await Modes.Later(Five).Then(static x => x + 1));
 		double suspendedThen = await PerCall(static async () => Sink<DbResult<int>>.Value = await Modes.Later(Five).Then(static x => Yielded(x)));
 		double selectAsync = await PerCall(static async () => Sink<DbResult<List<int>>>.Value = await List.SelectAsync(static x => Yielded(x)));

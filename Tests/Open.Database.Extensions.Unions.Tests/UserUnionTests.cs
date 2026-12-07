@@ -107,7 +107,7 @@ public static class UserUnionTests
 			.Using(BlogDatabase.Broken)
 			.AddParam("id", 1)
 			.Try().SingleAsync(Ct)
-			.Catch(static ex => new Draft(0));
+			.Catch(static _ => new Draft(0));
 
 		Assert.Equal("draft 0", Flat(failed));
 	}

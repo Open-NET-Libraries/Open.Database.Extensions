@@ -42,7 +42,7 @@ public static class ItemsTests
 		DbResult<List<string>> selected = await Modes.Run(
 			mode, input, static r => r.Select(static x => $"n{x}"), static t => t.Select(static x => $"n{x}"));
 		DbResult<List<int>> filtered = await Modes.Run(
-			mode, input, static r => r.Where(static x => true), static t => t.Where(static x => true));
+			mode, input, static r => r.Where(static _ => true), static t => t.Where(static _ => true));
 
 		Assert.True(selected.IsSuccess);
 		Assert.Empty(selected.OrThrow());
@@ -78,7 +78,7 @@ public static class ItemsTests
 			DbResult<List<int>> selected = await Modes.Run(
 				mode, input, r => r.Select(x => { calls++; return x; }), t => t.Select(x => { calls++; return x; }));
 			DbResult<List<int>> filtered = await Modes.Run(
-				mode, input, r => r.Where(x => { calls++; return true; }), t => t.Where(x => { calls++; return true; }));
+				mode, input, r => r.Where(_ => { calls++; return true; }), t => t.Where(_ => { calls++; return true; }));
 
 			Assert.Equal(input.IsNone, selected.IsNone);
 			Assert.Equal(input.IsFailure, selected.IsFailure);
@@ -150,7 +150,7 @@ public static class ItemsTests
 		DbResult<string[]> selected = await Modes.Run(
 			mode, input, static r => r.Select(static x => $"n{x}"), static t => t.Select(static x => $"n{x}"));
 		DbResult<int[]> filtered = await Modes.Run(
-			mode, input, static r => r.Where(static x => true), static t => t.Where(static x => true));
+			mode, input, static r => r.Where(static _ => true), static t => t.Where(static _ => true));
 
 		Assert.True(selected.IsSuccess);
 		Assert.Empty(selected.OrThrow());
@@ -186,7 +186,7 @@ public static class ItemsTests
 			DbResult<int[]> selected = await Modes.Run(
 				mode, input, r => r.Select(x => { calls++; return x; }), t => t.Select(x => { calls++; return x; }));
 			DbResult<int[]> filtered = await Modes.Run(
-				mode, input, r => r.Where(x => { calls++; return true; }), t => t.Where(x => { calls++; return true; }));
+				mode, input, r => r.Where(_ => { calls++; return true; }), t => t.Where(_ => { calls++; return true; }));
 
 			Assert.Equal(input.IsNone, selected.IsNone);
 			Assert.Equal(input.IsFailure, selected.IsFailure);

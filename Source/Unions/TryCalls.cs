@@ -17,6 +17,7 @@ namespace Open.Database.Extensions;
 /// </example>
 /// <seealso cref="DbResult{T}"/>
 /// <seealso cref="TryExtensions"/>
+[System.Diagnostics.CodeAnalysis.SuppressMessage("Roslynator", "RCS1229:Use async/await when necessary")]
 public readonly struct TryScalar<T>
 {
 	readonly BoundCall<ScalarKind<T>> _call;
@@ -47,7 +48,7 @@ public readonly struct TryScalar<T>
 		{
 			// A capture is refused at .Try(), so none is run here.
 			return TryRun.Settle<DbResult<T>, T, TryRun.Passthrough<T>>(
-				DbQueryRunner.ExecuteAsync<object?, DbResult<T>>(
+				DbQueryRunner.ExecuteAsync(
 					definition,
 					source,
 					call.Params,
@@ -82,6 +83,7 @@ public readonly struct TryScalar<T>
 /// </example>
 /// <seealso cref="DbResult{T}"/>
 /// <seealso cref="TryExtensions"/>
+[System.Diagnostics.CodeAnalysis.SuppressMessage("Roslynator", "RCS1229:Use async/await when necessary")]
 public readonly struct TryNonQuery
 {
 	readonly BoundCall<NonQueryKind> _call;
@@ -163,6 +165,7 @@ public readonly struct TryNonQuery
 /// </example>
 /// <seealso cref="DbResult{T}"/>
 /// <seealso cref="TryExtensions"/>
+[System.Diagnostics.CodeAnalysis.SuppressMessage("Roslynator", "RCS1229:Use async/await when necessary")]
 public readonly struct TryOutput<TOut>
 {
 	readonly BoundCall<OutputKind<TOut>> _call;

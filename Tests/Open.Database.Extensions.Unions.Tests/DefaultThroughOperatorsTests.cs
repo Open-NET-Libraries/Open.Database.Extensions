@@ -22,8 +22,8 @@ public static class DefaultThroughOperatorsTests
 	public static async Task Then_PassesADefaultResultOn_AsAFailure_WithoutRunningTheDelegate(Mode mode)
 	{
 		int calls = 0;
-		Func<int, string> map = x => { calls++; return "m"; };
-		Func<int, DbResult<string>> next = x => { calls++; return new DbResult<string>("n"); };
+		Func<int, string> map = _ => { calls++; return "m"; };
+		Func<int, DbResult<string>> next = _ => { calls++; return new DbResult<string>("n"); };
 
 		DbResult<string> mapped = await Modes.Run(mode, default(DbResult<int>), r => r.Then(map), t => t.Then(map));
 		DbResult<string> continued = await Modes.Run(mode, default(DbResult<int>), r => r.Then(next), t => t.Then(next));
@@ -38,12 +38,12 @@ public static class DefaultThroughOperatorsTests
 	public static async Task ThenAsync_PassesADefaultResultOn_AsAFailure_WithoutRunningTheDelegate(Mode mode)
 	{
 		int calls = 0;
-		Func<int, ValueTask<DbResult<string>>> next = x => { calls++; return new(new DbResult<string>("n")); };
+		Func<int, ValueTask<DbResult<string>>> next = _ => { calls++; return new(new DbResult<string>("n")); };
 
 		DbResult<string> result = await Modes.Run(
 			mode,
 			default(DbResult<int>),
-			static r => throw new NotSupportedException("A result has no async continue."),
+			static _ => throw new NotSupportedException("A result has no async continue."),
 			t => t.Then(next),
 			completesAtOnce: false);
 
@@ -56,7 +56,7 @@ public static class DefaultThroughOperatorsTests
 	public static async Task OnlyIf_PassesADefaultResultOn_AsAFailure(Mode mode)
 	{
 		int calls = 0;
-		Func<int, bool> test = x => { calls++; return true; };
+		Func<int, bool> test = _ => { calls++; return true; };
 
 		DbResult<int> result = await Modes.Run(mode, default(DbResult<int>), r => r.OnlyIf(test), t => t.OnlyIf(test));
 
@@ -69,7 +69,7 @@ public static class DefaultThroughOperatorsTests
 	public static async Task OnSuccess_PassesADefaultResultOn_AsAFailure(Mode mode)
 	{
 		int calls = 0;
-		Action<int> action = x => calls++;
+		Action<int> action = _ => calls++;
 
 		DbResult<int> result = await Modes.Run(mode, default(DbResult<int>), r => r.OnSuccess(action), t => t.OnSuccess(action));
 
@@ -95,9 +95,9 @@ public static class DefaultThroughOperatorsTests
 	public static async Task Catch_PassesADefaultResultOn_AsAFailure_InEveryForm(Mode mode)
 	{
 		int calls = 0;
-		Func<Exception, int> any = ex => { calls++; return 9; };
-		Func<InvalidOperationException, int> typed = ex => { calls++; return 9; };
-		Func<Exception, int> general = ex => { calls++; return 9; };
+		Func<Exception, int> any = _ => { calls++; return 9; };
+		Func<InvalidOperationException, int> typed = _ => { calls++; return 9; };
+		Func<Exception, int> general = _ => { calls++; return 9; };
 
 		AssertNeverAssignedFailure(await Modes.Run(mode, default(DbResult<int>), r => r.Catch(any), t => t.Catch(any)));
 		AssertNeverAssignedFailure(await Modes.Run(mode, default(DbResult<int>), r => r.Catch(typed), t => t.Catch(typed)));
@@ -112,8 +112,8 @@ public static class DefaultThroughOperatorsTests
 		DbResult<int> caught = await Modes.Run(
 			mode,
 			new DbResult<int>(new InvalidOperationException("real")),
-			static r => r.Catch(static ex => 9),
-			static t => t.Catch(static ex => 9));
+			static r => r.Catch(static _ => 9),
+			static t => t.Catch(static _ => 9));
 
 		Assert.Equal(9, caught.OrThrow());
 	}
@@ -144,8 +144,8 @@ public static class DefaultThroughOperatorsTests
 		DbResult<int[]> filtered = await Modes.Run(
 			mode,
 			default(DbResult<int[]>),
-			static r => r.Where(static x => true),
-			static t => t.Where(static x => true));
+			static r => r.Where(static _ => true),
+			static t => t.Where(static _ => true));
 
 		AssertNeverAssignedFailure(selected);
 		AssertNeverAssignedFailure(filtered);

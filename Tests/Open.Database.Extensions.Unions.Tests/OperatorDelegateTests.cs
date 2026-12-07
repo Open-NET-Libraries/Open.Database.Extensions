@@ -4,6 +4,7 @@ namespace Open.Database.Extensions.Unions.Tests;
 
 // What an operator does with what its delegate throws, and what it does with a delegate that is missing, over operator x mode tables.
 [ExcludeFromCodeCoverage]
+[SuppressMessage("Roslynator", "RCS1047:Non-asynchronous method name should not end with 'Async'")]
 public static class OperatorDelegateTests
 {
 	static readonly InvalidOperationException Original = new("original");
@@ -37,17 +38,17 @@ public static class OperatorDelegateTests
 			return new DbResult<int>(x);
 		};
 
-	static Func<int, bool> Test(Action t) => x => { t(); return true; };
+	static Func<int, bool> Test(Action t) => _ => { t(); return true; };
 
-	static Func<Exception, int> Recover(Action t) => ex => { t(); return 0; };
+	static Func<Exception, int> Recover(Action t) => _ => { t(); return 0; };
 
-	static Action<int> Do(Action t) => x => t();
+	static Action<int> Do(Action t) => _ => t();
 
-	static Action<string, int> DoWith(Action t) => (s, x) => t();
+	static Action<string, int> DoWith(Action t) => (_, __) => t();
 
-	static Action<Exception> Fail(Action t) => ex => t();
+	static Action<Exception> Fail(Action t) => _ => t();
 
-	static Action<string, Exception> FailWith(Action t) => (s, ex) => t();
+	static Action<string, Exception> FailWith(Action t) => (_, __) => t();
 
 	static Func<DbResult<int>> Else(Action t) => () => { t(); return new DbResult<int>(2); };
 
@@ -241,7 +242,7 @@ public static class OperatorDelegateTests
 		Refused("map", () => r.Then((Func<int, int>)null!));
 		Refused("next", () => r.Then((Func<int, DbResult<int>>)null!));
 		Refused("test", () => r.OnlyIf(null!));
-		Refused("recover", () => r.Catch((Func<Exception, int>)null!));
+		Refused("recover", () => r.Catch(null!));
 		Refused("recover", () => r.Catch<int, InvalidOperationException>(null!));
 		Refused("action", () => r.OnSuccess((Action<int>)null!));
 		Refused("action", () => r.OnSuccess("s", (Action<string, int>)null!));
@@ -259,7 +260,7 @@ public static class OperatorDelegateTests
 		Refused("next", () => t.Then((Func<int, DbResult<int>>)null!));
 		Refused("next", () => t.Then((Func<int, ValueTask<DbResult<int>>>)null!));
 		Refused("test", () => t.OnlyIf(null!));
-		Refused("recover", () => t.Catch((Func<Exception, int>)null!));
+		Refused("recover", () => t.Catch(null!));
 		Refused("recover", () => t.Catch<int, InvalidOperationException>(null!));
 		Refused("action", () => t.OnSuccess((Action<int>)null!));
 		Refused("action", () => t.OnSuccess("s", (Action<string, int>)null!));
@@ -275,18 +276,18 @@ public static class OperatorDelegateTests
 		DbResult<int> r = Value;
 		ValueTask<DbResult<int>> t = new(Value);
 
-		Refused("fallback", () => r.Or((Func<int>)null!));
-		Refused("fallback", () => t.Or((Func<int>)null!));
-		Refused("value", () => r.Match((Func<int, string>)null!, static () => "n"));
-		Refused("none", () => r.Match(static x => "v", (Func<string>)null!));
-		Refused("value", () => t.Match((Func<int, string>)null!, static () => "n"));
-		Refused("none", () => t.Match(static x => "v", (Func<string>)null!));
-		Refused("value", () => r.Match((Func<int, string>)null!, static () => "n", static ex => "f"));
-		Refused("none", () => r.Match(static x => "v", (Func<string>)null!, static ex => "f"));
-		Refused("failure", () => r.Match(static x => "v", static () => "n", (Func<Exception, string>)null!));
-		Refused("value", () => t.Match((Func<int, string>)null!, static () => "n", static ex => "f"));
-		Refused("none", () => t.Match(static x => "v", (Func<string>)null!, static ex => "f"));
-		Refused("failure", () => t.Match(static x => "v", static () => "n", (Func<Exception, string>)null!));
+		Refused("fallback", () => r.Or(null!));
+		Refused("fallback", () => t.Or(null!));
+		Refused("value", () => r.Match(null!, static () => "n"));
+		Refused("none", () => r.Match(static _ => "v", null!));
+		Refused("value", () => t.Match(null!, static () => "n"));
+		Refused("none", () => t.Match(static _ => "v", null!));
+		Refused("value", () => r.Match(null!, static () => "n", static _ => "f"));
+		Refused("none", () => r.Match(static _ => "v", null!, static _ => "f"));
+		Refused("failure", () => r.Match(static _ => "v", static () => "n", null!));
+		Refused("value", () => t.Match(null!, static () => "n", static _ => "f"));
+		Refused("none", () => t.Match(static _ => "v", null!, static _ => "f"));
+		Refused("failure", () => t.Match(static _ => "v", static () => "n", null!));
 	}
 
 	[Fact]
@@ -314,7 +315,7 @@ public static class OperatorDelegateTests
 		Refused("map", () => Failed.Then((Func<int, int>)null!));
 		Refused("map", () => NoneResult.Then((Func<int, int>)null!));
 		Refused("map", () => default(DbResult<int>).Then((Func<int, int>)null!));
-		Refused("recover", () => Value.Catch((Func<Exception, int>)null!));
+		Refused("recover", () => Value.Catch(null!));
 		Refused("next", () => Value.OrElse((Func<DbResult<int>>)null!));
 	}
 }

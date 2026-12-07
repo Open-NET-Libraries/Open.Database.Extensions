@@ -53,12 +53,12 @@ public static class ShapeCompileTests
 			References.Value,
 			new CSharpCompilationOptions(
 				OutputKind.DynamicallyLinkedLibrary,
-				nullableContextOptions: NullableContextOptions.Enable,
 				specificDiagnosticOptions: new Dictionary<string, ReportDiagnostic>
 				{
 					["CS1701"] = ReportDiagnostic.Suppress,
 					["CS1702"] = ReportDiagnostic.Suppress,
-				}));
+				},
+				nullableContextOptions: NullableContextOptions.Enable));
 		return [.. compilation
 			.GetDiagnostics(TestContext.Current.CancellationToken)
 			.Where(static d => d.Severity >= DiagnosticSeverity.Warning)];

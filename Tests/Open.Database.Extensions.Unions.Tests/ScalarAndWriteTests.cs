@@ -1,5 +1,5 @@
-using System.Data;
 using Microsoft.Data.Sqlite;
+using System.Data;
 
 namespace Open.Database.Extensions.Unions.Tests;
 
@@ -175,7 +175,7 @@ public static class ScalarAndWriteTests
 	public static async Task ExpressiveCommand_Map_GivesAMappedCommand_WithItsOwnTry()
 	{
 		using BlogDatabase db = new();
-		using SqliteConnection connection = db.Open();
+		await using SqliteConnection connection = db.Open();
 		var command = new ExpressiveDbCommand(
 			connection,
 			CommandType.Text,

@@ -1,5 +1,6 @@
 namespace Open.Database.Extensions;
 
+[System.Diagnostics.CodeAnalysis.SuppressMessage("Roslynator", "RCS1229:Use async/await when necessary")]
 public static partial class DbResultTaskExtensions
 {
 	// ---- Collapse: the returned task carries a failure, so the await throws it ----

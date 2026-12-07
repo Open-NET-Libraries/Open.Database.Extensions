@@ -44,7 +44,7 @@ public static class SideEffectTests
 		int calls = 0;
 		string? seen = "unset";
 
-		DbResult<string?> result = await OnSuccess<string?>(mode, new DbResult<string?>((string?)null), text =>
+		DbResult<string?> result = await OnSuccess(mode, new DbResult<string?>((string?)null), text =>
 		{
 			calls++;
 			seen = text;
@@ -61,8 +61,8 @@ public static class SideEffectTests
 	{
 		int calls = 0;
 
-		DbResult<int> none = await OnSuccess<int>(mode, new DbResult<int>(new None()), _ => calls++);
-		DbResult<int> failure = await OnSuccess<int>(mode, new DbResult<int>(Boom), _ => calls++);
+		DbResult<int> none = await OnSuccess(mode, new DbResult<int>(new None()), _ => calls++);
+		DbResult<int> failure = await OnSuccess(mode, new DbResult<int>(Boom), _ => calls++);
 		DbResult<int> unassigned = await OnSuccess<int>(mode, default, _ => calls++);
 
 		Assert.Equal(0, calls);
@@ -94,7 +94,7 @@ public static class SideEffectTests
 			mode,
 			new DbResult<string?>((string?)null),
 			log,
-			static (log, text) => log.Lines.Add(text is null ? "null" : text));
+			static (log, text) => log.Lines.Add(text ?? "null"));
 
 		Assert.Equal(["null"], log.Lines);
 		Assert.True(result.IsSuccess);
@@ -106,9 +106,9 @@ public static class SideEffectTests
 	{
 		Log log = new();
 
-		await OnSuccess(mode, new DbResult<int>(new None()), log, static (log, x) => log.Lines.Add("none"));
-		await OnSuccess(mode, new DbResult<int>(Boom), log, static (log, x) => log.Lines.Add("failure"));
-		await OnSuccess(mode, default(DbResult<int>), log, static (log, x) => log.Lines.Add("default"));
+		await OnSuccess(mode, new DbResult<int>(new None()), log, static (log, _) => log.Lines.Add("none"));
+		await OnSuccess(mode, new DbResult<int>(Boom), log, static (log, _) => log.Lines.Add("failure"));
+		await OnSuccess(mode, default(DbResult<int>), log, static (log, _) => log.Lines.Add("default"));
 
 		Assert.Empty(log.Lines);
 	}
@@ -120,7 +120,7 @@ public static class SideEffectTests
 		bool called = false;
 		string? seen = "unset";
 
-		await OnSuccess<int, string?>(mode, new DbResult<int>(1), null, (state, x) =>
+		await OnSuccess<int, string?>(mode, new DbResult<int>(1), null, (state, _) =>
 		{
 			called = true;
 			seen = state;
@@ -237,8 +237,8 @@ public static class SideEffectTests
 	{
 		Log log = new();
 
-		DbResult<int> value = await OnFailure(mode, new DbResult<int>(1), log, static (log, ex) => log.Lines.Add("value"));
-		DbResult<int> none = await OnFailure(mode, new DbResult<int>(new None()), log, static (log, ex) => log.Lines.Add("none"));
+		DbResult<int> value = await OnFailure(mode, new DbResult<int>(1), log, static (log, _) => log.Lines.Add("value"));
+		DbResult<int> none = await OnFailure(mode, new DbResult<int>(new None()), log, static (log, _) => log.Lines.Add("none"));
 
 		Assert.Empty(log.Lines);
 		Assert.Equal(1, value.OrThrow());
@@ -252,7 +252,7 @@ public static class SideEffectTests
 		bool called = false;
 		string? seen = "unset";
 
-		await OnFailure<int, string?>(mode, new DbResult<int>(Boom), null, (state, ex) =>
+		await OnFailure<int, string?>(mode, new DbResult<int>(Boom), null, (state, _) =>
 		{
 			called = true;
 			seen = state;
@@ -268,7 +268,7 @@ public static class SideEffectTests
 	{
 		int seen = 0;
 
-		await OnFailure(mode, new DbResult<int>(Boom), 41, (state, ex) => seen = state + 1);
+		await OnFailure(mode, new DbResult<int>(Boom), 41, (state, _) => seen = state + 1);
 
 		Assert.Equal(42, seen);
 	}
@@ -282,7 +282,7 @@ public static class SideEffectTests
 		=> Modes.Run(
 			mode,
 			input,
-			static r => throw new NotSupportedException("A result has no async OrElse."),
+			static _ => throw new NotSupportedException("A result has no async OrElse."),
 			t => t.OrElse(next),
 			completesAtOnce: false);
 

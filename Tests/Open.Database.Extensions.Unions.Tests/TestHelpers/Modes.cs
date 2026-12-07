@@ -56,6 +56,7 @@ public static class Modes
 							done.IsCompleted,
 							"The operator was given a completed task and should have completed at once.");
 					}
+
 					return await done;
 				}
 
@@ -95,6 +96,7 @@ public static class Modes
 							done.IsCompleted,
 							"The operator was given a result and a function that completes at once, and should have completed at once.");
 					}
+
 					return await done;
 				}
 
@@ -107,6 +109,7 @@ public static class Modes
 							done.IsCompleted,
 							"The operator was given a completed task and a function that completes at once, and should have completed at once.");
 					}
+
 					return await done;
 				}
 

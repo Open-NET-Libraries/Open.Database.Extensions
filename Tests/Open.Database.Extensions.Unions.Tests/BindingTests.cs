@@ -55,8 +55,8 @@ public static class BindingTests
 	{
 		DbResult<int> r = new(3);
 
-		DbResult<int> none = r.Then(static x => new DbResult<int>(new None()));
-		DbResult<int> failure = r.Then(static x => new DbResult<int>(new InvalidOperationException("x")));
+		DbResult<int> none = r.Then(static _ => new DbResult<int>(new None()));
+		DbResult<int> failure = r.Then(static _ => new DbResult<int>(new InvalidOperationException("x")));
 
 		Assert.True(none.IsNone);
 		Assert.True(failure.IsFailure);
@@ -207,11 +207,11 @@ public static class BindingTests
 
 		DbResult<int> kept = value.OnlyIf(static x => x > 1);
 		DbResult<int> dropped = value.OnlyIf(static x => x > 5);
-		DbResult<int> caught = failure.Catch(static ex => 9);
-		DbResult<int> caughtOfType = failure.Catch(static (InvalidOperationException ex) => 8);
+		DbResult<int> caught = failure.Catch(static _ => 9);
+		DbResult<int> caughtOfType = failure.Catch(static (InvalidOperationException _) => 8);
 		DbResult<int> keptTask = await valueTask.OnlyIf(static x => x > 1);
-		DbResult<int> caughtTask = await failureTask.Catch(static ex => 9);
-		DbResult<int> caughtOfTypeTask = await failureTask.Catch(static (InvalidOperationException ex) => 8);
+		DbResult<int> caughtTask = await failureTask.Catch(static _ => 9);
+		DbResult<int> caughtOfTypeTask = await failureTask.Catch(static (InvalidOperationException _) => 8);
 
 		Assert.Equal(3, kept.OrThrow());
 		Assert.True(dropped.IsNone);

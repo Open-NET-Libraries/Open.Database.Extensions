@@ -257,7 +257,7 @@ public static class ShapeTests
 	public static void ANullException_IsRefused_WithTheFix()
 	{
 		var ex = Assert.Throws<ArgumentNullException>(
-			() => new DbResult<int>((Exception)null!));
+			() => new DbResult<int>(null!));
 
 		Assert.Equal("error", ex.ParamName);
 		Assert.StartsWith(FailureNeedsException, ex.Message);

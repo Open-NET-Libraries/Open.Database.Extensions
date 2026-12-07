@@ -1,6 +1,4 @@
 #pragma warning disable CA2012 // The null-argument checks throw from inside a lambda before a ValueTask exists; nothing here is stored or awaited twice.
-using System.Data;
-
 namespace Open.Database.Extensions.Unions.Tests;
 
 // A DbResult<T> cannot tell a value from no row or a failure when T is object, None or an exception type.
@@ -87,7 +85,7 @@ public static class TypeGuardTests
 	{
 		MappedQuery<InvalidOperationException> query = DbQuery
 			.Text("select 1")
-			.Map(static r => new InvalidOperationException())
+			.Map(static _ => new InvalidOperationException())
 			.Using(Factory);
 
 		AssertRefused("InvalidOperationException", TryFix, () => query.Try());
@@ -98,7 +96,7 @@ public static class TypeGuardTests
 	{
 		MappedQuery<None> query = DbQuery
 			.Text("select 1")
-			.Map(static r => new None())
+			.Map(static _ => new None())
 			.Using(Factory);
 
 		AssertRefused("None", TryFix, () => query.Try());
@@ -230,7 +228,7 @@ public static class TypeGuardTests
 	{
 		DbResult<int> result = new(1);
 
-		DbResult<Func<Task>> function = result.Then(static x => (Func<Task>)(() => Task.CompletedTask));
+		DbResult<Func<Task>> function = result.Then(static _ => (Func<Task>)(() => Task.CompletedTask));
 		DbResult<(Task<int>, int)> tuple = result.Then(static x => (Task.FromResult(x), x));
 		DbResult<List<Task<int>>> tasks = new DbResult<List<int>>([1, 2]).Select(static x => Task.FromResult(x));
 
