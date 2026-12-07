@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 200" role="img" aria-labelledby="t d">
+  <title id="t">ODX Unions</title>
+  <desc id="d">You write the SQL. ODX writes the other twenty lines. A row travels through a glass pipe and comes out one of three ways: as a value, as no row (None), or as an exception.</desc>
+  <style>
+    :root {
+      --bg1: #eef2f7; --bg2: #e1e7f0; --edge: #cdd6e2; --ink: #263040; --ink2: #3c4759; --mute: #6a778a;
+      --glass: #f7f9fc; --glassT: #fbfcfe; --glassS: #dfe5ee; --gline: #b9c4d3; --sh: #3e4d66; --sho: .22; --well: #d6dde8;
+      --a: #c0507a; --a2: #eab3c8; --a3: #9c3a60; --at: #a53a64;
+      --tf: #ecd0db; --tt: #f3dfe7; --ts: #e2bbcb; --te: #d596b0;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg1: #1b2434; --bg2: #222c40; --edge: #34425a; --ink: #d6dee9; --ink2: #b4bfcf; --mute: #8592a6;
+        --glass: #2b3850; --glassT: #34435e; --glassS: #222d42; --gline: #4b5b77; --sh: #05080f; --sho: .5; --well: #1d2638;
+      --a: #e07fa3; --a2: #f0b3c9; --a3: #b85a80; --at: #ee93b2;
+      --tf: #5a3346; --tt: #4b2f40; --ts: #704259; --te: #965b78;
+      }
+    }
+    .s1 { stop-color: var(--bg1); } .s2 { stop-color: var(--bg2); } .ga { stop-color: var(--a); } .gb { stop-color: var(--a3); }
+    text { font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; fill: var(--ink); }
+    .tag1 { font-size: 40px; font-weight: 600; letter-spacing: -.2px; }
+    .tag2 { font-size: 31px; font-weight: 400; fill: var(--ink2); letter-spacing: -.2px; }
+    .acc { fill: var(--at); }
+    .pk { font-size: 26px; font-weight: 600; fill: var(--at); letter-spacing: .3px; }
+    .lbl { font-size: 21px; font-weight: 600; fill: var(--ink); }
+    .word { font-size: 18px; fill: var(--ink2); }
+    .mono { font-family: ui-monospace, "Cascadia Code", "SF Mono", Consolas, Menlo, monospace; font-size: 19px; fill: var(--ink2); }
+    .letters { fill: none; stroke: var(--ink); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+    .rule { stroke: var(--edge); stroke-width: 2; }
+    .af { fill: var(--a); } .at { fill: var(--a2); } .as { fill: var(--a3); }
+    .gf { fill: var(--glass); fill-opacity: .6; stroke: var(--gline); stroke-width: 2; }
+    .gt { fill: var(--glassT); fill-opacity: .75; stroke: var(--gline); stroke-width: 2; }
+    .gs { fill: var(--glassS); fill-opacity: .7; stroke: var(--gline); stroke-width: 2; }
+    .tf { fill: var(--tf); stroke: var(--te); stroke-width: 2; } .tt { fill: var(--tt); stroke: var(--te); stroke-width: 2; } .ts { fill: var(--ts); stroke: var(--te); stroke-width: 2; }
+    .nf, .ns { fill: var(--glassS); stroke: var(--gline); stroke-width: 2; } .nt { fill: var(--glassT); stroke: var(--gline); stroke-width: 2; }
+    .sh { fill: var(--sh); fill-opacity: var(--sho); }
+    .row rect { fill: var(--a); } .row path { stroke: var(--a2); stroke-width: 2; fill: none; }
+    .row.hi rect { fill: var(--at); }
+    .wire { fill: none; stroke: var(--gline); stroke-width: 2.6; stroke-linecap: round; }
+    .wire.on { stroke: var(--a); stroke-width: 3.2; }
+    .ghost { opacity: .55; }
+    .ms { fill: url(#disk); } .mt { fill: var(--a2); stroke: var(--a); stroke-width: 2; }
+    .tube { fill: url(#tubeg); stroke: var(--gline); stroke-width: 2; }
+    .tg1 { stop-color: var(--glassT); } .tg2 { stop-color: var(--glassS); }
+    .tubehi { fill: var(--glassT); fill-opacity: .7; }
+    .lab { font-family: ui-monospace, "Cascadia Code", "SF Mono", Consolas, Menlo, monospace; font-size: 17px; fill: var(--ink2); }
+    .slot { fill: none; stroke: var(--mute); stroke-width: 2.4; stroke-dasharray: 5 4; }
+    .pipe { fill: none; stroke: var(--gline); stroke-width: 32; stroke-linecap: butt; }
+    .pipein { fill: none; stroke: var(--glassT); stroke-width: 28; stroke-linecap: butt; }
+    .cross { fill: none; stroke: var(--bg1); stroke-width: 3.2; stroke-linecap: round; }
+  </style>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" class="s1"/><stop offset="1" class="s2"/></linearGradient>
+    <linearGradient id="disk" x1="0" y1="0" x2="1" y2="0"><stop offset="0" class="ga"/><stop offset="1" class="gb"/></linearGradient>
+    <radialGradient id="glow" cx=".5" cy=".5" r=".5"><stop offset="0" class="ga" stop-opacity=".14"/><stop offset="1" class="ga" stop-opacity="0"/></radialGradient>
+    <linearGradient id="tubeg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="tg1"/><stop offset="1" class="tg2"/></linearGradient>
+    <filter id="blur" x="-30%" y="-80%" width="160%" height="260%"><feGaussianBlur stdDeviation="5"/></filter>
+    <clipPath id="tubeclip"><rect x="870" y="84" width="150" height="32" rx="16"/></clipPath>
+  </defs>
+  <rect x="1" y="1" width="1278" height="198" rx="16" fill="url(#bg)" stroke="var(--edge)" stroke-width="2"/>
+  <ellipse cx="1070" cy="100" rx="250" ry="110" fill="url(#glow)"/>
+
+  <g transform="translate(0 -6)">
+    <path class="ms" d="M48 101v9a22 6.5 0 0 0 44 0v-9z"/><ellipse class="mt" cx="70" cy="101" rx="22" ry="6.5"/><path class="ms" d="M48 88v9a22 6.5 0 0 0 44 0v-9z"/><ellipse class="mt" cx="70" cy="88" rx="22" ry="6.5"/><path class="ms" d="M48 75v9a22 6.5 0 0 0 44 0v-9z"/><ellipse class="mt" cx="70" cy="75" rx="22" ry="6.5"/><path class="letters" d="M120 74.5a13.5 16.5 0 1 0 0.01 0ZM147.5 74.5V107.5H154.5A15 16.5 0 0 0 154.5 74.5ZM181.5 74.5L205.5 107.5M205.5 74.5L181.5 107.5"/>
+    <text class="pk" x="125" y="143" text-anchor="middle">Unions</text>
+    <path class="rule" d="M248 52V150"/>
+  </g>
+  <text class="tag1" x="274" y="88">You write the <tspan class="acc">SQL.</tspan></text>
+  <text class="tag2" x="275" y="142">ODX writes the other twenty lines.</text>
+
+  <rect class="sh" x="880" y="124" width="140" height="10" rx="5" filter="url(#blur)"/>
+  <rect class="tube" x="870" y="84" width="150" height="32" rx="16"/>
+  <g clip-path="url(#tubeclip)">
+    <g class="row"><rect x="892" y="89" width="40" height="22" rx="4"/><path d="M905.3 93v14M918.7 93v14"/></g>
+    <g class="row"><rect x="950" y="89" width="40" height="22" rx="4"/><path d="M963.3 93v14M976.7 93v14"/></g>
+  </g>
+  <rect class="tubehi" x="880" y="88" width="120" height="7" rx="3.5"/>
+
+  <path class="pipe" d="M1020 100C1050 100 1050 48 1080 48M1020 100H1080M1020 100C1050 100 1050 152 1080 152"/>
+  <path class="pipein" d="M1020 100C1050 100 1050 48 1080 48M1020 100H1080M1020 100C1050 100 1050 152 1080 152"/>
+  <rect class="tube" x="1080" y="32" width="170" height="32" rx="16"/>
+  <rect class="tube" x="1080" y="84" width="170" height="32" rx="16"/>
+  <rect class="tube" x="1080" y="136" width="170" height="32" rx="16"/>
+  <text class="lab" x="1098" y="54">value</text>
+  <text class="lab" x="1098" y="106">None</text>
+  <text class="lab" x="1098" y="158">Exception</text>
+  <g class="row hi"><rect x="1200" y="37" width="40" height="22" rx="4"/><path d="M1213.3 41v14M1226.7 41v14"/></g>
+  <rect class="slot" x="1200" y="89" width="40" height="22" rx="4"/>
+  <rect x="1200" y="141" width="40" height="22" rx="4" fill="var(--a3)"/>
+  <path class="cross" d="M1214 146L1226 158M1226 146L1214 158"/>
+</svg>

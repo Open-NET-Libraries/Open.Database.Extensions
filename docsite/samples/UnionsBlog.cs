@@ -9,6 +9,13 @@ public sealed record Post(int Id, int AuthorId, string Title, bool IsPublished);
 
 public sealed record Author(int Id, string Name);
 
+// A union of the two states a post is read as: the Unions article shows it as the type of a result.
+public sealed record Published(int Id, string Title);
+
+public sealed record Draft(int Id);
+
+public readonly union PostState(Published, Draft);
+
 /// <summary>An in-memory blog database: authors, posts, former slugs and post statistics.</summary>
 public sealed class BlogDatabase : IDisposable
 {
@@ -70,6 +77,12 @@ public sealed class PostCommands(IDbConnectionFactory<SqliteConnection> connecti
 	static readonly MappedDbQuery<Post> DraftsQuery
 		= DbQuery.Text($"select {PostColumns} from posts where is_published = 0 order by id").Map<Post>();
 
+	static readonly MappedDbQuery<PostState> StateByIdQuery
+		= DbQuery.Text("select id, title, is_published from posts where id = @id")
+			.Map<PostState>(static row => row.GetBoolean(2)
+				? new Published(row.GetInt32(0), row.GetString(1))
+				: new Draft(row.GetInt32(0)));
+
 	// A post without statistics has no row, and a post whose count is not known has a NULL one.
 	static readonly ScalarDbQuery<int?> CommentCountQuery
 		= DbQuery.Text("select comment_count from post_stats where post = @id").Scalar<int?>();
@@ -104,6 +117,12 @@ public sealed class PostCommands(IDbConnectionFactory<SqliteConnection> connecti
 	public MappedQuery<Post> Drafts()
 		=> DraftsQuery
 			.Using(connectionFactory);
+
+	// Reads the post as one of two cases of its own union.
+	public MappedQuery<PostState> StateById(int id)
+		=> StateByIdQuery
+			.Using(connectionFactory)
+			.AddParam(id);
 
 	public BoundCall<ScalarKind<int?>> CommentCount(int id)
 		=> CommentCountQuery

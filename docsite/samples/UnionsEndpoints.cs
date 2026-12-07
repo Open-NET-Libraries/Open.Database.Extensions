@@ -55,6 +55,18 @@ public static class PostEndpoints
 	/// <summary>The endpoints written with .Try(): a plain <c>switch</c>, one arm for each case.</summary>
 	public static void MapTry(this IEndpointRouteBuilder app)
 	{
+		#region unions_post_switch
+		app.MapGet("/switch/posts/{id:int}",
+			async Task<IResult> (int id, PostCommands posts, CancellationToken ct)
+				=> await posts.ById(id)
+					.Try().SingleAsync(ct) switch
+					{
+						Post post => Results.Ok(post),
+						None => Results.NotFound(),
+						Exception => Results.Problem(),
+					});
+		#endregion
+
 		#region unions_post_try
 		app.MapGet("/posts/{id:int}",
 			async Task<Results<Ok<Post>, NotFound, ProblemHttpResult>> (int id, PostCommands posts, ILogger<PostCommands> log, CancellationToken ct)

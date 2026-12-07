@@ -93,7 +93,7 @@ dotnet add package Microsoft.Data.Sqlite
 | `Open.Database.Extensions` | Installs Core and nothing else: the same library under the shorter name. |
 | `Open.Database.Extensions.Channel` | Rows into `System.Threading.Channels`. |
 | `Open.Database.Extensions.Dataflow` | Rows into TPL Dataflow blocks. |
-| `Open.Database.Extensions.Unions` (preview) | A result you `switch` on: the value, no row, or the exception, after `.Try()`. Needs .NET 11. |
+| `Open.Database.Extensions.Unions` | A result you `switch` on: the value, no row, or the exception, after `.Try()`. Needs .NET 11. |
 | `Open.Database.Extensions.MSSqlClient` | `SqlConnectionFactory` and SQL Server specializations on `Microsoft.Data.SqlClient`. |
 
 Targets: `netstandard2.0`, `netstandard2.1`, `net10.0` and `net11.0` (`MSSqlClient`: `net472`, `net10.0` and `net11.0`).

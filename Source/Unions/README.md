@@ -1,33 +1,53 @@
 # Open.Database.Extensions.Unions
 
-**Preview.** This package is a preview (`11.0.1-preview.1`) and needs .NET 11.
+[![Open.Database.Extensions.Unions: You write the SQL. ODX writes the other twenty lines.](https://raw.githubusercontent.com/Open-NET-Libraries/Open.Database.Extensions/master/docsite/images/hero-unions.svg)](https://open-net-libraries.github.io/Open.Database.Extensions/)
 
-A call made after `.Try()` returns a `DbResult<T>` instead of a value: the value, `None` (the call found no row), or the exception that was thrown. It is a C# union, so a `switch` has one arm for each case and the compiler says when one is missing. A call without `.Try()` behaves as before.
+A call made after `.Try()` returns a `DbResult<T>` instead of a value: the value, `None` (the call found no row), or the exception that was thrown. It is a C# union, so a `switch` has one arm for each case and the compiler says when one is missing. It needs .NET 11, and a call without `.Try()` behaves as before.
 
 ```sh
-dotnet add package Open.Database.Extensions.Unions --prerelease
+dotnet add package Open.Database.Extensions.Unions
 ```
+
+One arm for each case:
 
 ```cs
-app.MapGet("/posts/{id:int}",
-    async Task<Results<Ok<Post>, NotFound, ProblemHttpResult>> (int id, PostCommands posts, ILogger<PostCommands> log, CancellationToken ct)
-        => await posts.ById(id)
-            .Try().SingleAsync(ct)
-            .OnFailure(log, static (log, ex) => log.LogError(ex, "The post could not be read.")) switch
-            {
-                Post post => TypedResults.Ok(post),
-                None => TypedResults.NotFound(),
-                Exception => TypedResults.Problem("The post could not be read. Try again.", statusCode: 500),
-            });
+IResult answer = await posts.ById(id)
+    .Try().SingleAsync(ct) switch
+    {
+        Post post => Results.Ok(post),
+        None => Results.NotFound(),
+        Exception => Results.Problem(),
+    };
 ```
 
-`posts.ById(id)` is a mapped query bound to a connection factory, as in [Open.Database.Extensions.Core](https://www.nuget.org/packages/Open.Database.Extensions.Core/). `OnFailure` logs the exception where you say and passes the result on.
+`posts.ById(id)` is a mapped query bound to a connection factory, as in [Open.Database.Extensions.Core](https://www.nuget.org/packages/Open.Database.Extensions.Core/). A chain across queries stays one result, and `OrDefault()` ends it:
 
-Two rules:
+```cs
+string? byline = await posts.ById(id)
+    .Try().SingleAsync(ct)
+    .Then(post => authors.ById(post.AuthorId)
+        .Try().SingleAsync(ct)
+        .Then(author => $"{post.Title}, by {author.Name}"))
+    .OrDefault(); // not found: null; failed: the exception is thrown here
+```
 
-- **What returns a `DbResult` does not throw; what returns a plain value can.** `OrDefault`, `Or`, `OrThrow` and the two-handler `Match` return a plain value, and throw a failure again with its original stack. A null argument is thrown at the call.
-- **Cancellation always throws.** A call whose own token is canceled throws `OperationCanceledException`; it is never a case of the result.
+The same endpoint as a minimal API, with `OnFailure` logging the exception where you say and passing the result on:
 
-Brings [Open.Database.Extensions.Core](https://www.nuget.org/packages/Open.Database.Extensions.Core/) with it, at the exact version this package was built with; install your ADO.NET provider beside it. The article covers the terminals, the operators (`Then`, `OnlyIf`, `OrElse`, `Catch` and more), found NULL against no row, and the type rule.
+```cs
+app.MapGet("/posts/{id:int}", async Task<Results<Ok<Post>, NotFound, ProblemHttpResult>> (
+    int id, PostCommands posts, ILogger<PostCommands> log, CancellationToken ct)
+    => await posts.ById(id)
+        .Try().SingleAsync(ct)
+        .OnFailure(log, static (log, ex) => log.LogError(ex, "The post could not be read.")) switch
+        {
+            Post post => TypedResults.Ok(post),
+            None => TypedResults.NotFound(),
+            Exception => TypedResults.Problem("Could not read the post.", statusCode: 500),
+        });
+```
+
+After `.Try()`, what the database or the mapping throws becomes a case; a mistake in the call and cancellation still throw. A null argument and a call Core refuses throw at the call, and a call whose own token is canceled throws `OperationCanceledException`: cancellation is never a case of the result.
+
+Brings [Open.Database.Extensions.Core](https://www.nuget.org/packages/Open.Database.Extensions.Core/) with it, at the exact version this package was built with; install your ADO.NET provider beside it. The article covers the terminals, the operators (`Then`, `OnlyIf`, `OrElse`, `Catch` and more), found NULL against no row, a union of your own as the result, and the type rule.
 
 [Documentation: Unions](https://open-net-libraries.github.io/Open.Database.Extensions/articles/unions.html) · [API reference](https://open-net-libraries.github.io/Open.Database.Extensions/api/index.html) · [Source and issues](https://github.com/Open-NET-Libraries/Open.Database.Extensions) · MIT license
