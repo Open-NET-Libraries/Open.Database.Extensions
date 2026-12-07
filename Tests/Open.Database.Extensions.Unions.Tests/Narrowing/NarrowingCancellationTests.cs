@@ -50,7 +50,7 @@ public static class NarrowingCancellationTests
 	[Fact]
 	public static async Task AnyAsyncAndCountAsync_ThatReturnADbTry_ThrowTheCancellation_NeverACase()
 	{
-		await ThrowsWhenCanceledDuringTheRead(static (q, t) => q.Try().AnyAsync(t).AsTask());
+		await ThrowsWhenCanceledDuringTheRead(static (q, t) => q.Skip(1).Try().AnyAsync(t).AsTask());
 		await ThrowsWhenCanceledDuringTheRead(static (q, t) => q.Try().CountAsync(t).AsTask());
 	}
 

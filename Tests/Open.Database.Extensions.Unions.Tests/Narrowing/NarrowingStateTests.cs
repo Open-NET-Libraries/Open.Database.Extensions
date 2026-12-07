@@ -17,7 +17,8 @@ public static class NarrowingStateTests
 	{
 		// A value or a failure, and nothing else: exactly one of the two is true, and the members agree with each other.
 		Assert.True(r.IsSuccess ^ r.IsFailure, $"{where}: a DbTry must be a value or a failure; IsSuccess={r.IsSuccess}, IsFailure={r.IsFailure}.");
-		Assert.Equal(r.IsSuccess, r.TryGetValue(out T? _));
+		// A found NULL is a value that TryGetValue does not give, as on a DbResult.
+		Assert.Equal(r.IsSuccess && r.Value is not null, r.TryGetValue(out T? _));
 		Assert.Equal(r.IsFailure, r.TryGetValue(out Exception? _));
 	}
 
@@ -237,6 +238,7 @@ public static class NarrowingStateTests
 		Assert.True(none.IsNone);
 		Assert.True(optionValue.IsSuccess);
 		Assert.True(foundNull.IsSuccess);
-		Assert.True(foundNull.TryGetValue(out string? s) && s is null);
+		Assert.False(foundNull.TryGetValue(out string? _));
+		Assert.Null(foundNull.Value);
 	}
 }

@@ -1,6 +1,8 @@
 #pragma warning disable CA2012 // The operators measured here complete on the calling thread; a ValueTask that is stored is not awaited twice.
 #pragma warning disable IDE0066 // A switch statement is a shape under test.
 
+using System.Runtime.CompilerServices;
+
 namespace Open.Database.Extensions.Unions.Tests.Narrowing;
 
 // Spec 10.3: what DbTry<T> and DbOption<T> allocate. Zero on every synchronous and completed-task path, measured after warm-up with static lambdas or cached delegates.
@@ -13,8 +15,10 @@ namespace Open.Database.Extensions.Unions.Tests.Narrowing;
 public static class NarrowingAllocationTests
 {
 	static readonly DbTry<int> TryFive = new(5);
+	static readonly DbTry<int> TryFiveAgain = new(5);
 	static readonly DbTry<int> TryFailed = new(new InvalidOperationException("x"));
 	static readonly DbOption<int> OptionFive = new(5);
+	static readonly DbOption<int> OptionFiveAgain = new(5);
 	static readonly DbOption<int> OptionNone = new(new None());
 	static readonly DbResult<int> ResultFive = new(5);
 	static readonly DbResult<int> ResultNone = new(new None());
@@ -66,7 +70,6 @@ public static class NarrowingAllocationTests
 
 		Zero(() => Sink<int>.Value = Read(TryFive));
 		Zero(() => Sink<int>.Value = Read(TryFailed));
-		Zero(() => Sink<int>.Value = Read(default));
 	}
 
 	[Fact]
@@ -182,8 +185,8 @@ public static class NarrowingAllocationTests
 		Zero(() => Sink<bool>.Value = OptionNone.IsNone);
 		Zero(() => Sink<int>.Value = OptionFive.TryGetValue(out int v) ? v : 0);
 		Zero(() => Sink<bool>.Value = OptionNone.TryGetValue(out None _));
-		Zero(() => Sink<bool>.Value = TryFive == TryFive && TryFive.Equals(TryFive) && TryFive != TryFailed);
-		Zero(() => Sink<bool>.Value = OptionFive == OptionFive && OptionFive.Equals(OptionFive) && OptionFive != OptionNone);
+		Zero(() => Sink<bool>.Value = TryFive == TryFiveAgain && TryFive.Equals(TryFiveAgain) && TryFive != TryFailed);
+		Zero(() => Sink<bool>.Value = OptionFive == OptionFiveAgain && OptionFive.Equals(OptionFiveAgain) && OptionFive != OptionNone);
 		Zero(() => Sink<int>.Value = TryFive.GetHashCode() ^ OptionFive.GetHashCode());
 	}
 
@@ -462,124 +465,177 @@ public static class NarrowingAllocationTests
 
 	// ---- suspending paths: measured, reported, and never more than the same operator on DbResult ----
 
-	static async Task<double> PerCall(Func<Task> call)
+	// The one continuation that is waiting. One thread measures, and a chain waits on one thing at a time.
+	static Action? _waiting;
+
+	/// <summary>An await that lasts until the measuring thread ends it, so a suspended call runs whole on that thread and allocates the same every time.</summary>
+	readonly struct Hold : ICriticalNotifyCompletion
+	{
+		public Hold GetAwaiter() => this;
+
+		public bool IsCompleted => false;
+
+		public void GetResult()
+		{
+		}
+
+		public void OnCompleted(Action continuation) => _waiting = continuation;
+
+		public void UnsafeOnCompleted(Action continuation) => _waiting = continuation;
+	}
+
+	// Runs one call to its end. A call left unfinished with nothing waiting on this thread went elsewhere, and the figure would be wrong.
+	static void Complete(Task pending)
+	{
+		while (!pending.IsCompleted)
+		{
+			Action next = _waiting ?? throw new InvalidOperationException("The call is not waiting on the measuring thread.");
+			_waiting = null;
+			next();
+		}
+
+		pending.GetAwaiter().GetResult();
+	}
+
+	static double PerCall(Func<Task> call)
 	{
 		const int calls = 3_000;
 
-		for (int i = 0; i < 500; i++)
+		// With no context, a continuation runs on the thread that resumes it.
+		SynchronizationContext? context = SynchronizationContext.Current;
+		SynchronizationContext.SetSynchronizationContext(null);
+
+		try
 		{
-			await call().ConfigureAwait(false);
+			Task first = call();
+			Assert.False(first.IsCompleted, "The call was expected to suspend.");
+			Complete(first);
+
+			return Alloc.Measure(() => Complete(call()), calls) / (double)calls;
 		}
-
-		GC.Collect();
-		long before = GC.GetTotalAllocatedBytes(precise: true);
-
-		for (int i = 0; i < calls; i++)
+		finally
 		{
-			await call().ConfigureAwait(false);
+			SynchronizationContext.SetSynchronizationContext(context);
 		}
+	}
 
-		return (GC.GetTotalAllocatedBytes(precise: true) - before) / (double)calls;
+	static async ValueTask<T> Held<T>(T value)
+	{
+		await new Hold();
+		return value;
 	}
 
 	static async ValueTask<int> Yielded(int x)
 	{
-		await Task.Yield();
+		await new Hold();
 		return x + 1;
 	}
 
 	static async ValueTask<DbResult<int>> YieldedResult(int x)
 	{
-		await Task.Yield();
+		await new Hold();
 		return new DbResult<int>(x + 1);
 	}
 
 	static async ValueTask<DbTry<int>> YieldedTry(int x)
 	{
-		await Task.Yield();
+		await new Hold();
 		return new DbTry<int>(x + 1);
 	}
 
 	static async ValueTask<DbOption<int>> YieldedOption(int x)
 	{
-		await Task.Yield();
+		await new Hold();
 		return new DbOption<int>(x + 1);
 	}
 
 	static async ValueTask<DbResult<int>> YieldedNoneResult()
 	{
-		await Task.Yield();
+		await new Hold();
 		return new DbResult<int>(2);
 	}
 
 	static async ValueTask<DbOption<int>> YieldedNoneOption()
 	{
-		await Task.Yield();
+		await new Hold();
 		return new DbOption<int>(2);
 	}
 
-	// The allowance is the noise of a measurement taken on every thread of the pool; a real extra allocation per call is far above it.
 	static void NoMoreThan(string what, double newType, double reference)
 	{
 		Alloc.Report($"ALLOC suspended {what}: new type {newType:0.#} B per call, DbResult {reference:0.#} B per call");
-		Assert.True(newType <= reference * 1.02 + 8, $"{what}: {newType:0.#} B per call on the new type, {reference:0.#} B on DbResult.");
+		Assert.True(newType <= reference, $"{what}: {newType:0.#} B per call on the new type, {reference:0.#} B on DbResult.");
+	}
+
+	// The comparisons below have no tolerance, so the measure has to see the smallest thing there is: one object.
+	[Fact]
+	public static void TheSuspendedMeasure_SeesOneSmallObject()
+	{
+		double without = PerCall(static async () => Sink<int>.Value = await Held(5).ConfigureAwait(false));
+		double with = PerCall(static async () =>
+		{
+			Sink<object>.Value = new object();
+			Sink<int>.Value = await Held(5).ConfigureAwait(false);
+		});
+
+		Assert.Equal(without + (3 * IntPtr.Size), with);
 	}
 
 	[Fact]
-	public static async Task ASuspendingReceiverTask_OnTheNewTypes_CostsNoMoreThanOnDbResult()
+	public static void ASuspendingReceiverTask_OnTheNewTypes_CostsNoMoreThanOnDbResult()
 	{
-		double result = await PerCall(static async () => Sink<DbResult<int>>.Value = await Rx.Later(ResultFive).Then(Map).ConfigureAwait(false));
-		double tried = await PerCall(static async () => Sink<DbTry<int>>.Value = await Rx.Later(TryFive).Then(Map).ConfigureAwait(false));
-		double option = await PerCall(static async () => Sink<DbOption<int>>.Value = await Rx.Later(OptionFive).Then(Map).ConfigureAwait(false));
+		double result = PerCall(static async () => Sink<DbResult<int>>.Value = await Held(ResultFive).Then(Map).ConfigureAwait(false));
+		double tried = PerCall(static async () => Sink<DbTry<int>>.Value = await Held(TryFive).Then(Map).ConfigureAwait(false));
+		double option = PerCall(static async () => Sink<DbOption<int>>.Value = await Held(OptionFive).Then(Map).ConfigureAwait(false));
 		NoMoreThan("Then(map) on a suspended DbTry task", tried, result);
 		NoMoreThan("Then(map) on a suspended DbOption task", option, result);
 
-		double resultJoin = await PerCall(static async () => Sink<DbResult<int>>.Value = await Rx.Later(ResultFive).Then(NextResult).ConfigureAwait(false));
-		double tryJoin = await PerCall(static async () => Sink<DbTry<int>>.Value = await Rx.Later(TryFive).Then(NextTry).ConfigureAwait(false));
-		double optionJoin = await PerCall(static async () => Sink<DbOption<int>>.Value = await Rx.Later(OptionFive).Then(NextOption).ConfigureAwait(false));
+		double resultJoin = PerCall(static async () => Sink<DbResult<int>>.Value = await Held(ResultFive).Then(NextResult).ConfigureAwait(false));
+		double tryJoin = PerCall(static async () => Sink<DbTry<int>>.Value = await Held(TryFive).Then(NextTry).ConfigureAwait(false));
+		double optionJoin = PerCall(static async () => Sink<DbOption<int>>.Value = await Held(OptionFive).Then(NextOption).ConfigureAwait(false));
 		NoMoreThan("Then(next) on a suspended DbTry task", tryJoin, resultJoin);
 		NoMoreThan("Then(next) on a suspended DbOption task", optionJoin, resultJoin);
 
-		double resultFailure = await PerCall(static async () => Sink<DbResult<int>>.Value = await Rx.Later(ResultFailed).OnFailure(static _ => { }).ConfigureAwait(false));
-		double tryFailure = await PerCall(static async () => Sink<DbTry<int>>.Value = await Rx.Later(TryFailed).OnFailure(static _ => { }).ConfigureAwait(false));
+		double resultFailure = PerCall(static async () => Sink<DbResult<int>>.Value = await Held(ResultFailed).OnFailure(static _ => { }).ConfigureAwait(false));
+		double tryFailure = PerCall(static async () => Sink<DbTry<int>>.Value = await Held(TryFailed).OnFailure(static _ => { }).ConfigureAwait(false));
 		NoMoreThan("OnFailure on a suspended DbTry task", tryFailure, resultFailure);
 
-		double resultNone = await PerCall(static async () => Sink<DbResult<int>>.Value = await Rx.Later(ResultNone).OnNone(static () => { }).ConfigureAwait(false));
-		double optionNone = await PerCall(static async () => Sink<DbOption<int>>.Value = await Rx.Later(OptionNone).OnNone(static () => { }).ConfigureAwait(false));
+		double resultNone = PerCall(static async () => Sink<DbResult<int>>.Value = await Held(ResultNone).OnNone(static () => { }).ConfigureAwait(false));
+		double optionNone = PerCall(static async () => Sink<DbOption<int>>.Value = await Held(OptionNone).OnNone(static () => { }).ConfigureAwait(false));
 		NoMoreThan("OnNone on a suspended DbOption task", optionNone, resultNone);
 
-		double resultOrElse = await PerCall(static async () => Sink<DbTry<int>>.Value = await Rx.Later(ResultNone).OrElse(Factory).ConfigureAwait(false));
-		double optionOrElse = await PerCall(static async () => Sink<int>.Value = await Rx.Later(OptionNone).OrElse(Factory).ConfigureAwait(false));
+		double resultOrElse = PerCall(static async () => Sink<DbTry<int>>.Value = await Held(ResultNone).OrElse(Factory).ConfigureAwait(false));
+		double optionOrElse = PerCall(static async () => Sink<int>.Value = await Held(OptionNone).OrElse(Factory).ConfigureAwait(false));
 		Alloc.Report($"ALLOC suspended OrElse(Func<T>): DbResult task {resultOrElse:0.#} B, DbOption task {optionOrElse:0.#} B per call");
 
-		double resultCatch = await PerCall(static async () => Sink<DbOption<int>>.Value = await Rx.Later(ResultFailed).Catch(Recover).ConfigureAwait(false));
-		double tryCatch = await PerCall(static async () => Sink<int>.Value = await Rx.Later(TryFailed).Catch(Recover).ConfigureAwait(false));
+		double resultCatch = PerCall(static async () => Sink<DbOption<int>>.Value = await Held(ResultFailed).Catch(Recover).ConfigureAwait(false));
+		double tryCatch = PerCall(static async () => Sink<int>.Value = await Held(TryFailed).Catch(Recover).ConfigureAwait(false));
 		NoMoreThan("catch-all Catch on a suspended DbTry task", tryCatch, resultCatch);
 	}
 
 	[Fact]
-	public static async Task ASuspendingValueTaskFunction_OnTheNewTypes_CostsNoMoreThanOnDbResult()
+	public static void ASuspendingValueTaskFunction_OnTheNewTypes_CostsNoMoreThanOnDbResult()
 	{
-		double result = await PerCall(static async () => Sink<DbResult<int>>.Value = await ResultFive.Then(static x => Yielded(x)).ConfigureAwait(false));
-		double tried = await PerCall(static async () => Sink<DbTry<int>>.Value = await TryFive.Then(static x => Yielded(x)).ConfigureAwait(false));
-		double option = await PerCall(static async () => Sink<DbOption<int>>.Value = await OptionFive.Then(static x => Yielded(x)).ConfigureAwait(false));
+		double result = PerCall(static async () => Sink<DbResult<int>>.Value = await ResultFive.Then(static x => Yielded(x)).ConfigureAwait(false));
+		double tried = PerCall(static async () => Sink<DbTry<int>>.Value = await TryFive.Then(static x => Yielded(x)).ConfigureAwait(false));
+		double option = PerCall(static async () => Sink<DbOption<int>>.Value = await OptionFive.Then(static x => Yielded(x)).ConfigureAwait(false));
 		NoMoreThan("Then(ValueTask<U>) on a DbTry", tried, result);
 		NoMoreThan("Then(ValueTask<U>) on a DbOption", option, result);
 
-		double resultJoin = await PerCall(static async () => Sink<DbResult<int>>.Value = await ResultFive.Then(static x => YieldedResult(x)).ConfigureAwait(false));
-		double tryJoin = await PerCall(static async () => Sink<DbTry<int>>.Value = await TryFive.Then(static x => YieldedTry(x)).ConfigureAwait(false));
-		double optionJoin = await PerCall(static async () => Sink<DbOption<int>>.Value = await OptionFive.Then(static x => YieldedOption(x)).ConfigureAwait(false));
+		double resultJoin = PerCall(static async () => Sink<DbResult<int>>.Value = await ResultFive.Then(static x => YieldedResult(x)).ConfigureAwait(false));
+		double tryJoin = PerCall(static async () => Sink<DbTry<int>>.Value = await TryFive.Then(static x => YieldedTry(x)).ConfigureAwait(false));
+		double optionJoin = PerCall(static async () => Sink<DbOption<int>>.Value = await OptionFive.Then(static x => YieldedOption(x)).ConfigureAwait(false));
 		NoMoreThan("Then(ValueTask<DbTry<U>>) on a DbTry", tryJoin, resultJoin);
 		NoMoreThan("Then(ValueTask<DbOption<U>>) on a DbOption", optionJoin, resultJoin);
 
-		double resultSuccess = await PerCall(static async () => Sink<DbResult<int>>.Value = await ResultFive.OnSuccess(static async _ => await Task.Yield()).ConfigureAwait(false));
-		double trySuccess = await PerCall(static async () => Sink<DbTry<int>>.Value = await TryFive.OnSuccess(static async _ => await Task.Yield()).ConfigureAwait(false));
-		double optionSuccess = await PerCall(static async () => Sink<DbOption<int>>.Value = await OptionFive.OnSuccess(static async _ => await Task.Yield()).ConfigureAwait(false));
+		double resultSuccess = PerCall(static async () => Sink<DbResult<int>>.Value = await ResultFive.OnSuccess(static async _ => await new Hold()).ConfigureAwait(false));
+		double trySuccess = PerCall(static async () => Sink<DbTry<int>>.Value = await TryFive.OnSuccess(static async _ => await new Hold()).ConfigureAwait(false));
+		double optionSuccess = PerCall(static async () => Sink<DbOption<int>>.Value = await OptionFive.OnSuccess(static async _ => await new Hold()).ConfigureAwait(false));
 		NoMoreThan("OnSuccess(async) on a DbTry", trySuccess, resultSuccess);
 		NoMoreThan("OnSuccess(async) on a DbOption", optionSuccess, resultSuccess);
 
-		double resultOrElse = await PerCall(static async () => Sink<DbResult<int>>.Value = await Rx.Later(ResultNone).OrElse(static () => YieldedNoneResult()).ConfigureAwait(false));
-		double optionOrElse = await PerCall(static async () => Sink<DbOption<int>>.Value = await Rx.Later(OptionNone).OrElse(static () => YieldedNoneOption()).ConfigureAwait(false));
+		double resultOrElse = PerCall(static async () => Sink<DbResult<int>>.Value = await Held(ResultNone).OrElse(static () => YieldedNoneResult()).ConfigureAwait(false));
+		double optionOrElse = PerCall(static async () => Sink<DbOption<int>>.Value = await Held(OptionNone).OrElse(static () => YieldedNoneOption()).ConfigureAwait(false));
 		NoMoreThan("OrElse(ValueTask<DbOption<T>>) on a suspended DbOption task", optionOrElse, resultOrElse);
 	}
 }

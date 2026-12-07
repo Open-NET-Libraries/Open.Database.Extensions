@@ -52,8 +52,8 @@ public static class NarrowingDefaultTests
 	{
 		DbTry<int> d = default;
 
-		Exception first = d.Error;
-		Exception second = d.Error;
+		Exception first = d.Error!;
+		Exception second = d.Error!;
 
 		Assert.IsType<InvalidOperationException>(first);
 		Assert.Equal(Rx.DbTryNeverAssigned, first.Message);
@@ -527,6 +527,33 @@ public static class NarrowingDefaultTests
 			async () => await Rx.Run(mode, input, r => r.OrThrow("s", noneWithState), t => t.OrThrow("s", noneWithState)));
 		AssertNeverAssignedThrown(withState, Rx.DbOptionNeverAssigned);
 		Assert.Equal(0, calls);
+	}
+
+	// A completed task must not make these throw at the call: the await does, as it does for the shipped operators that give the plain value.
+	[Fact]
+	public static void OnACompletedTask_NeverAssigned_IsCarriedByTheTask_ForEveryOperatorThatGivesThePlainValue()
+	{
+		ValueTask<DbOption<int>> option = new(default(DbOption<int>));
+		ValueTask<DbTry<int>> tried = new(default(DbTry<int>));
+
+		AssertCarried(option.OrElse(static () => 1));
+		AssertCarried(option.Or(1));
+		AssertCarried(option.Or(static () => 1));
+		AssertCarried(option.OrDefault());
+		AssertCarried(option.OrNull());
+		AssertCarried(option.OrThrow());
+		AssertCarried(option.OrThrow(static () => new TimeoutException()));
+		AssertCarried(option.OrThrow("s", static _ => new TimeoutException()));
+		AssertCarried(option.Match(static x => x, static () => 0));
+		AssertCarried(tried.Catch(static _ => 1));
+		AssertCarried(tried.OrThrow());
+	}
+
+	// Not async: an exception thrown at the call would fail the test before it got here.
+	static void AssertCarried<T>(ValueTask<T> task)
+	{
+		Assert.True(task.IsFaulted);
+		Assert.IsType<InvalidOperationException>(task.AsTask().Exception!.InnerException);
 	}
 
 	// ---- second table: the new overloads on DbResult ----

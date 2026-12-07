@@ -9,8 +9,8 @@ namespace Open.Database.Extensions.Unions.Tests.Narrowing;
 [ExcludeFromCodeCoverage]
 public static class NarrowingCompileTests
 {
-	// The ids the docs give for a removed operator (spec 11), and CS1501 for the one argument count an operator that exists in another form cannot take (OrThrow(none) beside OrThrow()).
-	static readonly HashSet<string> AbsentIds = ["CS1929", "CS0411", "CS1061", "CS1593", "CS1501"];
+	// The ids the docs give for a removed operator (spec 11), and CS1501 for the one argument count an operator that exists in another form cannot take (OrThrow(none) beside OrThrow()), and CS1503 for a constructor or a TryGetValue that has no parameter of that type.
+	static readonly HashSet<string> AbsentIds = ["CS1929", "CS0411", "CS1061", "CS1593", "CS1501", "CS1503"];
 
 	static void AssertAbsent(string method)
 	{
@@ -21,7 +21,7 @@ public static class NarrowingCompileTests
 		Assert.DoesNotContain(errors, static d => d.Id == "CS0121");
 		Assert.True(
 			errors.Any(static d => AbsentIds.Contains(d.Id)),
-			"Expected one of CS1929, CS0411, CS1061, CS1593, CS1501; got: " + ShapeCompileTests.Show(errors));
+			"Expected one of CS1929, CS0411, CS1061, CS1593, CS1501, CS1503; got: " + ShapeCompileTests.Show(errors));
 	}
 
 	static void AssertCompiles(string method)
@@ -129,10 +129,10 @@ public static class NarrowingCompileTests
 		=> AssertAbsent("static DbOption<int> M() => new DbOption<int>(new InvalidOperationException());");
 
 	public static TheoryData<string> PerItemOperators => new(
-		"r.Select(static x => x + 1)",
-		"r.Where(static x => x > 1)",
-		"r.SelectAsync(static x => new ValueTask<int>(x + 1))",
-		"r.WhereAsync(static x => new ValueTask<bool>(x > 1))");
+		"r.Select(static x => x)",
+		"r.Where(static x => true)",
+		"r.SelectAsync(static x => new ValueTask<int>(1))",
+		"r.WhereAsync(static x => new ValueTask<bool>(true))");
 
 	[Theory]
 	[MemberData(nameof(PerItemOperators))]

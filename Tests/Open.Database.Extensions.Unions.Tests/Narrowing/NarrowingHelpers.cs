@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace Open.Database.Extensions.Unions.Tests.Narrowing;
 
 /// <summary>What an operator did when it was called: where it threw, if it threw, or what it gave.</summary>
@@ -157,21 +159,21 @@ public static class Rx
 	}
 
 	/// <summary>
-	/// Asserts an exception that left the chain: the same object, thrown at the call when the receiver was a result or a completed task,
-	/// carried by the returned task when the receiver had not completed.
+	/// Asserts an exception that left the chain: the same object, thrown at the call when the receiver was a result,
+	/// carried by the returned task when the receiver had not completed. On a completed task, an operator that gives a result throws at the call
+	/// and one that gives the plain value puts the exception in the task.
 	/// </summary>
 	public static void AssertLeft<T>(Mode mode, Observed<T> seen, Exception expected, bool later = false)
 	{
 		Assert.Same(expected, seen.Thrown);
 
-		// A completed task is left open on purpose: spec 5 says thrown at the call, the shipped collapses carry it in the task (CollapseTests, OnACompletedTask_AFailureIsCarriedByTheTask_NotThrownAtTheCall).
 		if (later || mode == Mode.Suspended)
 		{
 			Assert.False(seen.AtTheCall, "The exception should be carried by the returned task.");
 		}
-		else if (mode == Mode.Plain)
+		else
 		{
-			Assert.True(seen.AtTheCall, "The exception should be thrown at the call.");
+			Assert.Equal(mode == Mode.Plain || typeof(IUnion).IsAssignableFrom(typeof(T)), seen.AtTheCall);
 		}
 	}
 

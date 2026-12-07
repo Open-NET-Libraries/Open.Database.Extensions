@@ -119,7 +119,6 @@ public static class UnionsHost
 			.Try().CountAsync(ct) switch
 			{
 				int count => Results.Ok(count),
-				None => Results.NotFound(),
 				Exception => Results.Problem(statusCode: 500),
 			};
 

@@ -13,8 +13,8 @@ namespace Open.Database.Extensions.Unions.Tests.Narrowing;
 [ExcludeFromCodeCoverage]
 public static class NarrowingThrowRuleTests
 {
-	/// <summary>What a row observed: where it threw (if it did) and the failure the result held (if it held one).</summary>
-	public readonly record struct Seen(bool AtTheCall, Exception? Thrown, Exception? Failure);
+	/// <summary>What a row observed: where it threw (if it did), the failure the result held (if it held one), and whether the operator gives a result or the plain value.</summary>
+	public readonly record struct Seen(bool AtTheCall, Exception? Thrown, Exception? Failure, bool GivesAResult);
 
 	/// <summary>One line of the throw table.</summary>
 	/// <param name="Name">The operator and receiver.</param>
@@ -37,7 +37,7 @@ public static class NarrowingThrowRuleTests
 		Func<ValueTask<TIn>, ValueTask<TOut>> task)
 	{
 		Observed<TOut> o = await Rx.Observe(mode, input, plain, task);
-		return new(o.AtTheCall, o.Thrown, o.Thrown is null ? FailureOf(o.Value) : null);
+		return new(o.AtTheCall, o.Thrown, o.Thrown is null ? FailureOf(o.Value) : null, typeof(IUnion).IsAssignableFrom(typeof(TOut)));
 	}
 
 	static async Task<Seen> ObsAsync<TIn, TOut>(
@@ -47,7 +47,7 @@ public static class NarrowingThrowRuleTests
 		Func<ValueTask<TIn>, ValueTask<TOut>> task)
 	{
 		Observed<TOut> o = await Rx.ObserveAsync(mode, input, plain, task);
-		return new(o.AtTheCall, o.Thrown, o.Thrown is null ? FailureOf(o.Value) : null);
+		return new(o.AtTheCall, o.Thrown, o.Thrown is null ? FailureOf(o.Value) : null, typeof(IUnion).IsAssignableFrom(typeof(TOut)));
 	}
 
 	static Task<Seen> ObsTaskOnly<TIn, TOut>(
@@ -277,6 +277,11 @@ public static class NarrowingThrowRuleTests
 			else if (mode == Mode.Plain)
 			{
 				Assert.True(seen.AtTheCall, $"{row.Name} [{mode}]: the exception should be thrown at the call.");
+			}
+			else
+			{
+				// On a completed task, an operator that gives a result throws at the call; one that gives the plain value puts it in the task, as the shipped ones do.
+				Assert.True(seen.GivesAResult == seen.AtTheCall, $"{row.Name} [{mode}]: gives a result {seen.GivesAResult}, thrown at the call {seen.AtTheCall}.");
 			}
 		}
 	}

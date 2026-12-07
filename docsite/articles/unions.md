@@ -195,7 +195,7 @@ The return type of the overload decides. If the overload returns a `DbResult<...
 | `DbOption<...>`: catch-all `Catch` on a `DbResult<T>`; `Then`, `OnSuccess`, `OnNone`, `OnlyIf` and `OrElse(Func<DbOption<T>>)` on a `DbOption<T>` | leaves the chain |
 | a plain value: catch-all `Catch` on a `DbTry<T>`, `Match`, `Or(factory)`, `OrThrow(none)`, `OrElse(Func<T>)` on a `DbOption<T>` | leaves the chain |
 
-So on a `DbOption<T>` whether a throw is captured depends on what the step returns: changing a step from returning a `DbOption<U>` to returning a `DbResult<U>` turns a thrown exception into a failure case with no other change at the call site. A `ValueTask` function, or a task receiver, behaves the same: the exception is thrown at the call when everything had completed, otherwise the returned task carries it. `OnFailure` whose action throws replaces the failure with what it threw, on a `DbResult<T>` and a `DbTry<T>`. An `OperationCanceledException` whose own token is canceled is never a case on any type. Return an exception rather than throwing it: a throw costs far more than a returned exception.
+So on a `DbOption<T>` whether a throw is captured depends on what the step returns: changing a step from returning a `DbOption<U>` to returning a `DbResult<U>` turns a thrown exception into a failure case with no other change at the call site. With a `ValueTask` function or a task receiver, the exception leaves the same way. When everything had already completed, an operator that gives a result throws at the call and one that gives the plain value puts the exception in the returned task. Otherwise the returned task carries it. Either way the `await` throws it. `OnFailure` whose action throws replaces the failure with what it threw, on a `DbResult<T>` and a `DbTry<T>`. An `OperationCanceledException` whose own token is canceled is never a case on any type. Return an exception rather than throwing it: a throw costs far more than a returned exception.
 
 ### The laws
 
@@ -207,11 +207,10 @@ An operator that a type does not have is not found, and the message depends on t
 
 | Message | When | Fix |
 |---|---|---|
-| CS1929, CS1061 | an operator or member the type does not have (`OnNone` on a `DbTry<T>`, `OnFailure` or `Error` on a `DbOption<T>`, a second `Catch`) | remove it; for a `DbTry<T>`, there is no `None` to handle; for a chain after `Catch`, move `OnFailure` before it |
-| CS0411, CS1593 | the lambda or method group does not fit any form of the operator on that type | match the delegate to a form the type has (`Match(value, failure)` on a `DbTry<T>`) |
+| CS0411, CS1929, CS1593, CS1061 | an operator or member the type does not have (`OnNone` on a `DbTry<T>`, `OnFailure` or `Error` on a `DbOption<T>`, a second `Catch`), or a delegate that fits none of its forms | remove it, or match a form the type has; for a chain after `Catch`, move `OnFailure` before it |
 | CS8121 | a `None` arm on a `DbTry<T>`, or an `Exception` arm on a `DbOption<T>` | delete the arm: the case cannot happen |
-| CS0029 | `DbTry<T> x = new None();`, `DbOption<T> x = dbResult;`: nothing converts to a smaller type | handle the case, or write `DbResult<T>` |
-| CS0121 | a call that two forms fit equally, such as `OrElse(() => ...)` on a `DbResult<object>` | give the lambda a return type |
+| CS0029 | `DbTry<T> x = new None();`, `DbOption<T> x = dbResult;`: nothing converts to a smaller type. A `ValueTask` of a smaller type does not convert to a `ValueTask` of a `DbResult<T>` either | handle the case, or declare the type the call gives |
+| CS0121 | a call that two forms fit equally, such as `OrElse(() => ...)` where `T` is `object`, `dynamic`, `ValueType` or `IUnion` | give the lambda a return type |
 
 ### Coming from another library
 
@@ -266,7 +265,7 @@ The terminal throws when its own token (the one passed to it) is canceled. A tok
 - An `OperationCanceledException` while the token is not canceled (a provider timeout, for example) is an ordinary failure, and `Catch` catches it.
 - A timeout made with a token is a cancellation and throws; a provider's command timeout is a failure.
 - An operator turns what its delegate throws into the failure case, except an `OperationCanceledException` whose own token is canceled: that one is thrown again. So a terminal run inside `Then` or `OrElse` throws its cancellation through the whole chain. The rule goes by the exception's own token, so any canceled `OperationCanceledException` passes through, not only a terminal's.
-- An operator throws the cancellation at the call when its task has already completed successfully; otherwise (a task still running, or one that completed with a failure) the returned task carries it. Either way the `await` throws it.
+- An operator that gives a result throws the cancellation at the call when its task has already completed successfully; otherwise (a task still running, or one that completed with a failure) the returned task carries it. Either way the `await` throws it.
 - When the terminal's token is canceled, nothing reaches `OnFailure`, not even a failure of the same call: a failure other than the cancellation itself is the cancellation's `InnerException`. Code that treats every `OperationCanceledException` as a plain cancel discards it.
 - When the terminal's token is canceled while the call runs, a provider exception raised by that cancellation (a `SqlException`, for example) is not a failure case and is not thrown as itself: the call throws an `OperationCanceledException` that carries it as `InnerException`. A `catch (SqlException)` or a `SqlException` arm that used to see it will not; catch `OperationCanceledException`.
 
@@ -310,7 +309,7 @@ Three shapes do not compile, and the fix is one line each:
 
 - `Published post` as a direct arm on the result is error CS8121: use `PostState and Published post`, or nest a second `switch` inside the `PostState` arm.
 - A conditional with two cases in `Then` (`post.IsPublished ? new Published(...) : new Draft(...)`) is error CS0411: give the lambda a return type, `Then(PostState (post) => ...)`, or cast one case.
-- `OrElse(() => new Draft(0))` is error CS0029: cast the case, `OrElse(() => (PostState)new Draft(0))`. `Catch` takes a case without a cast. The guards see a task only where it is the delegate's own return type: a task inside your union is not detected and is not awaited.
+- `OrElse(ex => new Draft(0))` is error CS0029: cast the case, `OrElse(ex => (PostState)new Draft(0))`. `Catch` and `OrElse(() => ...)` take a case without a cast. The guards see a task only where it is the delegate's own return type: a task inside your union is not detected and is not awaited.
 
 
 ## The type rule

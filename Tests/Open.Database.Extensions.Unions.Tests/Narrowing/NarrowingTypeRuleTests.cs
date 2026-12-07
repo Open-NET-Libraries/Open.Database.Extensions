@@ -86,10 +86,10 @@ public static class NarrowingTypeRuleTests
 		NotSupportedException forOption = Assert.Throws<NotSupportedException>(() => option.Try());
 		NotSupportedException forResult = Assert.Throws<NotSupportedException>(() => result.Try());
 
-		// The refusal names the type it was given and says what to do instead.
-		Assert.Contains("DbTry", forTry.Message);
-		Assert.Contains("DbOption", forOption.Message);
-		Assert.Contains("DbResult", forResult.Message);
+		// The refusal says that a result cannot hold a result, whichever of the three it was given.
+		Assert.StartsWith("A result cannot hold another result.", forTry.Message);
+		Assert.StartsWith("A result cannot hold another result.", forOption.Message);
+		Assert.StartsWith("A result cannot hold another result.", forResult.Message);
 		Assert.False(string.IsNullOrWhiteSpace(forTry.Message));
 	}
 
@@ -186,8 +186,9 @@ public static class NarrowingTypeRuleTests
 					continue;
 				}
 
+				// The one try a forwarder may hold: a plain-value operator on a completed task carries what it throws in the task it returns.
 				IEnumerable<SyntaxNode> logic = method.DescendantNodes().Where(static n => n
-					is TryStatementSyntax
+					is TryStatementSyntax { Catches: not [{ Block.Statements: [ReturnStatementSyntax { Expression: InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: "FromException" } } }] }] }
 					or ForStatementSyntax
 					or ForEachStatementSyntax
 					or WhileStatementSyntax
