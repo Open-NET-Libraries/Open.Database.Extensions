@@ -57,7 +57,7 @@ A `switch` still has a `None` arm where `None` cannot happen. Throw an `Unreacha
 
 ## Operators
 
-Operators run on a `DbResult<T>` and on the `ValueTask<DbResult<T>>` a terminal returns, so a chain awaits once, at the end. Await a result task once: a second `await` is an error (analyzer CA2012 flags it). It can throw `InvalidOperationException`, and it can appear to work; neither is promised. Those that keep the shape return a `DbResult`:
+Operators run on a `DbResult<T>` and on the `ValueTask<DbResult<T>>` a terminal returns, so a chain awaits once, at the end. Await a result task once: a second `await` is an error (analyzer CA2012 flags it), and what it does is not defined: it can throw `InvalidOperationException`, or it can appear to work. Those that keep the shape return a `DbResult`:
 
 | Operator | Runs on | Gives |
 |---|---|---|
@@ -138,7 +138,7 @@ The terminal throws when its own token (the one passed to it) is canceled. A tok
 - A timeout made with a token is a cancellation and throws; a provider's command timeout is a failure.
 - An operator turns what its delegate throws into the failure case, except an `OperationCanceledException` whose own token is canceled: that one is thrown again. So a terminal run inside `Then` or `OrElse` throws its cancellation through the whole chain. The rule goes by the exception's own token, so any canceled `OperationCanceledException` passes through, not only a terminal's.
 - An operator throws the cancellation at the call when its task has already completed successfully; otherwise (a task still running, or one that completed with a failure) the returned task carries it. Either way the `await` throws it.
-- When the terminal's token is canceled, nothing reaches `OnFailure`, not even a failure of the same call: that failure is the cancellation's `InnerException`. Code that treats every `OperationCanceledException` as a plain cancel discards it.
+- When the terminal's token is canceled, nothing reaches `OnFailure`, not even a failure of the same call: a failure other than the cancellation itself is the cancellation's `InnerException`. Code that treats every `OperationCanceledException` as a plain cancel discards it.
 
 ## Failures and logging
 
@@ -168,7 +168,7 @@ A `DbResult` is not data: writing or reading one as JSON throws `NotSupportedExc
 
 ## Your own union as the result
 
-A result can hold a union of your own, such as `public union PostState(Published, Draft);`. Read it with `Map<T>(selector)`, which makes the selector's two cases one `PostState` per row. Switch on the result with the flat form `PostState and Published post`, one arm for each case, and the `switch` is complete with no warning:
+A result can hold a union of your own, such as `public readonly union PostState(Published, Draft);`. Read it with `Map<T>(selector)`, which makes the selector's two cases one `PostState` per row. Switch on the result with the flat form `PostState and Published post`, one arm for each case, and the `switch` is complete with no warning:
 
 [!code-csharp[](../samples/UnionsOwnUnion.cs#unions_own_union)]
 
