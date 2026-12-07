@@ -1,3 +1,4 @@
+using System.Data.Common;
 using Open.Database.Extensions;
 
 namespace Samples.Unions;
@@ -54,6 +55,29 @@ public static class Pipelines
 			.Try().SingleAsync(ct)
 			.OrElse(() => posts.ByFormerSlug(slug)
 				.Try().SingleAsync(ct));
+		#endregion
+
+		return post;
+	}
+
+	public static async Task<DbResult<Post>> FailureOrElseAsync(PostCommands posts, int id, CancellationToken ct)
+	{
+		#region unions_failure_orelse
+		// A database error is answered as no row; any other failure stays the failure it was.
+		DbResult<Post> post = await posts.ById(id)
+			.Try().SingleAsync(ct)
+			.OrElse(ex => ex is DbException ? new None() : ex);
+		#endregion
+
+		return post;
+	}
+
+	public static async Task<Post> OrThrowNoRowAsync(PostCommands posts, int id, CancellationToken ct)
+	{
+		#region unions_orthrow_norow
+		Post post = await posts.ById(id)
+			.Try().SingleAsync(ct)
+			.OrThrow(id, static id => new KeyNotFoundException($"No post {id}."));
 		#endregion
 
 		return post;

@@ -1,0 +1,32 @@
+namespace Open.Database.Extensions.Unions.Tests;
+
+// What the Unions article says compiles or does not, compiled.
+[ExcludeFromCodeCoverage]
+public static class ArticleClaimTests
+{
+	// The ways the article gives where there is no operator.
+	[Theory]
+	[InlineData("static DbResult<string> M(DbResult<int> r, Func<int, DbResult<string>> author) => r.Then(post => author(post).Then(name => post + name));")]
+	[InlineData("static DbResult<int> M(DbResult<int> r, Func<int, DbResult<string>> step) => r.Then(post => step(post).Then(_ => post));")]
+	[InlineData("static ValueTask<DbResult<int>> M(Task<DbResult<int>> task) => new ValueTask<DbResult<int>>(task).Then(x => x + 1);")]
+	[InlineData("static DbResult<List<int>> M(DbResult<List<int>> r) => r.Then(posts => System.Linq.Enumerable.ToList(System.Linq.Enumerable.OrderBy(posts, post => post)));")]
+	public static void TheWayTheArticleGives_Compiles(string method)
+		=> Assert.Empty(ShapeCompileTests.Diagnose(method));
+
+	// Select and Where are for a List<T> or T[] result only.
+	[Theory]
+	[InlineData("static object M(DbResult<int> r) => r.Select(x => x + 1);")]
+	[InlineData("static object M(DbResult<string> r) => r.Select(x => x);")]
+	[InlineData("static object M(DbResult<IReadOnlyList<int>> r) => r.Select(x => x + 1);")]
+	[InlineData("static object M(DbResult<IReadOnlyList<int>> r) => r.Where(x => x > 0);")]
+	public static void SelectAndWhere_OnAResultThatIsNotAListOrArray_DoNotCompile(string method)
+		=> Assert.NotEmpty(ShapeCompileTests.Diagnose(method));
+
+	// An async lambda around a method that returns a Task is awaited, on a plain result too: it is not async void.
+	[Theory]
+	[InlineData("OnFailure")]
+	[InlineData("ThenDo")]
+	public static void AnAsyncLambdaAroundATaskMethod_OnAPlainResult_BindsTheValueTaskForm(string name)
+		=> Assert.Empty(ShapeCompileTests.Diagnose(
+			$"static Task LogAsync(object o) => Task.CompletedTask; static ValueTask<DbResult<int>> M(DbResult<int> r) => r.{name}(async x => await LogAsync(x));"));
+}

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 340" role="img" aria-labelledby="t d">
   <title id="t">After .Try(): three cases, and what acts on each</title>
-  <desc id="d">A call after .Try() gives one of three cases: a value, None (no row) or an Exception. Then, ThenDo and OnlyIf act on a value, and Select on a list value; OrElse acts on None; Catch and OnFailure act on an Exception. Each gives a result again, so a chain awaits once, at the end. A switch, or OrDefault, Or, OrThrow or Match, ends the chain.</desc>
+  <desc id="d">A call after .Try() gives one of three cases: a value, None (no row) or an Exception. Then, ThenDo and OnlyIf act on a value, and Select on a list value; OrElse acts on None, and on an Exception when its function takes it; Catch and OnFailure act on an Exception. Each gives a result again, so a chain awaits once, at the end. A switch, or OrDefault, Or, OrThrow or Match, ends the chain.</desc>
   <style>
     :root {
       --bg1: #eef2f7; --edge: #cdd6e2; --ink: #263040; --ink2: #3c4759; --mute: #6a778a;
@@ -69,7 +69,7 @@
   <rect class="op" x="380" y="148" width="250" height="44" rx="8"/>
   <text class="mono mid" x="505" y="175" style="font-size: 12.5px">OrElse</text>
   <rect class="op" x="380" y="216" width="250" height="44" rx="8"/>
-  <text class="mono mid" x="505" y="243" style="font-size: 12.5px">Catch · OnFailure</text>
+  <text class="mono mid" x="505" y="243" style="font-size: 12.5px">Catch · OnFailure · OrElse(ex)</text>
 
   <path class="arrow" d="M630 102H658"/>
   <path class="arrow" d="M630 170H658"/>

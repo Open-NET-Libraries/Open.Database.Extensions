@@ -6,7 +6,7 @@ namespace Open.Database.Extensions;
 /// <remarks>
 /// <para>
 /// After <c>.Try()</c>, an operator gives a case instead of throwing what its delegate threw; it still throws, at the call, for a <see langword="null"/> delegate and a type the package refuses (<see cref="NotSupportedException"/>), and the cancellation of the terminal's token is never a case.
-/// What returns a plain value (<c>OrDefault</c>, <c>Or</c>, <c>OrThrow</c> and the two-handler <c>Match</c>) can throw a failure.
+/// What returns a plain value (<c>OrDefault</c>, <c>OrNull</c>, <c>Or</c>, <c>OrThrow</c> and the two-handler <c>Match</c>) can throw a failure.
 /// The same operators exist on the <see cref="ValueTask{TResult}"/> of a result in <see cref="DbResultTaskExtensions"/>, so a chain awaits once, at its end; the example below is that task chain.
 /// </para>
 /// <para>

@@ -11,7 +11,7 @@ dotnet add package Open.Database.Extensions.Unions
 
 The package brings Core with it, at the exact version it was built with, because it reads Core internals that are not a stable contract. Its namespace is `Open.Database.Extensions`: adding the package is all it takes.
 
-<div style="overflow-x: auto; margin: 1rem 0;"><img src="../images/unions-flow.svg" alt="A call after .Try() gives a value, None or an Exception. Then, ThenDo and OnlyIf act on a value, and Select on a list value; OrElse acts on None; Catch and OnFailure act on an Exception. A switch, or OrDefault, Or, OrThrow or Match, ends the chain." style="display: block; width: 100%; min-width: 600px; height: auto;"></div>
+<div style="overflow-x: auto; margin: 1rem 0;"><img src="../images/unions-flow.svg" alt="A call after .Try() gives a value, None or an Exception. Then, ThenDo and OnlyIf act on a value, and Select on a list value; OrElse acts on None, and on an Exception when its function takes it; Catch and OnFailure act on an Exception. A switch, or OrDefault, Or, OrThrow or Match, ends the chain." style="display: block; width: 100%; min-width: 600px; height: auto;"></div>
 
 One arm for each case, and nothing is thrown for a post that is not there or a read that failed:
 
@@ -37,11 +37,11 @@ After `.Try()` the three outcomes are three arms, and the compiler asks for each
 | No row | `None` | `IsNone`, `TryGetValue(out None none)` |
 | An exception was thrown | `Exception` or a subtype of it | `IsFailure`, `Error`, `TryGetValue(out Exception? error)` |
 
-The shape is fixed: a fourth case would break every exhaustive `switch`. Write the type in `TryGetValue(out Post? post)`: `out var` does not bind to the three overloads. `Value` and `HasValue` exist for the compiler's union support: `Value` is typed `object` and boxes a value type, so use a `switch`, `Match` or `TryGetValue`.
+The shape is fixed: a fourth case would break every exhaustive `switch`. Write the type in `TryGetValue(out Post? post)`: `out var` does not bind to the three overloads. `Value` and `HasValue` exist for the compiler's union support: `Value` is typed `object` and boxes a value type, so use a `switch`, `Match` or `TryGetValue`. After a test of `IsFailure`, the compiler knows that `Error` is not `null`.
 
 Two results are equal when `==`, `!=` or `Equals` say so: the state is the same, the value is equal by its own `Equals`, and a failure is the same exception object. Comparing does not box a value type.
 
-A `default(DbResult<T>)` is a failure ("never assigned"), never `None`. Two of them are equal, because a never-assigned result is compared by state. It counts as a failure everywhere: `IsFailure` is `true`, `Error` gives a new exception each time it is read, and `Catch` does not recover it. `OnFailure` still runs for it, `OrElse` leaves it as it is, and `OrDefault`, `Or` and `OrThrow` throw.
+A `default(DbResult<T>)` is a failure ("never assigned"), never `None`. Two of them are equal, because a never-assigned result is compared by state. It counts as a failure everywhere: `IsFailure` is `true`, `Error` gives a new exception each time it is read, and neither `Catch` nor `OrElse(ex => ...)` recovers it. In a `switch` it reaches the `Exception` arm. `OnFailure` still runs for it, `OrElse` leaves it as it is, and `OrDefault`, `OrNull`, `Or` and `OrThrow` throw.
 
 After `.Try()`, what the database or the mapping throws becomes a case; a mistake in the call and cancellation still throw. A null argument, a call Core refuses and the [type rule](#the-type-rule) throw at the call, and [cancellation](#cancellation) always throws.
 
@@ -71,11 +71,12 @@ Operators run on a `DbResult<T>` and on the `ValueTask<DbResult<T>>` a terminal 
 | `ThenDo(action)` | the value (a found NULL gives `null`) | the same result |
 | `OnFailure(action)` | a failure | the same result |
 | `OrElse(next)` | `None` only | what `next` returns: a second query, a value or `None` |
+| `OrElse(ex => ...)` | a failure | what the function returns: a value, `None`, the same exception or another one |
 | `Catch(recover)`, `Catch((DbException ex) => ...)` | a failure, or one of that exception type | a value |
 | `Select(map)`, `Where(test)` | each item of a `List<T>` or `T[]`, in one pass, as LINQ does | a new list or array |
 | `SelectAsync(map)`, `WhereAsync(test)` | each item of a `List<T>` or `T[]`, one at a time, in order; the function returns a `ValueTask` | a result task holding the new list or array |
 
-A delegate that throws becomes the failure case. `ThenDo` and `OnFailure` have an overload that passes a state, so a logging call is a static lambda and allocates nothing; a lambda that captures its logger allocates at every call.
+A delegate that throws becomes the failure case. `ThenDo`, `OnFailure` and `OrThrow(noRow)` have an overload that passes a state, so a logging call is a static lambda and allocates nothing; a lambda that captures its logger allocates at every call.
 
 `Select` and `Where` are for a list or array result only. They take what the function returns as it is, as LINQ does: with an `async` lambda, `Select` gives a list of tasks; use `SelectAsync`. Unlike LINQ they are not deferred: they run at once and give a finished list (or array) inside the result, with `None` and a failure passing through, and a function that throws makes the result a failure. `SelectAsync` awaits each item in turn: `Try().ToListAsync(ct).SelectAsync(async post => await LabelAsync(post, ct))` gives a `DbResult<List<string>>` once every item is done. The first item that throws makes the result that failure, and the items after it do not run; an `OperationCanceledException` whose own token is canceled is thrown again, as in every operator (see [Cancellation](#cancellation)). `SelectAsync` and `WhereAsync` take no token: capture it in the lambda. They are on a result and give the finished list; Core's `SelectAsync` on a reader is lazy. Query syntax (`from post in result select ...`) is not supported on a result. On a result that is not a list, `Select` does not apply, and the compiler's message may not say so plainly; use `Then`.
 
@@ -86,8 +87,10 @@ The operators that return a plain value end a chain:
 | Operator | `None` | Failure |
 |---|---|---|
 | `OrDefault()` | `default(T)`: `0` for an `int` | thrown |
+| `OrNull()`, for a value type | `null` | thrown |
 | `Or(value)`, `Or(factory)` | the fallback | thrown |
 | `OrThrow()` | throws `InvalidOperationException` | thrown |
+| `OrThrow(noRow)`, `OrThrow(state, noRow)` | throws the exception your function returns | thrown |
 | `Match(value, none)` | the `none` handler | thrown |
 | `Match(value, none, failure)` | the `none` handler | the `failure` handler; nothing is thrown |
 
@@ -96,6 +99,14 @@ A failure is thrown again with its original stack. `Or(null)` does not compile f
 `OrElse` runs a second query only when the first found nothing, and passes a failure on without running it:
 
 [!code-csharp[](../samples/UnionsPipelines.cs#unions_slug_try)]
+
+`OrElse` with a function that takes the exception acts on a failure instead. What the function returns is the result, so it can recover, answer no row, keep the failure or replace it:
+
+[!code-csharp[](../samples/UnionsPipelines.cs#unions_failure_orelse)]
+
+`OrThrow` can throw an exception of your own for no row, and still throws a failure as it is:
+
+[!code-csharp[](../samples/UnionsPipelines.cs#unions_orthrow_norow)]
 
 ### The laws
 
@@ -108,13 +119,14 @@ A failure is thrown again with its original stack. `Or(null)` does not compile f
 | `Map`, `Bind` | `Then`. (Here `Map<T>()` is Core's step that maps a row's columns to a type, before `.Try()`; it does not transform a result.) |
 | `Tap` | `ThenDo` |
 | `Ensure` | `OnlyIf`, which gives no row, not an error; for an error, return the exception from `Then` |
-| Recover | `Catch` for a failure, `OrElse` for no row |
+| Recover | `Catch` for a value in place of a failure, `OrElse` for no row |
+| `MapError`, `Compensate` | `OrElse(ex => ...)` |
 | `GetValueOrDefault`, `GetValueOrThrow` | `OrDefault`, `OrThrow` |
 | A factory for a result | None is needed: `DbResult<Post> result = post;` |
 
 ## Asynchronous delegates
 
-`Then`, `ThenDo` and `OnFailure` take a plain function or one that returns a `ValueTask`, under the same name; an `async` lambda is awaited. Per item, `SelectAsync` and `WhereAsync` take a `ValueTask` function and await each item in order, one at a time. On the task of a result, `OrElse` also takes a function that returns a task, to run a second query. Nothing else takes one: `OnlyIf`, `Catch`, `Or(factory)` and `OrElse` on a plain result take plain functions. To call a method that returns a `Task`, call it inside an `async` lambda and await it.
+`Then`, `ThenDo` and `OnFailure` take a plain function or one that returns a `ValueTask`, under the same name; an `async` lambda is awaited. Per item, `SelectAsync` and `WhereAsync` take a `ValueTask` function and await each item in order, one at a time. On the task of a result, `OrElse` also takes a function that returns a task, to run a second query. Nothing else takes one: `OnlyIf`, `Catch`, `Or(factory)`, `OrElse(ex => ...)`, the function of `OrThrow` and `OrElse` on a plain result take plain functions. To call a method that returns a `Task`, call it inside an `async` lambda and await it.
 
 A name ends in `Async` only where the plain name does a different job: the terminals, and `SelectAsync` and `WhereAsync` beside LINQ's `Select` and `Where`. An operator on the result itself (`Then`, `ThenDo`, `OnFailure`) never ends in `Async`: it awaits a `ValueTask` function under its own name.
 
@@ -158,7 +170,7 @@ The terminal throws when its own token (the one passed to it) is canceled. A tok
 
 ## Failures and logging
 
-What a delegate throws becomes the failure of the result, in every operator. In `OnFailure` the exception it throws replaces the failure being handled, and each `OnFailure` runs for the failure that reaches it, so a later one receives what an earlier one threw. An action that can throw and must not hide the original failure handles its own exceptions.
+What a delegate throws becomes the failure of the result, in every operator. In `OnFailure` the exception it throws replaces the failure being handled, and each `OnFailure` runs for the failure that reaches it, so a later one receives what an earlier one threw. An action that can throw and must not hide the original failure handles its own exceptions. To replace a failure on purpose, use `OrElse(ex => ...)` and return the new exception.
 
 A failure that coincides with a cancellation of the terminal's token is thrown as the cancellation, so nothing reaches `OnFailure` (see [Cancellation](#cancellation)).
 
@@ -184,7 +196,7 @@ The conflict arm matches SQLite's constraint code. `DbException.SqlState` is `nu
 
 ### Returning a result by mistake
 
-A `DbResult` is not data: writing or reading one as JSON throws `NotSupportedException` ("Switch on it, or collapse it (OrDefault, Or, OrThrow, Match), before returning it."). An endpoint that returns one by mistake answers 500, never a truncated 200. On Kestrel the samples measure a 500 in both environments, with the exception logged as an error: in Development the body is the developer exception page, and in Production it is empty.
+A `DbResult` is not data: writing or reading one as JSON throws `NotSupportedException` ("Switch on it, or collapse it (OrDefault, Or, OrThrow, Match), before returning it."). An endpoint that returns one by mistake answers 500, never a truncated 200. On Kestrel the samples measure a 500 in both environments, with the exception logged as an error: in Development the body is the developer exception page, and in Production it is empty. Only `System.Text.Json` is refused: another serializer is not stopped, so collapse the result first.
 
 ## Your own union as the result
 
@@ -229,6 +241,19 @@ Without `.Try()`, returning `posts.ById(id).SingleOrDefaultAsync(ct)` from an en
 ## Not in this version
 
 - Streams, pooled buffers and pooled streams, synchronous terminals, and the untyped `ExecuteScalarAsync()` have no `.Try()` form. A command made inline has none either: a declared `DbNonQuery` is the write that takes `.Try()`.
-- No `MatchAsync`, and no `Task` forms of the operators: a `ValueTask` function is the asynchronous form.
+- No `MatchAsync`, and no `Task` forms of the operators: a `ValueTask` function is the asynchronous form. For a `Task<DbResult<T>>`, await it, or wrap it: `new ValueTask<DbResult<T>>(task)`.
+- No operator on a result ends in `Async` except `SelectAsync` and `WhereAsync`, and none takes a `CancellationToken`: capture the token in the lambda.
+- No operator that combines results or turns a list of results into a result of a list (sequence, traverse, `WhenAll`). Per item of a list result, use `SelectAsync`; for separate results, chain with `Then` or loop and `switch` on each.
+- No operator that carries an earlier value forward. Nest the later step: `Then(post => Author(post).Then(author => new Byline(post, author)))`.
+- No conditional forms (`TapIf`, `MapIf`, `BindIf`, `Check`): put the condition inside the function. To run a step and keep the value it was given: `Then(post => Step(post).Then(_ => post))`.
+- `Select`, `Where`, `SelectAsync` and `WhereAsync` are the only per-item operators. For another collection or another LINQ operator, use LINQ inside `Then`: `Then(posts => posts.OrderBy(post => post.Title).ToList())`. Nothing runs items in parallel.
+- No side effect for no row: act in the `None` arm of a `switch`. No `Switch` that takes actions: a `switch` statement does that.
+- No single fallback for both no row and a failure. Write the two steps, `Catch(...)` then `Or(...)`, or one `None or Exception` arm, so that a hidden failure shows in the code.
+- No operator that runs for every case. Await the result and act on it; code that must also run on cancellation needs `try` and `finally`.
+- No `FirstOrDefaultAsync` or `SingleOrDefaultAsync` after `.Try()`: `FirstAsync` and `SingleAsync` give `None` for no row, and `OrDefault()` turns that into `default`.
+- A failure is one `Exception`: no list of errors and no error type of your own. For outcomes of your own, make the value [your own union](#your-own-union-as-the-result).
+- No `Try(() => ...)` for code of your own, and no conversion to or from another library's option type. Inside a chain, what a function throws already becomes the failure.
+- No `Deconstruct`, no operators besides `==` and `!=`, and no conversion from a result to its value or to `bool`: use a `switch`, `TryGetValue`, `OrThrow()` or `IsSuccess`.
+- No retry, time-out policy or transaction helper: a policy goes around the call, and committing or rolling back is the caller's.
 - No web helpers: an endpoint or an action writes the plain `switch` above. A separate web library may come later; it is not part of this package.
 - No analyzer yet for a discarded result or for the type rule.
