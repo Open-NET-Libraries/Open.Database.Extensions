@@ -11,10 +11,10 @@ static class UnionMessages
 	public const string FailureNeedsException
 		= "A failed result needs its exception. Pass the exception, or new None() for no row.";
 
-	public const string NoRow
+	public const string None
 		= "The query returned no row. Use OrDefault or Or to accept that, or Match to handle it.";
 
-	public const string NoRowFunctionGaveNull
+	public const string NoneFunctionGaveNull
 		= "The none function returned null. Return the exception to throw for no row.";
 
 	public const string Json

@@ -117,7 +117,7 @@ static class DbResultOps
 
 		try
 		{
-			return test(result.GetValue()) ? result : DbResult<T>.NoRows;
+			return test(result.GetValue()) ? result : new DbResult<T>(new None());
 		}
 		catch (Exception ex) when (TryRun.IsCase(ex))
 		{
@@ -960,7 +960,7 @@ static class DbResultOps
 
 		if (result.IsNone)
 		{
-			throw new InvalidOperationException(UnionMessages.NoRow);
+			throw new InvalidOperationException(UnionMessages.None);
 		}
 
 		ThrowFailure(result);
@@ -976,7 +976,7 @@ static class DbResultOps
 			return OrThrow(result);
 		}
 
-		throw none() ?? new InvalidOperationException(UnionMessages.NoRowFunctionGaveNull);
+		throw none() ?? new InvalidOperationException(UnionMessages.NoneFunctionGaveNull);
 	}
 
 	public static T OrThrow<T, TState>(
@@ -989,7 +989,7 @@ static class DbResultOps
 			return OrThrow(result);
 		}
 
-		throw none(state) ?? new InvalidOperationException(UnionMessages.NoRowFunctionGaveNull);
+		throw none(state) ?? new InvalidOperationException(UnionMessages.NoneFunctionGaveNull);
 	}
 
 	public static TResult Match<T, TResult>(

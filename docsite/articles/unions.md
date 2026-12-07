@@ -89,7 +89,7 @@ Operators run on a `DbResult<T>` and on the `ValueTask<DbResult<T>>` a terminal 
 
 The names tell them apart: `OnSuccess`, `OnNone` and `OnFailure` look and pass the result on; `OrElse` and `Catch` put another result or value in the place of a case; `OrDefault`, `OrNull`, `Or` and `OrThrow` end the chain. The function says which case `OrElse` acts on: `() => ...` no row, `ex => ...` a failure. `OnNone` runs for any `None` that reaches it, one that `OnlyIf` made too, so its place in the chain matters.
 
-A delegate that throws becomes the failure case. `OnSuccess`, `OnNone`, `OnFailure` and `OrThrow(none)` have an overload that passes a state, so a logging call is a static method or a static lambda and allocates nothing; a lambda that captures its logger allocates at every call.
+A delegate that throws becomes the failure case. `OnSuccess`, `OnNone`, `OnFailure` and `OrThrow(none)` have an overload that passes a state, so a logging call is a static method or a static lambda and allocates nothing.
 
 One side effect for each case, written in the order of the cases (any order compiles):
 
@@ -145,11 +145,11 @@ For an exception of your own on no row:
 
 ## Asynchronous delegates
 
-`Then`, `OnSuccess`, `OnNone` and `OnFailure` take a plain function or one that returns a `ValueTask`, under the same name; an `async` lambda is awaited. Per item, `SelectAsync` and `WhereAsync` take a `ValueTask` function and await each item in order, one at a time. On the task of a result, `OrElse` also takes a function that returns a task, to run a second query. Nothing else takes one: `OnlyIf`, `Catch`, `Or(factory)`, `OrElse(ex => ...)`, the function of `OrThrow` and `OrElse` on a plain result take plain functions. To call a method that returns a `Task`, call it inside an `async` lambda and await it.
+`Then`, `OnSuccess`, `OnNone` and `OnFailure` take a plain function or one that returns a `ValueTask`; an `async` lambda is awaited. Per item, `SelectAsync` and `WhereAsync` take a `ValueTask` function and await each item in order, one at a time. On the task of a result, `OrElse` also takes a function that returns a task, to run a second query. Nothing else takes one: `OnlyIf`, `Catch`, `Or(factory)`, `OrElse(ex => ...)`, the function of `OrThrow` and `OrElse` on a plain result take plain functions. To call a method that returns a `Task`, call it inside an `async` lambda and await it.
 
 A name ends in `Async` only where the plain name does a different job: the terminals, and `SelectAsync` and `WhereAsync` beside LINQ's `Select` and `Where`. An operator on the result itself (`Then`, `OnSuccess`, `OnNone`, `OnFailure`) never ends in `Async`: it awaits a `ValueTask` function under its own name.
 
-On a plain `DbResult<T>`, a `OnSuccess`, `OnNone`, `OnFailure` or `Then` with an `async` function returns a `ValueTask` that you must await; a plain function returns a result. Not awaited, the step runs unobserved and its failure is lost.
+On a plain `DbResult<T>`, an `OnSuccess`, `OnNone`, `OnFailure` or `Then` with an `async` function returns a `ValueTask` that you must await; a plain function returns a result. Not awaited, the step runs unobserved and its failure is lost.
 
 The package refuses a task where a result's value belongs: both refusals throw `NotSupportedException` at the call, with the fix in the message.
 
@@ -248,11 +248,11 @@ Each scenario is a compiled sample, written today and with `.Try()`, and checked
 |---|---|---|
 | One post or 404, minimal API | [UnionsEndpoints.cs](https://github.com/Open-NET-Libraries/Open.Database.Extensions/blob/master/docsite/samples/UnionsEndpoints.cs) | The 404, a failure arm the compiler checks, and `OnFailure` keeps the log out of the arm |
 | The same in an MVC action | [UnionsMvc.cs](https://github.com/Open-NET-Libraries/Open.Database.Extensions/blob/master/docsite/samples/UnionsMvc.cs) | The same |
-| A background job | [UnionsJobs.cs](https://github.com/Open-NET-Libraries/Open.Database.Extensions/blob/master/docsite/samples/UnionsJobs.cs) | `OnFailure`, `OnSuccess` and `Catch` |
+| A background job | [UnionsJobs.cs](https://github.com/Open-NET-Libraries/Open.Database.Extensions/blob/master/docsite/samples/UnionsJobs.cs) | `OnSuccess`, `OnFailure` and `Catch` |
 | A pipeline across queries, a second query on `None` | [UnionsPipelines.cs](https://github.com/Open-NET-Libraries/Open.Database.Extensions/blob/master/docsite/samples/UnionsPipelines.cs) | The strongest case; `OrElse` is longer than `??=` and keeps the three-case shape |
 | List processing, a scalar that can be NULL or have no row | [UnionsLists.cs](https://github.com/Open-NET-Libraries/Open.Database.Extensions/blob/master/docsite/samples/UnionsLists.cs) | Per-item operators; more lines for the scalar, and the only form that tells NULL from no row |
 | A write, a conflict | [UnionsEndpoints.cs](https://github.com/Open-NET-Libraries/Open.Database.Extensions/blob/master/docsite/samples/UnionsEndpoints.cs) | `OnlyIf` for the 404; arms for subtypes |
-| An output parameter (SQL Server) | [UnionsOutput.cs](https://github.com/Open-NET-Libraries/Open.Database.Extensions/blob/master/docsite/samples/UnionsOutput.cs) | Little: there is no no-row case to tell apart, so a plain `try` is as clear. Compiled, not run |
+| An output parameter (SQL Server) | [UnionsOutput.cs](https://github.com/Open-NET-Libraries/Open.Database.Extensions/blob/master/docsite/samples/UnionsOutput.cs) | Little: the call always gives a value or a failure, so a plain `try` is as clear. Compiled, not run |
 | A result that holds your own union | [UnionsOwnUnion.cs](https://github.com/Open-NET-Libraries/Open.Database.Extensions/blob/master/docsite/samples/UnionsOwnUnion.cs) | One flat `switch` over the union's cases beside `None` and `Exception`. Compiled, not run |
 
 Without `.Try()`, returning `posts.ById(id).SingleOrDefaultAsync(ct)` from an endpoint is the shortest of all, and answers 200 with a `null` body where a 404 belongs.

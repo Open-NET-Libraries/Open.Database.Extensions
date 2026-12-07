@@ -205,13 +205,13 @@ public static class UserUnionAllocationTests
 {
 	static readonly DbResult<UserUnionTests.PostState> Published = new(new UserUnionTests.PostState(new UserUnionTests.Published(1, "t")));
 	static readonly DbResult<UserUnionTests.PostState> Draft = new(new UserUnionTests.PostState(new UserUnionTests.Draft(2)));
-	static readonly DbResult<UserUnionTests.PostState> NoRow = new(new None());
+	static readonly DbResult<UserUnionTests.PostState> NoneResult = new(new None());
 
 	// Every switch form on a result of a struct union: the value arm, the nested arms and the flat arms.
 	[Fact]
 	public static void EverySwitchForm_OnAResultOfAUserUnion_AllocatesNothing()
 	{
-		foreach (DbResult<UserUnionTests.PostState> r in new[] { Published, Draft, NoRow })
+		foreach (DbResult<UserUnionTests.PostState> r in new[] { Published, Draft, NoneResult })
 		{
 			Alloc.AssertZero(() => Sink<int>.Value = r switch
 			{

@@ -9,7 +9,7 @@ namespace Open.Database.Extensions.Unions.Tests;
 public static class AsyncAllocationTests
 {
 	static readonly DbResult<int> Five = new(5);
-	static readonly DbResult<int> NoRow = new(new None());
+	static readonly DbResult<int> NoneResult = new(new None());
 	static readonly DbResult<int> Failed = new(new InvalidOperationException("x"));
 
 	static ValueTask<DbResult<T>> Completed<T>(DbResult<T> result) => new(result);
@@ -35,12 +35,12 @@ public static class AsyncAllocationTests
 	[Fact]
 	public static void TheAsyncForms_OnTheStatesThatSkipTheFunction_AllocateNothing()
 	{
-		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = NoRow.OnSuccess(static _ => ValueTask.CompletedTask));
+		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = NoneResult.OnSuccess(static _ => ValueTask.CompletedTask));
 		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = Failed.OnSuccess(static _ => ValueTask.CompletedTask));
 		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = Five.OnFailure(static _ => ValueTask.CompletedTask));
-		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = Completed(NoRow).OnSuccess(static _ => ValueTask.CompletedTask));
+		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = Completed(NoneResult).OnSuccess(static _ => ValueTask.CompletedTask));
 		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = Completed(Five).OnFailure(static _ => ValueTask.CompletedTask));
-		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = NoRow.Then(static x => new ValueTask<int>(x)));
+		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = NoneResult.Then(static x => new ValueTask<int>(x)));
 		Alloc.AssertZero(() => Sink<ValueTask<DbResult<int>>>.Value = Failed.Then(static x => new ValueTask<DbResult<int>>(new DbResult<int>(x))));
 	}
 

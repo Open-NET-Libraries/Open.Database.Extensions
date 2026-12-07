@@ -49,7 +49,7 @@ public static class PublishEndpoints
 			.OnFailure(log, Log.PostNotPublished) switch
 			{
 				int revision => TypedResults.Ok(revision),
-				None => throw new UnreachableException("An output call has no no-row case."),
+				None => throw new UnreachableException("An output call always gives a value or a failure."),
 				Exception => TypedResults.Problem(statusCode: 500),
 			};
 		#endregion

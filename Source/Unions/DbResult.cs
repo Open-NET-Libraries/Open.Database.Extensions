@@ -58,11 +58,18 @@ public readonly struct None;
 [DebuggerDisplay("{ToString(),nq}")]
 public readonly struct DbResult<T> : IUnion, IEquatable<DbResult<T>>
 {
-	const byte Unassigned = 0, Success = 1, NoRow = 2, Failed = 3;
+	// The case a result holds. Unassigned is first, so a default result is one that was never assigned.
+	enum State : byte
+	{
+		Unassigned,
+		Success,
+		None,
+		Failed,
+	}
 
 	readonly T? _value;
 	readonly Exception? _error;
-	readonly byte _state;
+	readonly State _state;
 
 	/// <summary>
 	/// Makes the value case by hand, for a test or a fallback; a call after <c>.Try()</c> makes its own.
@@ -71,7 +78,7 @@ public readonly struct DbResult<T> : IUnion, IEquatable<DbResult<T>>
 	public DbResult(T value)
 	{
 		_value = value;
-		_state = Success;
+		_state = State.Success;
 	}
 
 	/// <summary>
@@ -80,7 +87,7 @@ public readonly struct DbResult<T> : IUnion, IEquatable<DbResult<T>>
 	/// <param name="none">Pass <c>new None()</c>; it carries nothing.</param>
 	[SuppressMessage("Style", "IDE0060:Remove unused parameter", Justification = "A union has one constructor for each of its case types, and None carries nothing.")]
 	[SuppressMessage("Roslynator", "RCS1163:Unused parameter")]
-	public DbResult(None none) => _state = NoRow;
+	public DbResult(None none) => _state = State.None;
 
 	/// <summary>
 	/// Makes the failure case.
@@ -92,33 +99,30 @@ public readonly struct DbResult<T> : IUnion, IEquatable<DbResult<T>>
 		_error = error
 			?? throw new ArgumentNullException(
 				nameof(error), UnionMessages.FailureNeedsException);
-		_state = Failed;
+		_state = State.Failed;
 	}
-
-	/// <summary>The no-row result.</summary>
-	internal static DbResult<T> NoRows => new(default(None));
 
 	/// <summary>
 	/// Gets whether this is the value case: a value, or a found NULL of a nullable <typeparamref name="T"/>.
 	/// </summary>
 	/// <value><see langword="true"/> for the value case; otherwise, <see langword="false"/>.</value>
-	public bool IsSuccess => _state == Success;
+	public bool IsSuccess => _state == State.Success;
 
 	/// <summary>
 	/// Gets whether this is the no-row case.
 	/// </summary>
 	/// <value><see langword="true"/> for <see cref="None"/>; otherwise, <see langword="false"/>.</value>
-	public bool IsNone => _state == NoRow;
+	public bool IsNone => _state == State.None;
 
 	// A result that was never assigned: a failure, but one that is a defect in the caller's code, so Catch does not recover it.
-	internal bool IsUnassigned => _state == Unassigned;
+	internal bool IsUnassigned => _state == State.Unassigned;
 
 	/// <summary>
 	/// Gets whether this is the failure case: an exception that was thrown, or a result that was never assigned.
 	/// </summary>
 	/// <value><see langword="true"/> for a failure and for a <see langword="default"/> result; otherwise, <see langword="false"/>.</value>
 	[MemberNotNullWhen(true, nameof(Error))]
-	public bool IsFailure => _state is Failed or Unassigned;
+	public bool IsFailure => _state is State.Failed or State.Unassigned;
 
 	/// <summary>
 	/// Gets the exception of a failure.
@@ -127,8 +131,8 @@ public readonly struct DbResult<T> : IUnion, IEquatable<DbResult<T>>
 	public Exception? Error
 		=> _state switch
 		{
-			Failed => _error,
-			Unassigned => new InvalidOperationException(UnionMessages.NeverAssigned),
+			State.Failed => _error,
+			State.Unassigned => new InvalidOperationException(UnionMessages.NeverAssigned),
 			_ => null,
 		};
 
@@ -143,8 +147,8 @@ public readonly struct DbResult<T> : IUnion, IEquatable<DbResult<T>>
 	internal DbResult<U> Forward<U>()
 		=> _state switch
 		{
-			NoRow => DbResult<U>.NoRows,
-			Failed => new DbResult<U>(_error!),
+			State.None => new DbResult<U>(new None()),
+			State.Failed => new DbResult<U>(_error!),
 			_ => default,
 		};
 
@@ -156,9 +160,9 @@ public readonly struct DbResult<T> : IUnion, IEquatable<DbResult<T>>
 	public object? Value
 		=> _state switch
 		{
-			Success => _value,
-			NoRow => default(None),
-			Failed => _error,
+			State.Success => _value,
+			State.None => default(None),
+			State.Failed => _error,
 			_ => new InvalidOperationException(UnionMessages.NeverAssigned),
 		};
 
@@ -167,7 +171,7 @@ public readonly struct DbResult<T> : IUnion, IEquatable<DbResult<T>>
 	/// </summary>
 	/// <value><see langword="false"/> only for a found NULL; it is <see langword="true"/> for <see cref="None"/> and for a failure.</value>
 	[EditorBrowsable(EditorBrowsableState.Never)]
-	public bool HasValue => _state != Success || !IsNull(_value);
+	public bool HasValue => _state != State.Success || !IsNull(_value);
 
 	/// <summary>
 	/// Describes the case of this result in words, for a person reading a log, a debugger or the message of an exception.
@@ -183,9 +187,9 @@ public readonly struct DbResult<T> : IUnion, IEquatable<DbResult<T>>
 	string Describe()
 		=> _state switch
 		{
-			Success => IsNull(_value) ? UnionMessages.FoundNull : "a value",
-			NoRow => "no row",
-			Failed => $"a failure ({_error!.GetType().Name})",
+			State.Success => IsNull(_value) ? UnionMessages.FoundNull : "a value",
+			State.None => "no row",
+			State.Failed => $"a failure ({_error!.GetType().Name})",
 			_ => "a failure (never assigned)",
 		};
 	/// <summary>
@@ -198,8 +202,8 @@ public readonly struct DbResult<T> : IUnion, IEquatable<DbResult<T>>
 		=> _state == other._state
 		&& _state switch
 		{
-			Success => EqualityComparer<T>.Default.Equals(_value!, other._value!),
-			Failed => ReferenceEquals(_error, other._error),
+			State.Success => EqualityComparer<T>.Default.Equals(_value!, other._value!),
+			State.Failed => ReferenceEquals(_error, other._error),
 			_ => true,
 		};
 
@@ -215,9 +219,9 @@ public readonly struct DbResult<T> : IUnion, IEquatable<DbResult<T>>
 	public override int GetHashCode()
 		=> _state switch
 		{
-			Success => HashCode.Combine(_state, _value is null ? 0 : EqualityComparer<T>.Default.GetHashCode(_value)),
-			Failed => HashCode.Combine(_state, RuntimeHelpers.GetHashCode(_error)),
-			_ => _state,
+			State.Success => HashCode.Combine((byte)_state, _value is null ? 0 : EqualityComparer<T>.Default.GetHashCode(_value)),
+			State.Failed => HashCode.Combine((byte)_state, RuntimeHelpers.GetHashCode(_error)),
+			_ => (int)_state,
 		};
 
 	/// <summary>
@@ -247,7 +251,7 @@ public readonly struct DbResult<T> : IUnion, IEquatable<DbResult<T>>
 	public bool TryGetValue([MaybeNullWhen(false)] out T value)
 	{
 		value = _value;
-		return _state == Success && !IsNull(_value);
+		return _state == State.Success && !IsNull(_value);
 	}
 
 	/// <summary>
@@ -261,7 +265,7 @@ public readonly struct DbResult<T> : IUnion, IEquatable<DbResult<T>>
 	public bool TryGetValue(out None none)
 	{
 		none = default;
-		return _state == NoRow;
+		return _state == State.None;
 	}
 
 	/// <summary>
