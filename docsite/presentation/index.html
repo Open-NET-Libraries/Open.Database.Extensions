@@ -1460,6 +1460,149 @@ command.Parameters.Add(parameter);</pre>
   </aside>
 </section>
 
+<section class="slide un-slide">
+  <h2>One call, three outcomes</h2>
+  <p class="sub">With <code>.Try()</code>, a call returns the row, <code>None</code>, or the exception,<br>and the compiler checks you handled all three.</p>
+<style>
+.un-cols { display: flex; gap: 28px; align-items: center; flex: 1; min-height: 0; }
+.slide.un-slide { padding-bottom: 24px; }
+.un-svg { flex: 0 0 680px; width: 680px; height: 400px; display: block; font-family: inherit; }
+.un-side { flex: 1; min-width: 0; }
+.un-svg text { fill: var(--ink); font-size: 17px; }
+.un-svg .un-mono { font-family: ui-monospace, "Cascadia Code", "SF Mono", Consolas, Menlo, monospace; }
+.un-svg .un-mu { fill: var(--mute); font-size: 15px; }
+.un-svg .un-head { font-size: 20px; font-weight: 700; }
+.un-svg .un-resp { font-size: 18px; font-weight: 700; }
+.un-call { fill: var(--code); stroke: var(--a); stroke-width: 2; }
+.un-db { fill: var(--tf); stroke: var(--a3); stroke-width: 2; }
+.un-link { fill: none; stroke: var(--mute); stroke-width: 2.5; stroke-dasharray: 5 5; opacity: .6; }
+.un-slot { fill: none; stroke: var(--gline); stroke-width: 1.5; stroke-dasharray: 5 5; }
+.un-path { fill: none; stroke-width: 3; stroke-linecap: round; }
+.un-box { stroke-width: 2; }
+.un-ok .un-path, .un-ok .un-box { stroke: var(--ok); }
+.un-ok .un-box { fill: var(--okbg); }
+.un-ok .un-dot, .un-ok .un-svg-t { fill: var(--ok); }
+.un-none .un-path, .un-none .un-box { stroke: var(--warn); }
+.un-none .un-box { fill: var(--warnbg); }
+.un-none .un-dot { fill: var(--warn); }
+.un-err .un-path, .un-err .un-box { stroke: var(--conn); }
+.un-err .un-box { fill: var(--connbg); }
+.un-err .un-dot { fill: var(--conn); }
+.un-dot { offset-distance: 100%; offset-rotate: 0deg; opacity: 0; }
+@keyframes un-go { from { offset-distance: 0%; opacity: 1; } to { offset-distance: 100%; opacity: 1; } }
+.slide.on .un-dot.mv { animation-name: un-go; animation-timing-function: ease-in-out; }
+.slide.on.un-again .mv { animation-name: none !important; }
+pre.cs.un-cs { font-size: 17px; line-height: 1.5; padding: 14px 14px; }
+.un-fact { margin: 0 0 6px; font-size: 19px; line-height: 1.3; color: var(--ink2); }
+.un-opt { border-top: 1.5px dashed var(--gline); padding-top: 12px; }
+.un-opt-row { display: flex; align-items: center; gap: 18px; margin: 0 0 8px; }
+.un-opt-tag { margin: 0; font-size: 20px; font-weight: 700; color: var(--at); }
+pre.cs.un-add { margin: 0; padding: 7px 14px; font-size: 17px; }
+.un-opt-same { margin: 0; font-size: 18px; color: var(--ink2); }
+</style>
+  <div class="un-cols">
+    <svg class="un-svg" viewBox="0 30 680 400" role="img" aria-label="One call, posts.ById(id).Try().SingleAsync(ct), with three outcomes. A row is found: the result is the Post, answered with 200 OK. There is no row: the result is None, answered with 404 Not Found. The database throws: the result is the Exception, answered with 500 Problem.">
+      <text class="un-mu" x="0" y="172">one call</text>
+      <rect class="un-call" x="0" y="182" width="256" height="76" rx="12"/>
+      <text class="un-mono" x="16" y="213">posts.ById(id)</text>
+      <text class="un-mono" x="16" y="239">.Try().SingleAsync(ct)</text>
+      <line class="un-link" x1="128" y1="262" x2="128" y2="306"/>
+      <path class="un-db" d="M94 316v48a34 9 0 0 0 68 0v-48"/><ellipse class="un-db" cx="128" cy="316" rx="34" ry="9"/>
+      <text x="128" y="350" text-anchor="middle" font-weight="700">DB</text>
+
+      <rect class="un-slot" x="360" y="38" width="140" height="68" rx="10"/>
+      <rect class="un-slot" x="360" y="186" width="140" height="68" rx="10"/>
+      <rect class="un-slot" x="360" y="334" width="140" height="68" rx="10"/>
+
+      <g class="un-ok">
+        <path class="un-path mv dr" pathLength="1" style="--t:0s;--d:.8s" d="M256 220 C320 220 296 72 360 72"/>
+        <circle class="un-dot mv" r="8" style="offset-path:path('M256 220 C320 220 296 72 360 72');--t:0s;--d:.8s"/>
+        <g class="mv f" style="--t:.8s;--d:.4s">
+          <rect class="un-box" x="360" y="38" width="140" height="68" rx="10"/>
+          <text class="un-mono un-head" x="430" y="70" text-anchor="middle">Post</text>
+          <text class="un-mu" x="430" y="93" text-anchor="middle">the row</text>
+          <text class="un-mono un-mu" x="430" y="128" text-anchor="middle">OnSuccess</text>
+        </g>
+        <path class="un-path mv dr" pathLength="1" style="--t:1.2s;--d:.3s" d="M500 72 H526 M519 65 L527 72 L519 79"/>
+        <g class="mv f" style="--t:1.5s;--d:.4s">
+          <rect class="un-box" x="530" y="38" width="148" height="68" rx="10"/>
+          <text class="un-resp" x="604" y="79" text-anchor="middle">200 OK</text>
+        </g>
+      </g>
+
+      <g class="step" data-step="1">
+        <g class="un-none">
+          <path class="un-path mv dr" pathLength="1" style="--t:0s;--d:.8s" d="M256 220 H360"/>
+          <circle class="un-dot mv" r="8" style="offset-path:path('M256 220 H360');--t:0s;--d:.8s"/>
+          <g class="mv f" style="--t:.8s;--d:.4s">
+            <rect class="un-box" x="360" y="186" width="140" height="68" rx="10"/>
+            <text class="un-mono un-head" x="430" y="218" text-anchor="middle">None</text>
+            <text class="un-mu" x="430" y="241" text-anchor="middle">no row</text>
+            <text class="un-mono un-mu" x="430" y="276" text-anchor="middle">OnNone</text>
+          </g>
+          <path class="un-path mv dr" pathLength="1" style="--t:1.2s;--d:.3s" d="M500 220 H526 M519 213 L527 220 L519 227"/>
+          <g class="mv f" style="--t:1.5s;--d:.4s">
+            <rect class="un-box" x="530" y="186" width="148" height="68" rx="10"/>
+            <text class="un-resp" x="604" y="227" text-anchor="middle">404 Not Found</text>
+          </g>
+        </g>
+      </g>
+
+      <g class="step" data-step="2">
+        <g class="un-err">
+          <path class="un-path mv dr" pathLength="1" style="--t:0s;--d:.8s" d="M256 220 C320 220 296 368 360 368"/>
+          <circle class="un-dot mv" r="8" style="offset-path:path('M256 220 C320 220 296 368 360 368');--t:0s;--d:.8s"/>
+          <g class="mv f" style="--t:.8s;--d:.4s">
+            <rect class="un-box" x="360" y="334" width="140" height="68" rx="10"/>
+            <text class="un-mono un-head" x="430" y="366" text-anchor="middle">Exception</text>
+            <text class="un-mu" x="430" y="389" text-anchor="middle">the database threw</text>
+            <text class="un-mono un-mu" x="430" y="424" text-anchor="middle">OnFailure</text>
+          </g>
+          <path class="un-path mv dr" pathLength="1" style="--t:1.2s;--d:.3s" d="M500 368 H526 M519 361 L527 368 L519 375"/>
+          <g class="mv f" style="--t:1.5s;--d:.4s">
+            <rect class="un-box" x="530" y="334" width="148" height="68" rx="10"/>
+            <text class="un-resp" x="604" y="375" text-anchor="middle">500 Problem</text>
+          </g>
+        </g>
+      </g>
+    </svg>
+    <div class="un-side step" data-step="3">
+      <p class="label">One arm for each outcome</p>
+<pre class="cs un-cs">IResult answer = await posts.ById(id)
+    .Try().SingleAsync(ct) switch
+    {
+        Post post =&gt; Results.Ok(post),
+        None =&gt; Results.NotFound(),
+        Exception =&gt; Results.Problem(),
+    };</pre>
+      <p class="un-fact">Leave an arm out and the compiler warns.</p>
+      <p class="un-fact">The result is a struct:<br>switching on it allocates nothing.</p>
+    </div>
+  </div>
+  <div class="un-opt">
+    <div class="un-opt-row">
+      <p class="un-opt-tag">Optional package &middot; .NET 11</p>
+<pre class="cs un-add">dotnet add package Open.Database.Extensions.Unions</pre>
+    </div>
+    <p class="un-opt-same">Nothing in the other packages changes: a call without <code>.Try()</code> behaves as before.</p>
+  </div>
+  <aside class="notes">
+    <p>On enter, say: "Put <code>.Try()</code> in front of the call, and it gives you what happened instead of a value or a throw." A row is found: the result is the <code>Post</code>. (click) No row: <code>None</code>. (click) The database throws: the result holds the exception. (click) The code: one <code>switch</code>, one arm for each.</p>
+    <p>It is a C# union of exactly these three cases, so the compiler knows when the <code>switch</code> is complete and warns when an arm is missing. In a chain, <code>OnSuccess</code>, <code>OnNone</code> and <code>OnFailure</code> each look at one case and pass the result on.</p>
+    <p>A canceled token still throws, and so does a mistake in the call itself; neither is ever a case. A call without <code>.Try()</code> behaves as before.</p>
+    <p>If asked: a <code>default</code> result, one that was never assigned, is a failure, never an empty success.</p>
+    <p>It is opt-in: a separate package, <code>Open.Database.Extensions.Unions</code> 11.0.1, for .NET 11 and C# 15. Core does not include it, and whoever uses Core without it sees no difference.</p>
+  </aside>
+<script>
+// R: the deck cannot restart animations that have finished, so this slide restarts its own.
+document.currentScript.parentNode.addEventListener("replay", function () {
+  this.classList.add("un-again");
+  void this.offsetWidth;
+  this.classList.remove("un-again");
+});
+</script>
+</section>
+
 <section class="slide">
   <h2>Less code. Hand-written speed. Calm under load.</h2>
   <div class="tn">
@@ -1470,7 +1613,7 @@ command.Parameters.Add(parameter);</pre>
   </div>
   <p class="fine" style="margin:14px 0 0;font-size:21px;color:var(--ink2)">Use it when you write the SQL and want the least code. Not for change tracking or generated SQL: that is EF Core.</p>
   <pre class="cs md" style="margin:10px 0 6px">dotnet add package Open.Database.Extensions.Core</pre>
-  <p class="url" style="margin:0">open-net-libraries.github.io/Open.Database.Extensions &nbsp;&middot;&nbsp; <a href="#32">Get started</a></p>
+  <p class="url" style="margin:0">open-net-libraries.github.io/Open.Database.Extensions &nbsp;&middot;&nbsp; <a href="#33">Get started</a></p>
   <p class="lead" style="margin:auto 0 0;font-size:34px;font-weight:600;color:var(--at)">Questions</p>
   <aside class="notes">
     <p>Four things, one proof each, all from the slides you just saw. Less code: 22 lines to 5. Patterns you would not write yourself: a query defined once, where each caller picks the result, and parameters named from your arguments. As fast as hand-written: 40.26 against 40.15&nbsp;&micro;s to read 1,000 rows into objects, when the source generator can build the reader for your model (it cannot inside a generic method; then a runtime map is built once and cached). Best practices built in: one copy of the rows, or none, and the connection is back before the response starts.</p>
@@ -1483,14 +1626,14 @@ command.Parameters.Add(parameter);</pre>
   <h2>More in the docs: pick a topic</h2>
   <p class="sub">To save time, the why is in the documentation. Each topic is a few slides, and it ends back here.</p>
   <div class="tp">
-    <a class="tp-c" href="#12"><span class="gx-tv" data-slide="13"></span><b>Why reads are synchronous</b><span class="tp-n">3 slides</span></a>
-    <a class="tp-c" href="#16"><span class="gx-tv" data-slide="17"></span><b>Who owns the connection</b><span class="tp-n">3 slides</span></a>
-    <a class="tp-c" href="#20"><span class="gx-tv" data-slide="21"></span><b>Memory and pooling</b><span class="tp-n">3 slides</span></a>
-    <a class="tp-c" href="#24"><span class="gx-tv" data-slide="25"></span><b>Correct by default</b><span class="tp-n">2 slides</span></a>
-    <a class="tp-c" href="#27"><span class="gx-tv" data-slide="27"></span><b>Streaming, safely</b><span class="tp-n">1 slide</span></a>
-    <a class="tp-c" href="#28"><span class="gx-tv" data-slide="28"></span><b>Stop early</b><span class="tp-n">1 slide</span></a>
-    <a class="tp-c" href="#29"><span class="gx-tv" data-slide="29"></span><b>Pipelines</b><span class="tp-n">1 slide</span></a>
-    <a class="tp-c" href="#30"><span class="gx-tv" data-slide="31"></span><b>Getting started</b><span class="tp-n">2 slides</span></a>
+    <a class="tp-c" href="#13"><span class="gx-tv" data-slide="14"></span><b>Why reads are synchronous</b><span class="tp-n">3 slides</span></a>
+    <a class="tp-c" href="#17"><span class="gx-tv" data-slide="18"></span><b>Who owns the connection</b><span class="tp-n">3 slides</span></a>
+    <a class="tp-c" href="#21"><span class="gx-tv" data-slide="22"></span><b>Memory and pooling</b><span class="tp-n">3 slides</span></a>
+    <a class="tp-c" href="#25"><span class="gx-tv" data-slide="26"></span><b>Correct by default</b><span class="tp-n">2 slides</span></a>
+    <a class="tp-c" href="#28"><span class="gx-tv" data-slide="28"></span><b>Streaming, safely</b><span class="tp-n">1 slide</span></a>
+    <a class="tp-c" href="#29"><span class="gx-tv" data-slide="29"></span><b>Stop early</b><span class="tp-n">1 slide</span></a>
+    <a class="tp-c" href="#30"><span class="gx-tv" data-slide="30"></span><b>Pipelines</b><span class="tp-n">1 slide</span></a>
+    <a class="tp-c" href="#31"><span class="gx-tv" data-slide="32"></span><b>Getting started</b><span class="tp-n">2 slides</span></a>
   </div>
   <aside class="notes">
     <p>"To save time, here are the extra topics covered in the documentation. Would you like to look at any of these?" Let the room pick. A topic with more than one slide opens on its own page of slides; pick one there, or press the arrow key to play them in order. The last slide of every topic comes back here, and so does the next key press after it.</p>
@@ -1499,22 +1642,22 @@ command.Parameters.Add(parameter);</pre>
 </section>
 
 <section class="slide">
-  <a class="gd-back" href="#11">&larr; Topics</a>
+  <a class="gd-back" href="#12">&larr; Topics</a>
   <h2>Why reads are synchronous</h2>
   <p class="sub">3 slides. Pick one, or press &rarr; to play them in order.</p>
   <div class="tq">
-    <a class="tq-c" href="#13"><span class="gx-tv" data-slide="13"></span><b>Busy thread pool, close up</b></a>
-    <a class="tq-c" href="#14"><span class="gx-tv" data-slide="14"></span><b>What the choice costs</b></a>
-    <a class="tq-c" href="#15"><span class="gx-tv" data-slide="15"></span><b>Async done right</b></a>
+    <a class="tq-c" href="#14"><span class="gx-tv" data-slide="14"></span><b>Busy thread pool, close up</b></a>
+    <a class="tq-c" href="#15"><span class="gx-tv" data-slide="15"></span><b>What the choice costs</b></a>
+    <a class="tq-c" href="#16"><span class="gx-tv" data-slide="16"></span><b>Async done right</b></a>
   </div>
-  <p class="tp-end"><a href="#11">&larr; All topics</a><span>In the docs: <a href="../articles/async-reads.html">Why reads are synchronous</a></span></p>
+  <p class="tp-end"><a href="#12">&larr; All topics</a><span>In the docs: <a href="../articles/async-reads.html">Why reads are synchronous</a></span></p>
   <aside class="notes">
     <p>The slides of this topic, in order. Click one, or press the arrow key to play them from the first. The last one comes back to the topic menu.</p>
   </aside>
 </section>
 
 <section class="slide" data-auto data-ph="19">
-  <a class="gd-back" href="#12">&larr; Why reads are synchronous</a>
+  <a class="gd-back" href="#13">&larr; Why reads are synchronous</a>
   <h2>Busy thread pool, close up</h2>
   <p class="sub">Who holds the connection longer, when every worker is busy.</p>
   <span class="illus">Illustrative: not to scale</span>
@@ -1625,7 +1768,7 @@ command.Parameters.Add(parameter);</pre>
 </section>
 
 <section class="slide" data-auto>
-  <a class="gd-back" href="#12">&larr; Why reads are synchronous</a>
+  <a class="gd-back" href="#13">&larr; Why reads are synchronous</a>
   <h2>What the choice costs</h2>
   <p class="sub">Time per call, the default against <code>.AsyncReads()</code>. Shorter is better.<br>The first two cases are the same. The last takes 8 times as long.</p>
   <div class="lg" style="font-size:20px"><span style="--lc:var(--a)">Default</span><span style="--lc:var(--a2)"><code>.AsyncReads()</code></span></div>
@@ -1663,8 +1806,8 @@ command.Parameters.Add(parameter);</pre>
   </aside>
 </section>
 
-<section class="slide" data-auto data-next="11" data-ph="20">
-  <a class="gd-back" href="#12">&larr; Why reads are synchronous</a>
+<section class="slide" data-auto data-next="12" data-ph="20">
+  <a class="gd-back" href="#13">&larr; Why reads are synchronous</a>
   <h2>Async done right</h2>
   <p class="sub">Row reads are synchronous by default.<br><code>AsyncReads()</code> opts in to full async.</p><i class="step adr-mk" hidden data-step="1"></i>
   <div class="cols">
@@ -1705,7 +1848,7 @@ command.Parameters.Add(parameter);</pre>
       </div>
     </div>
   </div>
-  <p class="tp-end"><a href="#11">&larr; Back to topics</a><span>In the docs: <a href="../articles/async-reads.html">Why reads are synchronous</a></span></p>
+  <p class="tp-end"><a href="#12">&larr; Back to topics</a><span>In the docs: <a href="../articles/async-reads.html">Why reads are synchronous</a></span></p>
   <aside class="notes">
     <p>Row reads are synchronous by default, and <code>AsyncReads()</code> opts in to full async; execution and opening are async either way. What matters most is how long the reader and the connection are held, going in and coming out, and every extra await per row adds time while the connection is held. Someone who opts in is choosing full async and accepting a longer-held connection, which may be intentional, and that is their call. The library async paths await with ConfigureAwait(false).</p>
     <p>The measurements: on a synthetic reader the default is within 1.8% of the fully sync read in all four conditions, and over a simulated 5 ms, 100 Mbit link the link sets the time, not the read. The fully sync read took 76.3, 95.6, 258.2 and 274.9 µs in the four conditions, in the same order as the bars. Most ReadAsync calls complete at once (on Map&lt;T&gt;(), 4 of 10,001 did not), and the per-row cost is small, 3.4% with nothing waiting; the big gap comes from a wait for data followed by a busy thread pool.</p>
@@ -1714,22 +1857,22 @@ command.Parameters.Add(parameter);</pre>
 </section>
 
 <section class="slide">
-  <a class="gd-back" href="#11">&larr; Topics</a>
+  <a class="gd-back" href="#12">&larr; Topics</a>
   <h2>Who owns the connection</h2>
   <p class="sub">3 slides. Pick one, or press &rarr; to play them in order.</p>
   <div class="tq">
-    <a class="tq-c" href="#17"><span class="gx-tv" data-slide="17"></span><b>Hold a connection longer and a line forms</b></a>
-    <a class="tq-c" href="#18"><span class="gx-tv" data-slide="18"></span><b>Open late, close early</b></a>
-    <a class="tq-c" href="#19"><span class="gx-tv" data-slide="19"></span><b>Connection ownership</b></a>
+    <a class="tq-c" href="#18"><span class="gx-tv" data-slide="18"></span><b>Hold a connection longer and a line forms</b></a>
+    <a class="tq-c" href="#19"><span class="gx-tv" data-slide="19"></span><b>Open late, close early</b></a>
+    <a class="tq-c" href="#20"><span class="gx-tv" data-slide="20"></span><b>Connection ownership</b></a>
   </div>
-  <p class="tp-end"><a href="#11">&larr; All topics</a><span>In the docs: <a href="../articles/who-owns-the-connection.html">Who owns the connection</a></span></p>
+  <p class="tp-end"><a href="#12">&larr; All topics</a><span>In the docs: <a href="../articles/who-owns-the-connection.html">Who owns the connection</a></span></p>
   <aside class="notes">
     <p>The slides of this topic, in order. Click one, or press the arrow key to play them from the first. The last one comes back to the topic menu.</p>
   </aside>
 </section>
 
 <section class="slide" data-ph="12">
-  <a class="gd-back" href="#16">&larr; Who owns the connection</a>
+  <a class="gd-back" href="#17">&larr; Who owns the connection</a>
   <h2>Hold a connection longer and a line forms</h2>
   <p class="sub">A fixed number of connections. The same requests. Only the hold time differs.</p>
   <!-- model: arrivals a_k = 0.45 k, k = 0..17; 4 connections, first come first served; hold H = 1.6 s (left) or 2.8 s (right); loop 8 s, hold 1 s, fade, restart. At t = 8: left queue empty, right about 6 waiting. -->
@@ -1747,7 +1890,7 @@ command.Parameters.Add(parameter);</pre>
 </section>
 
 <section class="slide" data-auto data-ph="11b">
-  <a class="gd-back" href="#16">&larr; Who owns the connection</a>
+  <a class="gd-back" href="#17">&larr; Who owns the connection</a>
   <h2>Open late, close early</h2>
   <p class="sub">A call takes a connection only while it runs, and never keeps yours.</p>
   <div class="cols" style="gap:40px">
@@ -1788,8 +1931,8 @@ command.Parameters.Add(parameter);</pre>
   </aside>
 </section>
 
-<section class="slide" data-auto data-next="11" data-ph="11">
-  <a class="gd-back" href="#16">&larr; Who owns the connection</a>
+<section class="slide" data-auto data-next="12" data-ph="11">
+  <a class="gd-back" href="#17">&larr; Who owns the connection</a>
   <h2>Connection ownership</h2>
   <p class="sub">Open if needed. Close only what you opened.</p>
   <div class="cols">
@@ -1856,7 +1999,7 @@ await connection.Command("select 1")
 </g></svg>
     </div>
   </div>
-  <p class="tp-end"><a href="#11">&larr; Back to topics</a><span>In the docs: <a href="../articles/who-owns-the-connection.html">Who owns the connection</a></span></p>
+  <p class="tp-end"><a href="#12">&larr; Back to topics</a><span>In the docs: <a href="../articles/who-owns-the-connection.html">Who owns the connection</a></span></p>
   <aside class="notes">
     <p>The rule is one sentence: the command closes only what it opened. A connection you hand it is yours; it is opened if it was closed, closed again if the command opened it, and never disposed.</p>
     <p>From a factory, the command creates the connection, opens it if needed and disposes it. The connection is opened late, and the rule holds when the call throws.</p>
@@ -1864,22 +2007,22 @@ await connection.Command("select 1")
 </section>
 
 <section class="slide">
-  <a class="gd-back" href="#11">&larr; Topics</a>
+  <a class="gd-back" href="#12">&larr; Topics</a>
   <h2>Memory and pooling</h2>
   <p class="sub">3 slides. Pick one, or press &rarr; to play them in order.</p>
   <div class="tq">
-    <a class="tq-c" href="#21"><span class="gx-tv" data-slide="21"></span><b>Buffered results, no service layer</b></a>
-    <a class="tq-c" href="#22"><span class="gx-tv" data-slide="22"></span><b>Pooling</b></a>
-    <a class="tq-c" href="#23"><span class="gx-tv" data-slide="23"></span><b>Clearing pooled arrays</b></a>
+    <a class="tq-c" href="#22"><span class="gx-tv" data-slide="22"></span><b>Buffered results, no service layer</b></a>
+    <a class="tq-c" href="#23"><span class="gx-tv" data-slide="23"></span><b>Pooling</b></a>
+    <a class="tq-c" href="#24"><span class="gx-tv" data-slide="24"></span><b>Clearing pooled arrays</b></a>
   </div>
-  <p class="tp-end"><a href="#11">&larr; All topics</a><span>In the docs: <a href="../articles/memory-and-pooling.html">Memory and pooling</a></span></p>
+  <p class="tp-end"><a href="#12">&larr; All topics</a><span>In the docs: <a href="../articles/memory-and-pooling.html">Memory and pooling</a></span></p>
   <aside class="notes">
     <p>The slides of this topic, in order. Click one, or press the arrow key to play them from the first. The last one comes back to the topic menu.</p>
   </aside>
 </section>
 
 <section class="slide" data-auto data-ph="14">
-  <a class="gd-back" href="#20">&larr; Memory and pooling</a>
+  <a class="gd-back" href="#21">&larr; Memory and pooling</a>
   <h2>Buffered results, no service layer</h2>
   <p class="sub">The usual stack copies the rows on the way to the controller.<br>What if the controller could take them straight from the database?</p>
   <div class="cols ns">
@@ -1939,7 +2082,7 @@ public Task&lt;PooledArray&lt;Post&gt;&gt; ByAuthorAsync(
 </section>
 
 <section class="slide" data-auto data-ph="26">
-  <a class="gd-back" href="#20">&larr; Memory and pooling</a>
+  <a class="gd-back" href="#21">&larr; Memory and pooling</a>
   <h2>Pooling</h2>
   <p class="sub">ODX pools by default: rows go into arrays rented from <code>ArrayPool&lt;T&gt;.Shared</code>, and the arrays go back.<br>Your own pool is optional.</p><i class="step" hidden data-step="1"></i>
   <div class="cols">
@@ -1982,8 +2125,8 @@ public Task&lt;PooledArray&lt;Post&gt;&gt; ByAuthorAsync(
   </aside>
 </section>
 
-<section class="slide" data-auto data-next="11" data-ph="27">
-  <a class="gd-back" href="#20">&larr; Memory and pooling</a>
+<section class="slide" data-auto data-next="12" data-ph="27">
+  <a class="gd-back" href="#21">&larr; Memory and pooling</a>
   <h2>Clearing pooled arrays</h2>
   <p class="sub">What is cleared, and why.</p><i class="step" hidden data-step="1"></i><i class="step" hidden data-step="2"></i>
   <svg class="cl23" viewBox="0 0 1136 440" width="100%" style="display:block" role="img" aria-label="Decision tree. Do your rows hold references? Yes: always cleared, whatever clearOnReturn says. No: is clearOnReturn set on the query with UsePool? True: cleared. False: kept, even with the switch on. Not called: the ClearPooledArrays switch decides, on is cleared and off is kept. A second step: nothing is cleared in the read loop that holds the connection; at dispose only the written part is cleared, small arrays where they are released and 128 KB or more on a background loop.">
@@ -2036,7 +2179,7 @@ public Task&lt;PooledArray&lt;Post&gt;&gt; ByAuthorAsync(
           <g class="pk mu mv f" style="--t:1.5s;--d:.4s"><rect x="780" y="406" width="356" height="28" rx="12"/><text x="958" y="425" text-anchor="middle">128 KB or more: a background loop</text></g>
         </g>
       </svg>
-  <p class="tp-end"><a href="#11">&larr; Back to topics</a><span>In the docs: <a href="../articles/memory-and-pooling.html">Memory and pooling</a></span></p>
+  <p class="tp-end"><a href="#12">&larr; Back to topics</a><span>In the docs: <a href="../articles/memory-and-pooling.html">Memory and pooling</a></span></p>
   <aside class="notes">
     <p>References are always cleared, whatever <code>clearOnReturn</code> says, because the pool would otherwise keep those objects alive; on netstandard2.0 every row type counts as holding references. A collecting terminal (<code>ToList</code>, <code>ToArray</code> and the others that copy their rows out) with no <code>UsePool</code> always clears them. For buffers and streams, rows with no references are cleared only when you set <code>clearOnReturn: true</code> or the app-wide <code>ClearPooledArrays</code> switch, so use one of them if old values are sensitive.</p>
     <p>Only the written part is cleared, and never in the read loop that holds the connection; it happens when the buffer is disposed. Large arrays go to a background queue so the caller is not held, and if that queue is full the caller clears the array itself rather than put a dirty array back in the pool.</p>
@@ -2044,21 +2187,21 @@ public Task&lt;PooledArray&lt;Post&gt;&gt; ByAuthorAsync(
 </section>
 
 <section class="slide">
-  <a class="gd-back" href="#11">&larr; Topics</a>
+  <a class="gd-back" href="#12">&larr; Topics</a>
   <h2>Correct by default</h2>
   <p class="sub">2 slides. Pick one, or press &rarr; to play them in order.</p>
   <div class="tq">
-    <a class="tq-c" href="#25"><span class="gx-tv" data-slide="25"></span><b>Wrong data fails loudly</b></a>
-    <a class="tq-c" href="#26"><span class="gx-tv" data-slide="26"></span><b>Correct by default</b></a>
+    <a class="tq-c" href="#26"><span class="gx-tv" data-slide="26"></span><b>Wrong data fails loudly</b></a>
+    <a class="tq-c" href="#27"><span class="gx-tv" data-slide="27"></span><b>Correct by default</b></a>
   </div>
-  <p class="tp-end"><a href="#11">&larr; All topics</a><span>In the docs: <a href="../articles/correct-by-default.html">Correct by default</a></span></p>
+  <p class="tp-end"><a href="#12">&larr; All topics</a><span>In the docs: <a href="../articles/correct-by-default.html">Correct by default</a></span></p>
   <aside class="notes">
     <p>The slides of this topic, in order. Click one, or press the arrow key to play them from the first. The last one comes back to the topic menu.</p>
   </aside>
 </section>
 
 <section class="slide" data-auto data-ph="10b">
-  <a class="gd-back" href="#24">&larr; Correct by default</a>
+  <a class="gd-back" href="#25">&larr; Correct by default</a>
   <h2>Wrong data fails loudly</h2>
   <p class="sub">You find out on that row, not three screens later.</p>
   <div class="cols" style="gap:40px">
@@ -2105,8 +2248,8 @@ public Task&lt;PooledArray&lt;Post&gt;&gt; ByAuthorAsync(
   </aside>
 </section>
 
-<section class="slide" data-auto data-next="11" data-ph="10">
-  <a class="gd-back" href="#24">&larr; Correct by default</a>
+<section class="slide" data-auto data-next="12" data-ph="10">
+  <a class="gd-back" href="#25">&larr; Correct by default</a>
   <h2>Correct by default</h2>
   <p class="sub">Errors are loud. Declarations are hard rules.</p>
   <div class="cols">
@@ -2171,15 +2314,15 @@ public Task&lt;PooledArray&lt;Post&gt;&gt; ByAuthorAsync(
 </g></svg>
     </div>
   </div>
-  <p class="tp-end"><a href="#11">&larr; Back to topics</a><span>In the docs: <a href="../articles/correct-by-default.html">Correct by default</a></span></p>
+  <p class="tp-end"><a href="#12">&larr; Back to topics</a><span>In the docs: <a href="../articles/correct-by-default.html">Correct by default</a></span></p>
   <aside class="notes">
     <p>If the type says <code>int</code>, it is an <code>int</code>. A <code>null</code> into a member the C# type declares non-nullable throws <code>ValueMappingException</code>, naming the model and the 0-based row; declare <code>string?</code> or <code>int?</code> to get <code>null</code>.</p>
     <p>Version 10 returned the rows and lost a failure in a later statement. Version 11 reads through later result sets and throws it. Caution from the docs: a later failure can follow a write that already committed, so a caller that retries can repeat the write. <code>SingleResult</code> reads only the first set.</p>
   </aside>
 </section>
 
-<section class="slide" data-auto data-next="11" data-ph="17">
-  <a class="gd-back" href="#11">&larr; Topics</a>
+<section class="slide" data-auto data-next="12" data-ph="17">
+  <a class="gd-back" href="#12">&larr; Topics</a>
   <h2>Streaming, safely</h2>
   <p class="sub"><code>Stream(stallTimeout)</code> and <code>StreamBuffered</code>: use them to stop early.<br>To read all rows, use <code>ToArrayAsync</code>.</p><i class="step" hidden data-step="2"></i><i class="step" hidden data-step="3"></i>
   <div class="cols">
@@ -2225,7 +2368,7 @@ await foreach (Post post in connection
       </svg>
     </div>
   </div>
-  <p class="tp-end"><a href="#11">&larr; Back to topics</a><span>In the docs: <a href="../articles/streaming-safely.html">Streaming, safely</a></span></p>
+  <p class="tp-end"><a href="#12">&larr; Back to topics</a><span>In the docs: <a href="../articles/streaming-safely.html">Streaming, safely</a></span></p>
   <aside class="notes">
     <p>Stream holds the connection while your loop runs.</p>
     <p><code>Stream</code> holds the reader and the connection open while your loop works on each row, so keep the loop fast. A fast loop: <code>Stream</code>. Slow or async work per row: <code>StreamBuffered</code>. To free the connection as soon as possible: <code>ToPooledStream</code>.</p>
@@ -2234,8 +2377,8 @@ await foreach (Post post in connection
   </aside>
 </section>
 
-<section class="slide" data-auto data-next="11" data-ph="18">
-  <a class="gd-back" href="#11">&larr; Topics</a>
+<section class="slide" data-auto data-next="12" data-ph="18">
+  <a class="gd-back" href="#12">&larr; Topics</a>
   <h2>Stop early</h2>
   <p class="sub"><code>CancelOnEarlyStop()</code>: opt in, when the query returns far more rows than you need.</p>
   <div class="cols">
@@ -2279,7 +2422,7 @@ await foreach (Post post in connection
       </ul>
     </div>
   </div>
-  <p class="tp-end"><a href="#11">&larr; Back to topics</a><span>In the docs: <a href="../articles/stop-early.html">Stop early</a></span></p>
+  <p class="tp-end"><a href="#12">&larr; Back to topics</a><span>In the docs: <a href="../articles/stop-early.html">Stop early</a></span></p>
   <aside class="notes">
     <p>If you need one row of three million, tell the server to stop sending: the wire picture says it. It is illustrative, not to scale, and the 0.4 bar is drawn at a minimum width.</p>
     <p>Streaming stops when you break out of the loop. This is the other kind of stopping early: you have stopped reading, and the server is still sending. <code>CancelOnEarlyStop()</code> tells it to stop.</p>
@@ -2288,8 +2431,8 @@ await foreach (Post post in connection
   </aside>
 </section>
 
-<section class="slide" data-auto data-next="11" data-ph="28">
-  <a class="gd-back" href="#11">&larr; Topics</a>
+<section class="slide" data-auto data-next="12" data-ph="28">
+  <a class="gd-back" href="#12">&larr; Topics</a>
   <h2>Pipelines</h2>
   <p class="sub">Channels and Dataflow over <code>Map&lt;T&gt;()</code>. Use one when something downstream needs it.<br>For a plain list, use <code>ToListAsync()</code>.</p>
   <div class="cols">
@@ -2321,7 +2464,7 @@ await foreach (Post post in reader.ReadAllAsync(cancellationToken))
       </div>
     </div>
   </div>
-  <p class="tp-end"><a href="#11">&larr; Back to topics</a><span>In the docs: <a href="../articles/channels-and-dataflow.html">Channels and Dataflow</a></span></p>
+  <p class="tp-end"><a href="#12">&larr; Back to topics</a><span>In the docs: <a href="../articles/channels-and-dataflow.html">Channels and Dataflow</a></span></p>
   <aside class="notes">
     <p>At 1,000 rows, draining a channel took 88 µs against 276 µs for a plain loop; feeding a <code>BufferBlock</code> took 95 against 132 µs. Memory follows: 0.35 to 0.47 times the loop at 100 and 1,000 rows.</p>
     <p>The limit is stated on the benchmark page: at one row, a channel costs 1.61 times and a <code>BufferBlock</code> 2.56 times the loop, and at 100 rows the <code>BufferBlock</code> is 1.10 times. Use them when something downstream needs a channel or a block. In-memory provider, one run each.</p>
@@ -2329,21 +2472,21 @@ await foreach (Post post in reader.ReadAllAsync(cancellationToken))
 </section>
 
 <section class="slide">
-  <a class="gd-back" href="#11">&larr; Topics</a>
+  <a class="gd-back" href="#12">&larr; Topics</a>
   <h2>Getting started</h2>
   <p class="sub">2 slides. Pick one, or press &rarr; to play them in order.</p>
   <div class="tq">
-    <a class="tq-c" href="#31"><span class="gx-tv" data-slide="31"></span><b>Setup once, code per call</b></a>
-    <a class="tq-c" href="#32"><span class="gx-tv" data-slide="32"></span><b>Get started</b></a>
+    <a class="tq-c" href="#32"><span class="gx-tv" data-slide="32"></span><b>Setup once, code per call</b></a>
+    <a class="tq-c" href="#33"><span class="gx-tv" data-slide="33"></span><b>Get started</b></a>
   </div>
-  <p class="tp-end"><a href="#11">&larr; All topics</a><span>In the docs: <a href="../articles/getting-started.html">Getting started</a></span></p>
+  <p class="tp-end"><a href="#12">&larr; All topics</a><span>In the docs: <a href="../articles/getting-started.html">Getting started</a></span></p>
   <aside class="notes">
     <p>The slides of this topic, in order. Click one, or press the arrow key to play them from the first. The last one comes back to the topic menu.</p>
   </aside>
 </section>
 
 <section class="slide" data-auto data-ph="4">
-  <a class="gd-back" href="#30">&larr; Getting started</a>
+  <a class="gd-back" href="#31">&larr; Getting started</a>
   <h2>Setup once, code per call</h2>
   <p class="sub">An ORM looks like less code because the setup is written somewhere else.</p>
   <div class="cols">
@@ -2381,8 +2524,8 @@ await foreach (Post post in reader.ReadAllAsync(cancellationToken))
   </aside>
 </section>
 
-<section class="slide" data-auto data-next="11" data-ph="22">
-  <a class="gd-back" href="#30">&larr; Getting started</a>
+<section class="slide" data-auto data-next="12" data-ph="22">
+  <a class="gd-back" href="#31">&larr; Getting started</a>
   <h2>Get started</h2>
   <p class="sub">Version 11.0 on NuGet.</p>
 <pre class="cs md">dotnet add package Open.Database.Extensions.Core</pre>
@@ -2396,7 +2539,7 @@ await foreach (Post post in reader.ReadAllAsync(cancellationToken))
   <p class="fine">Core targets netstandard2.0, netstandard2.1, net10.0, net11.0. MSSqlClient: net472, net10.0, net11.0. MIT license.</p>
   <p class="lead" style="margin:18px 0 0">Moving from 10.x: <a href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/whats-new-11.html">Coming from earlier versions</a></p>
   <p class="url" style="margin-top:auto">open-net-libraries.github.io/Open.Database.Extensions</p>
-  <p class="tp-end"><a href="#11">&larr; Back to topics</a><span>In the docs: <a href="../articles/getting-started.html">Getting started</a></span></p>
+  <p class="tp-end"><a href="#12">&larr; Back to topics</a><span>In the docs: <a href="../articles/getting-started.html">Getting started</a></span></p>
   <aside class="notes">
     <p>One package covers most applications: Core is provider-agnostic. The others add SQL Server helpers, channels and dataflow blocks. Version 11 is not binary compatible with 10.x, so rebuild every consumer.</p>
     <p>The migration page lists each removed member with its replacement. Everything here is open source under the MIT license, and the documentation site has the API reference.</p>
