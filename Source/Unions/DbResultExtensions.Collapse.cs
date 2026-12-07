@@ -94,11 +94,11 @@ public static partial class DbResultExtensions
 	/// </summary>
 	/// <typeparam name="T">The type of the value.</typeparam>
 	/// <param name="result">The result.</param>
-	/// <param name="noRow">Makes the exception to throw for <see cref="None"/>. It runs only for no row.</param>
+	/// <param name="none">Makes the exception to throw for <see cref="None"/>. It runs only for no row.</param>
 	/// <returns>The value.</returns>
-	/// <exception cref="ArgumentNullException"><paramref name="noRow"/> is <see langword="null"/>.</exception>
-	/// <exception cref="InvalidOperationException">The result was never assigned, or <paramref name="noRow"/> returned <see langword="null"/>.</exception>
-	/// <exception cref="Exception">What <paramref name="noRow"/> returns, for no row; or the failure of <paramref name="result"/>, thrown again with its original stack.</exception>
+	/// <exception cref="ArgumentNullException"><paramref name="none"/> is <see langword="null"/>.</exception>
+	/// <exception cref="InvalidOperationException">The result was never assigned, or <paramref name="none"/> returned <see langword="null"/>.</exception>
+	/// <exception cref="Exception">What <paramref name="none"/> returns, for no row; or the failure of <paramref name="result"/>, thrown again with its original stack.</exception>
 	/// <example>
 	/// <code language="csharp">
 	/// Post post = await posts.ById(id)
@@ -109,10 +109,10 @@ public static partial class DbResultExtensions
 	/// <seealso cref="OrThrow{T}(DbResult{T})"/>
 	public static T OrThrow<T>(
 		this DbResult<T> result,
-		Func<Exception> noRow)
+		Func<Exception> none)
 	{
-		Need(noRow, nameof(noRow));
-		return DbResultOps.OrThrow(result, noRow);
+		Need(none, nameof(none));
+		return DbResultOps.OrThrow(result, none);
 	}
 
 	/// <summary>
@@ -121,20 +121,20 @@ public static partial class DbResultExtensions
 	/// <typeparam name="T">The type of the value.</typeparam>
 	/// <typeparam name="TState">The type of the state.</typeparam>
 	/// <param name="result">The result.</param>
-	/// <param name="state">What <paramref name="noRow"/> gets, such as the key that was looked for.</param>
-	/// <param name="noRow">Makes the exception to throw for <see cref="None"/>. It runs only for no row.</param>
+	/// <param name="state">What <paramref name="none"/> gets, such as the key that was looked for.</param>
+	/// <param name="none">Makes the exception to throw for <see cref="None"/>. It runs only for no row.</param>
 	/// <returns>The value.</returns>
-	/// <exception cref="ArgumentNullException"><paramref name="noRow"/> is <see langword="null"/>.</exception>
-	/// <exception cref="InvalidOperationException">The result was never assigned, or <paramref name="noRow"/> returned <see langword="null"/>.</exception>
-	/// <exception cref="Exception">What <paramref name="noRow"/> returns, for no row; or the failure of <paramref name="result"/>, thrown again with its original stack.</exception>
+	/// <exception cref="ArgumentNullException"><paramref name="none"/> is <see langword="null"/>.</exception>
+	/// <exception cref="InvalidOperationException">The result was never assigned, or <paramref name="none"/> returned <see langword="null"/>.</exception>
+	/// <exception cref="Exception">What <paramref name="none"/> returns, for no row; or the failure of <paramref name="result"/>, thrown again with its original stack.</exception>
 	/// <seealso cref="OrThrow{T}(DbResult{T}, Func{Exception})"/>
 	public static T OrThrow<T, TState>(
 		this DbResult<T> result,
 		TState state,
-		Func<TState, Exception> noRow)
+		Func<TState, Exception> none)
 	{
-		Need(noRow, nameof(noRow));
-		return DbResultOps.OrThrow(result, state, noRow);
+		Need(none, nameof(none));
+		return DbResultOps.OrThrow(result, state, none);
 	}
 
 	/// <summary>

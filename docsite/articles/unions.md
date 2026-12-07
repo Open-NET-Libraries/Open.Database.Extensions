@@ -37,6 +37,10 @@ After `.Try()` the three outcomes are three arms, and the compiler asks for each
 | No row | `None` | `IsNone`, `TryGetValue(out None none)` |
 | An exception was thrown | `Exception` or a subtype of it | `IsFailure`, `Error`, `TryGetValue(out Exception? error)` |
 
+Exactly one of `IsSuccess`, `IsNone` and `IsFailure` is `true`. No row is neither a success nor a failure, so `!IsSuccess` does not mean `IsFailure`.
+
+LanguageExt has a `None` of its own: with `using static LanguageExt.Prelude;` in the file, a `None` arm is error CS0229. Add `using DbNone = Open.Database.Extensions.None;` and write the arm `DbNone =>`.
+
 The shape is fixed: a fourth case would break every exhaustive `switch`. Write the type in `TryGetValue(out Post? post)`: `out var` does not bind to the three overloads. `Value` and `HasValue` exist for the compiler's union support: `Value` is typed `object` and boxes a value type, so use a `switch`, `Match` or `TryGetValue`. After a test of `IsFailure`, the compiler knows that `Error` is not `null`.
 
 Two results are equal when `==`, `!=` or `Equals` say so: the state is the same, the value is equal by its own `Equals`, and a failure is the same exception object. Comparing does not box a value type.
@@ -77,7 +81,9 @@ Operators run on a `DbResult<T>` and on the `ValueTask<DbResult<T>>` a terminal 
 | `Select(map)`, `Where(test)` | each item of a `List<T>` or `T[]`, in one pass, as LINQ does | a new list or array |
 | `SelectAsync(map)`, `WhereAsync(test)` | each item of a `List<T>` or `T[]`, one at a time, in order; the function returns a `ValueTask` | a result task holding the new list or array |
 
-A delegate that throws becomes the failure case. `ThenDo`, `OnNone`, `OnFailure` and `OrThrow(noRow)` have an overload that passes a state, so a logging call is a static lambda and allocates nothing; a lambda that captures its logger allocates at every call.
+The names tell them apart: `ThenDo`, `OnNone` and `OnFailure` look and pass the result on; `OrElse` and `Catch` put another result or value in the place of a case; `OrDefault`, `OrNull`, `Or` and `OrThrow` end the chain. The function says which case `OrElse` acts on: `() => ...` no row, `ex => ...` a failure. `OnNone` runs for any `None` that reaches it, one that `OnlyIf` made too, so its place in the chain matters.
+
+A delegate that throws becomes the failure case. `ThenDo`, `OnNone`, `OnFailure` and `OrThrow(none)` have an overload that passes a state, so a logging call is a static lambda and allocates nothing; a lambda that captures its logger allocates at every call.
 
 One side effect for each case, written in the order of the cases (any order compiles):
 
@@ -95,11 +101,11 @@ The operators that return a plain value end a chain:
 | `OrNull()`, for a value type | `null` | thrown |
 | `Or(value)`, `Or(factory)` | the fallback | thrown |
 | `OrThrow()` | throws `InvalidOperationException` | thrown |
-| `OrThrow(noRow)`, `OrThrow(state, noRow)` | throws the exception your function returns; `InvalidOperationException` if it returns `null` | thrown |
+| `OrThrow(none)`, `OrThrow(state, none)` | throws the exception your function returns; `InvalidOperationException` if it returns `null` | thrown |
 | `Match(value, none)` | the `none` handler | thrown |
 | `Match(value, none, failure)` | the `none` handler | the `failure` handler; nothing is thrown |
 
-A failure is thrown again with its original stack. `Or(null)` does not compile for a reference type (error CS0121): use `OrDefault()`.
+A failure is thrown again with its original stack, whatever its type. For no row, `OrThrow()` throws an `InvalidOperationException` that says the query returned no row and names `OrDefault`, `Or` and `Match`. On a value type, `OrDefault()` gives `default` for no row (`0` for an `int`), and `OrNull()` gives `null`. `Or(null)` does not compile for a reference type (error CS0121): use `OrDefault()`.
 
 `OrElse` runs a second query only when the first found nothing, and passes a failure on without running it:
 

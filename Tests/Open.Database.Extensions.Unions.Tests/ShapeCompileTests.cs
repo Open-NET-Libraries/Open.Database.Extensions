@@ -42,10 +42,10 @@ public static class ShapeCompileTests
 		""";
 
 	// The warnings and errors of a class body, with the language version given (null: the compiler's default).
-	internal static Diagnostic[] Diagnose(string body, LanguageVersion? version = null)
+	internal static Diagnostic[] Diagnose(string body, LanguageVersion? version = null, string usings = "")
 	{
 		SyntaxTree tree = CSharpSyntaxTree.ParseText(
-			Header + "\n" + body + "\n}\n",
+			usings + "\n" + Header + "\n" + body + "\n}\n",
 			new CSharpParseOptions(version ?? LanguageVersion.Default));
 		var compilation = CSharpCompilation.Create(
 			"UnionProbe",

@@ -98,6 +98,21 @@ public static class OnNoneTests
 		Assert.Equal(0, calls);
 	}
 
+	// No row made by OnlyIf is no row like any other, so OnNone sees it only when it comes after.
+	[Fact]
+	public static void TheNoRowThatOnlyIfMakes_RunsAnOnNoneThatFollowsIt()
+	{
+		int before = 0;
+		int after = 0;
+
+		new DbResult<int>(5)
+			.OnNone(() => before++)
+			.OnlyIf(static x => x > 10)
+			.OnNone(() => after++);
+
+		Assert.Equal((0, 1), (before, after));
+	}
+
 	[Theory]
 	[MemberData(nameof(Forms))]
 	public static async Task WhatTheActionThrows_BecomesTheFailure(Mode mode, int form)

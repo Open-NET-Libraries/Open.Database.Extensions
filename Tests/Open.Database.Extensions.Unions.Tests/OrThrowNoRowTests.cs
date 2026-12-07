@@ -1,6 +1,6 @@
 namespace Open.Database.Extensions.Unions.Tests;
 
-// OrThrow(noRow) and OrThrow(state, noRow): the caller's exception for no row, on a result and on the task of one (completed and suspended).
+// OrThrow(none) and OrThrow(state, none): the caller's exception for no row, on a result and on the task of one (completed and suspended).
 [ExcludeFromCodeCoverage]
 public static class OrThrowNoRowTests
 {
@@ -10,17 +10,17 @@ public static class OrThrowNoRowTests
 		= "This DbResult was never assigned. Return a value, new None(), or an exception.";
 
 	const string GaveNull
-		= "The noRow function returned null. Return the exception to throw for no row.";
+		= "The none function returned null. Return the exception to throw for no row.";
 
-	static async Task<int> OrThrow(Mode mode, DbResult<int> input, Func<Exception> noRow)
+	static async Task<int> OrThrow(Mode mode, DbResult<int> input, Func<Exception> none)
 		=> mode == Mode.Plain
-			? input.OrThrow(noRow)
-			: await Modes.Of(mode, input).OrThrow(noRow);
+			? input.OrThrow(none)
+			: await Modes.Of(mode, input).OrThrow(none);
 
-	static async Task<int> OrThrow(Mode mode, DbResult<int> input, string state, Func<string, Exception> noRow)
+	static async Task<int> OrThrow(Mode mode, DbResult<int> input, string state, Func<string, Exception> none)
 		=> mode == Mode.Plain
-			? input.OrThrow(state, noRow)
-			: await Modes.Of(mode, input).OrThrow(state, noRow);
+			? input.OrThrow(state, none)
+			: await Modes.Of(mode, input).OrThrow(state, none);
 
 	[Theory]
 	[MemberData(nameof(Modes.All), MemberType = typeof(Modes))]
@@ -53,7 +53,7 @@ public static class OrThrowNoRowTests
 	public static async Task AFailure_AndNeverAssigned_AreThrownAsOrThrowThrowsThem(Mode mode)
 	{
 		int calls = 0;
-		Func<Exception> noRow = Count;
+		Func<Exception> none = Count;
 
 		Exception Count()
 		{
@@ -62,9 +62,9 @@ public static class OrThrowNoRowTests
 		}
 
 		Assert.Same(Boom, await Assert.ThrowsAsync<InvalidOperationException>(
-			() => OrThrow(mode, new DbResult<int>(Boom), noRow)));
+			() => OrThrow(mode, new DbResult<int>(Boom), none)));
 		Assert.Equal(NeverAssigned, (await Assert.ThrowsAsync<InvalidOperationException>(
-			() => OrThrow(mode, default, noRow))).Message);
+			() => OrThrow(mode, default, none))).Message);
 		Assert.Equal(0, calls);
 	}
 
@@ -86,11 +86,11 @@ public static class OrThrowNoRowTests
 		DbResult<int> result = new(5);
 		ValueTask<DbResult<int>> task = new(result);
 
-		Assert.Equal("noRow", Assert.Throws<ArgumentNullException>(() => result.OrThrow((Func<Exception>)null!)).ParamName);
-		Assert.Equal("noRow", Assert.Throws<ArgumentNullException>(() => result.OrThrow("s", (Func<string, Exception>)null!)).ParamName);
+		Assert.Equal("none", Assert.Throws<ArgumentNullException>(() => result.OrThrow((Func<Exception>)null!)).ParamName);
+		Assert.Equal("none", Assert.Throws<ArgumentNullException>(() => result.OrThrow("s", (Func<string, Exception>)null!)).ParamName);
 #pragma warning disable CA2012 // The call throws before it returns a ValueTask.
-		Assert.Equal("noRow", Assert.Throws<ArgumentNullException>(() => task.OrThrow((Func<Exception>)null!)).ParamName);
-		Assert.Equal("noRow", Assert.Throws<ArgumentNullException>(() => task.OrThrow("s", (Func<string, Exception>)null!)).ParamName);
+		Assert.Equal("none", Assert.Throws<ArgumentNullException>(() => task.OrThrow((Func<Exception>)null!)).ParamName);
+		Assert.Equal("none", Assert.Throws<ArgumentNullException>(() => task.OrThrow("s", (Func<string, Exception>)null!)).ParamName);
 #pragma warning restore CA2012
 	}
 

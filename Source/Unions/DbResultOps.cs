@@ -967,27 +967,27 @@ static class DbResultOps
 
 	public static T OrThrow<T>(
 		DbResult<T> result,
-		Func<Exception> noRow)
+		Func<Exception> none)
 	{
 		if (!result.IsNone)
 		{
 			return OrThrow(result);
 		}
 
-		throw noRow() ?? new InvalidOperationException(UnionMessages.NoRowFunctionGaveNull);
+		throw none() ?? new InvalidOperationException(UnionMessages.NoRowFunctionGaveNull);
 	}
 
 	public static T OrThrow<T, TState>(
 		DbResult<T> result,
 		TState state,
-		Func<TState, Exception> noRow)
+		Func<TState, Exception> none)
 	{
 		if (!result.IsNone)
 		{
 			return OrThrow(result);
 		}
 
-		throw noRow(state) ?? new InvalidOperationException(UnionMessages.NoRowFunctionGaveNull);
+		throw none(state) ?? new InvalidOperationException(UnionMessages.NoRowFunctionGaveNull);
 	}
 
 	public static TResult Match<T, TResult>(

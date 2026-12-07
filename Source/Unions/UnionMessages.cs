@@ -15,7 +15,7 @@ static class UnionMessages
 		= "The query returned no row. Use OrDefault or Or to accept that, or Match to handle it.";
 
 	public const string NoRowFunctionGaveNull
-		= "The noRow function returned null. Return the exception to throw for no row.";
+		= "The none function returned null. Return the exception to throw for no row.";
 
 	public const string Json
 		= "A DbResult cannot be written as JSON. Switch on it, or collapse it (OrDefault, Or, OrThrow, Match), before returning it.";
