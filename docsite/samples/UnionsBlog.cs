@@ -87,6 +87,10 @@ public sealed class PostCommands(IDbConnectionFactory<SqliteConnection> connecti
 	static readonly ScalarDbQuery<int?> CommentCountQuery
 		= DbQuery.Text("select comment_count from post_stats where post = @id").Scalar<int?>();
 
+	// A post added without a slug has a NULL one, and a post that does not exist has no row.
+	static readonly ScalarDbQuery<string?> SlugOfQuery
+		= DbQuery.Text("select slug from posts where id = @id").Scalar<string?>();
+
 	static readonly DbNonQuery AddQuery
 		= DbNonQuery.Text("insert into posts (id, author_id, title, is_published) values (@id, @authorId, @title, @isPublished)");
 
@@ -126,6 +130,11 @@ public sealed class PostCommands(IDbConnectionFactory<SqliteConnection> connecti
 
 	public BoundCall<ScalarKind<int?>> CommentCount(int id)
 		=> CommentCountQuery
+			.Using(connectionFactory)
+			.AddParam(id);
+
+	public BoundCall<ScalarKind<string?>> SlugOf(int id)
+		=> SlugOfQuery
 			.Using(connectionFactory)
 			.AddParam(id);
 

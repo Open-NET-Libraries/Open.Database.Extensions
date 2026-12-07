@@ -380,9 +380,18 @@ public static class UnionsChecks
 		check(await Scalars.CommentsTodayAsync(posts, 3, ct) == "No statistics yet." && await Scalars.CommentsTryAsync(posts, 3, ct) == "Statistics without a count.", "unions scalar: a found NULL is told from no row (today answers both the same)");
 		check(await Scalars.CommentsTodayAsync(posts, 2, ct) == "No statistics yet." && await Scalars.CommentsTryAsync(posts, 2, ct) == "No statistics yet.", "unions scalar: no row");
 		check(await CaughtAsync(() => Scalars.CommentsTryAsync(broken, 1, ct)) is SqliteException, "unions scalar: the two-handler Match throws a failure");
+
+		// A text column that can be NULL, on a database of its own: post 5 is added without a slug.
+		using (BlogDatabase slugs = new())
+		{
+			PostCommands slugPosts = new(slugs.Factory);
+			await slugPosts.Add(new Post(5, 1, "Untitled", false)).Try().ExecuteNonQueryAsync(ct);
+			check(await Scalars.SlugTryAsync(slugPosts, 1, ct) == "first-post" && await Scalars.SlugTryAsync(slugPosts, 5, ct) == "No slug yet." && await Scalars.SlugTryAsync(slugPosts, 99, ct) == "No such post." && await Scalars.SlugTryAsync(new PostCommands(BlogDatabase.BrokenFactory), 1, ct) == "The slug could not be read.", "unions scalar: a nullable text column reaches the null arm for a found NULL, None for no row");
+		}
 		// Catch with a typed lambda catches that exception type, and only that.
-		List<Post> recovered = await broken.Drafts().Try().ToListAsync(ct).Catch((SqliteException ex) => []).OrThrow();
-		check(recovered.Count == 0 && await CaughtAsync(() => broken.Drafts().Try().ToListAsync(ct).Catch((InvalidOperationException ex) => []).OrThrow().AsTask()) is SqliteException, "unions Catch: a lambda that types its parameter catches that exception type, and a failure of another type passes through");
+		DbResult<List<Post>> recovered = await DraftJobs.TryCatchTypedAsync(broken, ct);
+		DbResult<List<Post>> passedThrough = await broken.Drafts().Try().ToListAsync(ct).Catch((InvalidOperationException ex) => []);
+		check(recovered is List<Post> { Count: 0 } && passedThrough.Error is SqliteException, "unions Catch: a lambda that types its parameter catches that exception type, and a failure of another type passes through");
 
 		// The conflict arm of the article matches SQLite's constraint code, because SqlState is null there.
 		DbResult<int> duplicate = await posts.Add(new Post(1, 1, "First post again", true)).Try().ExecuteNonQueryAsync(ct);

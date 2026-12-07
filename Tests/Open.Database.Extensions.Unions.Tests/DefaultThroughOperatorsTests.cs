@@ -3,7 +3,7 @@
 namespace Open.Database.Extensions.Unions.Tests;
 
 // A default DbResult is a failure with a fresh "never assigned" exception per read.
-// Every shape-keeping operator passes it on as a failure without running its delegate; Catch turns it into a value; the collapses throw it (they are in CollapseTests).
+// Every shape-keeping operator passes it on as a failure without running its delegate; Catch passes it on too, because a fallback must not hide a caller's defect, and OnFailure still runs for it; the collapses throw it (they are in CollapseTests).
 [ExcludeFromCodeCoverage]
 public static class DefaultThroughOperatorsTests
 {
@@ -92,15 +92,44 @@ public static class DefaultThroughOperatorsTests
 
 	[Theory]
 	[MemberData(nameof(Modes.All), MemberType = typeof(Modes))]
-	public static async Task Catch_TurnsADefaultResultIntoAValue(Mode mode)
+	public static async Task Catch_PassesADefaultResultOn_AsAFailure_InEveryForm(Mode mode)
 	{
-		DbResult<int> result = await Modes.Run(
-			mode,
-			default(DbResult<int>),
-			static r => r.Catch(static ex => ex.Message == NeverAssigned ? 9 : 0),
-			static t => t.Catch(static ex => ex.Message == NeverAssigned ? 9 : 0));
+		int calls = 0;
+		Func<Exception, int> any = ex => { calls++; return 9; };
+		Func<InvalidOperationException, int> typed = ex => { calls++; return 9; };
+		Func<Exception, int> general = ex => { calls++; return 9; };
 
-		Assert.Equal(9, result.OrThrow());
+		AssertNeverAssignedFailure(await Modes.Run(mode, default(DbResult<int>), r => r.Catch(any), t => t.Catch(any)));
+		AssertNeverAssignedFailure(await Modes.Run(mode, default(DbResult<int>), r => r.Catch(typed), t => t.Catch(typed)));
+		AssertNeverAssignedFailure(await Modes.Run(mode, default(DbResult<int>), r => r.Catch<int, Exception>(general), t => t.Catch<int, Exception>(general)));
+		Assert.Equal(0, calls);
+	}
+
+	[Theory]
+	[MemberData(nameof(Modes.All), MemberType = typeof(Modes))]
+	public static async Task Catch_StillCatchesARealFailure(Mode mode)
+	{
+		DbResult<int> caught = await Modes.Run(
+			mode,
+			new DbResult<int>(new InvalidOperationException("real")),
+			static r => r.Catch(static ex => 9),
+			static t => t.Catch(static ex => 9));
+
+		Assert.Equal(9, caught.OrThrow());
+	}
+
+	[Theory]
+	[MemberData(nameof(Modes.All), MemberType = typeof(Modes))]
+	public static async Task OnFailure_StillRunsForADefaultResult_AndPassesItOn(Mode mode)
+	{
+		Exception? seen = null;
+		Action<Exception> note = ex => seen = ex;
+
+		DbResult<int> result = await Modes.Run(mode, default(DbResult<int>), r => r.OnFailure(note), t => t.OnFailure(note));
+
+		AssertNeverAssignedFailure(result);
+		Assert.NotNull(seen);
+		Assert.Equal(NeverAssigned, seen.Message);
 	}
 
 	[Theory]

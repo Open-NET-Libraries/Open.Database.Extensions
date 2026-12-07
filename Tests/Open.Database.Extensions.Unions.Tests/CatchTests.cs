@@ -52,19 +52,20 @@ public static class CatchTests
 
 	[Theory]
 	[MemberData(nameof(Modes.All), MemberType = typeof(Modes))]
-	public static async Task Catch_ANeverAssignedResult_IsAFailure_AndGetsTheNeverAssignedException(Mode mode)
+	public static async Task Catch_ANeverAssignedResult_PassesThrough_AsTheSameFailure_WithoutRunningTheDelegate(Mode mode)
 	{
-		Exception? seen = null;
+		int calls = 0;
 
 		DbResult<int> result = await Catch(mode, default, ex =>
 		{
-			seen = ex;
+			calls++;
 			return 9;
 		});
 
-		Assert.Equal(9, result.OrThrow());
-		Assert.IsType<InvalidOperationException>(seen);
-		Assert.Equal(NeverAssigned, seen.Message);
+		Assert.True(result.IsFailure);
+		Assert.IsType<InvalidOperationException>(result.Error);
+		Assert.Equal(NeverAssigned, result.Error.Message);
+		Assert.Equal(0, calls);
 	}
 
 	[Theory]
@@ -129,13 +130,18 @@ public static class CatchTests
 
 	[Theory]
 	[MemberData(nameof(Modes.All), MemberType = typeof(Modes))]
-	public static async Task CatchOfType_ANeverAssignedResult_IsCaughtAsAnInvalidOperationException(Mode mode)
+	public static async Task CatchOfType_ANeverAssignedResult_IsNeverCaught_WhateverTheType(Mode mode)
 	{
-		DbResult<int> caught = await CatchOf<InvalidOperationException>(mode, default, static _ => 7);
-		DbResult<int> other = await CatchOf<ArgumentException>(mode, default, static _ => 7);
+		int calls = 0;
 
-		Assert.Equal(7, caught.OrThrow());
-		Assert.True(other.IsFailure);
+		DbResult<int> asInvalidOperation = await CatchOf<InvalidOperationException>(mode, default, _ => { calls++; return 7; });
+		DbResult<int> asException = await CatchOf<Exception>(mode, default, _ => { calls++; return 7; });
+		DbResult<int> asArgument = await CatchOf<ArgumentException>(mode, default, _ => { calls++; return 7; });
+
+		Assert.Equal(0, calls);
+		Assert.Equal(NeverAssigned, asInvalidOperation.Error?.Message);
+		Assert.Equal(NeverAssigned, asException.Error?.Message);
+		Assert.Equal(NeverAssigned, asArgument.Error?.Message);
 	}
 
 	[Theory]

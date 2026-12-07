@@ -111,3 +111,25 @@ static class TypeGuards
 		|| type == typeof(ValueTask)
 		|| (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(ValueTask<>));
 }
+
+// The name of a type as C# reads it, with no backtick: generic arguments in angle brackets, an array as Post[], a nested type by its own name.
+static class TypeNames
+{
+	public static string Of(Type type)
+	{
+		if (type.IsArray)
+		{
+			int rank = type.GetArrayRank();
+			return Of(type.GetElementType()!) + (rank == 1 ? "[]" : $"[{new string(',', rank - 1)}]");
+		}
+
+		if (!type.IsGenericType)
+		{
+			return type.Name;
+		}
+
+		string name = type.Name;
+		int tick = name.IndexOf('`');
+		return $"{(tick < 0 ? name : name[..tick])}<{string.Join(", ", type.GetGenericArguments().Select(Of))}>";
+	}
+}

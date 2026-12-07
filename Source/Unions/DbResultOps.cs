@@ -128,7 +128,8 @@ static class DbResultOps
 		DbResult<T> result,
 		Func<Exception, T> recover)
 	{
-		if (!result.IsFailure)
+		// A fallback must not hide a result that was never assigned.
+		if (!result.IsFailure || result.IsUnassigned)
 		{
 			return result;
 		}
@@ -148,7 +149,7 @@ static class DbResultOps
 		Func<TException, T> recover)
 		where TException : Exception
 	{
-		if (result.Error is not TException error)
+		if (result.IsUnassigned || result.Error is not TException error)
 		{
 			return result;
 		}

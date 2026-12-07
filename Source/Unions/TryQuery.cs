@@ -27,9 +27,11 @@ namespace Open.Database.Extensions;
 /// <code language="csharp">
 /// List&lt;Post&gt; drafts = await posts.Drafts()
 ///     .Try().ToListAsync(ct)
-///     .OnFailure(log, static (log, ex) => log.LogError(ex, "The drafts could not be read."))
-///     .Catch(static _ => [])
-///     .OrThrow();
+///     .OnFailure(log, static (log, ex) => log.LogError(ex, "The drafts could not be read. This run is skipped.")) switch
+///     {
+///         List&lt;Post&gt; list => list,
+///         None or Exception => [],
+///     };
 /// </code>
 /// </example>
 /// <seealso cref="DbResult{T}"/>

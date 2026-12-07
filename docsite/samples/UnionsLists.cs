@@ -29,13 +29,16 @@ public static class Lists
 	public static async Task<List<string>> TitlesTryAsync(PostCommands posts, ILogger<PostCommands> log, int authorId, CancellationToken ct)
 	{
 		#region unions_titles_try
+		// No row and any failure become an empty list; cancellation still throws.
 		List<string> titles = await posts.ByAuthor(authorId)
 			.Try().ToListAsync(ct)
 			.Where(static post => post.IsPublished)
 			.Select(static post => post.Title)
-			.OnFailure(log, static (log, ex) => log.LogError(ex, "The titles could not be read."))
-			.Catch(static _ => []) // any failure becomes an empty list; cancellation still throws
-			.OrThrow();
+			.OnFailure(log, static (log, ex) => log.LogError(ex, "The titles could not be read.")) switch
+		{
+			List<string> list => list,
+			None or Exception => [],
+		};
 		#endregion
 
 		return titles;
@@ -64,6 +67,23 @@ public static class Scalars
 			.Match(
 				static n => n is int count ? $"{count} comments" : "Statistics without a count.", // found NULL
 				static () => "No statistics yet."); // two handlers: a failure is thrown
+		#endregion
+
+		return text;
+	}
+
+	public static async Task<string> SlugTryAsync(PostCommands posts, int id, CancellationToken ct)
+	{
+		#region unions_slug_try
+		// A text column that can be NULL: declare it nullable and give the found NULL its own arm.
+		string text = await posts.SlugOf(id)
+			.Try().ExecuteScalarAsync(ct) switch
+		{
+			string slug => slug,
+			null => "No slug yet.", // found NULL
+			None => "No such post.",
+			Exception => "The slug could not be read.",
+		};
 		#endregion
 
 		return text;

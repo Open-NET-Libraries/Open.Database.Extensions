@@ -139,7 +139,11 @@ After `.Try()` they are three different results. A found NULL is the value case 
 
 For a nullable `T`, test `IsSuccess`: `TryGetValue(out T)` is `false` for a found NULL, while `Error` is `null` as well. A `switch` reaches the NULL in its `null` arm, and leaving that arm out is warning CS8655. `OrDefault()` on an `int` result gives `0` for no row.
 
-A reference-type column that can be NULL: declare `T` nullable, or add a `null` arm. Declared non-nullable and switched with three arms, a found NULL reaches no arm, and the `switch` throws `SwitchExpressionException`. To build such a result by hand, cast the `null`: `new DbResult<string?>((string?)null)`. A bare `null` is ambiguous.
+A reference-type column that can be NULL: declare `T` nullable, or add a `null` arm.
+
+[!code-csharp[](../samples/UnionsLists.cs#unions_slug_try)]
+
+Declared non-nullable and switched with three arms, a found NULL reaches no arm, and the `switch` throws `SwitchExpressionException`; its message says `a found NULL (a value that is null). Add a null arm, or declare the type nullable.` To build such a result by hand, cast the `null`: `new DbResult<string?>((string?)null)`. A bare `null` is ambiguous.
 
 ## Cancellation
 
@@ -164,9 +168,13 @@ A `switch` that only answers 500 in its `Exception` arm hides the exception. Kee
 - **Log in the arm.** `Exception ex => ...` has the exception in hand.
 - **Let it through.** `OrThrow()` and the two-handler `Match` throw the failure again, for the application's exception handler to answer.
 
-`Catch` that returns a fallback without logging hides a bug in an earlier delegate as well as a database failure. Log before it:
+A fallback that is not logged hides a bug in an earlier delegate as well as a database failure. Log before it, whether the fallback is a `switch` arm, as here, or a `Catch`:
 
 [!code-csharp[](../samples/UnionsLists.cs#unions_titles_try)]
+
+A `Catch` whose lambda types its parameter catches that exception type and no other. The result stays a result:
+
+[!code-csharp[](../samples/UnionsJobs.cs#unions_catch_typed)]
 
 An `Exception` arm can have arms for subtypes before it, most specific first. A conflict is expected and is not an error to log; the unexpected failure is:
 

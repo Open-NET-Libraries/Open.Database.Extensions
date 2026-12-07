@@ -53,6 +53,9 @@ static class UnionMessages
 	public const string MatchTask
 		= "Match cannot return a task: Match does not await what a handler returns, so an exception inside it would be lost. Await the result first, or switch on the result and await the arm.";
 
+	public const string FoundNull
+		= "a found NULL (a value that is null). Add a null arm, or declare the type nullable.";
+
 	public static ArgumentNullException Missing(string name)
 		=> new(name, $"The {name} is missing. {DelegateHint}");
 

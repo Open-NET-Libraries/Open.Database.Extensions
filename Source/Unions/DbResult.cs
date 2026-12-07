@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
@@ -54,7 +55,8 @@ public readonly struct None;
 /// <seealso cref="DbResultExtensions"/>
 [Union]
 [JsonConverter(typeof(DbResultJsonConverter<>))]
-public readonly struct DbResult<T> : IUnion
+[DebuggerDisplay("{ToString(),nq}")]
+public readonly struct DbResult<T> : IUnion, IEquatable<DbResult<T>>
 {
 	const byte Unassigned = 0, Success = 1, NoRow = 2, Failed = 3;
 
@@ -106,6 +108,9 @@ public readonly struct DbResult<T> : IUnion
 	/// </summary>
 	/// <value><see langword="true"/> for <see cref="None"/>; otherwise, <see langword="false"/>.</value>
 	public bool IsNone => _state == NoRow;
+
+	// A result that was never assigned: a failure, but one that is a defect in the caller's code, so Catch does not recover it.
+	internal bool IsUnassigned => _state == Unassigned;
 
 	/// <summary>
 	/// Gets whether this is the failure case: an exception that was thrown, or a result that was never assigned.
@@ -162,6 +167,74 @@ public readonly struct DbResult<T> : IUnion
 	[EditorBrowsable(EditorBrowsableState.Never)]
 	public bool HasValue => _state != Success || !IsNull(_value);
 
+	/// <summary>
+	/// Describes the case of this result in words, for a person reading a log, a debugger or the message of an exception.
+	/// </summary>
+	/// <returns>The type, then the case: a value, a found NULL, no row, or a failure with the type of its exception; for example <c>DbResult&lt;Post&gt;: no row</c>.</returns>
+	/// <remarks>
+	/// It names the case and the types only: it never reads the value or the message of an exception. The text is for people and can change, so do not match it in code.
+	/// A <see langword="switch"/> over a result whose arms do not match it, which happens for a found NULL with no <see langword="null"/> arm, throws a <see cref="SwitchExpressionException"/> whose message carries this text.
+	/// </remarks>
+	public override string ToString()
+		=> $"DbResult<{TypeNames.Of(typeof(T))}>: {Describe()}";
+
+	string Describe()
+		=> _state switch
+		{
+			Success => IsNull(_value) ? UnionMessages.FoundNull : "a value",
+			NoRow => "no row",
+			Failed => $"a failure ({_error!.GetType().Name})",
+			_ => "a failure (never assigned)",
+		};
+	/// <summary>
+	/// Tells whether another result is the same case with the same content.
+	/// </summary>
+	/// <param name="other">The result to compare with.</param>
+	/// <returns><see langword="true"/> when both are the value case and the values are equal by their own equality (two found NULLs are equal), both are no row, both are the same exception object, or both were never assigned; otherwise, <see langword="false"/>.</returns>
+	/// <remarks>A failure equals another only when it holds the same exception object: two exceptions with equal messages are not equal. A value type is compared without boxing.</remarks>
+	public bool Equals(DbResult<T> other)
+		=> _state == other._state
+		&& _state switch
+		{
+			Success => EqualityComparer<T>.Default.Equals(_value!, other._value!),
+			Failed => ReferenceEquals(_error, other._error),
+			_ => true,
+		};
+
+	/// <inheritdoc cref="Equals(DbResult{T})"/>
+	/// <param name="obj">The object to compare with; it is equal only when it is a <see cref="DbResult{T}"/> of the same type that <see cref="Equals(DbResult{T})"/> finds equal.</param>
+	public override bool Equals(object? obj)
+		=> obj is DbResult<T> other && Equals(other);
+
+	/// <summary>
+	/// Gets a hash code that agrees with <see cref="Equals(DbResult{T})"/>.
+	/// </summary>
+	/// <returns>A hash code of the case and of the value or the exception.</returns>
+	public override int GetHashCode()
+		=> _state switch
+		{
+			Success => HashCode.Combine(_state, _value is null ? 0 : EqualityComparer<T>.Default.GetHashCode(_value)),
+			Failed => HashCode.Combine(_state, RuntimeHelpers.GetHashCode(_error)),
+			_ => _state,
+		};
+
+	/// <summary>
+	/// Tells whether two results are equal.
+	/// </summary>
+	/// <param name="left">The first result.</param>
+	/// <param name="right">The second result.</param>
+	/// <returns><see langword="true"/> when <see cref="Equals(DbResult{T})"/> says they are equal.</returns>
+	public static bool operator ==(DbResult<T> left, DbResult<T> right)
+		=> left.Equals(right);
+
+	/// <summary>
+	/// Tells whether two results are not equal.
+	/// </summary>
+	/// <param name="left">The first result.</param>
+	/// <param name="right">The second result.</param>
+	/// <returns><see langword="true"/> when <see cref="Equals(DbResult{T})"/> says they are not equal.</returns>
+	public static bool operator !=(DbResult<T> left, DbResult<T> right)
+		=> !left.Equals(right);
 	/// <summary>
 	/// Gets the value when this is the value case.
 	/// </summary>

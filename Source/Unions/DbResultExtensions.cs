@@ -168,25 +168,25 @@ public static partial class DbResultExtensions
 	// ---- Catch ----
 
 	/// <summary>
-	/// Turns a failure into a value. A value and <see cref="None"/> pass on unchanged.
+	/// Turns a failure into a value. A value, <see cref="None"/> and a result that was never assigned pass on unchanged.
 	/// </summary>
 	/// <typeparam name="T">The type of the value.</typeparam>
 	/// <param name="result">The result.</param>
-	/// <param name="recover">Gets the value to use from the exception. A result that was never assigned is a failure: it gets the "never assigned" exception.</param>
+	/// <param name="recover">Gets the value to use from the exception. It does not run for a result that was never assigned.</param>
 	/// <returns>The value <paramref name="recover"/> returns; or <paramref name="result"/> when it is not a failure; or the failure of <paramref name="recover"/>.</returns>
 	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-guard']/*" />
 	/// <remarks>
 	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-case']/*" />
 	/// It catches every failure a result can hold, an <see cref="OperationCanceledException"/> the terminal's own token did not cancel included. A cancellation the <paramref name="recover"/> delegate itself throws, with its own token canceled, passes through.
 	/// A <c>Catch</c> that returns a fallback without logging hides bugs in the delegates before it: log first, with <see cref="OnFailure{T}(DbResult{T}, Action{Exception})"/>.
+	/// A result that was never assigned (a <see langword="default"/> result) is a defect in the caller's code, not a failure of a call, so it passes through unchanged and a fallback does not hide it; <see cref="OnFailure{T}(DbResult{T}, Action{Exception})"/> still sees it.
 	/// </remarks>
 	/// <example>
 	/// <code language="csharp">
-	/// List&lt;Post&gt; drafts = await posts.Drafts()
-	///     .Try().ToListAsync(ct)
-	///     .OnFailure(log, static (log, ex) => log.LogError(ex, "The drafts could not be read."))
-	///     .Catch(static _ => [])
-	///     .OrThrow();
+	/// DbResult&lt;int?&gt; count = await posts.CommentCount(id)
+	///     .Try().ExecuteScalarAsync(ct)
+	///     .OnFailure(log, static (log, ex) => log.LogError(ex, "The count could not be read."))
+	///     .Catch(static _ => 0);
 	/// </code>
 	/// </example>
 	/// <seealso cref="Catch{T, TException}(DbResult{T}, Func{TException, T})"/>
@@ -199,7 +199,7 @@ public static partial class DbResultExtensions
 	}
 
 	/// <summary>
-	/// Turns a failure of one exception type into a value. Any other failure, a value and <see cref="None"/> pass on unchanged.
+	/// Turns a failure of one exception type into a value. Any other failure, a value, <see cref="None"/> and a result that was never assigned pass on unchanged.
 	/// </summary>
 	/// <typeparam name="T">The type of the value.</typeparam>
 	/// <typeparam name="TException">The type of exception to catch, which may be <see cref="OperationCanceledException"/>.</typeparam>

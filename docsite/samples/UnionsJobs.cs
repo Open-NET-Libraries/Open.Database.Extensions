@@ -34,12 +34,26 @@ public static class DraftJobs
 		#region unions_job_try
 		List<Post> drafts = await posts.Drafts()
 			.Try().ToListAsync(ct)
-			.OnFailure(log, static (log, ex) => log.LogError(ex, "The drafts could not be read. This run is skipped."))
-			.Catch(static _ => [])
-			.OrThrow();
+			.OnFailure(log, static (log, ex) => log.LogError(ex, "The drafts could not be read. This run is skipped.")) switch
+		{
+			List<Post> list => list,
+			None or Exception => [],
+		};
 		#endregion
 
 		processed.AddRange(drafts);
+	}
+
+	public static async Task<DbResult<List<Post>>> TryCatchTypedAsync(PostCommands posts, CancellationToken ct)
+	{
+		#region unions_catch_typed
+		// A DbException becomes an empty list. A failure of another type stays a failure, and so does no row.
+		DbResult<List<Post>> drafts = await posts.Drafts()
+			.Try().ToListAsync(ct)
+			.Catch((DbException ex) => []);
+		#endregion
+
+		return drafts;
 	}
 
 	public static async Task TryEarlyReturnAsync(PostCommands posts, ILogger<PostCommands> log, List<Post> processed, CancellationToken ct)

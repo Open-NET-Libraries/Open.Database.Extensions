@@ -4,6 +4,7 @@ Open.Database.Extensions.DbResult<T>.DbResult() -> void
 Open.Database.Extensions.DbResult<T>.DbResult(Open.Database.Extensions.None none) -> void
 Open.Database.Extensions.DbResult<T>.DbResult(System.Exception! error) -> void
 Open.Database.Extensions.DbResult<T>.DbResult(T value) -> void
+Open.Database.Extensions.DbResult<T>.Equals(Open.Database.Extensions.DbResult<T> other) -> bool
 Open.Database.Extensions.DbResult<T>.Error.get -> System.Exception?
 Open.Database.Extensions.DbResult<T>.HasValue.get -> bool
 Open.Database.Extensions.DbResult<T>.IsFailure.get -> bool
@@ -45,8 +46,13 @@ Open.Database.Extensions.TryQuery<T>.TryQuery() -> void
 Open.Database.Extensions.TryScalar<T>
 Open.Database.Extensions.TryScalar<T>.ExecuteScalarAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Open.Database.Extensions.DbResult<T>>
 Open.Database.Extensions.TryScalar<T>.TryScalar() -> void
+override Open.Database.Extensions.DbResult<T>.Equals(object? obj) -> bool
+override Open.Database.Extensions.DbResult<T>.GetHashCode() -> int
+override Open.Database.Extensions.DbResult<T>.ToString() -> string!
 override Open.Database.Extensions.DbResultJsonConverter<T>.Read(ref System.Text.Json.Utf8JsonReader reader, System.Type! typeToConvert, System.Text.Json.JsonSerializerOptions! options) -> Open.Database.Extensions.DbResult<T>
 override Open.Database.Extensions.DbResultJsonConverter<T>.Write(System.Text.Json.Utf8JsonWriter! writer, Open.Database.Extensions.DbResult<T> value, System.Text.Json.JsonSerializerOptions! options) -> void
+static Open.Database.Extensions.DbResult<T>.operator !=(Open.Database.Extensions.DbResult<T> left, Open.Database.Extensions.DbResult<T> right) -> bool
+static Open.Database.Extensions.DbResult<T>.operator ==(Open.Database.Extensions.DbResult<T> left, Open.Database.Extensions.DbResult<T> right) -> bool
 static Open.Database.Extensions.DbResultExtensions.Catch<T, TException>(this Open.Database.Extensions.DbResult<T> result, System.Func<TException!, T>! recover) -> Open.Database.Extensions.DbResult<T>
 static Open.Database.Extensions.DbResultExtensions.Catch<T>(this Open.Database.Extensions.DbResult<T> result, System.Func<System.Exception!, T>! recover) -> Open.Database.Extensions.DbResult<T>
 static Open.Database.Extensions.DbResultExtensions.Match<T, TResult>(this Open.Database.Extensions.DbResult<T> result, System.Func<T, TResult>! value, System.Func<TResult>! none) -> TResult
