@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<!-- C# unions need .NET 11: the one target, as the package has. -->
+		<TargetFramework>net11.0</TargetFramework>
+		<!-- xUnit v3 test projects are executables. -->
+		<OutputType>Exe</OutputType>
+		<IsPackable>false</IsPackable>
+		<ImplicitUsings>true</ImplicitUsings>
+		<Nullable>enable</Nullable>
+		<LangVersion>latest</LangVersion>
+		<!-- xUnit1069 asks a test with a Timeout to reference TestContext.Current.CancellationToken in its own body. These tests read it through a file-level Ct property, which the analyzer does not follow. -->
+		<NoWarn>$(NoWarn);IDE0079;CS8632;xUnit1069</NoWarn>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<PackageReference Include="Microsoft.NET.Test.Sdk" />
+		<PackageReference Include="Microsoft.CodeAnalysis.CSharp" VersionOverride="5.12.0" />
+		<PackageReference Include="Microsoft.Data.Sqlite" />
+		<!-- The LocalDB tests (output parameters, return codes and the cancellation of SqlClient need a real server): the same package the SQL Server adapter of Core uses. -->
+		<PackageReference Include="Microsoft.Data.SqlClient" />
+		<PackageReference Include="xunit.v3" />
+		<PackageReference Include="xunit.runner.visualstudio">
+			<PrivateAssets>all</PrivateAssets>
+			<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+		</PackageReference>
+		<PackageReference Include="coverlet.collector">
+			<PrivateAssets>all</PrivateAssets>
+			<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+		</PackageReference>
+	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\..\Source\Unions\Open.Database.Extensions.Unions.csproj" />
+	</ItemGroup>
+
+	<!-- The benchmark project's synthetic provider, linked so the suspended reads run on the provider the design numbers were taken on. -->
+	<ItemGroup>
+		<Compile Include="..\..\Benchmarks\Open.Database.Extensions.Benchmarks\SyntheticProvider.cs" Link="TestHelpers\Synthetic\SyntheticProvider.cs" />
+		<Compile Include="..\..\Benchmarks\Open.Database.Extensions.Benchmarks\SyntheticRefill.cs" Link="TestHelpers\Synthetic\SyntheticRefill.cs" />
+		<Compile Include="..\..\Benchmarks\Open.Database.Extensions.Benchmarks\BenchProvider.cs" Link="TestHelpers\Synthetic\BenchProvider.cs" />
+	</ItemGroup>
+
+</Project>
