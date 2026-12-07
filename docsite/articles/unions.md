@@ -11,7 +11,7 @@ dotnet add package Open.Database.Extensions.Unions
 
 The package brings Core with it, at the exact version it was built with, because it reads Core internals that are not a stable contract. Its namespace is `Open.Database.Extensions`: adding the package is all it takes.
 
-<div style="overflow-x: auto; margin: 1rem 0;"><img src="../images/unions-flow.svg" alt="A call after .Try() gives a value, None or an Exception. Then, ThenDo, OnlyIf and Select act on a value; OrElse acts on None; Catch and OnFailure act on an Exception. A switch, or OrDefault, Or, OrThrow or Match, ends the chain." style="display: block; width: 100%; min-width: 600px; height: auto;"></div>
+<div style="overflow-x: auto; margin: 1rem 0;"><img src="../images/unions-flow.svg" alt="A call after .Try() gives a value, None or an Exception. Then, ThenDo and OnlyIf act on a value, and Select on a list value; OrElse acts on None; Catch and OnFailure act on an Exception. A switch, or OrDefault, Or, OrThrow or Match, ends the chain." style="display: block; width: 100%; min-width: 600px; height: auto;"></div>
 
 One arm for each case, and nothing is thrown for a post that is not there or a read that failed:
 
@@ -41,13 +41,13 @@ The shape is fixed: a fourth case would break every exhaustive `switch`. Write t
 
 Two results are equal when `==`, `!=` or `Equals` say so: the state is the same, the value is equal by its own `Equals`, and a failure is the same exception object. Comparing does not box a value type.
 
-A `default(DbResult<T>)` is a failure ("never assigned"), never `None`. It counts as a failure everywhere: `IsFailure` is `true`, `Error` gives a new exception each time it is read, and `Catch` does not recover it.
+A `default(DbResult<T>)` is a failure ("never assigned"), never `None`. Two of them are equal, because a never-assigned result is compared by state. It counts as a failure everywhere: `IsFailure` is `true`, `Error` gives a new exception each time it is read, and `Catch` does not recover it.
 
 After `.Try()`, what the database or the mapping throws becomes a case; a mistake in the call and cancellation still throw. A null argument, a call Core refuses and the [type rule](#the-type-rule) throw at the call, and [cancellation](#cancellation) always throws.
 
 ## Terminals
 
-`.Try()` goes on a mapped query (`Map<T>()`, with or without `Skip` and `Take`), a mapped command or table, a bound scalar, non-query or output call. The terminal that follows takes the same cancellation token as before, and gives a result:
+`.Try()` goes on a mapped query (`Map<T>()`, with or without `Skip` and `Take`), a bound scalar, non-query or output call. The terminal that follows takes the same cancellation token, and gives a result:
 
 | Terminal | Value | `None` | Failure |
 |---|---|---|---|
@@ -72,12 +72,12 @@ Operators run on a `DbResult<T>` and on the `ValueTask<DbResult<T>>` a terminal 
 | `OnFailure(action)` | a failure | the same result |
 | `OrElse(next)` | `None` only | what `next` returns: a second query, a value or `None` |
 | `Catch(recover)`, `Catch((DbException ex) => ...)` | a failure, or one of that exception type | a value |
-| `Select(map)`, `Where(test)` | each item of a `List<T>` or `T[]`, at once, as LINQ does | a new list or array |
+| `Select(map)`, `Where(test)` | each item of a `List<T>` or `T[]`, in one pass, as LINQ does | a new list or array |
 | `SelectAsync(map)`, `WhereAsync(test)` | each item of a `List<T>` or `T[]`, one at a time, in order; the function returns a `ValueTask` | a result task holding the new list or array |
 
 A delegate that throws becomes the failure case. `ThenDo` and `OnFailure` have an overload that passes a state, so a logging call is a static lambda and allocates nothing; a lambda that captures its logger allocates at every call.
 
-`Select` and `Where` are for a list or array result only. They act on each item exactly as LINQ does: at once, giving a new list (or array), with `None` and a failure passing through. So `Select(async post => ...)` gives a list of tasks, as it does in LINQ; use `SelectAsync`. It awaits each item in turn: `Try().ToListAsync(ct).SelectAsync(async post => await LabelAsync(post, ct))` gives a `DbResult<List<string>>` once every item is done. The first item that throws makes the result that failure, and the items after it do not run. `SelectAsync` and `WhereAsync` take no token: capture it in the lambda. Query syntax (`from post in result select ...`) is not supported on a result; on a single-value result `Select` gives a compiler message that mentions `IDataRecord`: use `Then`.
+`Select` and `Where` are for a list or array result only. They act on each item exactly as LINQ does: in one pass, giving a new list (or array), with `None` and a failure passing through. So `Select(async post => ...)` gives a list of tasks, as it does in LINQ; use `SelectAsync`. It awaits each item in turn: `Try().ToListAsync(ct).SelectAsync(async post => await LabelAsync(post, ct))` gives a `DbResult<List<string>>` once every item is done. The first item that throws makes the result that failure, and the items after it do not run; an `OperationCanceledException` whose own token is canceled is thrown again, as in every operator (see [Cancellation](#cancellation)). `SelectAsync` and `WhereAsync` take no token: capture it in the lambda. Query syntax (`from post in result select ...`) is not supported on a result; on a single-value result `Select` gives a compiler message that mentions `IDataRecord`: use `Then`.
 
 `Then` covers a transform and a result-returning step, by what the delegate returns. Do not write its type arguments: `Then<int, DbResult<int>>(...)` would ask for a result inside a result, which is refused. A conditional that returns two cases of a union needs a lambda return type or a cast.
 
@@ -118,12 +118,12 @@ A failure is thrown again with its original stack. `Or(null)` does not compile f
 
 A name ends in `Async` only where the plain name does a different job: the terminals, and `SelectAsync` and `WhereAsync` beside LINQ's `Select` and `Where`.
 
-On a plain `DbResult<T>`, a `ThenDo`, `OnFailure` or `Then` with an `async` function returns a `ValueTask` that you must await; a plain function returns a result, as before.
+On a plain `DbResult<T>`, a `ThenDo`, `OnFailure` or `Then` with an `async` function returns a `ValueTask` that you must await; a plain function returns a result.
 
-The package refuses a task where a result's value belongs, and tells you the fix:
+The package refuses a task where a result's value belongs: both refusals throw `NotSupportedException` at the call, with the fix in the message.
 
-- `Then` refuses a delegate that returns a task: write `async x => await Step(x)`, which it awaits, or return a `ValueTask`. For a step that returns nothing, use `ThenDo`.
-- `Match` refuses a handler that returns a task, and so has no asynchronous form: it would not await the handler, and an exception inside it would be lost. Await the query first, or `switch` and await the arm.
+- `Then` refuses a delegate that returns a task, such as `x => LoadAsync(x)`: write `async x => await LoadAsync(x)`, which it awaits, or return a `ValueTask`. For a step that returns nothing, use `ThenDo`.
+- `Match` refuses a handler that returns a task, because it would not await the handler and an exception inside it would be lost. There is no asynchronous `Match`. Await the query first, or `switch` and await the arm.
 
 The guards see a task only where it is the delegate's own return type. A task typed `object`, or inside another type (a user's union included), is not detected and is not awaited. In a synchronous `ThenDo` or `OnFailure`, a function that returns a `Task` without `async`, such as `ThenDo(post => Task.Delay(1))`, drops the task: nothing waits for it, and an exception in it shows only as an unobserved-task event.
 
@@ -190,7 +190,6 @@ Three shapes do not compile, and the fix is one line each:
 - A conditional with two cases in `Then` (`post.IsPublished ? new Published(...) : new Draft(...)`) is error CS0411: give the lambda a return type, `Then(PostState (post) => ...)`, or cast one case.
 - `OrElse(() => new Draft(0))` is error CS0029: cast the case, `OrElse(() => (PostState)new Draft(0))`. `Catch` takes a case without a cast.
 
-A task inside a union is not detected and is not awaited, as for any other type.
 
 ## The type rule
 

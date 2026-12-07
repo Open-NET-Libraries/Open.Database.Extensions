@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 340" role="img" aria-labelledby="t d">
   <title id="t">After .Try(): three cases, and what acts on each</title>
-  <desc id="d">A call after .Try() gives one of three cases: a value, None (no row) or an Exception. Then, ThenDo, OnlyIf and Select act on a value; OrElse acts on None; Catch and OnFailure act on an Exception. Each gives a result again, so a chain awaits once, at the end. A switch, or OrDefault, Or, OrThrow or Match, ends the chain.</desc>
+  <desc id="d">A call after .Try() gives one of three cases: a value, None (no row) or an Exception. Then, ThenDo and OnlyIf act on a value, and Select on a list value; OrElse acts on None; Catch and OnFailure act on an Exception. Each gives a result again, so a chain awaits once, at the end. A switch, or OrDefault, Or, OrThrow or Match, ends the chain.</desc>
   <style>
     :root {
       --bg1: #eef2f7; --edge: #cdd6e2; --ink: #263040; --ink2: #3c4759; --mute: #6a778a;

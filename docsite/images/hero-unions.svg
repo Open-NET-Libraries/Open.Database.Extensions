@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 200" role="img" aria-labelledby="t d">
   <title id="t">ODX Unions</title>
-  <desc id="d">You write the SQL. ODX writes the other twenty lines. A row travels through a glass pipe and comes out one of three ways: as a value, as no row (None), or as an exception.</desc>
+  <desc id="d">You write the SQL. ODX writes the other twenty lines. Rows travel through a glass pipe and come out one of three ways: as a value, as no row (None), or as an exception.</desc>
   <style>
     :root {
       --bg1: #eef2f7; --bg2: #e1e7f0; --edge: #cdd6e2; --ink: #263040; --ink2: #3c4759; --mute: #6a778a;
@@ -48,6 +48,23 @@
     .pipe { fill: none; stroke: var(--gline); stroke-width: 32; stroke-linecap: butt; }
     .pipein { fill: none; stroke: var(--glassT); stroke-width: 28; stroke-linecap: butt; }
     .cross { fill: none; stroke: var(--bg1); stroke-width: 3.2; stroke-linecap: round; }
+    .drift { animation: drift 4.8s linear infinite; }
+    @keyframes drift { to { transform: translateX(58px); } }
+    .tok { animation: tok 8s ease-in-out infinite; }
+    .tv { --dy: 52px; animation-delay: 0s; }
+    .tn { --dy: 0px; animation-delay: -5.33s; }
+    .te { --dy: -52px; animation-delay: -2.67s; }
+    @keyframes tok {
+      0% { transform: translate(-190px, var(--dy)); opacity: 0; }
+      6% { transform: translate(-190px, var(--dy)); opacity: 1; }
+      24% { transform: translate(-165px, var(--dy)); }
+      42% { transform: translate(-120px, 0); }
+      72% { transform: translate(0, 0); }
+      88% { transform: translate(0, 0); opacity: 1; }
+      96% { transform: translate(0, 0); opacity: 0; }
+      100% { transform: translate(-190px, var(--dy)); opacity: 0; }
+    }
+    @media (prefers-reduced-motion: reduce) { .mv { animation: none !important; } }
   </style>
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" class="s1"/><stop offset="1" class="s2"/></linearGradient>
@@ -71,8 +88,11 @@
   <rect class="sh" x="880" y="124" width="140" height="10" rx="5" filter="url(#blur)"/>
   <rect class="tube" x="870" y="84" width="150" height="32" rx="16"/>
   <g clip-path="url(#tubeclip)">
-    <g class="row"><rect x="892" y="89" width="40" height="22" rx="4"/><path d="M905.3 93v14M918.7 93v14"/></g>
-    <g class="row"><rect x="950" y="89" width="40" height="22" rx="4"/><path d="M963.3 93v14M976.7 93v14"/></g>
+    <g class="mv drift">
+      <g class="row"><rect x="834" y="89" width="40" height="22" rx="4"/><path d="M847.3 93v14M860.7 93v14"/></g>
+      <g class="row"><rect x="892" y="89" width="40" height="22" rx="4"/><path d="M905.3 93v14M918.7 93v14"/></g>
+      <g class="row"><rect x="950" y="89" width="40" height="22" rx="4"/><path d="M963.3 93v14M976.7 93v14"/></g>
+    </g>
   </g>
   <rect class="tubehi" x="880" y="88" width="120" height="7" rx="3.5"/>
 
@@ -84,8 +104,8 @@
   <text class="lab" x="1098" y="54">value</text>
   <text class="lab" x="1098" y="106">None</text>
   <text class="lab" x="1098" y="158">Exception</text>
-  <g class="row hi"><rect x="1200" y="37" width="40" height="22" rx="4"/><path d="M1213.3 41v14M1226.7 41v14"/></g>
-  <rect class="slot" x="1200" y="89" width="40" height="22" rx="4"/>
-  <rect x="1200" y="141" width="40" height="22" rx="4" fill="var(--a3)"/>
-  <path class="cross" d="M1214 146L1226 158M1226 146L1214 158"/>
+
+  <g class="mv tok tv"><g class="row hi"><rect x="1200" y="37" width="40" height="22" rx="4"/><path d="M1213.3 41v14M1226.7 41v14"/></g></g>
+  <g class="mv tok tn"><rect class="slot" x="1200" y="89" width="40" height="22" rx="4"/></g>
+  <g class="mv tok te"><rect x="1200" y="141" width="40" height="22" rx="4" fill="var(--a3)"/><path class="cross" d="M1214 146L1226 158M1226 146L1214 158"/></g>
 </svg>
