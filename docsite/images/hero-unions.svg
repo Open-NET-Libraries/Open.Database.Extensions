@@ -50,7 +50,8 @@
     .cross { fill: none; stroke: var(--bg1); stroke-width: 3.2; stroke-linecap: round; }
     .drift { animation: drift 4.8s linear infinite; }
     @keyframes drift { to { transform: translateX(58px); } }
-    .tok { animation: tok 8s ease-in-out infinite; }
+    .tok { opacity: 0; animation: tok 8s ease-in-out infinite; }
+    .land { animation: land 8s ease-in-out infinite; }
     .tv { --dy: 52px; animation-delay: 0s; }
     .tn { --dy: 0px; animation-delay: -5.33s; }
     .te { --dy: -52px; animation-delay: -2.67s; }
@@ -58,11 +59,15 @@
       0% { transform: translate(-190px, var(--dy)); opacity: 0; }
       6% { transform: translate(-190px, var(--dy)); opacity: 1; }
       24% { transform: translate(-165px, var(--dy)); }
-      42% { transform: translate(-120px, 0); }
-      72% { transform: translate(0, 0); }
-      88% { transform: translate(0, 0); opacity: 1; }
-      96% { transform: translate(0, 0); opacity: 0; }
-      100% { transform: translate(-190px, var(--dy)); opacity: 0; }
+      36% { transform: translate(-152px, 0); opacity: 1; }
+      42% { transform: translate(-144px, 0); opacity: 0; }
+      100% { transform: translate(-144px, 0); opacity: 0; }
+    }
+    @keyframes land {
+      0%, 44% { transform: translateX(-14px); opacity: 0; }
+      58% { transform: translateX(0); opacity: 1; }
+      88% { transform: translateX(0); opacity: 1; }
+      96%, 100% { transform: translateX(-14px); opacity: 0; }
     }
     @media (prefers-reduced-motion: reduce) { .mv { animation: none !important; } }
   </style>
@@ -105,7 +110,10 @@
   <text class="lab" x="1098" y="106">None</text>
   <text class="lab" x="1098" y="158">Exception</text>
 
+  <g class="mv land tv"><g class="row hi"><rect x="1200" y="37" width="40" height="22" rx="4"/><path d="M1213.3 41v14M1226.7 41v14"/></g></g>
   <g class="mv tok tv"><g class="row hi"><rect x="1200" y="37" width="40" height="22" rx="4"/><path d="M1213.3 41v14M1226.7 41v14"/></g></g>
+  <g class="mv land tn"><rect class="slot" x="1200" y="89" width="40" height="22" rx="4"/></g>
   <g class="mv tok tn"><rect class="slot" x="1200" y="89" width="40" height="22" rx="4"/></g>
+  <g class="mv land te"><rect x="1200" y="141" width="40" height="22" rx="4" fill="var(--a3)"/><path class="cross" d="M1214 146L1226 158M1226 146L1214 158"/></g>
   <g class="mv tok te"><rect x="1200" y="141" width="40" height="22" rx="4" fill="var(--a3)"/><path class="cross" d="M1214 146L1226 158M1226 146L1214 158"/></g>
 </svg>
