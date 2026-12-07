@@ -173,7 +173,7 @@ public readonly struct TryOutput<TOut>
 	/// Runs the write and reads its output parameters (and return code) as the definition declared them.
 	/// </summary>
 	/// <include file="Unions.docs.xml" path="docs/members[@name='token']/*" />
-	/// <returns>A task of the result: the outputs, never <see cref="None"/>; or the failure that was thrown, which is the case for a value that does not convert (<see cref="ValueMappingException"/>) and for an output that matches no parameter or two that match one (Core's <see cref="InvalidOperationException"/>, thrown before the command runs).</returns>
+	/// <returns>A task of the result: the outputs, never <see cref="None"/>; or the failure that was thrown, which is the case for a value that does not convert (<see cref="ValueMappingException"/>) and for an output that matches no parameter, or that more than one parameter matches (Core's <see cref="InvalidOperationException"/>, thrown before the command runs).</returns>
 	/// <include file="Unions.docs.xml" path="docs/members[@name='default-call']/*" />
 	/// <seealso cref="TryExtensions.Try{TOut}(BoundCall{OutputKind{TOut}})"/>
 	/// <seealso cref="TryNonQuery.ExecuteReturnAsync{T}(CancellationToken)"/>

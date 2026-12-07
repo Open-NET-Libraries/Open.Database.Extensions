@@ -215,6 +215,9 @@ public readonly struct DbResult<T> : IUnion
 /// </remarks>
 /// <example>
 /// <code language="csharp">
+/// // Throws NotSupportedException when it is serialized as JSON:
+/// // return await posts.ById(id).Try().SingleAsync(ct);
+/// // Collapse it first:
 /// Post? post = await posts.ById(id).Try().SingleAsync(ct).OrDefault();
 /// </code>
 /// </example>

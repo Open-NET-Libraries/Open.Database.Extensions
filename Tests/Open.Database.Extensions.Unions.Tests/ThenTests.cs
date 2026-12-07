@@ -386,6 +386,7 @@ public static class ThenTests
 			"A DbResult<InvalidOperationException> cannot tell a value from no row or a failure. Return the value's own type from the delegate.",
 			ThrowsFor(mode, Failure, toException));
 	}
+
 	// The message of the exception that Then throws at the call, in the form (a result or the task of one) the mode names.
 	static string ThrowsFor<T, U>(Mode mode, DbResult<T> input, Func<T, U> map)
 		=> mode == Mode.Plain

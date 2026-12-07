@@ -162,7 +162,7 @@ public static partial class DbResultExtensions
 	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-guard']/*" />
 	/// <remarks>
 	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-case']/*" />
-	/// Both type parameters are named unless the lambda types its parameter: <c>.Catch((DbException ex) =&gt; ...)</c>.
+	/// Name both type parameters, or leave both out and type the lambda's parameter: <c>.Catch((DbException ex) =&gt; ...)</c>.
 	/// </remarks>
 	/// <example>
 	/// <code language="csharp">

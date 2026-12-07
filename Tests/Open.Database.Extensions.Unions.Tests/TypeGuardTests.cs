@@ -121,6 +121,7 @@ public static class TypeGuardTests
 
 		AssertRefused("None", TryFix, () => call.Try());
 	}
+
 	[Fact]
 	public static void AMappedQuery_OfTheBlogModel_IsAccepted()
 	{
