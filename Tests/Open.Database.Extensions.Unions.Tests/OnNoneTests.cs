@@ -29,18 +29,24 @@ public static class OnNoneTests
 
 	static async Task<DbResult<int>> OnNone(Mode mode, int form, DbResult<int> input, Action<string?> effect)
 	{
-		Action plain = () => effect(null);
-		Action<string> withState = s => effect(s);
-		Func<ValueTask> asynchronous = async () =>
+		void Plain() => effect(null);
+		void WithState(string s) => effect(s);
+		async ValueTask Asynchronous()
 		{
 			await Task.Yield();
 			effect(null);
-		};
-		Func<string, ValueTask> asynchronousWithState = async s =>
+		}
+
+		async ValueTask AsynchronousWithState(string s)
 		{
 			await Task.Yield();
 			effect(s);
-		};
+		}
+
+		Action plain = Plain;
+		Action<string> withState = WithState;
+		Func<ValueTask> asynchronous = Asynchronous;
+		Func<string, ValueTask> asynchronousWithState = AsynchronousWithState;
 
 		if (mode == Mode.Plain)
 		{

@@ -1,4 +1,5 @@
 using System.Data.Common;
+using Microsoft.Extensions.Logging;
 using Open.Database.Extensions;
 
 namespace Samples.Unions;
@@ -78,6 +79,19 @@ public static class Pipelines
 		Post post = await posts.ById(id)
 			.Try().SingleAsync(ct)
 			.OrThrow(id, static id => new KeyNotFoundException($"No post {id}."));
+		#endregion
+
+		return post;
+	}
+
+	public static async Task<DbResult<Post>> SideEffectsAsync(PostCommands posts, ILogger<PostCommands> log, int id, CancellationToken ct)
+	{
+		#region unions_side_effects
+		DbResult<Post> post = await posts.ById(id)
+			.Try().SingleAsync(ct)
+			.ThenDo(log, static (log, _) => log.LogInformation("The post was read."))
+			.OnNone(log, static log => log.LogInformation("There is no such post."))
+			.OnFailure(log, static (log, ex) => log.LogError(ex, "The post could not be read."));
 		#endregion
 
 		return post;

@@ -392,6 +392,14 @@ public static class UnionsChecks
 		check((await Pipelines.FailureOrElseAsync(broken, 1, ct)).Error is InvalidOperationException { InnerException: SqliteException } && await Pipelines.FailureOrElseAsync(posts, 1, ct) is Post { Id: 1 } && await Pipelines.FailureOrElseAsync(posts, 99, ct) is None, "unions OrElse: a database error is replaced, and a value and no row pass through");
 		check((await Pipelines.OrThrowNoRowAsync(posts, 1, ct)).Id == 1 && await CaughtAsync(() => Pipelines.OrThrowNoRowAsync(posts, 99, ct)) is KeyNotFoundException && await CaughtAsync(() => Pipelines.OrThrowNoRowAsync(broken, 1, ct)) is SqliteException, "unions OrThrow: the caller's exception for no row, and a failure as it is");
 
+		// One side effect for each case.
+		CapturedLogs effects = new();
+		ILogger<PostCommands> effectLog = Logger(effects);
+		await Pipelines.SideEffectsAsync(posts, effectLog, 1, ct);
+		await Pipelines.SideEffectsAsync(posts, effectLog, 99, ct);
+		await Pipelines.SideEffectsAsync(broken, effectLog, 1, ct);
+		check(effects.Samples.Select(static e => e.Message).SequenceEqual(["The post was read.", "There is no such post.", "The post could not be read."]) && effects.Errors.Count == 1, "unions side effects: ThenDo for the value, OnNone for no row, OnFailure for the failure");
+
 		// Catch with a typed lambda catches that exception type, and only that.
 		DbResult<List<Post>> recovered = await DraftJobs.TryCatchTypedAsync(broken, ct);
 		DbResult<List<Post>> passedThrough = await broken.Drafts().Try().ToListAsync(ct).Catch((InvalidOperationException ex) => []);
