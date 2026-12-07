@@ -150,6 +150,7 @@ public static partial class DbResultTaskExtensions
 	{
 		DbResultExtensions.Need(value, nameof(value));
 		DbResultExtensions.Need(none, nameof(none));
+		HandlerResult<TResult>.Check();
 
 		if (!task.IsCompletedSuccessfully)
 		{
@@ -204,6 +205,7 @@ public static partial class DbResultTaskExtensions
 		DbResultExtensions.Need(value, nameof(value));
 		DbResultExtensions.Need(none, nameof(none));
 		DbResultExtensions.Need(failure, nameof(failure));
+		HandlerResult<TResult>.Check();
 
 		if (!task.IsCompletedSuccessfully)
 		{

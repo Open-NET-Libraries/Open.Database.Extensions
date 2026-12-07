@@ -20,9 +20,6 @@ static class UnionMessages
 	public const string Canceled
 		= "The call was canceled by its cancellation token.";
 
-	public const string DefaultCommand
-		= "This TryCommand was not made by .Try(); a default value cannot be used. Call .Try() on the command.";
-
 	public const string DefaultQuery
 		= "This query is a default value; it was not created by Map<T>(). Create the query with Map<T>(), then call .Try() on it.";
 
@@ -40,6 +37,21 @@ static class UnionMessages
 
 	public const string ThenFix
 		= "Return the value's own type from the delegate.";
+
+	public const string ThenTask
+		= "Then does not await a Task. Write async x => await Step(x), which Then awaits, or return a ValueTask. For a step that returns nothing, use ThenDo.";
+
+	public const string ThenResult
+		= "A result cannot hold another result. Remove the type arguments from Then; it flattens a result-returning step by itself.";
+
+	public const string HoldsTask
+		= "A DbResult cannot hold a task, which nothing would await.";
+
+	public const string HoldsResult
+		= "A DbResult cannot hold another DbResult.";
+
+	public const string MatchTask
+		= "Match cannot return a task: Match does not await what a handler returns, so an exception inside it would be lost. Await the result first, or switch on the result and await the arm.";
 
 	public static ArgumentNullException Missing(string name)
 		=> new(name, $"The {name} is missing. {DelegateHint}");

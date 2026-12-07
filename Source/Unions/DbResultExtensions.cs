@@ -63,7 +63,7 @@ public static partial class DbResultExtensions
 		Func<T, U> map)
 	{
 		Need(map, nameof(map));
-		ResultType<U>.Check(UnionMessages.ThenFix);
+		ResultType<U>.CheckThen();
 		return DbResultOps.ThenMap(result, map);
 	}
 
@@ -87,8 +87,55 @@ public static partial class DbResultExtensions
 		Func<T, DbResult<U>> next)
 	{
 		Need(next, nameof(next));
-		ResultType<U>.Check(UnionMessages.ThenFix);
+		ResultType<U>.CheckThen();
 		return DbResultOps.ThenNext(result, next);
+	}
+
+	/// <summary>
+	/// Continues from the value with an async step that gives another value, which is awaited. <see cref="None"/> and a failure pass on unchanged.
+	/// </summary>
+	/// <typeparam name="T">The type of the value.</typeparam>
+	/// <typeparam name="U">The type the step gives. It must not be <see cref="object"/>, <see cref="None"/>, an exception type, a task or a <see cref="DbResult{T}"/>.</typeparam>
+	/// <param name="result">The result.</param>
+	/// <param name="map">Starts the step from the value; a found NULL is passed to it as <see langword="null"/>. An <see langword="async"/> lambda is awaited. To call a method that returns a <see cref="Task"/>, call it inside an <see langword="async"/> lambda and await it.</param>
+	/// <returns>A task of the value the step gave; or <see cref="None"/> or the failure of <paramref name="result"/>, or the failure of <paramref name="map"/>. Await it: a step that is not awaited runs unobserved, and its failure is lost.</returns>
+	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-guard']/*" />
+	/// <exception cref="NotSupportedException"><typeparamref name="U"/> is <see cref="object"/>, <see cref="None"/>, an exception type, a task or a <see cref="DbResult{T}"/>. The message says what to write instead.</exception>
+	/// <remarks>
+	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-case']/*" />
+	/// A task of the step that throws is the failure case, except a cancellation.
+	/// </remarks>
+	/// <seealso cref="Then{T, U}(DbResult{T}, Func{T, U})"/>
+	public static ValueTask<DbResult<U>> Then<T, U>(
+		this DbResult<T> result,
+		Func<T, ValueTask<U>> map)
+	{
+		Need(map, nameof(map));
+		ResultType<U>.CheckThen();
+		return DbResultOps.ThenMapAsync(result, map);
+	}
+
+	/// <summary>
+	/// Continues from the value with an async step that has a result of its own (another query, for example), which is awaited. <see cref="None"/> and a failure pass on unchanged, so the first <see cref="None"/> or failure wins and the result is never nested.
+	/// </summary>
+	/// <typeparam name="T">The type of the value.</typeparam>
+	/// <typeparam name="U">The type of the next result's value. It must not be <see cref="object"/>, <see cref="None"/>, an exception type, a task or a <see cref="DbResult{T}"/>.</typeparam>
+	/// <param name="result">The result.</param>
+	/// <param name="next">Starts the next step from the value; a found NULL is passed to it as <see langword="null"/>.</param>
+	/// <returns>A task of what <paramref name="next"/> produces; or <see cref="None"/> or the failure of <paramref name="result"/>, or the failure of <paramref name="next"/>. Await it: a step that is not awaited runs unobserved, and its failure is lost.</returns>
+	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-guard']/*" />
+	/// <exception cref="NotSupportedException"><typeparamref name="U"/> is <see cref="object"/>, <see cref="None"/>, an exception type, a task or a <see cref="DbResult{T}"/>. The message says what to write instead.</exception>
+	/// <remarks>
+	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-case']/*" />
+	/// </remarks>
+	/// <seealso cref="Then{T, U}(DbResult{T}, Func{T, DbResult{U}})"/>
+	public static ValueTask<DbResult<U>> Then<T, U>(
+		this DbResult<T> result,
+		Func<T, ValueTask<DbResult<U>>> next)
+	{
+		Need(next, nameof(next));
+		ResultType<U>.CheckThen();
+		return DbResultOps.ThenNextAsync(result, next);
 	}
 
 	/// <summary>
@@ -303,6 +350,94 @@ public static partial class DbResultExtensions
 	{
 		Need(action, nameof(action));
 		return DbResultOps.OnFailure(result, state, action);
+	}
+
+	/// <summary>
+	/// Runs an async action on the value, awaits it, and passes the result on unchanged. It does not run on <see cref="None"/> or a failure.
+	/// </summary>
+	/// <typeparam name="T">The type of the value.</typeparam>
+	/// <param name="result">The result.</param>
+	/// <param name="action">The side effect; a found NULL is passed to it as <see langword="null"/>. An <see langword="async"/> lambda is awaited; a lambda that returns a <see cref="Task"/> without awaiting it is not. A capturing lambda is allocated at every call: use the overload that passes a state.</param>
+	/// <returns>A task of <paramref name="result"/>; or of the failure of <paramref name="action"/>. Await it: an action that is not awaited runs unobserved, and its failure is lost.</returns>
+	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-guard']/*" />
+	/// <remarks>
+	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-case']/*" />
+	/// </remarks>
+	/// <seealso cref="ThenDo{T}(DbResult{T}, Action{T})"/>
+	public static ValueTask<DbResult<T>> ThenDo<T>(
+		this DbResult<T> result,
+		Func<T, ValueTask> action)
+	{
+		Need(action, nameof(action));
+		return DbResultOps.ThenDoAsync(result, action);
+	}
+
+	/// <summary>
+	/// Runs an async action on the value with a state, awaits it, and passes the result on unchanged. With a <see langword="static"/> lambda that completes at once it allocates nothing. It does not run on <see cref="None"/> or a failure.
+	/// </summary>
+	/// <typeparam name="T">The type of the value.</typeparam>
+	/// <typeparam name="TState">The type of the state, such as a logger. A value type is not boxed.</typeparam>
+	/// <param name="result">The result.</param>
+	/// <param name="state">What the action needs, handed to it as it is; <see langword="null"/> is allowed.</param>
+	/// <param name="action">The side effect; it gets the state and the value (a found NULL is <see langword="null"/>). An <see langword="async"/> lambda is awaited.</param>
+	/// <returns>A task of <paramref name="result"/>; or of the failure of <paramref name="action"/>. Await it: an action that is not awaited runs unobserved, and its failure is lost.</returns>
+	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-guard']/*" />
+	/// <remarks>
+	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-case']/*" />
+	/// </remarks>
+	/// <seealso cref="ThenDo{T, TState}(DbResult{T}, TState, Action{TState, T})"/>
+	public static ValueTask<DbResult<T>> ThenDo<T, TState>(
+		this DbResult<T> result,
+		TState state,
+		Func<TState, T, ValueTask> action)
+	{
+		Need(action, nameof(action));
+		return DbResultOps.ThenDoAsync(result, state, action);
+	}
+
+	/// <summary>
+	/// Runs an async action on the exception of a failure, awaits it, and passes the result on unchanged. It does not run on a value or <see cref="None"/>.
+	/// </summary>
+	/// <typeparam name="T">The type of the value.</typeparam>
+	/// <param name="result">The result.</param>
+	/// <param name="action">The side effect, typically a log call; a result that was never assigned gives it the "never assigned" exception. An <see langword="async"/> lambda is awaited; a lambda that returns a <see cref="Task"/> without awaiting it is not. A capturing lambda is allocated at every call: use the overload that passes a state.</param>
+	/// <returns>A task of <paramref name="result"/>; or, when <paramref name="action"/> throws, that exception as a failure in place of the original one. Await it: an action that is not awaited runs unobserved, and its failure is lost.</returns>
+	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-guard']/*" />
+	/// <remarks>
+	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-case']/*" />
+	/// Keep the action to a log call: what it throws takes the place of the original failure, and a later <c>OnFailure</c> receives what it threw.
+	/// It never sees the cancellation of the terminal's token: the terminal threw it, so there is no result to pass on.
+	/// </remarks>
+	/// <seealso cref="OnFailure{T}(DbResult{T}, Action{Exception})"/>
+	public static ValueTask<DbResult<T>> OnFailure<T>(
+		this DbResult<T> result,
+		Func<Exception, ValueTask> action)
+	{
+		Need(action, nameof(action));
+		return DbResultOps.OnFailureAsync(result, action);
+	}
+
+	/// <summary>
+	/// Runs an async action on the exception of a failure with a state, awaits it, and passes the result on unchanged. With a <see langword="static"/> lambda that completes at once it allocates nothing. It does not run on a value or <see cref="None"/>.
+	/// </summary>
+	/// <typeparam name="T">The type of the value.</typeparam>
+	/// <typeparam name="TState">The type of the state, such as a logger. A value type is not boxed.</typeparam>
+	/// <param name="result">The result.</param>
+	/// <param name="state">What the action needs, handed to it as it is; <see langword="null"/> is allowed.</param>
+	/// <param name="action">The side effect, typically a log call; it gets the state and the exception (the "never assigned" exception for a result that was never assigned). An <see langword="async"/> lambda is awaited.</param>
+	/// <returns>A task of <paramref name="result"/>; or, when <paramref name="action"/> throws, that exception as a failure in place of the original one. Await it: an action that is not awaited runs unobserved, and its failure is lost.</returns>
+	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-guard']/*" />
+	/// <remarks>
+	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-case']/*" />
+	/// </remarks>
+	/// <seealso cref="OnFailure{T, TState}(DbResult{T}, TState, Action{TState, Exception})"/>
+	public static ValueTask<DbResult<T>> OnFailure<T, TState>(
+		this DbResult<T> result,
+		TState state,
+		Func<TState, Exception, ValueTask> action)
+	{
+		Need(action, nameof(action));
+		return DbResultOps.OnFailureAsync(result, state, action);
 	}
 
 	/// <summary>

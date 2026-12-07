@@ -110,22 +110,4 @@ public static class TryExtensions
 		ResultType<TOut>.Check(UnionMessages.TryFix);
 		return new(call);
 	}
-
-	/// <summary>
-	/// Moves an expressive command to its result-giving terminal, which runs it as a non-query.
-	/// </summary>
-	/// <param name="command">The command.</param>
-	/// <returns>The stage with the terminal.</returns>
-	/// <exception cref="ArgumentNullException"><paramref name="command"/> is <see langword="null"/>.</exception>
-	/// <seealso cref="TryCommand"/>
-	public static TryCommand Try(this ExpressiveDbCommand command)
-	{
-		if (command is null)
-		{
-			throw UnionMessages.MissingValue(
-				nameof(command), "the expressive command to run");
-		}
-
-		return new(command);
-	}
 }

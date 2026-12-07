@@ -42,7 +42,7 @@ public static class ShapeCompileTests
 		""";
 
 	// The warnings and errors of a class body, with the language version given (null: the compiler's default).
-	static Diagnostic[] Diagnose(string body, LanguageVersion? version = null)
+	internal static Diagnostic[] Diagnose(string body, LanguageVersion? version = null)
 	{
 		SyntaxTree tree = CSharpSyntaxTree.ParseText(
 			Header + "\n" + body + "\n}\n",
@@ -64,7 +64,7 @@ public static class ShapeCompileTests
 			.Where(static d => d.Severity >= DiagnosticSeverity.Warning)];
 	}
 
-	static string Show(IEnumerable<Diagnostic> diagnostics)
+	internal static string Show(IEnumerable<Diagnostic> diagnostics)
 		=> string.Join(" ; ", diagnostics.Select(static d => d.ToString()));
 
 	[Fact]

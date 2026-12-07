@@ -262,20 +262,4 @@ public static class PathTests
 
 		Assert.Equal(3, result.OrThrow());
 	}
-
-	[Theory]
-	[InlineData(false)]
-	[InlineData(true)]
-	public static async Task ExecuteNonQueryAsync_OnAnExpressiveCommand(bool suspends)
-	{
-		Run run = new(suspends);
-
-		using var connection = new StubConnection(new() { Gate = run.Gate });
-		var command = new ExpressiveDbCommand(connection, CommandType.Text, "update x set y = 1");
-
-		DbResult<int> result = await run.Settle(
-			command.Try().ExecuteNonQueryAsync(Ct));
-
-		Assert.Equal(3, result.OrThrow());
-	}
 }

@@ -3,7 +3,7 @@ using Microsoft.Data.Sqlite;
 
 namespace Open.Database.Extensions.Unions.Tests;
 
-// The scalar, the non-query and the expressive command after .Try(), on SQLite.
+// The scalar and the non-query after .Try(), and a mapped expressive command, on SQLite.
 // The output and return-code terminals need a server: see SqlServerTests.
 [ExcludeFromCodeCoverage]
 public static class ScalarAndWriteTests
@@ -170,38 +170,6 @@ public static class ScalarAndWriteTests
 	}
 
 	// ---- an expressive command ----
-
-	[Fact]
-	public static async Task ExpressiveCommand_RowsAffected_ThenZeroRows_IsAValue()
-	{
-		using BlogDatabase db = new();
-		using SqliteConnection connection = db.Open();
-		var command = new ExpressiveDbCommand(
-			connection, CommandType.Text, "update posts set title = title where id = 1");
-		var nothing = new ExpressiveDbCommand(
-			connection, CommandType.Text, "update posts set title = title where id = 99");
-
-		DbResult<int> one = await command.Try().ExecuteNonQueryAsync(Ct);
-		DbResult<int> zero = await nothing.Try().ExecuteNonQueryAsync(Ct);
-
-		Assert.Equal(1, one.OrThrow());
-		Assert.True(zero.IsSuccess);
-		Assert.Equal(0, zero.OrThrow());
-	}
-
-	[Fact]
-	public static async Task ExpressiveCommand_AFailure_IsTheFailure()
-	{
-		using BlogDatabase db = new();
-		using SqliteConnection connection = db.Open();
-		var command = new ExpressiveDbCommand(
-			connection, CommandType.Text, "update no_such_table set a = 1");
-
-		DbResult<int> result = await command.Try().ExecuteNonQueryAsync(Ct);
-
-		Assert.True(result.IsFailure);
-		Assert.IsType<SqliteException>(result.Error);
-	}
 
 	[Fact]
 	public static async Task ExpressiveCommand_Map_GivesAMappedCommand_WithItsOwnTry()

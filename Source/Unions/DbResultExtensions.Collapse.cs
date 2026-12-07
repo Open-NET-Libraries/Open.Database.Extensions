@@ -95,6 +95,7 @@ public static partial class DbResultExtensions
 	{
 		Need(value, nameof(value));
 		Need(none, nameof(none));
+		HandlerResult<TResult>.Check();
 		return DbResultOps.Match(result, value, none);
 	}
 
@@ -129,6 +130,7 @@ public static partial class DbResultExtensions
 		Need(value, nameof(value));
 		Need(none, nameof(none));
 		Need(failure, nameof(failure));
+		HandlerResult<TResult>.Check();
 		return DbResultOps.Match(result, value, none, failure);
 	}
 }

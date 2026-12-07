@@ -366,8 +366,6 @@ public static class AllocationTests
 		BoundCall<ScalarKind<int>> scalar = DbQuery.Text("select 1").Scalar<int>().Using(factory);
 		BoundCall<NonQueryKind> write = DbNonQuery.Text("delete from posts").Using(factory);
 		BoundCall<OutputKind<int?>> output = DbNonQuery.Procedure("dbo.P").Output<int?>("total").Using(factory);
-		using StubConnection connection = new(new StubOptions());
-		ExpressiveDbCommand command = new(connection, System.Data.CommandType.Text, "delete from posts");
 		CancellationToken ct = CancellationToken.None;
 
 		return
@@ -376,7 +374,6 @@ public static class AllocationTests
 			Compare("ExecuteNonQueryAsync", () => write.ExecuteNonQueryAsync(ct), () => write.Try().ExecuteNonQueryAsync(ct)),
 			Compare("ExecuteReturnAsync<int>", () => write.ExecuteReturnAsync<int>(ct), () => write.Try().ExecuteReturnAsync<int>(ct)),
 			Compare("ExecuteOutputAsync", () => output.ExecuteOutputAsync(ct), () => output.Try().ExecuteOutputAsync(ct)),
-			Compare("TryCommand.ExecuteNonQueryAsync", () => command.ExecuteNonQueryAsync(ct), () => command.Try().ExecuteNonQueryAsync(ct)),
 		];
 	}
 

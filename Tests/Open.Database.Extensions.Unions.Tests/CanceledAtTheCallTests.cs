@@ -8,13 +8,12 @@ namespace Open.Database.Extensions.Unions.Tests;
 /// The terminal throws at the call (before it returns a task, so before anything is awaited) and opens no connection.
 /// </summary>
 [ExcludeFromCodeCoverage]
-public sealed class CanceledCalls : IDisposable
+public sealed class CanceledCalls
 {
 	public sealed record Item(int Id);
 
 	public sealed record Outputs(int Total, int Pages);
 
-	readonly DbConnection _ofTheCommand;
 	int _created;
 
 	/// <param name="create">Makes a connection. Not opened by this class.</param>
@@ -27,7 +26,6 @@ public sealed class CanceledCalls : IDisposable
 				Interlocked.Increment(ref _created);
 				return create();
 			});
-		_ofTheCommand = create();
 
 		TryQuery<Item> query = DbQuery
 			.Text("select 1 as Id")
@@ -62,9 +60,6 @@ public sealed class CanceledCalls : IDisposable
 			new(
 				"ExecuteOutputAsync",
 				() => DbNonQuery.Procedure("dbo.P").Output<Outputs>().Using(factory).Try().ExecuteOutputAsync(token).AsTaskValue()),
-			new(
-				"TryCommand.ExecuteNonQueryAsync",
-				() => new ExpressiveDbCommand(_ofTheCommand, CommandType.Text, "update x set y = 1").Try().ExecuteNonQueryAsync(token).AsTaskValue()),
 		];
 	}
 
@@ -72,8 +67,6 @@ public sealed class CanceledCalls : IDisposable
 
 	/// <summary>The number of connections the factory made since the calls were built.</summary>
 	public int Created => Volatile.Read(ref _created);
-
-	public void Dispose() => _ofTheCommand.Dispose();
 
 	/// <summary>
 	/// Asserts that every terminal throws an <see cref="OperationCanceledException"/> that carries <paramref name="token"/> from the call expression itself, and that no connection is made.
@@ -113,7 +106,7 @@ public static class CanceledAtTheCallTests
 	public static void ACanceledToken_ThrowsAtTheCall_OnEveryTerminal_AndOpensNoConnection()
 	{
 		CancellationToken token = Canceled();
-		using CanceledCalls calls = new(
+		CanceledCalls calls = new(
 			static () => new StubConnection(new StubOptions()),
 			token);
 
@@ -124,7 +117,7 @@ public static class CanceledAtTheCallTests
 	public static void ACanceledToken_ThrowsAtTheCall_EvenWhenTheProviderWouldThrowSomethingElse()
 	{
 		CancellationToken token = Canceled();
-		using CanceledCalls calls = new(
+		CanceledCalls calls = new(
 			static () => new StubConnection(
 				new StubOptions { Error = new InvalidOperationException("The provider refused the call.") }),
 			token);

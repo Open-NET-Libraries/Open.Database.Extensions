@@ -73,6 +73,56 @@ public static class Modes
 	}
 
 	/// <summary>
+	/// Runs a shape-keeping operator that awaits a function of its own: on a result it gives a task, as on the task of one.
+	/// In <see cref="Mode.Completed"/> the task must itself have completed when <paramref name="completesAtOnce"/> is true (the function completed at once, so the operator worked synchronously);
+	/// in <see cref="Mode.Suspended"/> it must not have (the operator waited for its input).
+	/// </summary>
+	public static async Task<DbResult<TOut>> RunAsync<TIn, TOut>(
+		Mode mode,
+		DbResult<TIn> input,
+		Func<DbResult<TIn>, ValueTask<DbResult<TOut>>> plain,
+		Func<ValueTask<DbResult<TIn>>, ValueTask<DbResult<TOut>>> task,
+		bool completesAtOnce = true)
+	{
+		switch (mode)
+		{
+			case Mode.Plain:
+				{
+					ValueTask<DbResult<TOut>> done = plain(input);
+					if (completesAtOnce)
+					{
+						Assert.True(
+							done.IsCompleted,
+							"The operator was given a result and a function that completes at once, and should have completed at once.");
+					}
+					return await done;
+				}
+
+			case Mode.Completed:
+				{
+					ValueTask<DbResult<TOut>> done = task(new(input));
+					if (completesAtOnce)
+					{
+						Assert.True(
+							done.IsCompleted,
+							"The operator was given a completed task and a function that completes at once, and should have completed at once.");
+					}
+					return await done;
+				}
+
+			default:
+				{
+					TaskCompletionSource<DbResult<TIn>> gate = Gate<DbResult<TIn>>();
+					ValueTask<DbResult<TOut>> pending = task(new(gate.Task));
+					Assert.False(
+						pending.IsCompleted,
+						"The operator was given a task that has not completed and cannot have completed.");
+					gate.SetResult(input);
+					return await pending;
+				}
+		}
+	}
+	/// <summary>
 	/// Runs an operator that collapses the result to a plain value; on a task it returns a task of the value, which carries a failure.
 	/// </summary>
 	public static async Task<TOut> Collapse<TIn, TOut>(

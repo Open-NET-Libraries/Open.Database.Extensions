@@ -24,10 +24,10 @@ public static partial class DbResultTaskExtensions
 
 		return task.IsCompletedSuccessfully
 			? new(DbResultOps.Select(task.Result, map))
-			: SelectAsync(task, map);
+			: SelectSettled(task, map);
 	}
 
-	static async ValueTask<DbResult<List<U>>> SelectAsync<T, U>(
+	static async ValueTask<DbResult<List<U>>> SelectSettled<T, U>(
 		ValueTask<DbResult<List<T>>> task,
 		Func<T, U> map)
 		=> DbResultOps.Select(
@@ -59,10 +59,10 @@ public static partial class DbResultTaskExtensions
 
 		return task.IsCompletedSuccessfully
 			? new(DbResultOps.Where(task.Result, test))
-			: WhereAsync(task, test);
+			: WhereSettled(task, test);
 	}
 
-	static async ValueTask<DbResult<List<T>>> WhereAsync<T>(
+	static async ValueTask<DbResult<List<T>>> WhereSettled<T>(
 		ValueTask<DbResult<List<T>>> task,
 		Func<T, bool> test)
 		=> DbResultOps.Where(
@@ -88,10 +88,10 @@ public static partial class DbResultTaskExtensions
 
 		return task.IsCompletedSuccessfully
 			? new(DbResultOps.Select(task.Result, map))
-			: SelectAsync(task, map);
+			: SelectSettled(task, map);
 	}
 
-	static async ValueTask<DbResult<U[]>> SelectAsync<T, U>(
+	static async ValueTask<DbResult<U[]>> SelectSettled<T, U>(
 		ValueTask<DbResult<T[]>> task,
 		Func<T, U> map)
 		=> DbResultOps.Select(
@@ -116,12 +116,132 @@ public static partial class DbResultTaskExtensions
 
 		return task.IsCompletedSuccessfully
 			? new(DbResultOps.Where(task.Result, test))
-			: WhereAsync(task, test);
+			: WhereSettled(task, test);
 	}
 
-	static async ValueTask<DbResult<T[]>> WhereAsync<T>(
+	static async ValueTask<DbResult<T[]>> WhereSettled<T>(
 		ValueTask<DbResult<T[]>> task,
 		Func<T, bool> test)
 		=> DbResultOps.Where(
 			await DbResultOps.Settled(task).ConfigureAwait(false), test);
+
+	// ---- Per item, awaited, on list and array results ----
+
+	/// <summary>
+	/// <see cref="DbResultExtensions.SelectAsync{T, U}(DbResult{List{T}}, Func{T, ValueTask{U}})"/> on the task of a list result: maps each item with a function that returns a <see cref="ValueTask{TResult}"/>, one item at a time, in order.
+	/// </summary>
+	/// <typeparam name="T">The type of the items.</typeparam>
+	/// <typeparam name="U">The type the items are mapped to; <see cref="object"/> is allowed.</typeparam>
+	/// <param name="task">The task of the result of a list.</param>
+	/// <param name="map">Starts the mapping of an item; an <see langword="async"/> lambda is awaited. There is no cancellation token parameter: the lambda captures the token.</param>
+	/// <returns>A task of the finished list of the mapped items; or <see cref="None"/> or the failure of the result, or of the first item whose function fails.</returns>
+	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-guard']/*" />
+	/// <seealso cref="DbResultExtensions.SelectAsync{T, U}(DbResult{List{T}}, Func{T, ValueTask{U}})"/>
+	/// <seealso cref="WhereAsync{T}(ValueTask{DbResult{List{T}}}, Func{T, ValueTask{bool}})"/>
+	public static ValueTask<DbResult<List<U>>> SelectAsync<T, U>(
+		this ValueTask<DbResult<List<T>>> task,
+		Func<T, ValueTask<U>> map)
+	{
+		DbResultExtensions.Need(map, nameof(map));
+
+		return task.IsCompletedSuccessfully
+			? DbResultOps.SelectAsync(task.Result, map)
+			: SelectAwaited(task, map);
+	}
+
+	static async ValueTask<DbResult<List<U>>> SelectAwaited<T, U>(
+		ValueTask<DbResult<List<T>>> task,
+		Func<T, ValueTask<U>> map)
+		=> await DbResultOps
+			.SelectAsync(
+				await DbResultOps.Settled(task).ConfigureAwait(false), map)
+			.ConfigureAwait(false);
+
+	/// <summary>
+	/// <see cref="DbResultExtensions.WhereAsync{T}(DbResult{List{T}}, Func{T, ValueTask{bool}})"/> on the task of a list result: keeps the items whose test gives <see langword="true"/>, one item at a time, in order.
+	/// </summary>
+	/// <typeparam name="T">The type of the items.</typeparam>
+	/// <param name="task">The task of the result of a list.</param>
+	/// <param name="test">Starts the test of an item; an <see langword="async"/> lambda is awaited. There is no cancellation token parameter: the lambda captures the token.</param>
+	/// <returns>A task of the finished list of the items that pass; or <see cref="None"/> or the failure of the result, or of the first item whose function fails.</returns>
+	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-guard']/*" />
+	/// <seealso cref="DbResultExtensions.WhereAsync{T}(DbResult{List{T}}, Func{T, ValueTask{bool}})"/>
+	/// <seealso cref="SelectAsync{T, U}(ValueTask{DbResult{List{T}}}, Func{T, ValueTask{U}})"/>
+	public static ValueTask<DbResult<List<T>>> WhereAsync<T>(
+		this ValueTask<DbResult<List<T>>> task,
+		Func<T, ValueTask<bool>> test)
+	{
+		DbResultExtensions.Need(test, nameof(test));
+
+		return task.IsCompletedSuccessfully
+			? DbResultOps.WhereAsync(task.Result, test)
+			: WhereAwaited(task, test);
+	}
+
+	static async ValueTask<DbResult<List<T>>> WhereAwaited<T>(
+		ValueTask<DbResult<List<T>>> task,
+		Func<T, ValueTask<bool>> test)
+		=> await DbResultOps
+			.WhereAsync(
+				await DbResultOps.Settled(task).ConfigureAwait(false), test)
+			.ConfigureAwait(false);
+
+	/// <summary>
+	/// <see cref="DbResultExtensions.SelectAsync{T, U}(DbResult{T[]}, Func{T, ValueTask{U}})"/> on the task of an array result: maps each item with a function that returns a <see cref="ValueTask{TResult}"/>, one item at a time, in order.
+	/// </summary>
+	/// <typeparam name="T">The type of the items.</typeparam>
+	/// <typeparam name="U">The type the items are mapped to; <see cref="object"/> is allowed.</typeparam>
+	/// <param name="task">The task of the result of an array.</param>
+	/// <param name="map">Starts the mapping of an item; an <see langword="async"/> lambda is awaited. There is no cancellation token parameter: the lambda captures the token.</param>
+	/// <returns>A task of the finished array of the mapped items; or <see cref="None"/> or the failure of the result, or of the first item whose function fails.</returns>
+	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-guard']/*" />
+	/// <seealso cref="DbResultExtensions.SelectAsync{T, U}(DbResult{T[]}, Func{T, ValueTask{U}})"/>
+	/// <seealso cref="WhereAsync{T}(ValueTask{DbResult{T[]}}, Func{T, ValueTask{bool}})"/>
+	public static ValueTask<DbResult<U[]>> SelectAsync<T, U>(
+		this ValueTask<DbResult<T[]>> task,
+		Func<T, ValueTask<U>> map)
+	{
+		DbResultExtensions.Need(map, nameof(map));
+
+		return task.IsCompletedSuccessfully
+			? DbResultOps.SelectAsync(task.Result, map)
+			: SelectAwaited(task, map);
+	}
+
+	static async ValueTask<DbResult<U[]>> SelectAwaited<T, U>(
+		ValueTask<DbResult<T[]>> task,
+		Func<T, ValueTask<U>> map)
+		=> await DbResultOps
+			.SelectAsync(
+				await DbResultOps.Settled(task).ConfigureAwait(false), map)
+			.ConfigureAwait(false);
+
+	/// <summary>
+	/// <see cref="DbResultExtensions.WhereAsync{T}(DbResult{T[]}, Func{T, ValueTask{bool}})"/> on the task of an array result: keeps the items whose test gives <see langword="true"/>, one item at a time, in order.
+	/// </summary>
+	/// <typeparam name="T">The type of the items.</typeparam>
+	/// <param name="task">The task of the result of an array.</param>
+	/// <param name="test">Starts the test of an item; an <see langword="async"/> lambda is awaited. There is no cancellation token parameter: the lambda captures the token.</param>
+	/// <returns>A task of the finished array of the items that pass; or <see cref="None"/> or the failure of the result, or of the first item whose function fails.</returns>
+	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-guard']/*" />
+	/// <seealso cref="DbResultExtensions.WhereAsync{T}(DbResult{T[]}, Func{T, ValueTask{bool}})"/>
+	/// <seealso cref="SelectAsync{T, U}(ValueTask{DbResult{T[]}}, Func{T, ValueTask{U}})"/>
+	public static ValueTask<DbResult<T[]>> WhereAsync<T>(
+		this ValueTask<DbResult<T[]>> task,
+		Func<T, ValueTask<bool>> test)
+	{
+		DbResultExtensions.Need(test, nameof(test));
+
+		return task.IsCompletedSuccessfully
+			? DbResultOps.WhereAsync(task.Result, test)
+			: WhereAwaited(task, test);
+	}
+
+	static async ValueTask<DbResult<T[]>> WhereAwaited<T>(
+		ValueTask<DbResult<T[]>> task,
+		Func<T, ValueTask<bool>> test)
+		=> await DbResultOps
+			.WhereAsync(
+				await DbResultOps.Settled(task).ConfigureAwait(false), test)
+			.ConfigureAwait(false);
 }

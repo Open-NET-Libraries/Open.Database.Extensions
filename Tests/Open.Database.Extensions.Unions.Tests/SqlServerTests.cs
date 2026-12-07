@@ -195,7 +195,7 @@ public static class SqlServerTests
 		LocalDbFixture.SkipUnlessAvailable();
 		using CancellationTokenSource source = new();
 		source.Cancel();
-		using CanceledCalls calls = new(static () => LocalDbFixture.Create(), source.Token);
+		CanceledCalls calls = new(static () => LocalDbFixture.Create(), source.Token);
 
 		calls.AssertEveryTerminalThrowsAtTheCall(source.Token);
 	}

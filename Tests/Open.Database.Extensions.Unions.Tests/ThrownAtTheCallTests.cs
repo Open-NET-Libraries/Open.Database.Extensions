@@ -16,9 +16,6 @@ public static class ThrownAtTheCallTests
 	const string DefaultQuery
 		= "This query is a default value; it was not created by Map<T>(). Create the query with Map<T>(), then call .Try() on it.";
 
-	const string DefaultCommand
-		= "This TryCommand was not made by .Try(); a default value cannot be used. Call .Try() on the command.";
-
 	// The message of an exception that a call throws, at the call or when its task is awaited.
 	static async Task<string> ThrownBy(Func<Task> call)
 	{
@@ -120,27 +117,6 @@ public static class ThrownAtTheCallTests
 				() => query.CountAsync(Ct).AsTaskValue(),
 			},
 			call => Assert.Equal(DefaultQuery, Assert.Throws<InvalidOperationException>(() => call()).Message));
-	}
-
-	[Fact]
-	public static void ADefaultTryCommand_ThrowsAtTheCall()
-	{
-		TryCommand command = default;
-
-		InvalidOperationException thrown = Assert.Throws<InvalidOperationException>(
-			() => command.ExecuteNonQueryAsync(Ct));
-
-		Assert.Equal(DefaultCommand, thrown.Message);
-	}
-
-	[Fact]
-	public static void ANullExpressiveCommand_IsRefusedAtTry()
-	{
-		ArgumentNullException ex = Assert.Throws<ArgumentNullException>(
-			() => TryExtensions.Try((ExpressiveDbCommand)null!));
-
-		Assert.Equal("command", ex.ParamName);
-		Assert.Contains("expressive command", ex.Message);
 	}
 
 	// ---- ExecuteReturnAsync<T>: a model, and a capture of the return code ----
@@ -269,17 +245,6 @@ public static class ThrownAtTheCallTests
 		Assert.Same(ProviderError, write.Error);
 	}
 
-	[Fact]
-	public static async Task AProviderThatThrowsAtTheCall_GivesTheFailure_OnAnExpressiveCommand()
-	{
-		using var connection = new StubConnection(new() { Error = ProviderError });
-		var command = new ExpressiveDbCommand(connection, CommandType.Text, "update x set y = 1");
-
-		DbResult<int> write = await command.Try().ExecuteNonQueryAsync(Ct);
-
-		Assert.Same(ProviderError, write.Error);
-	}
-
 	// ---- the terminal's token is already canceled: a cancellation, never a case ----
 
 	static CancellationToken Canceled()
@@ -309,7 +274,7 @@ public static class ThrownAtTheCallTests
 	}
 
 	[Fact]
-	public static async Task ACanceledToken_ThrowsOnTheScalarTheWriteAndTheExpressiveCommand()
+	public static async Task ACanceledToken_ThrowsOnTheScalarAndTheWrite()
 	{
 		using BlogDatabase db = new();
 		PostCommands posts = new(db.Factory);
@@ -318,11 +283,6 @@ public static class ThrownAtTheCallTests
 		await ThrowsCancellation(async () => await posts.CommentCount(1).Try().ExecuteScalarAsync(token));
 		await ThrowsCancellation(async () => await posts.Delete(1).Try().ExecuteNonQueryAsync(token));
 		await ThrowsCancellation(async () => await posts.Delete(1).Try().ExecuteReturnAsync<int>(token));
-
-		using SqliteConnection connection = db.Open();
-		var command = new ExpressiveDbCommand(
-			connection, CommandType.Text, "update posts set title = title");
-		await ThrowsCancellation(async () => await command.Try().ExecuteNonQueryAsync(token));
 	}
 
 	[Fact]
