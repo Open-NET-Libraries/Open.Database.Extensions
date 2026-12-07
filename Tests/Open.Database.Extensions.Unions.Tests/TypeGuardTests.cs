@@ -1,3 +1,4 @@
+#pragma warning disable CA2012 // The null-argument checks throw from inside a lambda before a ValueTask exists; nothing here is stored or awaited twice.
 using System.Data;
 
 namespace Open.Database.Extensions.Unions.Tests;
@@ -155,10 +156,15 @@ public static class TypeGuardTests
 		DbResult<int> result = new(1);
 		ValueTask<DbResult<int>> completed = new(result);
 		ValueTask<DbResult<int>> suspended = Modes.Later(result);
-		Func<int, U> map = static _ => default!;
-		Func<int, DbResult<U>> next = static _ => default;
-		Func<int, ValueTask<U>> mapAsync = static _ => default;
-		Func<int, ValueTask<DbResult<U>>> nextAsync = static _ => default;
+		static U Map(int _) => default!;
+		static DbResult<U> Next(int _) => default;
+		static ValueTask<U> MapAsync(int _) => default;
+		static ValueTask<DbResult<U>> NextAsync(int _) => default;
+
+		Func<int, U> map = Map;
+		Func<int, DbResult<U>> next = Next;
+		Func<int, ValueTask<U>> mapAsync = MapAsync;
+		Func<int, ValueTask<DbResult<U>>> nextAsync = NextAsync;
 
 		Assert.Equal(message, Assert.Throws<NotSupportedException>(() => result.Then(map)).Message);
 		Assert.Equal(message, Assert.Throws<NotSupportedException>(() => result.Then(next)).Message);
@@ -262,9 +268,13 @@ public static class TypeGuardTests
 		DbResult<int> result = new(1);
 		ValueTask<DbResult<int>> completed = new(result);
 		ValueTask<DbResult<int>> suspended = Modes.Later(result);
-		Func<int, TResult> value = static _ => default!;
-		Func<TResult> none = static () => default!;
-		Func<Exception, TResult> failure = static _ => default!;
+		static TResult Value(int _) => default!;
+		static TResult None() => default!;
+		static TResult Failure(Exception _) => default!;
+
+		Func<int, TResult> value = Value;
+		Func<TResult> none = None;
+		Func<Exception, TResult> failure = Failure;
 
 		Assert.Equal(MatchTask, Assert.Throws<NotSupportedException>(() => result.Match(value, none)).Message);
 		Assert.Equal(MatchTask, Assert.Throws<NotSupportedException>(() => result.Match(value, none, failure)).Message);

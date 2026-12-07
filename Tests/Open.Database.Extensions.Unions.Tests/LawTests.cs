@@ -96,8 +96,11 @@ public static class LawTests
 		foreach (DbResult<int> state in States.Where(static s => !IsValue(s)))
 		{
 			int calls = 0;
-			Func<int, DbResult<int>> f = x => { calls++; return new DbResult<int>(x); };
-			Func<int, long> g = x => { calls++; return x; };
+			DbResult<int> F(int x) { calls++; return new DbResult<int>(x); }
+			long G(int x) { calls++; return x; }
+
+			Func<int, DbResult<int>> f = F;
+			Func<int, long> g = G;
 
 			DbResult<int> viaResult = await Modes.Run(mode, state, r => r.Then(f), t => t.Then(f));
 			DbResult<long> viaValue = await Modes.Run(mode, state, r => r.Then(g), t => t.Then(g));
@@ -166,8 +169,11 @@ public static class LawTests
 	[MemberData(nameof(Modes.All), MemberType = typeof(Modes))]
 	public static async Task Select_OfTheIdentity_GivesAnEqualList_AndComposes(Mode mode)
 	{
-		Func<int, int> f = static x => x + 1;
-		Func<int, long> g = static x => x * 3L;
+		static int F(int x) => x + 1;
+		static long G(int x) => x * 3L;
+
+		Func<int, int> f = F;
+		Func<int, long> g = G;
 
 		foreach (DbResult<List<int>> state in ListStates)
 		{

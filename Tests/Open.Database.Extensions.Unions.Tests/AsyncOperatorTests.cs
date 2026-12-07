@@ -1,3 +1,4 @@
+#pragma warning disable CA2012 // The null-argument checks throw from inside a lambda before a ValueTask exists; nothing here is stored or awaited twice.
 namespace Open.Database.Extensions.Unions.Tests;
 
 // ThenDo, OnFailure (each with and without a state) and Then, given a function that returns a ValueTask: the function is awaited before the chain continues,
@@ -487,21 +488,27 @@ public static class AsyncOperatorTests
 	public static async Task ACancellationWithItsTokenCanceled_IsThrown_ByEveryAsyncOperator(Mode mode)
 	{
 		OperationCanceledException canceled = CanceledWithItsOwnToken();
-		Func<int, ValueTask> action = async _ =>
+		async ValueTask ThrowAction(int _)
 		{
 			await Task.Yield();
 			throw canceled;
-		};
-		Func<Exception, ValueTask> onFailure = async _ =>
+		}
+
+		async ValueTask ThrowOnFailure(Exception _)
 		{
 			await Task.Yield();
 			throw canceled;
-		};
-		Func<int, ValueTask<int>> map = async _ =>
+		}
+
+		async ValueTask<int> ThrowMap(int _)
 		{
 			await Task.Yield();
 			throw canceled;
-		};
+		}
+
+		Func<int, ValueTask> action = ThrowAction;
+		Func<Exception, ValueTask> onFailure = ThrowOnFailure;
+		Func<int, ValueTask<int>> map = ThrowMap;
 
 		await Assert.ThrowsAnyAsync<OperationCanceledException>(
 			async () => await ThenDo(mode, new DbResult<int>(5), action, completesAtOnce: false));

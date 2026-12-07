@@ -50,7 +50,7 @@ public static class ToStringTests
 
 	// ---- the type name, as C# reads it: no backtick ----
 
-	public union Pair(int, string);
+	public readonly union Pair(int, string);
 
 	[Fact]
 	public static void TheTypeName_IsWrittenAsCSharpReadsIt_WithNoBacktick()

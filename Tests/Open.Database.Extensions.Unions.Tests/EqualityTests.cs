@@ -54,9 +54,9 @@ public static class EqualityTests
 	[Fact]
 	public static void NeverAssigned_EqualsNeverAssigned_AndNothingElse()
 	{
-		Agree(default(DbResult<int>), new DbResult<int>(0), false);
-		Agree(default(DbResult<int>), new DbResult<int>(new InvalidOperationException()), false);
-		Agree(default(DbResult<int>), new DbResult<int>(new None()), false);
+		Agree(default, new DbResult<int>(0), false);
+		Agree(default, new DbResult<int>(new InvalidOperationException()), false);
+		Agree(default, new DbResult<int>(new None()), false);
 	}
 
 	[Fact]

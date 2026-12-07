@@ -39,10 +39,10 @@ public static class AsyncBindingTests
 		HashSet<Post> set = [];
 		int count = 0;
 
-		ValueTask<DbResult<Post>> a1 = r.ThenDo(async post => { await Task.Yield(); });
-		ValueTask<DbResult<Post>> a2 = r.ThenDo(static async post => { await Task.Yield(); });
-		ValueTask<DbResult<Post>> a3 = r.ThenDo("s", static async (s, post) => { await Task.Yield(); });
-		ValueTask<DbResult<Post>> a4 = r.ThenDo(async ValueTask (Post post) => { await Task.Yield(); });
+		ValueTask<DbResult<Post>> a1 = r.ThenDo(async post => await Task.Yield());
+		ValueTask<DbResult<Post>> a2 = r.ThenDo(static async post => await Task.Yield());
+		ValueTask<DbResult<Post>> a3 = r.ThenDo("s", static async (s, post) => await Task.Yield());
+		ValueTask<DbResult<Post>> a4 = r.ThenDo(async ValueTask (Post post) => await Task.Yield());
 		ValueTask<DbResult<Post>> a5 = r.ThenDo(LogValueTask);
 		Func<Post, ValueTask> variable = LogValueTask;
 		ValueTask<DbResult<Post>> a6 = r.ThenDo(variable);
@@ -76,10 +76,10 @@ public static class AsyncBindingTests
 		ValueTask<DbResult<Post>> t = new(new DbResult<Post>(One));
 		List<Post> seen = [];
 
-		ValueTask<DbResult<Post>> a1 = t.ThenDo(async post => { await Task.Yield(); });
-		ValueTask<DbResult<Post>> a2 = t.ThenDo(static async post => { await Task.Yield(); });
-		ValueTask<DbResult<Post>> a3 = t.ThenDo("s", static async (s, post) => { await Task.Yield(); });
-		ValueTask<DbResult<Post>> a4 = t.ThenDo(async ValueTask (Post post) => { await Task.Yield(); });
+		ValueTask<DbResult<Post>> a1 = t.ThenDo(async post => await Task.Yield());
+		ValueTask<DbResult<Post>> a2 = t.ThenDo(static async post => await Task.Yield());
+		ValueTask<DbResult<Post>> a3 = t.ThenDo("s", static async (s, post) => await Task.Yield());
+		ValueTask<DbResult<Post>> a4 = t.ThenDo(async ValueTask (Post post) => await Task.Yield());
 		ValueTask<DbResult<Post>> a5 = t.ThenDo(LogValueTask);
 		Func<Post, ValueTask> variable = LogValueTask;
 		ValueTask<DbResult<Post>> a6 = t.ThenDo(variable);
@@ -107,13 +107,13 @@ public static class AsyncBindingTests
 		DbResult<Post> r = new(new InvalidOperationException("x"));
 		ValueTask<DbResult<Post>> t = new(r);
 
-		ValueTask<DbResult<Post>> a1 = r.OnFailure(async ex => { await Task.Yield(); });
-		ValueTask<DbResult<Post>> a2 = r.OnFailure("s", static async (s, ex) => { await Task.Yield(); });
-		ValueTask<DbResult<Post>> a3 = r.OnFailure(async ValueTask (Exception ex) => { await Task.Yield(); });
+		ValueTask<DbResult<Post>> a1 = r.OnFailure(async ex => await Task.Yield());
+		ValueTask<DbResult<Post>> a2 = r.OnFailure("s", static async (s, ex) => await Task.Yield());
+		ValueTask<DbResult<Post>> a3 = r.OnFailure(async ValueTask (Exception ex) => await Task.Yield());
 		ValueTask<DbResult<Post>> a4 = r.OnFailure(LogErrorValueTask);
-		ValueTask<DbResult<Post>> a5 = t.OnFailure(async ex => { await Task.Yield(); });
-		ValueTask<DbResult<Post>> a6 = t.OnFailure("s", static async (s, ex) => { await Task.Yield(); });
-		ValueTask<DbResult<Post>> a7 = t.OnFailure(async ValueTask (Exception ex) => { await Task.Yield(); });
+		ValueTask<DbResult<Post>> a5 = t.OnFailure(async ex => await Task.Yield());
+		ValueTask<DbResult<Post>> a6 = t.OnFailure("s", static async (s, ex) => await Task.Yield());
+		ValueTask<DbResult<Post>> a7 = t.OnFailure(async ValueTask (Exception ex) => await Task.Yield());
 		ValueTask<DbResult<Post>> a8 = t.OnFailure(LogErrorValueTask);
 
 		DbResult<Post> s1 = r.OnFailure(static ex => LogError(ex));

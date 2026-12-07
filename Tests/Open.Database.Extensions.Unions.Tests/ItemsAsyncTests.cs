@@ -1,3 +1,4 @@
+#pragma warning disable CA2012 // The null-argument checks throw from inside a lambda before a ValueTask exists; nothing here is stored or awaited twice.
 namespace Open.Database.Extensions.Unions.Tests;
 
 // SelectAsync and WhereAsync: a function that returns a ValueTask, run on each item of a List<T> or a T[] result, one item at a time, in order,
@@ -369,9 +370,10 @@ public static class ItemsAsyncTests
 		DbResult<Task<int>[]> onArray = array.Select(static async x => x * 10);
 		DbResult<List<Task<int>>> onTask = await new ValueTask<DbResult<List<int>>>(list).Select(static async x => x * 10);
 
-		Assert.Equal(new[] { 10, 20 }, await Task.WhenAll(onList.OrThrow()));
-		Assert.Equal(new[] { 10, 20 }, await Task.WhenAll(onArray.OrThrow()));
-		Assert.Equal(new[] { 10, 20 }, await Task.WhenAll(onTask.OrThrow()));
+		int[] expected = [10, 20];
+		Assert.Equal(expected, await Task.WhenAll(onList.OrThrow()));
+		Assert.Equal(expected, await Task.WhenAll(onArray.OrThrow()));
+		Assert.Equal(expected, await Task.WhenAll(onTask.OrThrow()));
 	}
 
 	// ---- binding: what compiles, what does not, with Core's reader SelectAsync in scope ----
@@ -482,8 +484,11 @@ public static class ItemsAsyncTests
 	public static async Task SelectAsync_OfTheIdentity_GivesAnEqualCollection_AndComposes_LikeSelect(Mode mode, bool array)
 	{
 		DbResult<int[]> input = Items(1, 2, 3, 4);
-		Func<int, int> f = static x => x + 1;
-		Func<int, int> g = static x => x * 3;
+		static int F(int x) => x + 1;
+		static int G(int x) => x * 3;
+
+		Func<int, int> f = F;
+		Func<int, int> g = G;
 
 		DbResult<int[]> identity = await SelectAsync(mode, array, input, static x => new ValueTask<int>(x));
 		DbResult<int[]> twice = await SelectAsync(mode, array, await SelectAsync(mode, array, input, x => new ValueTask<int>(f(x))), x => new ValueTask<int>(g(x)));

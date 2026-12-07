@@ -72,7 +72,7 @@ public static class AsyncAllocationTests
 #endif
 
 	static readonly DbResult<List<int>> List = new(new List<int> { 1, 2, 3, 4 });
-	static readonly DbResult<int[]> Array = new(new[] { 1, 2, 3, 4 });
+	static readonly DbResult<int[]> Array = new([1, 2, 3, 4]);
 
 	// SelectAsync and WhereAsync, when every function completes at once: a list costs what the synchronous form costs, and so does SelectAsync on an array.
 	// WhereAsync on an array shares the synchronous form's keep-and-trim, so it costs no more.

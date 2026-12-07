@@ -11,7 +11,7 @@ public static class UserUnionTests
 
 	public sealed record Draft(int Id);
 
-	public union PostState(Published, Draft);
+	public readonly union PostState(Published, Draft);
 
 	static MappedQuery<PostState> StateById(BlogDatabase db, int id)
 		=> DbQuery.Text("select id, title, is_published from posts where id = @id")
