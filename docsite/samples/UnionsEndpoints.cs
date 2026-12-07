@@ -112,7 +112,7 @@ public static class PostEndpoints
 					.Try().ExecuteNonQueryAsync(ct) switch
 					{
 						int => TypedResults.Created($"/posts/{post.Id}"),
-						None => throw new UnreachableException("A non-query has no no-row case."),
+						None => throw new UnreachableException("A non-query always gives a value or a failure."),
 						SqliteException { SqliteErrorCode: 19 } => TypedResults.Conflict(),
 						Exception ex => Unexpected(log, ex),
 					};
