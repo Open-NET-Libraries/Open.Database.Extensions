@@ -869,6 +869,31 @@ static class DbResultOps
 		return default!;
 	}
 
+	public static T OrThrow<T>(
+		DbResult<T> result,
+		Func<Exception> noRow)
+	{
+		if (!result.IsNone)
+		{
+			return OrThrow(result);
+		}
+
+		throw noRow() ?? new InvalidOperationException(UnionMessages.NoRowFunctionGaveNull);
+	}
+
+	public static T OrThrow<T, TState>(
+		DbResult<T> result,
+		TState state,
+		Func<TState, Exception> noRow)
+	{
+		if (!result.IsNone)
+		{
+			return OrThrow(result);
+		}
+
+		throw noRow(state) ?? new InvalidOperationException(UnionMessages.NoRowFunctionGaveNull);
+	}
+
 	public static TResult Match<T, TResult>(
 		DbResult<T> result,
 		Func<T, TResult> value,

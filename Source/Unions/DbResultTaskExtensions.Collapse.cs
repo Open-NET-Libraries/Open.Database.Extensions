@@ -133,6 +133,82 @@ public static partial class DbResultTaskExtensions
 		=> DbResultOps.OrThrow(await task.ConfigureAwait(false));
 
 	/// <summary>
+	/// <see cref="DbResultExtensions.OrThrow{T}(DbResult{T}, Func{Exception})"/> on the task of a result: collapses it to its value, and carries your own exception for no row.
+	/// </summary>
+	/// <typeparam name="T">The type of the value.</typeparam>
+	/// <param name="task">The task of the result.</param>
+	/// <param name="noRow">Makes the exception for <see cref="None"/>. It runs only for no row.</param>
+	/// <returns>A task of the value. For no row it carries what <paramref name="noRow"/> returns; a failure is carried with its original stack. The <see langword="await"/> throws either.</returns>
+	/// <exception cref="ArgumentNullException"><paramref name="noRow"/> is <see langword="null"/>.</exception>
+	/// <seealso cref="DbResultExtensions.OrThrow{T}(DbResult{T}, Func{Exception})"/>
+	public static ValueTask<T> OrThrow<T>(
+		this ValueTask<DbResult<T>> task,
+		Func<Exception> noRow)
+	{
+		DbResultExtensions.Need(noRow, nameof(noRow));
+
+		if (!task.IsCompletedSuccessfully)
+		{
+			return OrThrowAsync(task, noRow);
+		}
+
+		try
+		{
+			return new(DbResultOps.OrThrow(task.Result, noRow));
+		}
+		catch (Exception ex)
+		{
+			return ValueTask.FromException<T>(ex);
+		}
+	}
+
+	static async ValueTask<T> OrThrowAsync<T>(
+		ValueTask<DbResult<T>> task,
+		Func<Exception> noRow)
+		=> DbResultOps.OrThrow(
+			await task.ConfigureAwait(false), noRow);
+
+	/// <summary>
+	/// <see cref="DbResultExtensions.OrThrow{T, TState}(DbResult{T}, TState, Func{TState, Exception})"/> on the task of a result.
+	/// </summary>
+	/// <typeparam name="T">The type of the value.</typeparam>
+	/// <typeparam name="TState">The type of the state.</typeparam>
+	/// <param name="task">The task of the result.</param>
+	/// <param name="state">What <paramref name="noRow"/> gets, such as the key that was looked for.</param>
+	/// <param name="noRow">Makes the exception for <see cref="None"/>. It runs only for no row.</param>
+	/// <returns>A task of the value. For no row it carries what <paramref name="noRow"/> returns; a failure is carried with its original stack. The <see langword="await"/> throws either.</returns>
+	/// <exception cref="ArgumentNullException"><paramref name="noRow"/> is <see langword="null"/>.</exception>
+	/// <seealso cref="DbResultExtensions.OrThrow{T, TState}(DbResult{T}, TState, Func{TState, Exception})"/>
+	public static ValueTask<T> OrThrow<T, TState>(
+		this ValueTask<DbResult<T>> task,
+		TState state,
+		Func<TState, Exception> noRow)
+	{
+		DbResultExtensions.Need(noRow, nameof(noRow));
+
+		if (!task.IsCompletedSuccessfully)
+		{
+			return OrThrowAsync(task, state, noRow);
+		}
+
+		try
+		{
+			return new(DbResultOps.OrThrow(task.Result, state, noRow));
+		}
+		catch (Exception ex)
+		{
+			return ValueTask.FromException<T>(ex);
+		}
+	}
+
+	static async ValueTask<T> OrThrowAsync<T, TState>(
+		ValueTask<DbResult<T>> task,
+		TState state,
+		Func<TState, Exception> noRow)
+		=> DbResultOps.OrThrow(
+			await task.ConfigureAwait(false), state, noRow);
+
+	/// <summary>
 	/// <see cref="DbResultExtensions.Match{T, TResult}(DbResult{T}, Func{T, TResult}, Func{TResult})"/> on the task of a result: one handler for a value and one for no row.
 	/// </summary>
 	/// <typeparam name="T">The type of the value.</typeparam>
