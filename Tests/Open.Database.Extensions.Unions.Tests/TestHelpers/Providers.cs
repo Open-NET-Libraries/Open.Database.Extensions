@@ -9,7 +9,8 @@ public sealed record SynPost(int Id, DateTime Created, string Title);
 
 /// <summary>
 /// The synthetic provider (linked from the benchmark project), as the unions tests use it: with and without reads that suspend.
-/// With a refill, a read of the second row and later waits on another thread (30 ms by default, so a check made right after the call cannot race the refill), so <c>AsyncReads()</c> reads give a task that is not complete.
+/// With a refill, a read of the second row and later waits on another thread, so <c>AsyncReads()</c> reads give a task that is not complete.
+/// A test that checks that the task is not complete passes a gate: the read then ends only when the test completes it, never by the clock.
 /// The refill is served by one timer thread that spins until its deadline, so a long refill delays the others: keep them short.
 /// </summary>
 [ExcludeFromCodeCoverage]
@@ -22,14 +23,16 @@ public static class Synthetic
 	/// <param name="rows">The number of rows.</param>
 	/// <param name="suspends">Whether a read after the first row waits for a refill on another thread.</param>
 	/// <param name="refillMicroseconds">How long a refill takes.</param>
+	/// <param name="gate">When set, a refill also waits for this task to complete, so the read cannot end before the test says so.</param>
 	public static IDbConnectionFactory<SyntheticConnection> Factory(
 		int rows,
 		bool suspends,
-		int refillMicroseconds = 30_000)
+		int refillMicroseconds = 30_000,
+		Task? gate = null)
 	{
 		SyntheticTable table = SyntheticTable.Create(3, rows);
 		SyntheticOptions options = suspends
-			? new() { BufferRows = 1, RefillCostUs = refillMicroseconds }
+			? new() { BufferRows = 1, RefillCostUs = refillMicroseconds, RefillGate = gate }
 			: new();
 		return DbConnectionFactory.Create(
 			() => new SyntheticConnection(table, options));
@@ -39,16 +42,17 @@ public static class Synthetic
 	public static MappedQuery<SynPost> Rows(
 		int rows,
 		bool suspends,
-		int refillMicroseconds = 30_000)
+		int refillMicroseconds = 30_000,
+		Task? gate = null)
 		=> Query
-			.Using(Factory(rows, suspends, refillMicroseconds))
+			.Using(Factory(rows, suspends, refillMicroseconds, gate))
 			.AsyncReads();
 }
 
 /// <summary>
 /// A connection with a command that does as the test says, for the terminals the synthetic provider cannot drive:
 /// it throws from the call itself (from <c>CreateCommand</c>, or from every execute method, before any task exists),
-/// or it answers after a wait (a task that is not complete), or it waits until the token is canceled and then throws another exception than the cancellation.
+/// or it answers when the test completes its gate (a task that is not complete until then), or it waits until the token is canceled and then throws another exception than the cancellation.
 /// </summary>
 [ExcludeFromCodeCoverage]
 public sealed class StubConnection(StubOptions options) : DbConnection
@@ -85,8 +89,8 @@ public sealed class StubOptions
 	/// <summary>With <see cref="Error"/>: throw it from <c>CreateCommand</c> instead.</summary>
 	public bool ThrowAtCreateCommand { get; init; }
 
-	/// <summary>Answer after a short wait, so the task the caller gets has not completed.</summary>
-	public bool Suspends { get; init; }
+	/// <summary>When set, the answer waits for this task to complete, so the task the caller gets has not completed until the test says so.</summary>
+	public Task? Gate { get; init; }
 
 	/// <summary>Wait for the token to be canceled and then throw this exception, which is not a cancellation.</summary>
 	public Exception? ThrowsWhenCanceled { get; init; }
@@ -179,9 +183,9 @@ public sealed class StubCommand(StubConnection connection, StubOptions options)
 			}
 		}
 
-		if (options.Suspends)
+		if (options.Gate is { } gate)
 		{
-			await Task.Delay(20, CancellationToken.None);
+			await gate;
 		}
 
 		Deliver();

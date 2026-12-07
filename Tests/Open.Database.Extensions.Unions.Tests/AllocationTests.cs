@@ -380,9 +380,19 @@ public static class AllocationTests
 		];
 	}
 
+	// Exact equality with Core is a Release claim, as the byte counts of the Core tests: a Debug build allocates a class for each async state machine,
+	// so the extra async layer of a terminal allocates there and nowhere else.
+#if DEBUG
+	const bool DebugBuild = true;
+#else
+	const bool DebugBuild = false;
+#endif
+
 	[Fact]
 	public static void TheRowsTerminals_OnTheSynchronousPath_AllocateExactlyWhatCoresCallAllocates()
 	{
+		Assert.SkipWhen(DebugBuild, "Release only.");
+
 		foreach ((string name, long core, long tried) in TheRowsTerminals())
 		{
 			Assert.True(core == tried, $"{name}: core {core} B, try {tried} B over 2000 calls.");
@@ -392,6 +402,8 @@ public static class AllocationTests
 	[Fact]
 	public static void TheCallTerminals_OnTheSynchronousPath_AllocateExactlyWhatCoresCallAllocates()
 	{
+		Assert.SkipWhen(DebugBuild, "Release only.");
+
 		foreach ((string name, long core, long tried) in TheCallTerminals())
 		{
 			Assert.True(core == tried, $"{name}: core {core} B, try {tried} B over 2000 calls.");

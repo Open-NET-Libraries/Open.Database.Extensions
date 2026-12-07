@@ -10,26 +10,46 @@ public static class PathTests
 {
 	static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-	// A suspended read waits on another thread for the refill of the provider's buffer.
-	static async Task<T> Settle<T>(bool suspends, ValueTask<T> task)
+	// One call of a terminal. When it suspends, the read (or the stub's answer) is held by a gate until the call's task has been checked,
+	// so the check that the task is not complete cannot race the clock; the gate is released after the check, whatever the check finds.
+	sealed class Run(bool suspends)
 	{
-		Assert.Equal(!suspends, task.IsCompleted);
-		return await task;
+		readonly TaskCompletionSource<bool>? _gate = suspends ? Modes.Gate<bool>() : null;
+
+		public Task? Gate => _gate?.Task;
+
+		public TryQuery<SynPost> Rows(int rows, int skip = 0)
+			=> skip == 0
+				? Synthetic.Rows(rows, suspends, gate: Gate).Try()
+				: Synthetic.Rows(rows, suspends, gate: Gate).Skip(skip).Try();
+
+		public IDbConnectionFactory<StubConnection> Stub()
+			=> StubConnection.Factory(new() { Gate = Gate });
+
+		public async Task<T> Settle<T>(ValueTask<T> task)
+		{
+			try
+			{
+				Assert.Equal(!suspends, task.IsCompleted);
+			}
+			finally
+			{
+				_gate?.TrySetResult(true);
+			}
+
+			return await task;
+		}
 	}
-
-	static TryQuery<SynPost> Rows(int rows, bool suspends, int skip = 0)
-		=> skip == 0
-			? Synthetic.Rows(rows, suspends).Try()
-			: Synthetic.Rows(rows, suspends).Skip(skip).Try();
-
 	[Theory]
 	[InlineData(false)]
 	[InlineData(true)]
 	public static async Task FirstAsync(bool suspends)
 	{
+		Run run = new(suspends);
+
 		// Rows after the first are the ones that wait, so the first row is skipped.
-		DbResult<SynPost> result = await Settle(
-			suspends, Rows(2, suspends, skip: 1).FirstAsync(Ct));
+		DbResult<SynPost> result = await run.Settle(
+			run.Rows(2, skip: 1).FirstAsync(Ct));
 
 		Assert.Equal(2, result.OrThrow().Id);
 	}
@@ -39,8 +59,10 @@ public static class PathTests
 	[InlineData(true)]
 	public static async Task FirstAsync_NoRow(bool suspends)
 	{
-		DbResult<SynPost> result = await Settle(
-			suspends, Rows(2, suspends, skip: 2).FirstAsync(Ct));
+		Run run = new(suspends);
+
+		DbResult<SynPost> result = await run.Settle(
+			run.Rows(2, skip: 2).FirstAsync(Ct));
 
 		Assert.True(result.IsNone);
 	}
@@ -50,8 +72,10 @@ public static class PathTests
 	[InlineData(true)]
 	public static async Task SingleAsync(bool suspends)
 	{
-		DbResult<SynPost> result = await Settle(
-			suspends, Rows(2, suspends, skip: 1).SingleAsync(Ct));
+		Run run = new(suspends);
+
+		DbResult<SynPost> result = await run.Settle(
+			run.Rows(2, skip: 1).SingleAsync(Ct));
 
 		Assert.Equal(2, result.OrThrow().Id);
 	}
@@ -61,8 +85,10 @@ public static class PathTests
 	[InlineData(true)]
 	public static async Task SingleAsync_TwoRows_IsTheFailure(bool suspends)
 	{
-		DbResult<SynPost> result = await Settle(
-			suspends, Rows(3, suspends, skip: 1).SingleAsync(Ct));
+		Run run = new(suspends);
+
+		DbResult<SynPost> result = await run.Settle(
+			run.Rows(3, skip: 1).SingleAsync(Ct));
 
 		Assert.True(result.IsFailure);
 		Assert.Equal("Sequence contains more than one element.", result.Error!.Message);
@@ -73,8 +99,10 @@ public static class PathTests
 	[InlineData(true)]
 	public static async Task ToListAsync(bool suspends)
 	{
-		DbResult<List<SynPost>> result = await Settle(
-			suspends, Rows(3, suspends).ToListAsync(Ct));
+		Run run = new(suspends);
+
+		DbResult<List<SynPost>> result = await run.Settle(
+			run.Rows(3).ToListAsync(Ct));
 
 		Assert.Equal([1, 2, 3], result.OrThrow().Select(static p => p.Id));
 	}
@@ -84,8 +112,10 @@ public static class PathTests
 	[InlineData(true)]
 	public static async Task ToArrayAsync(bool suspends)
 	{
-		DbResult<SynPost[]> result = await Settle(
-			suspends, Rows(3, suspends).ToArrayAsync(Ct));
+		Run run = new(suspends);
+
+		DbResult<SynPost[]> result = await run.Settle(
+			run.Rows(3).ToArrayAsync(Ct));
 
 		Assert.Equal([1, 2, 3], result.OrThrow().Select(static p => p.Id));
 	}
@@ -95,8 +125,10 @@ public static class PathTests
 	[InlineData(true)]
 	public static async Task ToImmutableArrayAsync(bool suspends)
 	{
-		DbResult<ImmutableArray<SynPost>> result = await Settle(
-			suspends, Rows(3, suspends).ToImmutableArrayAsync(Ct));
+		Run run = new(suspends);
+
+		DbResult<ImmutableArray<SynPost>> result = await run.Settle(
+			run.Rows(3).ToImmutableArrayAsync(Ct));
 
 		Assert.Equal([1, 2, 3], result.OrThrow().Select(static p => p.Id));
 	}
@@ -106,8 +138,10 @@ public static class PathTests
 	[InlineData(true)]
 	public static async Task ToHashSetAsync(bool suspends)
 	{
-		DbResult<HashSet<SynPost>> result = await Settle(
-			suspends, Rows(3, suspends).ToHashSetAsync(Ct));
+		Run run = new(suspends);
+
+		DbResult<HashSet<SynPost>> result = await run.Settle(
+			run.Rows(3).ToHashSetAsync(Ct));
 
 		Assert.Equal([1, 2, 3], result.OrThrow().Select(static p => p.Id).Order());
 	}
@@ -117,8 +151,10 @@ public static class PathTests
 	[InlineData(true)]
 	public static async Task ToDictionaryAsync_KeyOnly(bool suspends)
 	{
-		DbResult<Dictionary<int, SynPost>> result = await Settle(
-			suspends, Rows(3, suspends).ToDictionaryAsync(static p => p.Id, Ct));
+		Run run = new(suspends);
+
+		DbResult<Dictionary<int, SynPost>> result = await run.Settle(
+			run.Rows(3).ToDictionaryAsync(static p => p.Id, Ct));
 
 		Assert.Equal([1, 2, 3], result.OrThrow().Keys.Order());
 	}
@@ -128,8 +164,10 @@ public static class PathTests
 	[InlineData(true)]
 	public static async Task ToDictionaryAsync_KeyAndValue(bool suspends)
 	{
-		DbResult<Dictionary<int, string>> result = await Settle(
-			suspends, Rows(3, suspends).ToDictionaryAsync(static p => p.Id, static p => p.Title, Ct));
+		Run run = new(suspends);
+
+		DbResult<Dictionary<int, string>> result = await run.Settle(
+			run.Rows(3).ToDictionaryAsync(static p => p.Id, static p => p.Title, Ct));
 
 		Assert.Equal("Title 0", result.OrThrow()[1]);
 		Assert.Equal(3, result.OrThrow().Count);
@@ -140,10 +178,12 @@ public static class PathTests
 	[InlineData(true)]
 	public static async Task ToDictionaryAsync_ASelectorThatThrows_IsTheFailure(bool suspends)
 	{
+		Run run = new(suspends);
+
 		var thrown = new InvalidOperationException("The key selector failed.");
 
-		DbResult<Dictionary<int, SynPost>> result = await Settle(
-			suspends, Rows(3, suspends).ToDictionaryAsync<int>(p => throw thrown, Ct));
+		DbResult<Dictionary<int, SynPost>> result = await run.Settle(
+			run.Rows(3).ToDictionaryAsync<int>(p => throw thrown, Ct));
 
 		Assert.Same(thrown, result.Error);
 	}
@@ -153,10 +193,13 @@ public static class PathTests
 	[InlineData(true)]
 	public static async Task AnyAsync(bool suspends)
 	{
-		DbResult<bool> any = await Settle(
-			suspends, Rows(2, suspends, skip: 1).AnyAsync(Ct));
-		DbResult<bool> none = await Settle(
-			suspends, Rows(2, suspends, skip: 2).AnyAsync(Ct));
+		Run first = new(suspends);
+		Run second = new(suspends);
+
+		DbResult<bool> any = await first.Settle(
+			first.Rows(2, skip: 1).AnyAsync(Ct));
+		DbResult<bool> none = await second.Settle(
+			second.Rows(2, skip: 2).AnyAsync(Ct));
 
 		Assert.True(any.OrThrow());
 		Assert.False(none.OrThrow());
@@ -167,25 +210,25 @@ public static class PathTests
 	[InlineData(true)]
 	public static async Task CountAsync(bool suspends)
 	{
-		DbResult<int> result = await Settle(
-			suspends, Rows(3, suspends).CountAsync(Ct));
+		Run run = new(suspends);
+
+		DbResult<int> result = await run.Settle(
+			run.Rows(3).CountAsync(Ct));
 
 		Assert.Equal(3, result.OrThrow());
 	}
 
 	// ---- the scalar and the write, on a stub that waits ----
 
-	static IDbConnectionFactory<StubConnection> Stub(bool suspends)
-		=> StubConnection.Factory(new() { Suspends = suspends });
-
 	[Theory]
 	[InlineData(false)]
 	[InlineData(true)]
 	public static async Task ExecuteScalarAsync(bool suspends)
 	{
-		DbResult<int> result = await Settle(
-			suspends,
-			DbQuery.Text("select 1").Scalar<int>().Using(Stub(suspends)).Try().ExecuteScalarAsync(Ct));
+		Run run = new(suspends);
+
+		DbResult<int> result = await run.Settle(
+			DbQuery.Text("select 1").Scalar<int>().Using(run.Stub()).Try().ExecuteScalarAsync(Ct));
 
 		Assert.Equal(5, result.OrThrow());
 	}
@@ -195,12 +238,13 @@ public static class PathTests
 	[InlineData(true)]
 	public static async Task ExecuteScalarAsync_NoRow_IsNone(bool suspends)
 	{
+		Run run = new(suspends);
+
 		// A provider answers no row with a null scalar.
 		IDbConnectionFactory<StubConnection> factory = StubConnection.Factory(
-			new() { Suspends = suspends, Scalar = null });
+			new() { Gate = run.Gate, Scalar = null });
 
-		DbResult<int> result = await Settle(
-			suspends,
+		DbResult<int> result = await run.Settle(
 			DbQuery.Text("select 1").Scalar<int>().Using(factory).Try().ExecuteScalarAsync(Ct));
 
 		Assert.True(result.IsNone);
@@ -211,9 +255,10 @@ public static class PathTests
 	[InlineData(true)]
 	public static async Task ExecuteNonQueryAsync(bool suspends)
 	{
-		DbResult<int> result = await Settle(
-			suspends,
-			DbNonQuery.Text("update x set y = 1").Using(Stub(suspends)).Try().ExecuteNonQueryAsync(Ct));
+		Run run = new(suspends);
+
+		DbResult<int> result = await run.Settle(
+			DbNonQuery.Text("update x set y = 1").Using(run.Stub()).Try().ExecuteNonQueryAsync(Ct));
 
 		Assert.Equal(3, result.OrThrow());
 	}
@@ -223,11 +268,13 @@ public static class PathTests
 	[InlineData(true)]
 	public static async Task ExecuteNonQueryAsync_OnAnExpressiveCommand(bool suspends)
 	{
-		using var connection = new StubConnection(new() { Suspends = suspends });
+		Run run = new(suspends);
+
+		using var connection = new StubConnection(new() { Gate = run.Gate });
 		var command = new ExpressiveDbCommand(connection, CommandType.Text, "update x set y = 1");
 
-		DbResult<int> result = await Settle(
-			suspends, command.Try().ExecuteNonQueryAsync(Ct));
+		DbResult<int> result = await run.Settle(
+			command.Try().ExecuteNonQueryAsync(Ct));
 
 		Assert.Equal(3, result.OrThrow());
 	}

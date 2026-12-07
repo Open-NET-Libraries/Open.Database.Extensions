@@ -27,12 +27,14 @@ internal sealed class ReadRefillRequest : RefillRequest
 	// until the pool gives that continuation a thread: the situation the study asks about.
 	readonly TaskCompletionSource<bool> _source = new(TaskCreationOptions.RunContinuationsAsynchronously);
 	readonly SyntheticReader _reader;
+	readonly Task? _gate;
 	readonly CancellationTokenRegistration _registration;
 
-	internal ReadRefillRequest(SyntheticReader reader, long deadline, CancellationToken cancellationToken)
+	internal ReadRefillRequest(SyntheticReader reader, long deadline, CancellationToken cancellationToken, Task? gate = null)
 		: base(deadline)
 	{
 		_reader = reader;
+		_gate = gate;
 		if (cancellationToken.CanBeCanceled)
 #pragma warning disable IDE0370 // the analyzer reports the `!` as unnecessary; without it the compiler warns CS8600
 			_registration = cancellationToken.UnsafeRegister(static (state, token) => ((ReadRefillRequest)state!)._source.TrySetCanceled(token), this);
@@ -43,6 +45,18 @@ internal sealed class ReadRefillRequest : RefillRequest
 	internal Task<bool> Result => _source.Task;
 
 	internal override void Complete()
+	{
+		// With a gate the refill ends when the gate does (a test holds the read until it says so); the timer thread is not held.
+		if (_gate is { IsCompleted: false })
+		{
+			_gate.ContinueWith(static (_, state) => ((ReadRefillRequest)state!).Finish(), this, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+			return;
+		}
+
+		Finish();
+	}
+
+	void Finish()
 	{
 		if (_source.Task.IsCompleted) return;
 		_reader.AdvanceAfterRefill();

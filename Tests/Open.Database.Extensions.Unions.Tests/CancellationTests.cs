@@ -22,8 +22,8 @@ public static class CancellationTests
 	[Fact]
 	public static async Task ATokenCanceledDuringASuspendedRead_ThrowsTheCancellation_OnEveryCollectingTerminal()
 	{
-		// A refill of 150 ms: the read is waiting on it when the token is canceled.
-		static MappedQuery<SynPost> Slow() => Synthetic.Rows(3, suspends: true, refillMicroseconds: 150_000);
+		// The refill never ends by itself (its gate is never completed): the read is waiting when the token is canceled, and only the cancellation ends it.
+		static MappedQuery<SynPost> Slow() => Synthetic.Rows(3, suspends: true, refillMicroseconds: 1, gate: new TaskCompletionSource().Task);
 
 		await ThrowsWhenCanceledDuringTheRead(Slow(), static (query, token) => query.Try().ToListAsync(token).AsTaskValue().AsTask());
 		await ThrowsWhenCanceledDuringTheRead(Slow(), static (query, token) => query.Try().ToArrayAsync(token).AsTaskValue().AsTask());
