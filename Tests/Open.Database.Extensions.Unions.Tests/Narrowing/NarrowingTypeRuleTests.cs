@@ -179,8 +179,8 @@ public static class NarrowingTypeRuleTests
 
 		string[] files =
 		[
-			.. Directory.GetFiles(folder!, "DbResultExtensions*.cs"),
-			.. Directory.GetFiles(folder!, "DbResultTaskExtensions*.cs"),
+			.. Directory.GetFiles(folder, "DbResultExtensions*.cs"),
+			.. Directory.GetFiles(folder, "DbResultTaskExtensions*.cs"),
 		];
 		Assert.NotEmpty(files);
 

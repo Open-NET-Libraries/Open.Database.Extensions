@@ -83,23 +83,27 @@ public static class OperatorDelegateTests
 		=> Ops.Single(o => o.Name == name);
 
 	public static TheoryData<string, Mode> Cases
+		=> CasesWhere(static _ => true);
+
+	// The operators that start from a failure: the ones where there is an original failure to replace.
+	public static TheoryData<string, Mode> FailureCases
+		=> CasesWhere(static op => op.Input.IsFailure);
+
+	static TheoryData<string, Mode> CasesWhere(Func<Op, bool> include)
 	{
-		get
+		TheoryData<string, Mode> data = [];
+		foreach (Op op in Ops.Where(include))
 		{
-			TheoryData<string, Mode> data = [];
-			foreach (Op op in Ops)
+			foreach (Mode mode in Enum.GetValues<Mode>())
 			{
-				foreach (Mode mode in Enum.GetValues<Mode>())
+				if (mode != Mode.Plain || op.HasPlain)
 				{
-					if (mode != Mode.Plain || op.HasPlain)
-					{
-						data.Add(op.Name, mode);
-					}
+					data.Add(op.Name, mode);
 				}
 			}
-
-			return data;
 		}
+
+		return data;
 	}
 
 	static Task<DbResult<int>> Run(Op op, Mode mode, Action thrower)
@@ -127,18 +131,12 @@ public static class OperatorDelegateTests
 	}
 
 	[Theory]
-	[MemberData(nameof(Cases))]
+	[MemberData(nameof(FailureCases))]
 	public static async Task AThrow_InOnFailureOrCatch_ReplacesTheOriginalFailure(string name, Mode mode)
 	{
-		Op op = Get(name);
-		if (op.Input.IsSuccess || op.Input.IsNone)
-		{
-			return;
-		}
-
 		InvalidOperationException boom = new("boom");
 
-		DbResult<int> result = await Run(op, mode, () => throw boom);
+		DbResult<int> result = await Run(Get(name), mode, () => throw boom);
 
 		Assert.Same(boom, result.Error);
 		Assert.NotSame(Original, result.Error);

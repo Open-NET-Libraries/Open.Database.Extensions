@@ -54,9 +54,19 @@ public static partial class DbResultTaskExtensions
 	{
 		DbResultExtensions.Need(next, nameof(next));
 
-		return task.IsCompletedSuccessfully
-			? new(new DbOption<T>(DbResultOps.OrElseNoneLeaving<T, DbOption<T>>(task.Result.Core, next)))
-			: OrElseAwaited(task, next);
+		if (!task.IsCompletedSuccessfully)
+		{
+			return OrElseAwaited(task, next);
+		}
+
+		try
+		{
+			return new(new DbOption<T>(DbResultOps.OrElseNoneLeaving<T, DbOption<T>>(task.Result.Core, next)));
+		}
+		catch (Exception ex)
+		{
+			return ValueTask.FromException<DbOption<T>>(ex);
+		}
 	}
 
 	static async ValueTask<DbOption<T>> OrElseAwaited<T>(
@@ -129,9 +139,19 @@ public static partial class DbResultTaskExtensions
 	{
 		DbResultExtensions.Need(next, nameof(next));
 
-		return task.IsCompletedSuccessfully
-			? DbResultOps.OrElseNoneLeavingAsync<DbOption<T>, T>(task.Result.Core, next)
-			: OrElseAwaited(task, next);
+		if (!task.IsCompletedSuccessfully)
+		{
+			return OrElseAwaited(task, next);
+		}
+
+		try
+		{
+			return DbResultOps.OrElseNoneLeavingAsync<DbOption<T>, T>(task.Result.Core, next);
+		}
+		catch (Exception ex)
+		{
+			return ValueTask.FromException<DbOption<T>>(ex);
+		}
 	}
 
 	static async ValueTask<DbOption<T>> OrElseAwaited<T>(

@@ -5,6 +5,7 @@ namespace Open.Database.Extensions.Unions.Tests.Narrowing;
 // Spec 10.4, the state test: the guard for the internal constructor contract, and it runs in Release too.
 // For each type, each state it can hold (a value, a found NULL, None, a failure, never assigned) and each operator that gives a result type,
 // the output is one of the states its return type allows: a DbTry is never None, a DbOption is never a failure. Read through public members only.
+// A DbResult can hold every state, so for the operators that give one the exact result expected of each input is asserted instead.
 // Each operator runs on the result, on a completed task and on a task that has not completed.
 [ExcludeFromCodeCoverage]
 public static class NarrowingStateTests
@@ -29,13 +30,13 @@ public static class NarrowingStateTests
 		Assert.True(states == 1, $"{where}: a DbOption must be a value, None, or never assigned; IsSuccess={r.IsSuccess}, IsNone={r.IsNone}, default={r == default}.");
 	}
 
-	static void AllowedForDbResult<T>(DbResult<T> r, string where)
-	{
-		int states = (r.IsSuccess ? 1 : 0) + (r.IsNone ? 1 : 0) + (r.IsFailure ? 1 : 0);
-		Assert.True(states == 1, $"{where}: a DbResult must be exactly one case; IsSuccess={r.IsSuccess}, IsNone={r.IsNone}, IsFailure={r.IsFailure}.");
-	}
+	static readonly DbResult<string?> NoRow = new(new None());
+
+	static void Same(DbResult<string?> expected, DbResult<string?> actual, string where)
+		=> Assert.True(expected.Equals(actual), $"{where}: expected {expected}, got {actual}.");
 
 #pragma warning disable CA1822 // Instance members, so a test names the input type once, on the instance.
+#pragma warning disable RCS1047 // OpAsync and GivesAsync are for the async overloads; they build a test step and are not async themselves.
 	sealed class Ops<TIn>
 	{
 		public Func<Mode, TIn, Task> Op<TOut>(
@@ -52,6 +53,20 @@ public static class NarrowingStateTests
 			Action<TOut, string> allowed)
 			=> async (mode, input) => allowed(await Rx.RunAsync(mode, input, plain, task), $"{name} [{mode}]");
 
+		public Func<Mode, TIn, Task> Gives(
+			string name,
+			Func<TIn, DbResult<string?>> plain,
+			Func<ValueTask<TIn>, ValueTask<DbResult<string?>>> task,
+			Func<TIn, DbResult<string?>> expected)
+			=> async (mode, input) => Same(expected(input), await Rx.Run(mode, input, plain, task), $"{name} [{mode}]");
+
+		public Func<Mode, TIn, Task> GivesAsync(
+			string name,
+			Func<TIn, ValueTask<DbResult<string?>>> plain,
+			Func<ValueTask<TIn>, ValueTask<DbResult<string?>>> task,
+			Func<TIn, DbResult<string?>> expected)
+			=> async (mode, input) => Same(expected(input), await Rx.RunAsync(mode, input, plain, task), $"{name} [{mode}]");
+
 		// An overload that exists on the task of a result only.
 		public Func<Mode, TIn, Task> TaskOp<TOut>(
 			string name,
@@ -65,7 +80,7 @@ public static class NarrowingStateTests
 				}
 			};
 	}
-#pragma warning restore CA1822
+#pragma warning restore CA1822, RCS1047
 
 	static async Task Each<TIn>(Mode mode, TIn[] inputs, Func<Mode, TIn, Task>[] ops)
 	{
@@ -103,6 +118,7 @@ public static class NarrowingStateTests
 		Func<Exception, DbTry<string?>> orElseTry = static _ => new("else");
 		Func<Exception, DbTry<string?>> orElseSameFailure = static ex => new(ex);
 		Func<Exception, DbResult<string?>> orElseResult = static _ => new(new None());
+		Func<DbTry<string?>, DbResult<string?>> sameTry = static r => r;
 
 		await Each(
 			mode,
@@ -110,26 +126,26 @@ public static class NarrowingStateTests
 			[
 				o.Op("E.Then(map)", r => r.Then(map), t => t.Then(map), AllowedForDbTry),
 				o.Op("E.Then(next -> DbTry)", r => r.Then(nextTry), t => t.Then(nextTry), AllowedForDbTry),
-				o.Op("E.Then(next -> DbResult)", r => r.Then(nextResult), t => t.Then(nextResult), AllowedForDbResult),
-				o.Op("E.Then(next -> DbOption)", r => r.Then(nextOption), t => t.Then(nextOption), AllowedForDbResult),
+				o.Gives("E.Then(next -> DbResult)", r => r.Then(nextResult), t => t.Then(nextResult), sameTry),
+				o.Gives("E.Then(next -> DbOption)", r => r.Then(nextOption), t => t.Then(nextOption), sameTry),
 				o.OpAsync("E.Then(ValueTask map)", r => r.Then(mapAsync), t => t.Then(mapAsync), AllowedForDbTry),
 				o.OpAsync("E.Then(ValueTask next -> DbTry)", r => r.Then(nextTryAsync), t => t.Then(nextTryAsync), AllowedForDbTry),
-				o.OpAsync("E.Then(ValueTask next -> DbResult)", r => r.Then(nextResultAsync), t => t.Then(nextResultAsync), AllowedForDbResult),
+				o.GivesAsync("E.Then(ValueTask next -> DbResult)", r => r.Then(nextResultAsync), t => t.Then(nextResultAsync), sameTry),
 				o.Op("E.OnSuccess", r => r.OnSuccess(onSuccess), t => t.OnSuccess(onSuccess), AllowedForDbTry),
 				o.Op("E.OnFailure", r => r.OnFailure(onFailure), t => t.OnFailure(onFailure), AllowedForDbTry),
-				o.Op("E.OnlyIf(true)", r => r.OnlyIf(keep), t => t.OnlyIf(keep), AllowedForDbResult),
-				o.Op("E.OnlyIf(false)", r => r.OnlyIf(drop), t => t.OnlyIf(drop), AllowedForDbResult),
+				o.Gives("E.OnlyIf(true)", r => r.OnlyIf(keep), t => t.OnlyIf(keep), sameTry),
+				o.Gives("E.OnlyIf(false)", r => r.OnlyIf(drop), t => t.OnlyIf(drop), static r => r.IsSuccess ? NoRow : r),
 				o.Op("E.Catch<TException>", r => r.Catch(typed), t => t.Catch(typed), AllowedForDbTry),
 				o.Op("E.OrElse(ex => DbTry)", r => r.OrElse(orElseTry), t => t.OrElse(orElseTry), AllowedForDbTry),
 				o.Op("E.OrElse(ex => the same failure)", r => r.OrElse(orElseSameFailure), t => t.OrElse(orElseSameFailure), AllowedForDbTry),
-				o.Op("E.OrElse(ex => DbResult of None)", r => r.OrElse(orElseResult), t => t.OrElse(orElseResult), AllowedForDbResult),
+				o.Gives("E.OrElse(ex => DbResult of None)", r => r.OrElse(orElseResult), t => t.OrElse(orElseResult), static r => r.TryGetValue(out Exception? ex) && ReferenceEquals(ex, Boom) ? NoRow : r),
 			]);
 	}
 
 	// ---- DbOption ----
 
 	static readonly DbOption<string?>[] OptionInputs
-		= [new("a"), new((string?)null), new(new None()), default];
+		= [new("a"), new(null), new(new None()), default];
 
 	[Theory]
 	[MemberData(nameof(Modes.All), MemberType = typeof(Modes))]
@@ -139,7 +155,7 @@ public static class NarrowingStateTests
 		Func<string?, string?> map = static x => x;
 		Func<string?, DbOption<string?>> nextOption = static x => new(x);
 		Func<string?, DbTry<string?>> nextTry = static x => new(x);
-		Func<string?, DbResult<string?>> nextResult = static x => new(new None());
+		Func<string?, DbResult<string?>> nextResult = static _ => new(new None());
 		Func<string?, ValueTask<string?>> mapAsync = static x => new(x);
 		Func<string?, ValueTask<DbOption<string?>>> nextOptionAsync = static x => new(new DbOption<string?>(x));
 		Func<string?, ValueTask<DbTry<string?>>> nextTryAsync = static x => new(new DbTry<string?>(x));
@@ -150,7 +166,8 @@ public static class NarrowingStateTests
 		Func<DbOption<string?>> orElseOption = static () => new("else");
 		Func<DbOption<string?>> orElseNone = static () => new(new None());
 		Func<DbTry<string?>> orElseTry = static () => new("else");
-		Func<DbResult<string?>> orElseResult = static () => new(new None());
+		Func<DbResult<string?>> orElseResult = static () => new(Boom);
+		Func<DbOption<string?>, DbResult<string?>> sameOption = static r => r;
 		Func<ValueTask<DbOption<string?>>> orElseOptionAsync = static () => new(new DbOption<string?>("else"));
 		Func<ValueTask<DbTry<string?>>> orElseTryAsync = static () => new(new DbTry<string?>("else"));
 
@@ -160,11 +177,11 @@ public static class NarrowingStateTests
 			[
 				o.Op("N.Then(map)", r => r.Then(map), t => t.Then(map), AllowedForDbOption),
 				o.Op("N.Then(next -> DbOption)", r => r.Then(nextOption), t => t.Then(nextOption), AllowedForDbOption),
-				o.Op("N.Then(next -> DbTry)", r => r.Then(nextTry), t => t.Then(nextTry), AllowedForDbResult),
-				o.Op("N.Then(next -> DbResult)", r => r.Then(nextResult), t => t.Then(nextResult), AllowedForDbResult),
+				o.Gives("N.Then(next -> DbTry)", r => r.Then(nextTry), t => t.Then(nextTry), sameOption),
+				o.Gives("N.Then(next -> DbResult)", r => r.Then(nextResult), t => t.Then(nextResult), static r => r.IsSuccess ? NoRow : r),
 				o.OpAsync("N.Then(ValueTask map)", r => r.Then(mapAsync), t => t.Then(mapAsync), AllowedForDbOption),
 				o.OpAsync("N.Then(ValueTask next -> DbOption)", r => r.Then(nextOptionAsync), t => t.Then(nextOptionAsync), AllowedForDbOption),
-				o.OpAsync("N.Then(ValueTask next -> DbTry)", r => r.Then(nextTryAsync), t => t.Then(nextTryAsync), AllowedForDbResult),
+				o.GivesAsync("N.Then(ValueTask next -> DbTry)", r => r.Then(nextTryAsync), t => t.Then(nextTryAsync), sameOption),
 				o.Op("N.OnSuccess", r => r.OnSuccess(onSuccess), t => t.OnSuccess(onSuccess), AllowedForDbOption),
 				o.Op("N.OnNone", r => r.OnNone(onNone), t => t.OnNone(onNone), AllowedForDbOption),
 				o.Op("N.OnlyIf(true)", r => r.OnlyIf(keep), t => t.OnlyIf(keep), AllowedForDbOption),
@@ -172,7 +189,7 @@ public static class NarrowingStateTests
 				o.Op("N.OrElse(Func<DbOption>)", r => r.OrElse(orElseOption), t => t.OrElse(orElseOption), AllowedForDbOption),
 				o.Op("N.OrElse(Func<DbOption> of None)", r => r.OrElse(orElseNone), t => t.OrElse(orElseNone), AllowedForDbOption),
 				o.Op("N.OrElse(Func<DbTry>)", r => r.OrElse(orElseTry), t => t.OrElse(orElseTry), AllowedForDbTry),
-				o.Op("N.OrElse(Func<DbResult>)", r => r.OrElse(orElseResult), t => t.OrElse(orElseResult), AllowedForDbResult),
+				o.Gives("N.OrElse(Func<DbResult>)", r => r.OrElse(orElseResult), t => t.OrElse(orElseResult), static r => r.IsNone ? new DbResult<string?>(Boom) : r),
 				o.TaskOp("N.OrElse(Func<ValueTask<DbOption>>) on a task", t => t.OrElse(orElseOptionAsync), AllowedForDbOption),
 				o.TaskOp("N.OrElse(Func<ValueTask<DbTry>>) on a task", t => t.OrElse(orElseTryAsync), AllowedForDbTry),
 			]);
@@ -200,27 +217,28 @@ public static class NarrowingStateTests
 		Func<InvalidOperationException, string?> typed = static _ => "recovered";
 		Func<string?> orElseValue = static () => "else";
 		Func<DbTry<string?>> orElseTry = static () => new(Boom);
-		Func<DbResult<string?>> orElseResult = static () => new(new None());
+		Func<DbResult<string?>> orElseResult = static () => new("else");
 		Func<Exception, DbResult<string?>> orElseFailure = static _ => new(new None());
+		Func<DbResult<string?>, DbResult<string?>> same = static r => r;
 
 		await Each(
 			mode,
 			ResultInputs,
 			[
-				o.Op("R.Then(map)", r => r.Then(map), t => t.Then(map), AllowedForDbResult),
-				o.Op("R.Then(next -> DbTry)", r => r.Then(nextTry), t => t.Then(nextTry), AllowedForDbResult),
-				o.Op("R.Then(next -> DbOption)", r => r.Then(nextOption), t => t.Then(nextOption), AllowedForDbResult),
-				o.Op("R.Then(next -> DbResult)", r => r.Then(nextResult), t => t.Then(nextResult), AllowedForDbResult),
-				o.Op("R.OnSuccess", r => r.OnSuccess(onSuccess), t => t.OnSuccess(onSuccess), AllowedForDbResult),
-				o.Op("R.OnNone", r => r.OnNone(onNone), t => t.OnNone(onNone), AllowedForDbResult),
-				o.Op("R.OnFailure", r => r.OnFailure(onFailure), t => t.OnFailure(onFailure), AllowedForDbResult),
-				o.Op("R.OnlyIf(false)", r => r.OnlyIf(drop), t => t.OnlyIf(drop), AllowedForDbResult),
-				o.Op("R.Catch<TException>", r => r.Catch(typed), t => t.Catch(typed), AllowedForDbResult),
+				o.Gives("R.Then(map)", r => r.Then(map), t => t.Then(map), same),
+				o.Gives("R.Then(next -> DbTry)", r => r.Then(nextTry), t => t.Then(nextTry), same),
+				o.Gives("R.Then(next -> DbOption)", r => r.Then(nextOption), t => t.Then(nextOption), static r => r.IsSuccess ? NoRow : r),
+				o.Gives("R.Then(next -> DbResult)", r => r.Then(nextResult), t => t.Then(nextResult), same),
+				o.Gives("R.OnSuccess", r => r.OnSuccess(onSuccess), t => t.OnSuccess(onSuccess), same),
+				o.Gives("R.OnNone", r => r.OnNone(onNone), t => t.OnNone(onNone), same),
+				o.Gives("R.OnFailure", r => r.OnFailure(onFailure), t => t.OnFailure(onFailure), same),
+				o.Gives("R.OnlyIf(false)", r => r.OnlyIf(drop), t => t.OnlyIf(drop), static r => r.IsSuccess ? NoRow : r),
+				o.Gives("R.Catch<TException>", r => r.Catch(typed), t => t.Catch(typed), static r => r.TryGetValue(out Exception? ex) && ReferenceEquals(ex, Boom) ? new DbResult<string?>("recovered") : r),
 				o.Op("R.Catch (catch-all) gives a DbOption", r => r.Catch(recover), t => t.Catch(recover), AllowedForDbOption),
 				o.Op("R.OrElse(Func<T>) gives a DbTry", r => r.OrElse(orElseValue), t => t.OrElse(orElseValue), AllowedForDbTry),
 				o.Op("R.OrElse(Func<DbTry>) gives a DbTry", r => r.OrElse(orElseTry), t => t.OrElse(orElseTry), AllowedForDbTry),
-				o.Op("R.OrElse(Func<DbResult>)", r => r.OrElse(orElseResult), t => t.OrElse(orElseResult), AllowedForDbResult),
-				o.Op("R.OrElse(ex => DbResult)", r => r.OrElse(orElseFailure), t => t.OrElse(orElseFailure), AllowedForDbResult),
+				o.Gives("R.OrElse(Func<DbResult>)", r => r.OrElse(orElseResult), t => t.OrElse(orElseResult), static r => r.IsNone ? new DbResult<string?>("else") : r),
+				o.Gives("R.OrElse(ex => DbResult)", r => r.OrElse(orElseFailure), t => t.OrElse(orElseFailure), static r => r.TryGetValue(out Exception? ex) && ReferenceEquals(ex, Boom) ? NoRow : r),
 			]);
 	}
 

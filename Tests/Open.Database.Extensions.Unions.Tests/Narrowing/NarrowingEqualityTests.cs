@@ -142,10 +142,10 @@ public static class NarrowingEqualityTests
 	[Fact]
 	public static void ADbOptionFoundNull_EqualsAFoundNull_ButNotNeverAssignedOrNone()
 	{
-		Agree(new DbOption<string?>((string?)null), new DbOption<string?>((string?)null), true);
-		Agree(new DbOption<string?>((string?)null), default, false);
-		Agree(new DbOption<string?>((string?)null), new DbOption<string?>("a"), false);
-		Agree(new DbOption<string?>((string?)null), new DbOption<string?>(new None()), false);
+		Agree(new DbOption<string?>(null), new DbOption<string?>(null), true);
+		Agree(new DbOption<string?>(null), default, false);
+		Agree(new DbOption<string?>(null), new DbOption<string?>("a"), false);
+		Agree(new DbOption<string?>(null), new DbOption<string?>(new None()), false);
 	}
 
 	[Fact]
@@ -160,7 +160,9 @@ public static class NarrowingEqualityTests
 	{
 		var result = new DbOption<int>(1);
 
+#pragma warning disable IDE0004 // The cast names the Equals overload under test: Equals(object).
 		Assert.False(result.Equals((object?)null));
+#pragma warning restore IDE0004
 		Assert.False(result.Equals((object)1));
 		Assert.False(result.Equals(new DbOption<long>(1)));
 	}
@@ -181,6 +183,7 @@ public static class NarrowingEqualityTests
 	[Fact]
 	public static void EqualsOfObject_IsFalse_ForADifferentResultTypeHoldingTheSameCase()
 	{
+#pragma warning disable IDE0004 // The cast names the Equals overload under test: Equals(object).
 		Assert.False(new DbTry<int>(1).Equals((object)new DbResult<int>(1)));
 		Assert.False(new DbResult<int>(1).Equals((object)new DbTry<int>(1)));
 		Assert.False(new DbOption<int>(1).Equals((object)new DbResult<int>(1)));
@@ -193,6 +196,7 @@ public static class NarrowingEqualityTests
 		Assert.False(new DbTry<int>(ex).Equals((object)new DbResult<int>(ex)));
 		Assert.False(default(DbTry<int>).Equals((object)default(DbResult<int>)));
 		Assert.False(default(DbOption<int>).Equals((object)default(DbResult<int>)));
+#pragma warning restore IDE0004
 	}
 
 	[Fact]

@@ -159,22 +159,14 @@ public static class Rx
 	}
 
 	/// <summary>
-	/// Asserts an exception that left the chain: the same object, thrown at the call when the receiver was a result,
-	/// carried by the returned task when the receiver had not completed. On a completed task, an operator that gives a result throws at the call
-	/// and one that gives the plain value puts the exception in the task.
+	/// Asserts an ordinary exception that left the chain: the same object, thrown at the call when the receiver was a result,
+	/// carried by the returned task when the receiver was a task, completed or not.
 	/// </summary>
 	public static void AssertLeft<T>(Mode mode, Observed<T> seen, Exception expected, bool later = false)
 	{
 		Assert.Same(expected, seen.Thrown);
 
-		if (later || mode == Mode.Suspended)
-		{
-			Assert.False(seen.AtTheCall, "The exception should be carried by the returned task.");
-		}
-		else
-		{
-			Assert.Equal(mode == Mode.Plain || typeof(IUnion).IsAssignableFrom(typeof(T)), seen.AtTheCall);
-		}
+		Assert.Equal(mode == Mode.Plain && !later, seen.AtTheCall);
 	}
 
 	/// <summary>Asserts an exception of a type and message, thrown out of the chain.</summary>

@@ -320,8 +320,8 @@ public static class NarrowingDefaultTests
 	public static async Task DbTry_OrElseOfAFailure_AndTypedCatch_DoNotRecoverAnUnassigned(Mode mode)
 	{
 		int calls = 0;
-		Func<Exception, DbTry<int>> orElseTry = ex => { calls++; return new(5); };
-		Func<Exception, DbResult<int>> orElseResult = ex => { calls++; return new(5); };
+		Func<Exception, DbTry<int>> orElseTry = _ => { calls++; return new(5); };
+		Func<Exception, DbResult<int>> orElseResult = _ => { calls++; return new(5); };
 		Func<InvalidOperationException, int> typed = _ => { calls++; return 9; };
 		DbTry<int> input = default;
 
@@ -380,7 +380,7 @@ public static class NarrowingDefaultTests
 	{
 		int calls = 0;
 		Func<int, int> select = x => { calls++; return x; };
-		Func<int, bool> where = x => { calls++; return true; };
+		Func<int, bool> where = _ => { calls++; return true; };
 		DbTry<List<int>> list = default;
 		DbTry<int[]> array = default;
 
@@ -397,7 +397,7 @@ public static class NarrowingDefaultTests
 	{
 		int calls = 0;
 		Func<int, ValueTask<int>> select = x => { calls++; return new(x); };
-		Func<int, ValueTask<bool>> where = x => { calls++; return new(true); };
+		Func<int, ValueTask<bool>> where = _ => { calls++; return new(true); };
 		DbTry<List<int>> list = default;
 		DbTry<int[]> array = default;
 

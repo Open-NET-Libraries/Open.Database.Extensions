@@ -215,9 +215,19 @@ public static partial class DbResultTaskExtensions
 	{
 		DbResultExtensions.Need(recover, nameof(recover));
 
-		return task.IsCompletedSuccessfully
-			? new(new DbOption<T>(DbResultOps.CatchAll(task.Result, recover)))
-			: CatchAsync(task, recover);
+		if (!task.IsCompletedSuccessfully)
+		{
+			return CatchAsync(task, recover);
+		}
+
+		try
+		{
+			return new(new DbOption<T>(DbResultOps.CatchAll(task.Result, recover)));
+		}
+		catch (Exception ex)
+		{
+			return ValueTask.FromException<DbOption<T>>(ex);
+		}
 	}
 
 	static async ValueTask<DbOption<T>> CatchAsync<T>(

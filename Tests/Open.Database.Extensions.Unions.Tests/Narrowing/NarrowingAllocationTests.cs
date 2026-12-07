@@ -251,7 +251,7 @@ public static class NarrowingAllocationTests
 		Zero(() => Sink<int>.Value = OptionNone.Or(Factory));
 		Zero(() => Sink<int>.Value = OptionFive.OrThrow());
 		Zero(() => Sink<int>.Value = OptionFive.OrThrow(NoneException));
-		Zero(() => Sink<int>.Value = OptionFive.OrThrow(Sink<int>.Value, static s => new InvalidOperationException("none")));
+		Zero(() => Sink<int>.Value = OptionFive.OrThrow(Sink<int>.Value, static _ => new InvalidOperationException("none")));
 		Zero(() => Sink<int>.Value = OptionNone.Match(static x => x, static () => 0));
 	}
 
@@ -608,9 +608,16 @@ public static class NarrowingAllocationTests
 		double optionOrElse = PerCall(static async () => Sink<int>.Value = await Held(OptionNone).OrElse(Factory).ConfigureAwait(false));
 		Alloc.Report($"ALLOC suspended OrElse(Func<T>): DbResult task {resultOrElse:0.#} B, DbOption task {optionOrElse:0.#} B per call");
 
+		// The DbResult operator with the same shape as OrElse(Func<T>) on a DbOption (the plain value, nothing settled first) is Or(factory).
+		double resultOr = PerCall(static async () => Sink<int>.Value = await Held(ResultNone).Or(Factory).ConfigureAwait(false));
+		NoMoreThan("OrElse(Func<T>) on a suspended DbOption task, against Or(factory)", optionOrElse, resultOr);
+
 		double resultCatch = PerCall(static async () => Sink<DbOption<int>>.Value = await Held(ResultFailed).Catch(Recover).ConfigureAwait(false));
 		double tryCatch = PerCall(static async () => Sink<int>.Value = await Held(TryFailed).Catch(Recover).ConfigureAwait(false));
-		NoMoreThan("catch-all Catch on a suspended DbTry task", tryCatch, resultCatch);
+		// The DbResult one gives a DbOption<int> and the DbTry one an int, and the task holds what it gives: the difference in size is taken out,
+		// so that one more object on the DbTry side cannot hide inside it.
+		int resultIsBigger = Unsafe.SizeOf<DbOption<int>>() - sizeof(int);
+		NoMoreThan("catch-all Catch on a suspended DbTry task", tryCatch + resultIsBigger, resultCatch);
 	}
 
 	[Fact]

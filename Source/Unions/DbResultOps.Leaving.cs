@@ -180,5 +180,5 @@ static partial class DbResultOps
 		Func<Exception, T> recover)
 		=> !result.IsFailure || result.IsUnassigned
 			? result
-			: new DbResult<T>(recover(result.Error!));
+			: new DbResult<T>(recover(result.Error));
 }

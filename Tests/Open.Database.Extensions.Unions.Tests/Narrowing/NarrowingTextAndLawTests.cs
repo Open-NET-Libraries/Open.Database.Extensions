@@ -28,7 +28,7 @@ public static class NarrowingTextAndLawTests
 	public static void ADbOption_SaysWhichCaseItHolds_AndNeverTheValue()
 	{
 		Assert.Equal("DbOption<Post>: a value", new DbOption<Post>(new Post(1, 2, "secret title", true)).ToString());
-		Assert.Equal($"DbOption<String>: {FoundNull}", new DbOption<string>((string)null!).ToString());
+		Assert.Equal($"DbOption<String>: {FoundNull}", new DbOption<string>(null!).ToString());
 		Assert.Equal("DbOption<Int32>: no row", new DbOption<int>(new None()).ToString());
 		Assert.Equal("DbOption<List<Int32>>: a value", new DbOption<List<int>>([]).ToString());
 	}

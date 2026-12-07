@@ -21,9 +21,19 @@ public static partial class DbResultTaskExtensions
 		DbResultExtensions.Need(map, nameof(map));
 		ResultType<U>.CheckThen();
 
-		return task.IsCompletedSuccessfully
-			? new(new DbOption<U>(DbResultOps.ThenMapLeaving(task.Result.Core, map)))
-			: ThenAwaited(task, map);
+		if (!task.IsCompletedSuccessfully)
+		{
+			return ThenAwaited(task, map);
+		}
+
+		try
+		{
+			return new(new DbOption<U>(DbResultOps.ThenMapLeaving(task.Result.Core, map)));
+		}
+		catch (Exception ex)
+		{
+			return ValueTask.FromException<DbOption<U>>(ex);
+		}
 	}
 
 	static async ValueTask<DbOption<U>> ThenAwaited<T, U>(
@@ -48,9 +58,19 @@ public static partial class DbResultTaskExtensions
 		DbResultExtensions.Need(map, nameof(map));
 		ResultType<U>.CheckThen();
 
-		return task.IsCompletedSuccessfully
-			? DbResultOps.ThenMapLeavingAsync<DbOption<U>, T, U>(task.Result.Core, map)
-			: ThenAwaited(task, map);
+		if (!task.IsCompletedSuccessfully)
+		{
+			return ThenAwaited(task, map);
+		}
+
+		try
+		{
+			return DbResultOps.ThenMapLeavingAsync<DbOption<U>, T, U>(task.Result.Core, map);
+		}
+		catch (Exception ex)
+		{
+			return ValueTask.FromException<DbOption<U>>(ex);
+		}
 	}
 
 	static async ValueTask<DbOption<U>> ThenAwaited<T, U>(
@@ -130,9 +150,19 @@ public static partial class DbResultTaskExtensions
 		DbResultExtensions.Need(next, nameof(next));
 		ResultType<U>.CheckThen();
 
-		return task.IsCompletedSuccessfully
-			? new(new DbOption<U>(DbResultOps.ThenNextLeaving<T, DbOption<U>, U>(task.Result.Core, next)))
-			: ThenAwaited(task, next);
+		if (!task.IsCompletedSuccessfully)
+		{
+			return ThenAwaited(task, next);
+		}
+
+		try
+		{
+			return new(new DbOption<U>(DbResultOps.ThenNextLeaving<T, DbOption<U>, U>(task.Result.Core, next)));
+		}
+		catch (Exception ex)
+		{
+			return ValueTask.FromException<DbOption<U>>(ex);
+		}
 	}
 
 	static async ValueTask<DbOption<U>> ThenAwaited<T, U>(
@@ -213,9 +243,19 @@ public static partial class DbResultTaskExtensions
 		DbResultExtensions.Need(next, nameof(next));
 		ResultType<U>.CheckThen();
 
-		return task.IsCompletedSuccessfully
-			? DbResultOps.ThenNextLeavingAsync<DbOption<U>, T, U>(task.Result.Core, next)
-			: ThenAwaited(task, next);
+		if (!task.IsCompletedSuccessfully)
+		{
+			return ThenAwaited(task, next);
+		}
+
+		try
+		{
+			return DbResultOps.ThenNextLeavingAsync<DbOption<U>, T, U>(task.Result.Core, next);
+		}
+		catch (Exception ex)
+		{
+			return ValueTask.FromException<DbOption<U>>(ex);
+		}
 	}
 
 	static async ValueTask<DbOption<U>> ThenAwaited<T, U>(

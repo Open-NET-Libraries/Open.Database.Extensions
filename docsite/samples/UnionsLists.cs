@@ -35,7 +35,7 @@ public static class Lists
 			.Where(static post => post.IsPublished)
 			.Select(static post => post.Title)
 			.OnFailure(log, Log.TitlesNotRead)
-			.Catch(static ex => []);
+			.Catch(static _ => []);
 		#endregion
 
 		return titles;

@@ -446,7 +446,7 @@ static partial class DbResultOps
 
 		try
 		{
-			return next(result.Error!).Core;
+			return next(result.Error).Core;
 		}
 		catch (Exception ex) when (TryRun.IsCase(ex))
 		{

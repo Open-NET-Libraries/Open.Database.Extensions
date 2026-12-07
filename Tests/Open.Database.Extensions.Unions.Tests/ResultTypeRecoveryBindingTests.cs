@@ -97,29 +97,29 @@ public static class ResultTypeRecoveryBindingTests
 	[Fact]
 	public static void OrElse_ForAFailure_OnAResult_StaysADbResult()
 	{
-		Assert.Equal(typeof(DbResult<int>), Of(() => Result().OrElse(static ex => 5)));
-		Assert.Equal(typeof(DbResult<int>), Of(() => Result().OrElse(static ex => new DbTry<int>(5))));
-		Assert.Equal(typeof(DbResult<int>), Of(() => Result().OrElse(static ex => new DbOption<int>(5))));
-		Assert.Equal(typeof(ValueTask<DbResult<int>>), Of(() => ResultTask().OrElse(static ex => 5)));
+		Assert.Equal(typeof(DbResult<int>), Of(() => Result().OrElse(static _ => 5)));
+		Assert.Equal(typeof(DbResult<int>), Of(() => Result().OrElse(static _ => new DbTry<int>(5))));
+		Assert.Equal(typeof(DbResult<int>), Of(() => Result().OrElse(static _ => new DbOption<int>(5))));
+		Assert.Equal(typeof(ValueTask<DbResult<int>>), Of(() => ResultTask().OrElse(static _ => 5)));
 	}
 
 	[Fact]
 	public static void OrElse_ForAFailure_OnADbTry_IsADbTryUnlessTheFunctionCanGiveNone()
 	{
-		Assert.Equal(typeof(DbTry<int>), Of(() => Try().OrElse(static ex => 5)));
+		Assert.Equal(typeof(DbTry<int>), Of(() => Try().OrElse(static _ => 5)));
 		Assert.Equal(typeof(DbTry<int>), Of(() => Try().OrElse(static ex => ex)));
-		Assert.Equal(typeof(DbTry<int>), Of(() => Try().OrElse(static ex => new DbTry<int>(5))));
-		Assert.Equal(typeof(DbResult<int>), Of(() => Try().OrElse(static ex => new DbResult<int>(5))));
-		Assert.Equal(typeof(DbResult<int>), Of(() => Try().OrElse(static ex => new DbOption<int>(5))));
-		Assert.Equal(typeof(DbResult<int>), Of(() => Try().OrElse(static ex => new None())));
+		Assert.Equal(typeof(DbTry<int>), Of(() => Try().OrElse(static _ => new DbTry<int>(5))));
+		Assert.Equal(typeof(DbResult<int>), Of(() => Try().OrElse(static _ => new DbResult<int>(5))));
+		Assert.Equal(typeof(DbResult<int>), Of(() => Try().OrElse(static _ => new DbOption<int>(5))));
+		Assert.Equal(typeof(DbResult<int>), Of(() => Try().OrElse(static _ => new None())));
 		Assert.Equal(typeof(DbTry<int>), Of(() => Try().OrElse(static ex => throw ex)));
-		Assert.Equal(typeof(DbTry<int>), Of(() => Try().OrElse(static ex => default)));
+		Assert.Equal(typeof(DbTry<int>), Of(() => Try().OrElse(static _ => default)));
 		Assert.Equal(typeof(DbResult<int>), Of(() => Try().OrElse(DbResult<int> (Exception ex) => ex is TimeoutException ? new None() : ex)));
 
-		Assert.Equal(typeof(ValueTask<DbTry<int>>), Of(() => TryTask().OrElse(static ex => 5)));
+		Assert.Equal(typeof(ValueTask<DbTry<int>>), Of(() => TryTask().OrElse(static _ => 5)));
 		Assert.Equal(typeof(ValueTask<DbTry<int>>), Of(() => TryTask().OrElse(static ex => throw ex)));
-		Assert.Equal(typeof(ValueTask<DbResult<int>>), Of(() => TryTask().OrElse(static ex => new None())));
-		Assert.Equal(typeof(ValueTask<DbResult<int>>), Of(() => TryTask().OrElse(static ex => new DbResult<int>(5))));
+		Assert.Equal(typeof(ValueTask<DbResult<int>>), Of(() => TryTask().OrElse(static _ => new None())));
+		Assert.Equal(typeof(ValueTask<DbResult<int>>), Of(() => TryTask().OrElse(static _ => new DbResult<int>(5))));
 	}
 
 	// ---- Catch ----
@@ -129,25 +129,27 @@ public static class ResultTypeRecoveryBindingTests
 	[Fact]
 	public static void CatchAll_RemovesTheFailureCase()
 	{
-		Assert.Equal(typeof(DbOption<int>), Of(() => Result().Catch(static ex => 0)));
-		Assert.Equal(typeof(DbOption<int>), Of(() => Result().Catch(static (Exception e) => 0)));
+		Assert.Equal(typeof(DbOption<int>), Of(() => Result().Catch(static _ => 0)));
+		Assert.Equal(typeof(DbOption<int>), Of(() => Result().Catch(static (Exception _) => 0)));
 		Assert.Equal(typeof(DbOption<int>), Of(() => Result().Catch(Zero)));
-		Assert.Equal(typeof(int), Of(() => Try().Catch(static ex => 0)));
-		Assert.Equal(typeof(int), Of(() => Try().Catch(static (Exception e) => 0)));
+		Assert.Equal(typeof(int), Of(() => Try().Catch(static _ => 0)));
+		Assert.Equal(typeof(int), Of(() => Try().Catch(static (Exception _) => 0)));
 		Assert.Equal(typeof(int), Of(() => Try().Catch(Zero)));
-		Assert.Equal(typeof(ValueTask<DbOption<int>>), Of(() => ResultTask().Catch(static ex => 0)));
+		Assert.Equal(typeof(ValueTask<DbOption<int>>), Of(() => ResultTask().Catch(static _ => 0)));
+		Assert.Equal(typeof(ValueTask<DbOption<int>>), Of(() => ResultTask().Catch(static (Exception _) => 0)));
 		Assert.Equal(typeof(ValueTask<DbOption<int>>), Of(() => ResultTask().Catch(Zero)));
-		Assert.Equal(typeof(ValueTask<int>), Of(() => TryTask().Catch(static ex => 0)));
+		Assert.Equal(typeof(ValueTask<int>), Of(() => TryTask().Catch(static _ => 0)));
+		Assert.Equal(typeof(ValueTask<int>), Of(() => TryTask().Catch(static (Exception _) => 0)));
 		Assert.Equal(typeof(ValueTask<int>), Of(() => TryTask().Catch(Zero)));
 	}
 
 	[Fact]
 	public static void ATypedCatch_KeepsTheFailureCase()
 	{
-		Assert.Equal(typeof(DbResult<int>), Of(() => Result().Catch(static (System.Data.Common.DbException e) => 0)));
-		Assert.Equal(typeof(DbTry<int>), Of(() => Try().Catch(static (System.Data.Common.DbException e) => 0)));
-		Assert.Equal(typeof(ValueTask<DbResult<int>>), Of(() => ResultTask().Catch(static (System.Data.Common.DbException e) => 0)));
-		Assert.Equal(typeof(ValueTask<DbTry<int>>), Of(() => TryTask().Catch(static (System.Data.Common.DbException e) => 0)));
+		Assert.Equal(typeof(DbResult<int>), Of(() => Result().Catch(static (System.Data.Common.DbException _) => 0)));
+		Assert.Equal(typeof(DbTry<int>), Of(() => Try().Catch(static (System.Data.Common.DbException _) => 0)));
+		Assert.Equal(typeof(ValueTask<DbResult<int>>), Of(() => ResultTask().Catch(static (System.Data.Common.DbException _) => 0)));
+		Assert.Equal(typeof(ValueTask<DbTry<int>>), Of(() => TryTask().Catch(static (System.Data.Common.DbException _) => 0)));
 	}
 
 	// ---- the plain value ----
@@ -156,26 +158,26 @@ public static class ResultTypeRecoveryBindingTests
 	public static void TheCollapseOperators_GiveThePlainValue()
 	{
 		Assert.Equal(typeof(int), Of(() => Try().OrThrow()));
-		Assert.Equal(typeof(string), Of(() => Try().Match(static x => "v", static ex => "f")));
+		Assert.Equal(typeof(string), Of(() => Try().Match(static _ => "v", static _ => "f")));
 		Assert.Equal(typeof(int), Of(() => Option().OrDefault()));
 		Assert.Equal(typeof(int?), Of(() => Option().OrNull()));
 		Assert.Equal(typeof(int), Of(() => Option().Or(5)));
 		Assert.Equal(typeof(int), Of(() => Option().Or(static () => 5)));
 		Assert.Equal(typeof(int), Of(() => Option().OrThrow()));
 		Assert.Equal(typeof(int), Of(() => Option().OrThrow(static () => new InvalidOperationException())));
-		Assert.Equal(typeof(int), Of(() => Option().OrThrow(7, static s => new InvalidOperationException())));
-		Assert.Equal(typeof(string), Of(() => Option().Match(static x => "v", static () => "n")));
+		Assert.Equal(typeof(int), Of(() => Option().OrThrow(7, static _ => new InvalidOperationException())));
+		Assert.Equal(typeof(string), Of(() => Option().Match(static _ => "v", static () => "n")));
 
 		Assert.Equal(typeof(ValueTask<int>), Of(() => TryTask().OrThrow()));
-		Assert.Equal(typeof(ValueTask<string>), Of(() => TryTask().Match(static x => "v", static ex => "f")));
+		Assert.Equal(typeof(ValueTask<string>), Of(() => TryTask().Match(static _ => "v", static _ => "f")));
 		Assert.Equal(typeof(ValueTask<int>), Of(() => OptionTask().OrDefault()));
 		Assert.Equal(typeof(ValueTask<int?>), Of(() => OptionTask().OrNull()));
 		Assert.Equal(typeof(ValueTask<int>), Of(() => OptionTask().Or(5)));
 		Assert.Equal(typeof(ValueTask<int>), Of(() => OptionTask().Or(static () => 5)));
 		Assert.Equal(typeof(ValueTask<int>), Of(() => OptionTask().OrThrow()));
 		Assert.Equal(typeof(ValueTask<int>), Of(() => OptionTask().OrThrow(static () => new InvalidOperationException())));
-		Assert.Equal(typeof(ValueTask<int>), Of(() => OptionTask().OrThrow(7, static s => new InvalidOperationException())));
-		Assert.Equal(typeof(ValueTask<string>), Of(() => OptionTask().Match(static x => "v", static () => "n")));
+		Assert.Equal(typeof(ValueTask<int>), Of(() => OptionTask().OrThrow(7, static _ => new InvalidOperationException())));
+		Assert.Equal(typeof(ValueTask<string>), Of(() => OptionTask().Match(static _ => "v", static () => "n")));
 	}
 
 	// ---- per item ----
@@ -188,22 +190,22 @@ public static class ResultTypeRecoveryBindingTests
 		ValueTask<DbTry<List<int>>> ListTask() => new(list);
 		ValueTask<DbTry<int[]>> ArrayTask() => new(array);
 
-		Assert.Equal(typeof(DbTry<List<string>>), Of(() => list.Select(static x => "v")));
-		Assert.Equal(typeof(DbTry<List<int>>), Of(() => list.Where(static x => true)));
-		Assert.Equal(typeof(DbTry<string[]>), Of(() => array.Select(static x => "v")));
-		Assert.Equal(typeof(DbTry<int[]>), Of(() => array.Where(static x => true)));
-		Assert.Equal(typeof(ValueTask<DbTry<List<string>>>), Of(() => list.SelectAsync(static x => new ValueTask<string>("v"))));
-		Assert.Equal(typeof(ValueTask<DbTry<List<int>>>), Of(() => list.WhereAsync(static x => new ValueTask<bool>(true))));
-		Assert.Equal(typeof(ValueTask<DbTry<string[]>>), Of(() => array.SelectAsync(static x => new ValueTask<string>("v"))));
-		Assert.Equal(typeof(ValueTask<DbTry<int[]>>), Of(() => array.WhereAsync(static x => new ValueTask<bool>(true))));
+		Assert.Equal(typeof(DbTry<List<string>>), Of(() => list.Select(static _ => "v")));
+		Assert.Equal(typeof(DbTry<List<int>>), Of(() => list.Where(static _ => true)));
+		Assert.Equal(typeof(DbTry<string[]>), Of(() => array.Select(static _ => "v")));
+		Assert.Equal(typeof(DbTry<int[]>), Of(() => array.Where(static _ => true)));
+		Assert.Equal(typeof(ValueTask<DbTry<List<string>>>), Of(() => list.SelectAsync(static _ => new ValueTask<string>("v"))));
+		Assert.Equal(typeof(ValueTask<DbTry<List<int>>>), Of(() => list.WhereAsync(static _ => new ValueTask<bool>(true))));
+		Assert.Equal(typeof(ValueTask<DbTry<string[]>>), Of(() => array.SelectAsync(static _ => new ValueTask<string>("v"))));
+		Assert.Equal(typeof(ValueTask<DbTry<int[]>>), Of(() => array.WhereAsync(static _ => new ValueTask<bool>(true))));
 
-		Assert.Equal(typeof(ValueTask<DbTry<List<string>>>), Of(() => ListTask().Select(static x => "v")));
-		Assert.Equal(typeof(ValueTask<DbTry<List<int>>>), Of(() => ListTask().Where(static x => true)));
-		Assert.Equal(typeof(ValueTask<DbTry<string[]>>), Of(() => ArrayTask().Select(static x => "v")));
-		Assert.Equal(typeof(ValueTask<DbTry<int[]>>), Of(() => ArrayTask().Where(static x => true)));
-		Assert.Equal(typeof(ValueTask<DbTry<List<string>>>), Of(() => ListTask().SelectAsync(static x => new ValueTask<string>("v"))));
-		Assert.Equal(typeof(ValueTask<DbTry<List<int>>>), Of(() => ListTask().WhereAsync(static x => new ValueTask<bool>(true))));
-		Assert.Equal(typeof(ValueTask<DbTry<string[]>>), Of(() => ArrayTask().SelectAsync(static x => new ValueTask<string>("v"))));
-		Assert.Equal(typeof(ValueTask<DbTry<int[]>>), Of(() => ArrayTask().WhereAsync(static x => new ValueTask<bool>(true))));
+		Assert.Equal(typeof(ValueTask<DbTry<List<string>>>), Of(() => ListTask().Select(static _ => "v")));
+		Assert.Equal(typeof(ValueTask<DbTry<List<int>>>), Of(() => ListTask().Where(static _ => true)));
+		Assert.Equal(typeof(ValueTask<DbTry<string[]>>), Of(() => ArrayTask().Select(static _ => "v")));
+		Assert.Equal(typeof(ValueTask<DbTry<int[]>>), Of(() => ArrayTask().Where(static _ => true)));
+		Assert.Equal(typeof(ValueTask<DbTry<List<string>>>), Of(() => ListTask().SelectAsync(static _ => new ValueTask<string>("v"))));
+		Assert.Equal(typeof(ValueTask<DbTry<List<int>>>), Of(() => ListTask().WhereAsync(static _ => new ValueTask<bool>(true))));
+		Assert.Equal(typeof(ValueTask<DbTry<string[]>>), Of(() => ArrayTask().SelectAsync(static _ => new ValueTask<string>("v"))));
+		Assert.Equal(typeof(ValueTask<DbTry<int[]>>), Of(() => ArrayTask().WhereAsync(static _ => new ValueTask<bool>(true))));
 	}
 }

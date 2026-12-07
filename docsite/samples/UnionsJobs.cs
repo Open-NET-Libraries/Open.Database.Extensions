@@ -32,7 +32,7 @@ public static class DraftJobs
 		List<Post> drafts = await posts.Drafts()
 			.Try().ToListAsync(ct)
 			.OnFailure(log, Log.DraftsNotRead)
-			.Catch(static ex => []);
+			.Catch(static _ => []);
 		#endregion
 
 		processed.AddRange(drafts);
