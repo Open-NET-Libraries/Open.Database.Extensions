@@ -13,7 +13,7 @@ The package brings Core with it, at the exact version it was built with, because
 
 <div style="overflow-x: auto; margin: 1rem 0;"><img src="../images/unions-flow.svg" alt="A call after .Try() gives a value, None or an Exception. Then, ThenDo and OnlyIf act on a value, and Select on a list value; OnNone and OrElse act on None; Catch and OnFailure act on an Exception, and so does OrElse when its function takes it. A switch, or OrDefault, Or, OrThrow or Match, ends the chain." style="display: block; width: 100%; min-width: 600px; height: auto;"></div>
 
-One arm for each case, and nothing is thrown for a post that is not there or a read that failed:
+One arm for each case, and nothing is thrown for no row or for a read that failed:
 
 [!code-csharp[](../samples/UnionsEndpoints.cs#unions_post_switch)]
 
@@ -23,7 +23,7 @@ A chain across queries stays one result. `Then` runs on the value, and `OrDefaul
 
 ## The shape
 
-Today, a post that is not there is a `null`, and a failure is a `catch`:
+Today, no row is a `null`, and a failure is a `catch`:
 
 [!code-csharp[](../samples/UnionsEndpoints.cs#unions_post_today)]
 
@@ -31,11 +31,17 @@ After `.Try()` the three outcomes are three arms, and the compiler asks for each
 
 [!code-csharp[](../samples/UnionsEndpoints.cs#unions_post_try)]
 
+`Log.PostNotRead` is a static method that takes the logger and the exception, and passing it with `log` captures nothing. Each is written once, with `[LoggerMessage]` or by hand. These are the ones the samples call:
+
+[!code-csharp[](../samples/UnionsLog.cs#unions_log)]
+
 | Case | `switch` arm | Members |
 |---|---|---|
 | The value | `Post post` | `IsSuccess`, `TryGetValue(out Post? post)` |
 | No row | `None` | `IsNone`, `TryGetValue(out None none)` |
 | An exception was thrown | `Exception` or a subtype of it | `IsFailure`, `Error`, `TryGetValue(out Exception? error)` |
+
+The `Exception =>` arm binds nothing: write `Exception ex =>` to use the exception.
 
 Exactly one of `IsSuccess`, `IsNone` and `IsFailure` is `true`. No row is neither a success nor a failure, so `!IsSuccess` does not mean `IsFailure`.
 
@@ -58,7 +64,7 @@ After `.Try()`, what the database or the mapping throws becomes a case; a mistak
 | `FirstAsync`, `SingleAsync` | the row | no row | anything thrown; more than one row for `SingleAsync` |
 | `ToListAsync`, `ToArrayAsync`, `ToImmutableArrayAsync`, `ToHashSetAsync`, `ToDictionaryAsync` | the collection, possibly empty | never | anything thrown |
 | `AnyAsync`, `CountAsync` | `bool`, `int` | never | anything thrown |
-| `ExecuteScalarAsync` | the value; a NULL into a nullable `T` is the value case holding `null` | no row | anything thrown; a NULL into a non-nullable `T` |
+| `ExecuteScalarAsync` | the value; a found NULL of a nullable `T` is the value case holding `null` | no row | anything thrown; a found NULL for a non-nullable `T` |
 | `ExecuteNonQueryAsync`, `ExecuteReturnAsync<T>`, `ExecuteOutputAsync` | rows affected, the return code, the outputs | never | anything thrown (a call Core refuses throws at the call) |
 
 A `switch` still has a `None` arm where `None` cannot happen. Throw an `UnreachableException` in it, or end with `Match` or `OrThrow`, which have no such arm.
@@ -83,7 +89,7 @@ Operators run on a `DbResult<T>` and on the `ValueTask<DbResult<T>>` a terminal 
 
 The names tell them apart: `ThenDo`, `OnNone` and `OnFailure` look and pass the result on; `OrElse` and `Catch` put another result or value in the place of a case; `OrDefault`, `OrNull`, `Or` and `OrThrow` end the chain. The function says which case `OrElse` acts on: `() => ...` no row, `ex => ...` a failure. `OnNone` runs for any `None` that reaches it, one that `OnlyIf` made too, so its place in the chain matters.
 
-A delegate that throws becomes the failure case. `ThenDo`, `OnNone`, `OnFailure` and `OrThrow(none)` have an overload that passes a state, so a logging call is a static lambda and allocates nothing; a lambda that captures its logger allocates at every call.
+A delegate that throws becomes the failure case. `ThenDo`, `OnNone`, `OnFailure` and `OrThrow(none)` have an overload that passes a state, so a logging call is a static method or a static lambda and allocates nothing; a lambda that captures its logger allocates at every call.
 
 One side effect for each case, written in the order of the cases (any order compiles):
 
@@ -105,9 +111,11 @@ The operators that return a plain value end a chain:
 | `Match(value, none)` | the `none` handler | thrown |
 | `Match(value, none, failure)` | the `none` handler | the `failure` handler; nothing is thrown |
 
+`Match` infers its result type from the handlers. Where the handlers return different types, as `TypedResults.Ok` and `TypedResults.NotFound` do, use a `switch`: it takes its type from what it is assigned or returned to.
+
 A failure is thrown again with its original stack, whatever its type. For no row, `OrThrow()` throws an `InvalidOperationException` that says the query returned no row and names `OrDefault`, `Or` and `Match`. On a value type, `OrDefault()` gives `default` for no row (`0` for an `int`), and `OrNull()` gives `null`. `Or(null)` does not compile for a reference type (error CS0121): use `OrDefault()`.
 
-`OrElse` runs a second query only when the first found nothing, and passes a failure on without running it:
+`OrElse` runs a second query only when the first gave no row, and passes a failure on without running it:
 
 [!code-csharp[](../samples/UnionsPipelines.cs#unions_slug_try)]
 
@@ -152,7 +160,7 @@ The guards see a task only where it is the delegate's own return type. A task ty
 
 ## A found NULL against no row
 
-A scalar whose column allows NULL has three answers that a plain call collapses into one `null`: a value, a NULL, and no row.
+A scalar whose column allows NULL has three answers that a plain call collapses into one `null`: a value, a found NULL, and no row.
 
 [!code-csharp[](../samples/UnionsLists.cs#unions_comments_today)]
 
@@ -160,7 +168,7 @@ After `.Try()` they are three different results. A found NULL is the value case 
 
 [!code-csharp[](../samples/UnionsLists.cs#unions_comments_try)]
 
-For a nullable `T`, test `IsSuccess`: `TryGetValue(out T)` is `false` for a found NULL, while `Error` is `null` as well. A `switch` reaches the NULL in its `null` arm, and leaving that arm out is warning CS8655. `OrDefault()` on an `int` result gives `0` for no row.
+For a nullable `T`, test `IsSuccess`: `TryGetValue(out T)` is `false` for a found NULL, while `Error` is `null` as well. A `switch` reaches a found NULL in its `null` arm, and leaving that arm out is warning CS8655. `OrDefault()` on an `int` result gives `0` for no row.
 
 A reference-type column that can be NULL: declare `T` nullable, or add a `null` arm.
 
@@ -187,7 +195,7 @@ A failure that coincides with a cancellation of the terminal's token is thrown a
 
 A `switch` that only answers 500 in its `Exception` arm hides the exception. Keep it with one of three:
 
-- **Log it, then switch.** `OnFailure(log, static (log, ex) => ...)`, as in the example above, logs where you say and passes the result on. The package never sees `ILogger`: the lambda is yours. A delegate that throws takes the place of the failure, so keep it to the log call.
+- **Log it, then switch.** `OnFailure(log, Log.PostNotRead)`, as in the example above, logs where you say and passes the result on. The package never sees `ILogger`: the method is yours. A delegate that throws takes the place of the failure, so keep it to the log call.
 - **Log in the arm.** `Exception ex => ...` has the exception in hand.
 - **Let it through.** `OrThrow()` and the two-handler `Match` throw the failure again, for the application's exception handler to answer.
 
@@ -230,7 +238,7 @@ Three shapes do not compile, and the fix is one line each:
 
 A read that completes without waiting costs exactly what Core's call costs. The allocation tests (a synthetic and a stub provider, not SQL Server) measure the same bytes for every terminal as for the Core call that does the same work (for `FirstAsync` and `SingleAsync`, both Core's `...OrDefaultAsync` and its `FirstAsync` or `SingleAsync`). A read that suspends costs more than Core's call. The package's own allocation test reports that case and asserts nothing about it, so no figure is quoted here. Timing was not measured.
 
-`.Try()`, a `switch` on the result, and the operators with static lambdas allocate nothing. A lambda that captures allocates its closure at every call, on the success path too. The asynchronous `Then`, `ThenDo`, `OnNone` and `OnFailure` with a static lambda allocate nothing when the function completes at once, and `SelectAsync` and `WhereAsync` then cost the bytes of `Select` and `Where`. Reading the `Value` member directly boxes a value type: use a `switch`.
+`.Try()`, a `switch` on the result, and the operators with static lambdas or static methods allocate nothing. A lambda that captures allocates its closure at every call, on the success path too. The asynchronous `Then`, `ThenDo`, `OnNone` and `OnFailure` with a static lambda allocate nothing when the function completes at once, and `SelectAsync` and `WhereAsync` then cost the bytes of `Select` and `Where`. Reading the `Value` member directly boxes a value type: use a `switch`.
 
 ## What is possible
 
@@ -244,7 +252,7 @@ Each scenario is a compiled sample, written today and with `.Try()`, and checked
 | A pipeline across queries, a second query on `None` | [UnionsPipelines.cs](https://github.com/Open-NET-Libraries/Open.Database.Extensions/blob/master/docsite/samples/UnionsPipelines.cs) | The strongest case; `OrElse` is longer than `??=` and keeps the three-case shape |
 | List processing, a scalar that can be NULL or have no row | [UnionsLists.cs](https://github.com/Open-NET-Libraries/Open.Database.Extensions/blob/master/docsite/samples/UnionsLists.cs) | Per-item operators; more lines for the scalar, and the only form that tells NULL from no row |
 | A write, a conflict | [UnionsEndpoints.cs](https://github.com/Open-NET-Libraries/Open.Database.Extensions/blob/master/docsite/samples/UnionsEndpoints.cs) | `OnlyIf` for the 404; arms for subtypes |
-| An output parameter (SQL Server) | [UnionsOutput.cs](https://github.com/Open-NET-Libraries/Open.Database.Extensions/blob/master/docsite/samples/UnionsOutput.cs) | Little: there is no "not found" to tell apart, so a plain `try` is as clear. Compiled, not run |
+| An output parameter (SQL Server) | [UnionsOutput.cs](https://github.com/Open-NET-Libraries/Open.Database.Extensions/blob/master/docsite/samples/UnionsOutput.cs) | Little: there is no no-row case to tell apart, so a plain `try` is as clear. Compiled, not run |
 | A result that holds your own union | [UnionsOwnUnion.cs](https://github.com/Open-NET-Libraries/Open.Database.Extensions/blob/master/docsite/samples/UnionsOwnUnion.cs) | One flat `switch` over the union's cases beside `None` and `Exception`. Compiled, not run |
 
 Without `.Try()`, returning `posts.ById(id).SingleOrDefaultAsync(ct)` from an endpoint is the shortest of all, and answers 200 with a `null` body where a 404 belongs.

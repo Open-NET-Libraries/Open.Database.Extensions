@@ -33,7 +33,7 @@ public static class Pipelines
 			.Then(post => authors.ById(post.AuthorId)
 				.Try().SingleAsync(ct)
 				.Then(author => $"{post.Title}, by {author.Name}"))
-			.OrDefault(); // not found: null; failed: the exception is thrown here
+			.OrDefault(); // no row: null; a failure is thrown here
 		#endregion
 
 		return byline;
@@ -52,25 +52,25 @@ public static class Pipelines
 	public static async Task<DbResult<Post>> BySlugTryAsync(PostCommands posts, string slug, CancellationToken ct)
 	{
 		#region unions_slug_try
-		DbResult<Post> post = await posts.BySlug(slug)
+		DbResult<Post> result = await posts.BySlug(slug)
 			.Try().SingleAsync(ct)
 			.OrElse(() => posts.ByFormerSlug(slug)
 				.Try().SingleAsync(ct));
 		#endregion
 
-		return post;
+		return result;
 	}
 
 	public static async Task<DbResult<Post>> FailureOrElseAsync(PostCommands posts, int id, CancellationToken ct)
 	{
 		#region unions_failure_orelse
 		// A database error is replaced by one that names the post; any other failure stays the failure it was.
-		DbResult<Post> post = await posts.ById(id)
+		DbResult<Post> result = await posts.ById(id)
 			.Try().SingleAsync(ct)
 			.OrElse(ex => ex is DbException ? new InvalidOperationException($"Post {id} could not be read.", ex) : ex);
 		#endregion
 
-		return post;
+		return result;
 	}
 
 	public static async Task<Post> OrThrowNoRowAsync(PostCommands posts, int id, CancellationToken ct)
@@ -87,13 +87,13 @@ public static class Pipelines
 	public static async Task<DbResult<Post>> SideEffectsAsync(PostCommands posts, ILogger<PostCommands> log, int id, CancellationToken ct)
 	{
 		#region unions_side_effects
-		DbResult<Post> post = await posts.ById(id)
+		DbResult<Post> result = await posts.ById(id)
 			.Try().SingleAsync(ct)
-			.ThenDo(log, static (log, _) => log.LogInformation("The post was read."))
-			.OnNone(log, static log => log.LogInformation("There is no such post."))
-			.OnFailure(log, static (log, ex) => log.LogError(ex, "The post could not be read."));
+			.ThenDo(log, Log.PostRead)
+			.OnNone(log, Log.NoSuchPost)
+			.OnFailure(log, Log.PostNotRead);
 		#endregion
 
-		return post;
+		return result;
 	}
 }

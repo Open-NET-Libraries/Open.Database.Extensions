@@ -72,7 +72,7 @@ public static class PostEndpoints
 			async Task<Results<Ok<Post>, NotFound, ProblemHttpResult>> (int id, PostCommands posts, ILogger<PostCommands> log, CancellationToken ct)
 				=> await posts.ById(id)
 					.Try().SingleAsync(ct)
-					.OnFailure(log, static (log, ex) => log.LogError(ex, "The post could not be read.")) switch
+					.OnFailure(log, Log.PostNotRead) switch
 					{
 						Post post => TypedResults.Ok(post),
 						None => TypedResults.NotFound(),
@@ -82,12 +82,12 @@ public static class PostEndpoints
 
 		#region unions_post_match
 		app.MapGet("/match/posts/{id:int}",
-			async Task<Results<Ok<Post>, NotFound>> (int id, PostCommands posts, CancellationToken ct)
+			async Task<IResult> (int id, PostCommands posts, CancellationToken ct)
 				=> await posts.ById(id)
 					.Try().SingleAsync(ct)
-					.Match<Post, Results<Ok<Post>, NotFound>>(
-						static post => TypedResults.Ok(post),
-						static () => TypedResults.NotFound()));
+					.Match(
+						static post => Results.Ok(post),
+						static () => Results.NotFound()));
 		#endregion
 
 		#region unions_delete_try
@@ -96,7 +96,7 @@ public static class PostEndpoints
 				=> await posts.Delete(id)
 					.Try().ExecuteNonQueryAsync(ct)
 					.OnlyIf(static rows => rows > 0)
-					.OnFailure(log, static (log, ex) => log.LogError(ex, "The post could not be deleted.")) switch
+					.OnFailure(log, Log.PostNotDeleted) switch
 					{
 						int => TypedResults.NoContent(),
 						None => TypedResults.NotFound(),

@@ -38,7 +38,7 @@ public sealed class TryPostsController(PostCommands posts, ILogger<PostCommands>
 	public async Task<ActionResult<Post>> Get(int id, CancellationToken ct)
 		=> await posts.ById(id)
 			.Try().SingleAsync(ct)
-			.OnFailure(log, static (log, ex) => log.LogError(ex, "The post could not be read.")) switch
+			.OnFailure(log, Log.PostNotRead) switch
 			{
 				Post post => post,
 				None => NotFound(),
