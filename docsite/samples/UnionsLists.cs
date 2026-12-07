@@ -29,16 +29,13 @@ public static class Lists
 	public static async Task<List<string>> TitlesTryAsync(PostCommands posts, ILogger<PostCommands> log, int authorId, CancellationToken ct)
 	{
 		#region unions_titles_try
-		// No row and any failure become an empty list; cancellation still throws.
+		// Any failure becomes an empty list; cancellation still throws.
 		List<string> titles = await posts.ByAuthor(authorId)
 			.Try().ToListAsync(ct)
 			.Where(static post => post.IsPublished)
 			.Select(static post => post.Title)
-			.OnFailure(log, Log.TitlesNotRead) switch
-			{
-				List<string> list => list,
-				None or Exception => [],
-			};
+			.OnFailure(log, Log.TitlesNotRead)
+			.Catch(static ex => []);
 		#endregion
 
 		return titles;
