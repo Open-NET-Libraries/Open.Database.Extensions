@@ -260,7 +260,7 @@ public static partial class DbResultTaskExtensions
 		=> DbResultOps.Catch(
 			await DbResultOps.Settled(task).ConfigureAwait(false), recover);
 
-	// ---- ThenDo, OnFailure, OrElse ----
+	// ---- ThenDo, OnNone, OnFailure, OrElse ----
 
 	/// <summary>
 	/// <see cref="DbResultExtensions.ThenDo{T}(DbResult{T}, Action{T})"/> on the task of a result: runs an action on the value and passes the result on unchanged.
@@ -319,6 +319,62 @@ public static partial class DbResultTaskExtensions
 			await DbResultOps.Settled(task).ConfigureAwait(false),
 			state,
 			action);
+
+	/// <summary>
+	/// <see cref="DbResultExtensions.OnNone{T}(DbResult{T}, Action)"/> on the task of a result: runs a side effect when there is no row.
+	/// </summary>
+	/// <typeparam name="T">The type of the value.</typeparam>
+	/// <param name="task">The task of the result.</param>
+	/// <param name="action">The side effect.</param>
+	/// <returns>A task of the result; or of the failure of <paramref name="action"/>.</returns>
+	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-guard']/*" />
+	/// <seealso cref="DbResultExtensions.OnNone{T}(DbResult{T}, Action)"/>
+	public static ValueTask<DbResult<T>> OnNone<T>(
+		this ValueTask<DbResult<T>> task,
+		Action action)
+	{
+		DbResultExtensions.Need(action, nameof(action));
+
+		return task.IsCompletedSuccessfully
+			? new(DbResultOps.OnNone(task.Result, action))
+			: OnNoneAsync(task, action);
+	}
+
+	static async ValueTask<DbResult<T>> OnNoneAsync<T>(
+		ValueTask<DbResult<T>> task,
+		Action action)
+		=> DbResultOps.OnNone(
+			await DbResultOps.Settled(task).ConfigureAwait(false), action);
+
+	/// <summary>
+	/// <see cref="DbResultExtensions.OnNone{T, TState}(DbResult{T}, TState, Action{TState})"/> on the task of a result.
+	/// </summary>
+	/// <typeparam name="T">The type of the value.</typeparam>
+	/// <typeparam name="TState">The type of the state.</typeparam>
+	/// <param name="task">The task of the result.</param>
+	/// <param name="state">What <paramref name="action"/> gets.</param>
+	/// <param name="action">The side effect.</param>
+	/// <returns>A task of the result; or of the failure of <paramref name="action"/>.</returns>
+	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-guard']/*" />
+	/// <seealso cref="DbResultExtensions.OnNone{T, TState}(DbResult{T}, TState, Action{TState})"/>
+	public static ValueTask<DbResult<T>> OnNone<T, TState>(
+		this ValueTask<DbResult<T>> task,
+		TState state,
+		Action<TState> action)
+	{
+		DbResultExtensions.Need(action, nameof(action));
+
+		return task.IsCompletedSuccessfully
+			? new(DbResultOps.OnNone(task.Result, state, action))
+			: OnNoneAsync(task, state, action);
+	}
+
+	static async ValueTask<DbResult<T>> OnNoneAsync<T, TState>(
+		ValueTask<DbResult<T>> task,
+		TState state,
+		Action<TState> action)
+		=> DbResultOps.OnNone(
+			await DbResultOps.Settled(task).ConfigureAwait(false), state, action);
 
 	/// <summary>
 	/// <see cref="DbResultExtensions.OnFailure{T}(DbResult{T}, Action{Exception})"/> on the task of a result: runs an action on the exception of a failure and passes the result on unchanged.
@@ -442,6 +498,68 @@ public static partial class DbResultTaskExtensions
 		Func<TState, T, ValueTask> action)
 		=> await DbResultOps
 			.ThenDoAsync(
+				await DbResultOps.Settled(task).ConfigureAwait(false),
+				state,
+				action)
+			.ConfigureAwait(false);
+
+	/// <summary>
+	/// <see cref="DbResultExtensions.OnNone{T}(DbResult{T}, Func{ValueTask})"/> on the task of a result.
+	/// </summary>
+	/// <typeparam name="T">The type of the value.</typeparam>
+	/// <param name="task">The task of the result.</param>
+	/// <param name="action">The side effect, which is awaited.</param>
+	/// <returns>A task of the result; or of the failure of <paramref name="action"/>.</returns>
+	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-guard']/*" />
+	/// <seealso cref="DbResultExtensions.OnNone{T}(DbResult{T}, Func{ValueTask})"/>
+	public static ValueTask<DbResult<T>> OnNone<T>(
+		this ValueTask<DbResult<T>> task,
+		Func<ValueTask> action)
+	{
+		DbResultExtensions.Need(action, nameof(action));
+
+		return task.IsCompletedSuccessfully
+			? DbResultOps.OnNoneAsync(task.Result, action)
+			: OnNoneAsync(task, action);
+	}
+
+	static async ValueTask<DbResult<T>> OnNoneAsync<T>(
+		ValueTask<DbResult<T>> task,
+		Func<ValueTask> action)
+		=> await DbResultOps
+			.OnNoneAsync(
+				await DbResultOps.Settled(task).ConfigureAwait(false), action)
+			.ConfigureAwait(false);
+
+	/// <summary>
+	/// <see cref="DbResultExtensions.OnNone{T, TState}(DbResult{T}, TState, Func{TState, ValueTask})"/> on the task of a result.
+	/// </summary>
+	/// <typeparam name="T">The type of the value.</typeparam>
+	/// <typeparam name="TState">The type of the state.</typeparam>
+	/// <param name="task">The task of the result.</param>
+	/// <param name="state">What <paramref name="action"/> gets.</param>
+	/// <param name="action">The side effect, which is awaited.</param>
+	/// <returns>A task of the result; or of the failure of <paramref name="action"/>.</returns>
+	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-guard']/*" />
+	/// <seealso cref="DbResultExtensions.OnNone{T, TState}(DbResult{T}, TState, Func{TState, ValueTask})"/>
+	public static ValueTask<DbResult<T>> OnNone<T, TState>(
+		this ValueTask<DbResult<T>> task,
+		TState state,
+		Func<TState, ValueTask> action)
+	{
+		DbResultExtensions.Need(action, nameof(action));
+
+		return task.IsCompletedSuccessfully
+			? DbResultOps.OnNoneAsync(task.Result, state, action)
+			: OnNoneAsync(task, state, action);
+	}
+
+	static async ValueTask<DbResult<T>> OnNoneAsync<T, TState>(
+		ValueTask<DbResult<T>> task,
+		TState state,
+		Func<TState, ValueTask> action)
+		=> await DbResultOps
+			.OnNoneAsync(
 				await DbResultOps.Settled(task).ConfigureAwait(false),
 				state,
 				action)

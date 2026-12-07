@@ -164,7 +164,7 @@ static class DbResultOps
 		}
 	}
 
-	// ---- ThenDo, OnFailure, OrElse ----
+	// ---- ThenDo, OnNone, OnFailure, OrElse ----
 
 	public static DbResult<T> ThenDo<T>(
 		DbResult<T> result,
@@ -199,6 +199,47 @@ static class DbResultOps
 		try
 		{
 			action(state, result.GetValue());
+			return result;
+		}
+		catch (Exception ex) when (TryRun.IsCase(ex))
+		{
+			return new DbResult<T>(ex);
+		}
+	}
+
+	public static DbResult<T> OnNone<T>(
+		DbResult<T> result,
+		Action action)
+	{
+		if (!result.IsNone)
+		{
+			return result;
+		}
+
+		try
+		{
+			action();
+			return result;
+		}
+		catch (Exception ex) when (TryRun.IsCase(ex))
+		{
+			return new DbResult<T>(ex);
+		}
+	}
+
+	public static DbResult<T> OnNone<T, TState>(
+		DbResult<T> result,
+		TState state,
+		Action<TState> action)
+	{
+		if (!result.IsNone)
+		{
+			return result;
+		}
+
+		try
+		{
+			action(state);
 			return result;
 		}
 		catch (Exception ex) when (TryRun.IsCase(ex))
@@ -280,6 +321,45 @@ static class DbResultOps
 		try
 		{
 			return Awaited(result, action(state, result.GetValue()));
+		}
+		catch (Exception ex) when (TryRun.IsCase(ex))
+		{
+			return new(new DbResult<T>(ex));
+		}
+	}
+
+	public static ValueTask<DbResult<T>> OnNoneAsync<T>(
+		DbResult<T> result,
+		Func<ValueTask> action)
+	{
+		if (!result.IsNone)
+		{
+			return new(result);
+		}
+
+		try
+		{
+			return Awaited(result, action());
+		}
+		catch (Exception ex) when (TryRun.IsCase(ex))
+		{
+			return new(new DbResult<T>(ex));
+		}
+	}
+
+	public static ValueTask<DbResult<T>> OnNoneAsync<T, TState>(
+		DbResult<T> result,
+		TState state,
+		Func<TState, ValueTask> action)
+	{
+		if (!result.IsNone)
+		{
+			return new(result);
+		}
+
+		try
+		{
+			return Awaited(result, action(state));
 		}
 		catch (Exception ex) when (TryRun.IsCase(ex))
 		{
