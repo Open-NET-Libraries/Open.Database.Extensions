@@ -325,4 +325,49 @@ public static class AsyncBindingTests
 
 		Assert.True(bad.Count == 0, string.Join(Environment.NewLine, bad));
 	}
+
+	// A lambda that only throws, or answers default, fits every overload of its shape. Where a ValueTask form exists (ThenDo, OnFailure) it binds that one on the plain receiver;
+	// where none does (Catch, Or, OnlyIf, plain OrElse) it must keep binding the synchronous one, so a future overload cannot break these.
+	[Fact]
+	public static void AThrowOnlyLambda_OnThenDoAndOnFailure_OfAPlainResult_BindsTheValueTaskForm()
+	{
+		var found = ShapeCompileTests.Diagnose("""
+			static void M(DbResult<int> r)
+			{
+				ValueTask<DbResult<int>> a = r.OnFailure(ex => throw new InvalidOperationException());
+				ValueTask<DbResult<int>> b = r.ThenDo(x => throw new InvalidOperationException());
+				ValueTask<DbResult<int>> c = r.OnFailure(ex => { throw new InvalidOperationException(); });
+			}
+			""");
+
+		Assert.True(found.Length == 0, ShapeCompileTests.Show(found));
+	}
+
+	[Fact]
+	public static void AThrowOnlyOrDefaultBodiedLambda_OnCatchOrOnlyIfOrAndOrElse_BindsTheSynchronousForm()
+	{
+		var found = ShapeCompileTests.Diagnose("""
+			static void M(DbResult<int> r, ValueTask<DbResult<int>> t)
+			{
+				int a = r.Or(() => throw new InvalidOperationException());
+				int b = r.Or(() => default);
+				DbResult<int> c = r.Catch(ex => throw new InvalidOperationException());
+				DbResult<int> d = r.Catch(ex => default);
+				DbResult<int> e = r.Catch((InvalidOperationException ex) => throw new InvalidOperationException());
+				DbResult<int> f = r.Catch((InvalidOperationException ex) => default);
+				DbResult<int> g = r.OnlyIf(x => throw new InvalidOperationException());
+				DbResult<int> h = r.OrElse(() => throw new InvalidOperationException());
+				DbResult<int> i = r.OrElse(() => default);
+
+				ValueTask<int> j = t.Or(() => throw new InvalidOperationException());
+				ValueTask<int> k = t.Or(() => default);
+				ValueTask<DbResult<int>> l = t.Catch(ex => throw new InvalidOperationException());
+				ValueTask<DbResult<int>> m = t.Catch(ex => default);
+				ValueTask<DbResult<int>> n = t.Catch((InvalidOperationException ex) => default);
+				ValueTask<DbResult<int>> o = t.OnlyIf(x => throw new InvalidOperationException());
+			}
+			""");
+
+		Assert.True(found.Length == 0, ShapeCompileTests.Show(found));
+	}
 }

@@ -114,7 +114,7 @@ A failure is thrown again with its original stack. `Or(null)` does not compile f
 
 ## Asynchronous delegates
 
-`Then`, `ThenDo` and `OnFailure` take a plain function or one that returns a `ValueTask`, under the same name; an `async` lambda is awaited. Per item, `SelectAsync` and `WhereAsync` take a `ValueTask` function and await each item in order, one at a time. To call a method that returns a `Task`, call it inside an `async` lambda and await it.
+`Then`, `ThenDo` and `OnFailure` take a plain function or one that returns a `ValueTask`, under the same name; an `async` lambda is awaited. Per item, `SelectAsync` and `WhereAsync` take a `ValueTask` function and await each item in order, one at a time. On the task of a result, `OrElse` also takes a function that returns a task, to run a second query. Nothing else takes one: `OnlyIf`, `Catch`, `Or(factory)` and `OrElse` on a plain result take plain functions. To call a method that returns a `Task`, call it inside an `async` lambda and await it.
 
 A name ends in `Async` only where the plain name does a different job: the terminals, and `SelectAsync` and `WhereAsync` beside LINQ's `Select` and `Where`. An operator on the result itself (`Then`, `ThenDo`, `OnFailure`) never ends in `Async`: it awaits a `ValueTask` function under its own name.
 
