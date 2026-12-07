@@ -1,7 +1,7 @@
 namespace Open.Database.Extensions;
 
 /// <summary>
-/// <c>.Try()</c>: the one thing this package adds to a query, a scalar call, a write or a command. Its terminals give a <see cref="DbResult{T}"/> instead of throwing.
+/// <c>.Try()</c>: the one thing this package adds to a query, a scalar call, a write or a command. Its terminals give a result you switch on instead of throwing: <see cref="DbResult{T}"/> where no row is a possible answer, <see cref="DbTry{T}"/> where it is not.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -23,6 +23,7 @@ namespace Open.Database.Extensions;
 /// </code>
 /// </example>
 /// <seealso cref="DbResult{T}"/>
+/// <seealso cref="DbTry{T}"/>
 public static class TryExtensions
 {
 	/// <summary>

@@ -1,11 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
 	<PropertyGroup>
-		<Description>A call that returns a DbResult: the value, None (no row), or the exception that was thrown, as a C# union you switch on. Add .Try() to a query, scalar or write, and the terminal gives the result instead of throwing. Includes Open.Database.Extensions.Core.</Description>
+		<Description>Add .Try() to a query, scalar or write, and the terminal gives a C# union you switch on instead of throwing. The union has only the cases that can happen: the value, None (no row) and the exception that was thrown. Includes Open.Database.Extensions.Core.</Description>
 		<PackageTags>ado.net;sql;database;union;result;error-handling;async;data-access</PackageTags>
 
 		<!-- C# unions need .NET 11: one target, instead of the four of Source/Directory.Build.props. -->
 		<TargetFrameworks>net11.0</TargetFrameworks>
+
+		<!-- This package alone is ahead of the shared version of Source/Directory.Build.props. -->
+		<VersionPrefix>11.0.2</VersionPrefix>
 	</PropertyGroup>
 
 	<ItemGroup>

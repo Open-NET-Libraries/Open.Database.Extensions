@@ -338,8 +338,8 @@ public static class SideEffectTests
 		DbResult<int> viaFirst = await Modes.Run(
 			mode,
 			new DbResult<int>(new None()),
-			r => r.OrElse(static () => 1).OrElse(() => { secondRuns++; return 2; }),
-			t => t.OrElse(static () => 1).OrElse(() => { secondRuns++; return 2; }));
+			r => r.OrElse(static () => new DbResult<int>(1)).OrElse(() => { secondRuns++; return new DbResult<int>(2); }),
+			t => t.OrElse(static () => new DbResult<int>(1)).OrElse(() => { secondRuns++; return new DbResult<int>(2); }));
 		DbResult<int> viaSecond = await Modes.Run(
 			mode,
 			new DbResult<int>(new None()),

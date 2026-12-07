@@ -1,18 +1,19 @@
 namespace Open.Database.Extensions;
 
 /// <summary>
-/// The operators of a <see cref="DbResult{T}"/>: keep going from a value, handle a failure, run a side effect, and collapse the result to a plain value.
+/// The operators of a <see cref="DbResult{T}"/>, a <see cref="DbTry{T}"/> and a <see cref="DbOption{T}"/>: keep going from a value, handle a failure or a missing row, run a side effect, and collapse the result to a plain value.
 /// </summary>
 /// <remarks>
 /// <para>
-/// After <c>.Try()</c>, an operator gives a case instead of throwing what its delegate threw; it still throws, at the call, for a <see langword="null"/> delegate and a type the package refuses (<see cref="NotSupportedException"/>), and the cancellation of the terminal's token is never a case.
-/// What returns a plain value (<c>OrDefault</c>, <c>OrNull</c>, <c>Or</c>, <c>OrThrow</c> and the two-handler <c>Match</c>) can throw a failure.
+/// A result offers the operators for the cases it has, and an operator that removes a case returns the narrower type.
 /// The same operators exist on the <see cref="ValueTask{TResult}"/> of a result in <see cref="DbResultTaskExtensions"/>, so a chain awaits once, at its end; the example below is that task chain.
 /// </para>
 /// <para>
-/// An operator that keeps the shape (<c>Then</c>, <c>OnlyIf</c>, <c>Catch</c>, <c>OnSuccess</c>, <c>OnNone</c>, <c>OnFailure</c>, <c>OrElse</c>, <c>Select</c>, <c>Where</c>) turns what its delegate throws into the failure case.
-/// The exception is an <see cref="OperationCanceledException"/> whose own token is canceled: it is thrown again, so a cancellation is never a case.
-/// A delegate that is <see langword="null"/> is refused at the call with <see cref="ArgumentNullException"/>.
+/// The return type of an operator decides what happens to what its delegate throws.
+/// Where it returns a <see cref="DbResult{T}"/> or a <see cref="DbTry{T}"/>, the exception becomes the failure case.
+/// Where it returns a <see cref="DbOption{T}"/> or a plain value, which have no failure case, the exception leaves the chain.
+/// An <see cref="OperationCanceledException"/> whose own token is canceled is thrown again in both, so a cancellation is never a case.
+/// A delegate that is <see langword="null"/> is refused at the call with <see cref="ArgumentNullException"/>, and a type the package refuses with <see cref="NotSupportedException"/>.
 /// </para>
 /// <para>See <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/unions.html">Unions</see>.</para>
 /// </remarks>
@@ -88,7 +89,7 @@ public static partial class DbResultExtensions
 	{
 		Need(next, nameof(next));
 		ResultType<U>.CheckThen();
-		return DbResultOps.ThenNext(result, next);
+		return DbResultOps.ThenNext<T, DbResult<U>, U>(result, next);
 	}
 
 	/// <summary>
@@ -112,7 +113,7 @@ public static partial class DbResultExtensions
 	{
 		Need(map, nameof(map));
 		ResultType<U>.CheckThen();
-		return DbResultOps.ThenMapAsync(result, map);
+		return DbResultOps.ThenMapAsync<DbResult<U>, T, U>(result, map);
 	}
 
 	/// <summary>
@@ -135,7 +136,7 @@ public static partial class DbResultExtensions
 	{
 		Need(next, nameof(next));
 		ResultType<U>.CheckThen();
-		return DbResultOps.ThenNextAsync(result, next);
+		return DbResultOps.ThenNextAsync<DbResult<U>, T, DbResult<U>, U>(result, next);
 	}
 
 	/// <summary>
@@ -168,34 +169,34 @@ public static partial class DbResultExtensions
 	// ---- Catch ----
 
 	/// <summary>
-	/// Turns a failure into a value. A value, <see cref="None"/> and a result that was never assigned pass on unchanged.
+	/// Turns every failure into a value, so what is returned has no failure case: a value or <see cref="None"/>.
 	/// </summary>
 	/// <typeparam name="T">The type of the value.</typeparam>
 	/// <param name="result">The result.</param>
 	/// <param name="recover">Gets the value to use from the exception. It does not run for a result that was never assigned.</param>
-	/// <returns>The value <paramref name="recover"/> returns; or <paramref name="result"/> when it is not a failure; or the failure of <paramref name="recover"/>.</returns>
+	/// <returns>The value <paramref name="recover"/> returns for a failure; otherwise the value or <see cref="None"/> of <paramref name="result"/>.</returns>
 	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-guard']/*" />
 	/// <remarks>
-	/// <include file="Unions.docs.xml" path="docs/members[@name='delegate-case']/*" />
-	/// It catches every failure a result can hold, an <see cref="OperationCanceledException"/> the terminal's own token did not cancel included. A cancellation the <paramref name="recover"/> delegate itself throws, with its own token canceled, passes through.
+	/// It catches every failure a result can hold, an <see cref="OperationCanceledException"/> the terminal's own token did not cancel included.
+	/// What <paramref name="recover"/> itself throws leaves the chain, like a <see langword="throw"/> inside a <see langword="catch"/> block; the returned type has no failure case to hold it.
 	/// A <c>Catch</c> that returns a fallback without logging hides bugs in the delegates before it: log first, with <see cref="OnFailure{T}(DbResult{T}, Action{Exception})"/>.
-	/// A result that was never assigned (a <see langword="default"/> result) is a defect in the caller's code, not a failure of a call, so it passes through unchanged and a fallback does not hide it; <see cref="OnFailure{T}(DbResult{T}, Action{Exception})"/> still sees it.
+	/// A result that was never assigned (a <see langword="default"/> result) is a defect in the caller's code, not a failure of a call, so what is returned is a <see langword="default"/> <see cref="DbOption{T}"/> and the fallback does not hide it; <see cref="OnFailure{T}(DbResult{T}, Action{Exception})"/> before the <c>Catch</c> still sees it.
 	/// </remarks>
 	/// <example>
 	/// <code language="csharp">
-	/// DbResult&lt;int?&gt; count = await posts.CommentCount(id)
+	/// DbOption&lt;int?&gt; count = await posts.CommentCount(id)
 	///     .Try().ExecuteScalarAsync(ct)
 	///     .OnFailure(log, static (log, ex) => log.LogError(ex, "The count could not be read."))
 	///     .Catch(static _ => 0);
 	/// </code>
 	/// </example>
 	/// <seealso cref="Catch{T, TException}(DbResult{T}, Func{TException, T})"/>
-	public static DbResult<T> Catch<T>(
+	public static DbOption<T> Catch<T>(
 		this DbResult<T> result,
 		Func<Exception, T> recover)
 	{
 		Need(recover, nameof(recover));
-		return DbResultOps.Catch(result, recover);
+		return new DbOption<T>(DbResultOps.CatchAll(result, recover));
 	}
 
 	/// <summary>
@@ -376,7 +377,7 @@ public static partial class DbResultExtensions
 		Action<Exception> action)
 	{
 		Need(action, nameof(action));
-		return DbResultOps.OnFailure(result, action);
+		return DbResultOps.OnFailure<DbResult<T>, T>(result, action);
 	}
 
 	/// <summary>
@@ -407,7 +408,7 @@ public static partial class DbResultExtensions
 		Action<TState, Exception> action)
 	{
 		Need(action, nameof(action));
-		return DbResultOps.OnFailure(result, state, action);
+		return DbResultOps.OnFailure<DbResult<T>, T, TState>(result, state, action);
 	}
 
 	/// <summary>
@@ -427,7 +428,7 @@ public static partial class DbResultExtensions
 		Func<T, ValueTask> action)
 	{
 		Need(action, nameof(action));
-		return DbResultOps.OnSuccessAsync(result, action);
+		return DbResultOps.OnSuccessAsync<DbResult<T>, T>(result, action);
 	}
 
 	/// <summary>
@@ -450,7 +451,7 @@ public static partial class DbResultExtensions
 		Func<TState, T, ValueTask> action)
 	{
 		Need(action, nameof(action));
-		return DbResultOps.OnSuccessAsync(result, state, action);
+		return DbResultOps.OnSuccessAsync<DbResult<T>, T, TState>(result, state, action);
 	}
 
 	/// <summary>
@@ -467,7 +468,7 @@ public static partial class DbResultExtensions
 		Func<ValueTask> action)
 	{
 		Need(action, nameof(action));
-		return DbResultOps.OnNoneAsync(result, action);
+		return DbResultOps.OnNoneAsync<DbResult<T>, T>(result, action);
 	}
 
 	/// <summary>
@@ -487,7 +488,7 @@ public static partial class DbResultExtensions
 		Func<TState, ValueTask> action)
 	{
 		Need(action, nameof(action));
-		return DbResultOps.OnNoneAsync(result, state, action);
+		return DbResultOps.OnNoneAsync<DbResult<T>, T, TState>(result, state, action);
 	}
 
 	/// <summary>
@@ -509,7 +510,7 @@ public static partial class DbResultExtensions
 		Func<Exception, ValueTask> action)
 	{
 		Need(action, nameof(action));
-		return DbResultOps.OnFailureAsync(result, action);
+		return DbResultOps.OnFailureAsync<DbResult<T>, T>(result, action);
 	}
 
 	/// <summary>
@@ -532,7 +533,7 @@ public static partial class DbResultExtensions
 		Func<TState, Exception, ValueTask> action)
 	{
 		Need(action, nameof(action));
-		return DbResultOps.OnFailureAsync(result, state, action);
+		return DbResultOps.OnFailureAsync<DbResult<T>, T, TState>(result, state, action);
 	}
 
 	/// <summary>
@@ -560,7 +561,7 @@ public static partial class DbResultExtensions
 		Func<DbResult<T>> next)
 	{
 		Need(next, nameof(next));
-		return DbResultOps.OrElse(result, next);
+		return DbResultOps.OrElseNone<T, DbResult<T>>(result, next);
 	}
 
 	/// <summary>
@@ -590,6 +591,6 @@ public static partial class DbResultExtensions
 		Func<Exception, DbResult<T>> next)
 	{
 		Need(next, nameof(next));
-		return DbResultOps.OrElse(result, next);
+		return DbResultOps.OrElseError<T, DbResult<T>>(result, next);
 	}
 }

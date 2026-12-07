@@ -351,18 +351,18 @@ public static class AsyncBindingTests
 			{
 				int a = r.Or(() => throw new InvalidOperationException());
 				int b = r.Or(() => default);
-				DbResult<int> c = r.Catch(ex => throw new InvalidOperationException());
-				DbResult<int> d = r.Catch(ex => default);
+				DbOption<int> c = r.Catch(ex => throw new InvalidOperationException());
+				DbOption<int> d = r.Catch(ex => default);
 				DbResult<int> e = r.Catch((InvalidOperationException ex) => throw new InvalidOperationException());
 				DbResult<int> f = r.Catch((InvalidOperationException ex) => default);
 				DbResult<int> g = r.OnlyIf(x => throw new InvalidOperationException());
-				DbResult<int> h = r.OrElse(() => throw new InvalidOperationException());
-				DbResult<int> i = r.OrElse(() => default);
+				DbTry<int> h = r.OrElse(() => throw new InvalidOperationException());
+				DbTry<int> i = r.OrElse(() => default);
 
 				ValueTask<int> j = t.Or(() => throw new InvalidOperationException());
 				ValueTask<int> k = t.Or(() => default);
-				ValueTask<DbResult<int>> l = t.Catch(ex => throw new InvalidOperationException());
-				ValueTask<DbResult<int>> m = t.Catch(ex => default);
+				ValueTask<DbOption<int>> l = t.Catch(ex => throw new InvalidOperationException());
+				ValueTask<DbOption<int>> m = t.Catch(ex => default);
 				ValueTask<DbResult<int>> n = t.Catch((InvalidOperationException ex) => default);
 				ValueTask<DbResult<int>> o = t.OnlyIf(x => throw new InvalidOperationException());
 			}

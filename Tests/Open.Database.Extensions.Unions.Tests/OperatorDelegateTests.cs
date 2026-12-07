@@ -69,7 +69,6 @@ public static class OperatorDelegateTests
 		new("Then(async next)", Value, false, false, null, t => r => r.Then(NextAsync(t))),
 		new("Then(async next, awaited)", Value, false, false, null, t => r => r.Then(NextAwaited(t))),
 		new("OnlyIf", Value, true, true, t => r => r.OnlyIf(Test(t)), t => r => r.OnlyIf(Test(t))),
-		new("Catch", Failed, true, true, t => r => r.Catch(Recover(t)), t => r => r.Catch(Recover(t))),
 		new("Catch<TException>", Failed, true, true, t => r => r.Catch<int, Exception>(Recover(t)), t => r => r.Catch<int, Exception>(Recover(t))),
 		new("OnSuccess", Value, true, true, t => r => r.OnSuccess(Do(t)), t => r => r.OnSuccess(Do(t))),
 		new("OnSuccess(state)", Value, true, true, t => r => r.OnSuccess("s", DoWith(t)), t => r => r.OnSuccess("s", DoWith(t))),

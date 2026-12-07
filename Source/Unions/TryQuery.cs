@@ -3,22 +3,23 @@ using System.Collections.Immutable;
 namespace Open.Database.Extensions;
 
 /// <summary>
-/// The stage after <c>.Try()</c> on a rows query: its terminals read the rows and give a <see cref="DbResult{T}"/> instead of throwing.
+/// The stage after <c>.Try()</c> on a rows query: its terminals read the rows and give a result you switch on instead of throwing.
 /// </summary>
 /// <typeparam name="T">The type each row is mapped to.</typeparam>
 /// <remarks>
 /// <para>
 /// Made by <see cref="TryExtensions.Try{T}(MappedQuery{T})"/> and its overloads for the other query types; it is rarely written by name.
 /// A terminal runs the query as the same terminal of the query does, with the same connection handling and the same cost on a read that completes at once.
+/// The result has only the cases that can happen: <see cref="DbResult{T}"/> from <c>FirstAsync</c> and <c>SingleAsync</c>, <see cref="DbTry{T}"/> (a value or a failure) from the rest.
 /// What it throws, apart from a cancellation and a misuse (see each terminal), is the failure case of the result; for a collecting terminal that includes an exception thrown by a selector or a comparer.
 /// </para>
 /// <para>
-/// Which case a terminal can give:
+/// What each terminal gives:
 /// <list type="table">
-/// <listheader><term>Terminal</term><description>Value, <see cref="None"/>, failure</description></listheader>
-/// <item><term><c>FirstAsync</c>, <c>SingleAsync</c></term><description>the row; no row; anything thrown, and more than one row for <c>SingleAsync</c></description></item>
-/// <item><term><c>ToListAsync</c> and the other collecting terminals</term><description>the collection, possibly empty; never; anything thrown</description></item>
-/// <item><term><c>AnyAsync</c>, <c>CountAsync</c></term><description><see cref="bool"/> or <see cref="int"/>; never; anything thrown</description></item>
+/// <listheader><term>Terminal</term><description>The result, and what each case holds</description></listheader>
+/// <item><term><c>FirstAsync</c>, <c>SingleAsync</c></term><description><see cref="DbResult{T}"/>: the row; <see cref="None"/> for no row; anything thrown, and more than one row for <c>SingleAsync</c></description></item>
+/// <item><term><c>ToListAsync</c> and the other collecting terminals</term><description><see cref="DbTry{T}"/>: the collection, possibly empty; anything thrown</description></item>
+/// <item><term><c>AnyAsync</c>, <c>CountAsync</c></term><description><see cref="DbTry{T}"/>: <see cref="bool"/> or <see cref="int"/>; anything thrown</description></item>
 /// </list>
 /// </para>
 /// <para>See <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/unions.html">Unions</see>.</para>
@@ -30,11 +31,12 @@ namespace Open.Database.Extensions;
 ///     .OnFailure(log, static (log, ex) => log.LogError(ex, "The drafts could not be read. This run is skipped.")) switch
 ///     {
 ///         List&lt;Post&gt; list => list,
-///         None or Exception => [],
+///         Exception => [],
 ///     };
 /// </code>
 /// </example>
 /// <seealso cref="DbResult{T}"/>
+/// <seealso cref="DbTry{T}"/>
 /// <seealso cref="TryExtensions"/>
 [System.Diagnostics.CodeAnalysis.SuppressMessage("Roslynator", "RCS1229:Use async/await when necessary")]
 public readonly struct TryQuery<T>
@@ -95,10 +97,10 @@ public readonly struct TryQuery<T>
 	/// Reads every row into a <see cref="List{T}"/>.
 	/// </summary>
 	/// <include file="Unions.docs.xml" path="docs/members[@name='token']/*" />
-	/// <returns>A task of the result: the list, which is a value when it is empty and never <see cref="None"/>; or the failure that was thrown.</returns>
+	/// <returns>A task of the result: the list, which is a value when it is empty; or the failure that was thrown.</returns>
 	/// <include file="Unions.docs.xml" path="docs/members[@name='default-query']/*" />
 	/// <seealso cref="ToArrayAsync(CancellationToken)"/>
-	public ValueTask<DbResult<List<T>>> ToListAsync(
+	public ValueTask<DbTry<List<T>>> ToListAsync(
 		CancellationToken cancellationToken = default)
 	{
 		TryRun.EnsureBound(_core);
@@ -106,12 +108,12 @@ public readonly struct TryQuery<T>
 
 		try
 		{
-			return TryRun.Settle<List<T>, List<T>, TryRun.Identity<List<T>>>(
+			return TryRun.SettleTry<List<T>>(
 				_core.ToListAsync(cancellationToken), cancellationToken);
 		}
 		catch (Exception ex)
 		{
-			return new(TryRun.Fail<List<T>>(ex, cancellationToken));
+			return new(TryRun.FailTry<List<T>>(ex, cancellationToken));
 		}
 	}
 
@@ -119,10 +121,10 @@ public readonly struct TryQuery<T>
 	/// Reads every row into an array.
 	/// </summary>
 	/// <include file="Unions.docs.xml" path="docs/members[@name='token']/*" />
-	/// <returns>A task of the result: the array, which is a value when it is empty and never <see cref="None"/>; or the failure that was thrown.</returns>
+	/// <returns>A task of the result: the array, which is a value when it is empty; or the failure that was thrown.</returns>
 	/// <include file="Unions.docs.xml" path="docs/members[@name='default-query']/*" />
 	/// <seealso cref="ToListAsync(CancellationToken)"/>
-	public ValueTask<DbResult<T[]>> ToArrayAsync(
+	public ValueTask<DbTry<T[]>> ToArrayAsync(
 		CancellationToken cancellationToken = default)
 	{
 		TryRun.EnsureBound(_core);
@@ -130,12 +132,12 @@ public readonly struct TryQuery<T>
 
 		try
 		{
-			return TryRun.Settle<T[], T[], TryRun.Identity<T[]>>(
+			return TryRun.SettleTry<T[]>(
 				_core.ToArrayAsync(cancellationToken), cancellationToken);
 		}
 		catch (Exception ex)
 		{
-			return new(TryRun.Fail<T[]>(ex, cancellationToken));
+			return new(TryRun.FailTry<T[]>(ex, cancellationToken));
 		}
 	}
 
@@ -143,10 +145,10 @@ public readonly struct TryQuery<T>
 	/// Reads every row into an <see cref="ImmutableArray{T}"/>.
 	/// </summary>
 	/// <include file="Unions.docs.xml" path="docs/members[@name='token']/*" />
-	/// <returns>A task of the result: the array, which is a value when it is empty and never <see cref="None"/>; or the failure that was thrown.</returns>
+	/// <returns>A task of the result: the array, which is a value when it is empty; or the failure that was thrown.</returns>
 	/// <include file="Unions.docs.xml" path="docs/members[@name='default-query']/*" />
 	/// <seealso cref="ToArrayAsync(CancellationToken)"/>
-	public ValueTask<DbResult<ImmutableArray<T>>> ToImmutableArrayAsync(
+	public ValueTask<DbTry<ImmutableArray<T>>> ToImmutableArrayAsync(
 		CancellationToken cancellationToken = default)
 	{
 		TryRun.EnsureBound(_core);
@@ -154,16 +156,13 @@ public readonly struct TryQuery<T>
 
 		try
 		{
-			return TryRun.Settle<
-				ImmutableArray<T>,
-				ImmutableArray<T>,
-				TryRun.Identity<ImmutableArray<T>>>(
+			return TryRun.SettleTry<ImmutableArray<T>>(
 				_core.ToImmutableArrayAsync(cancellationToken),
 				cancellationToken);
 		}
 		catch (Exception ex)
 		{
-			return new(TryRun.Fail<ImmutableArray<T>>(ex, cancellationToken));
+			return new(TryRun.FailTry<ImmutableArray<T>>(ex, cancellationToken));
 		}
 	}
 
@@ -171,10 +170,10 @@ public readonly struct TryQuery<T>
 	/// Reads every row into a <see cref="HashSet{T}"/> that uses the default comparer.
 	/// </summary>
 	/// <include file="Unions.docs.xml" path="docs/members[@name='token']/*" />
-	/// <returns>A task of the result: the set, which is a value when it is empty and never <see cref="None"/>; or the failure that was thrown.</returns>
+	/// <returns>A task of the result: the set, which is a value when it is empty; or the failure that was thrown.</returns>
 	/// <include file="Unions.docs.xml" path="docs/members[@name='default-query']/*" />
 	/// <seealso cref="ToHashSetAsync(IEqualityComparer{T}, CancellationToken)"/>
-	public ValueTask<DbResult<HashSet<T>>> ToHashSetAsync(
+	public ValueTask<DbTry<HashSet<T>>> ToHashSetAsync(
 		CancellationToken cancellationToken = default)
 		=> ToHashSetAsync(null, cancellationToken);
 
@@ -183,10 +182,10 @@ public readonly struct TryQuery<T>
 	/// </summary>
 	/// <param name="comparer">The comparer for the rows, or <see langword="null"/> to use the default comparer.</param>
 	/// <include file="Unions.docs.xml" path="docs/members[@name='token']/*" />
-	/// <returns>A task of the result: the set, which is a value when it is empty and never <see cref="None"/>; or the failure that was thrown.</returns>
+	/// <returns>A task of the result: the set, which is a value when it is empty; or the failure that was thrown.</returns>
 	/// <include file="Unions.docs.xml" path="docs/members[@name='default-query']/*" />
 	/// <seealso cref="ToListAsync(CancellationToken)"/>
-	public ValueTask<DbResult<HashSet<T>>> ToHashSetAsync(
+	public ValueTask<DbTry<HashSet<T>>> ToHashSetAsync(
 		IEqualityComparer<T>? comparer,
 		CancellationToken cancellationToken = default)
 	{
@@ -195,13 +194,13 @@ public readonly struct TryQuery<T>
 
 		try
 		{
-			return TryRun.Settle<HashSet<T>, HashSet<T>, TryRun.Identity<HashSet<T>>>(
+			return TryRun.SettleTry<HashSet<T>>(
 				_core.ToHashSetAsync(comparer, cancellationToken),
 				cancellationToken);
 		}
 		catch (Exception ex)
 		{
-			return new(TryRun.Fail<HashSet<T>>(ex, cancellationToken));
+			return new(TryRun.FailTry<HashSet<T>>(ex, cancellationToken));
 		}
 	}
 
@@ -211,11 +210,11 @@ public readonly struct TryQuery<T>
 	/// <typeparam name="TKey">The type of the key.</typeparam>
 	/// <param name="keySelector">Produces the key of a row. A selector that throws while the rows are read gives the failure case holding that exception.</param>
 	/// <include file="Unions.docs.xml" path="docs/members[@name='token']/*" />
-	/// <returns>A task of the result: the dictionary, which is a value when it is empty and never <see cref="None"/>; or the failure that was thrown, which is the case for a duplicate or a <see langword="null"/> key.</returns>
+	/// <returns>A task of the result: the dictionary, which is a value when it is empty; or the failure that was thrown, which is the case for a duplicate or a <see langword="null"/> key.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="keySelector"/> is <see langword="null"/>. This is thrown at the call, not turned into a failure.</exception>
 	/// <include file="Unions.docs.xml" path="docs/members[@name='default-query']/*" />
 	/// <seealso cref="ToDictionaryAsync{TKey}(Func{T, TKey}, IEqualityComparer{TKey}, CancellationToken)"/>
-	public ValueTask<DbResult<Dictionary<TKey, T>>> ToDictionaryAsync<TKey>(
+	public ValueTask<DbTry<Dictionary<TKey, T>>> ToDictionaryAsync<TKey>(
 		Func<T, TKey> keySelector,
 		CancellationToken cancellationToken = default)
 		where TKey : notnull
@@ -228,11 +227,11 @@ public readonly struct TryQuery<T>
 	/// <param name="keySelector">Produces the key of a row. A selector that throws while the rows are read gives the failure case holding that exception.</param>
 	/// <param name="comparer">The comparer for the keys, or <see langword="null"/> to use the default comparer.</param>
 	/// <include file="Unions.docs.xml" path="docs/members[@name='token']/*" />
-	/// <returns>A task of the result: the dictionary, which is a value when it is empty and never <see cref="None"/>; or the failure that was thrown, which is the case for a duplicate or a <see langword="null"/> key.</returns>
+	/// <returns>A task of the result: the dictionary, which is a value when it is empty; or the failure that was thrown, which is the case for a duplicate or a <see langword="null"/> key.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="keySelector"/> is <see langword="null"/>. This is thrown at the call, not turned into a failure.</exception>
 	/// <include file="Unions.docs.xml" path="docs/members[@name='default-query']/*" />
 	/// <seealso cref="ToListAsync(CancellationToken)"/>
-	public ValueTask<DbResult<Dictionary<TKey, T>>> ToDictionaryAsync<TKey>(
+	public ValueTask<DbTry<Dictionary<TKey, T>>> ToDictionaryAsync<TKey>(
 		Func<T, TKey> keySelector,
 		IEqualityComparer<TKey>? comparer,
 		CancellationToken cancellationToken = default)
@@ -248,16 +247,13 @@ public readonly struct TryQuery<T>
 
 		try
 		{
-			return TryRun.Settle<
-				Dictionary<TKey, T>,
-				Dictionary<TKey, T>,
-				TryRun.Identity<Dictionary<TKey, T>>>(
+			return TryRun.SettleTry<Dictionary<TKey, T>>(
 				_core.ToDictionaryAsync(keySelector, comparer, cancellationToken),
 				cancellationToken);
 		}
 		catch (Exception ex)
 		{
-			return new(TryRun.Fail<Dictionary<TKey, T>>(ex, cancellationToken));
+			return new(TryRun.FailTry<Dictionary<TKey, T>>(ex, cancellationToken));
 		}
 	}
 
@@ -269,11 +265,11 @@ public readonly struct TryQuery<T>
 	/// <param name="keySelector">Produces the key of a row. A selector that throws while the rows are read gives the failure case holding that exception.</param>
 	/// <param name="valueSelector">Produces the value of a row. A selector that throws while the rows are read gives the failure case holding that exception.</param>
 	/// <include file="Unions.docs.xml" path="docs/members[@name='token']/*" />
-	/// <returns>A task of the result: the dictionary, which is a value when it is empty and never <see cref="None"/>; or the failure that was thrown, which is the case for a duplicate or a <see langword="null"/> key.</returns>
+	/// <returns>A task of the result: the dictionary, which is a value when it is empty; or the failure that was thrown, which is the case for a duplicate or a <see langword="null"/> key.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="keySelector"/> or <paramref name="valueSelector"/> is <see langword="null"/>. This is thrown at the call, not turned into a failure.</exception>
 	/// <include file="Unions.docs.xml" path="docs/members[@name='default-query']/*" />
 	/// <seealso cref="ToDictionaryAsync{TKey, TValue}(Func{T, TKey}, Func{T, TValue}, IEqualityComparer{TKey}, CancellationToken)"/>
-	public ValueTask<DbResult<Dictionary<TKey, TValue>>> ToDictionaryAsync<TKey, TValue>(
+	public ValueTask<DbTry<Dictionary<TKey, TValue>>> ToDictionaryAsync<TKey, TValue>(
 		Func<T, TKey> keySelector,
 		Func<T, TValue> valueSelector,
 		CancellationToken cancellationToken = default)
@@ -289,11 +285,11 @@ public readonly struct TryQuery<T>
 	/// <param name="valueSelector">Produces the value of a row. A selector that throws while the rows are read gives the failure case holding that exception.</param>
 	/// <param name="comparer">The comparer for the keys, or <see langword="null"/> to use the default comparer.</param>
 	/// <include file="Unions.docs.xml" path="docs/members[@name='token']/*" />
-	/// <returns>A task of the result: the dictionary, which is a value when it is empty and never <see cref="None"/>; or the failure that was thrown, which is the case for a duplicate or a <see langword="null"/> key.</returns>
+	/// <returns>A task of the result: the dictionary, which is a value when it is empty; or the failure that was thrown, which is the case for a duplicate or a <see langword="null"/> key.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="keySelector"/> or <paramref name="valueSelector"/> is <see langword="null"/>. This is thrown at the call, not turned into a failure.</exception>
 	/// <include file="Unions.docs.xml" path="docs/members[@name='default-query']/*" />
 	/// <seealso cref="ToListAsync(CancellationToken)"/>
-	public ValueTask<DbResult<Dictionary<TKey, TValue>>> ToDictionaryAsync<TKey, TValue>(
+	public ValueTask<DbTry<Dictionary<TKey, TValue>>> ToDictionaryAsync<TKey, TValue>(
 		Func<T, TKey> keySelector,
 		Func<T, TValue> valueSelector,
 		IEqualityComparer<TKey>? comparer,
@@ -315,17 +311,14 @@ public readonly struct TryQuery<T>
 
 		try
 		{
-			return TryRun.Settle<
-				Dictionary<TKey, TValue>,
-				Dictionary<TKey, TValue>,
-				TryRun.Identity<Dictionary<TKey, TValue>>>(
+			return TryRun.SettleTry<Dictionary<TKey, TValue>>(
 				_core.ToDictionaryAsync(
 					keySelector, valueSelector, comparer, cancellationToken),
 				cancellationToken);
 		}
 		catch (Exception ex)
 		{
-			return new(TryRun.Fail<Dictionary<TKey, TValue>>(ex, cancellationToken));
+			return new(TryRun.FailTry<Dictionary<TKey, TValue>>(ex, cancellationToken));
 		}
 	}
 
@@ -333,10 +326,10 @@ public readonly struct TryQuery<T>
 	/// Tells whether the query returns any row: it stops at the first row without mapping it, where <see cref="CountAsync(CancellationToken)"/> reads every row.
 	/// </summary>
 	/// <include file="Unions.docs.xml" path="docs/members[@name='token']/*" />
-	/// <returns>A task of the result: <see langword="true"/> or <see langword="false"/>, never <see cref="None"/>; or the failure that was thrown.</returns>
+	/// <returns>A task of the result: <see langword="true"/> or <see langword="false"/>; or the failure that was thrown.</returns>
 	/// <include file="Unions.docs.xml" path="docs/members[@name='default-query']/*" />
 	/// <seealso cref="CountAsync(CancellationToken)"/>
-	public ValueTask<DbResult<bool>> AnyAsync(
+	public ValueTask<DbTry<bool>> AnyAsync(
 		CancellationToken cancellationToken = default)
 	{
 		TryRun.EnsureBound(_core);
@@ -344,12 +337,12 @@ public readonly struct TryQuery<T>
 
 		try
 		{
-			return TryRun.Settle<bool, bool, TryRun.Identity<bool>>(
+			return TryRun.SettleTry<bool>(
 				_core.AnyAsync(cancellationToken), cancellationToken);
 		}
 		catch (Exception ex)
 		{
-			return new(TryRun.Fail<bool>(ex, cancellationToken));
+			return new(TryRun.FailTry<bool>(ex, cancellationToken));
 		}
 	}
 
@@ -357,10 +350,10 @@ public readonly struct TryQuery<T>
 	/// Counts the rows the query returns.
 	/// </summary>
 	/// <include file="Unions.docs.xml" path="docs/members[@name='token']/*" />
-	/// <returns>A task of the result: the count, never <see cref="None"/>; or the failure that was thrown.</returns>
+	/// <returns>A task of the result: the count; or the failure that was thrown.</returns>
 	/// <include file="Unions.docs.xml" path="docs/members[@name='default-query']/*" />
 	/// <seealso cref="AnyAsync(CancellationToken)"/>
-	public ValueTask<DbResult<int>> CountAsync(
+	public ValueTask<DbTry<int>> CountAsync(
 		CancellationToken cancellationToken = default)
 	{
 		TryRun.EnsureBound(_core);
@@ -368,12 +361,12 @@ public readonly struct TryQuery<T>
 
 		try
 		{
-			return TryRun.Settle<int, int, TryRun.Identity<int>>(
+			return TryRun.SettleTry<int>(
 				_core.CountAsync(cancellationToken), cancellationToken);
 		}
 		catch (Exception ex)
 		{
-			return new(TryRun.Fail<int>(ex, cancellationToken));
+			return new(TryRun.FailTry<int>(ex, cancellationToken));
 		}
 	}
 }

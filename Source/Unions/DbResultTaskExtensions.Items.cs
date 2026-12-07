@@ -145,7 +145,7 @@ public static partial class DbResultTaskExtensions
 		DbResultExtensions.Need(map, nameof(map));
 
 		return task.IsCompletedSuccessfully
-			? DbResultOps.SelectAsync(task.Result, map)
+			? DbResultOps.SelectAsync<DbResult<List<U>>, T, U>(task.Result, map)
 			: SelectAwaited(task, map);
 	}
 
@@ -153,7 +153,7 @@ public static partial class DbResultTaskExtensions
 		ValueTask<DbResult<List<T>>> task,
 		Func<T, ValueTask<U>> map)
 		=> await DbResultOps
-			.SelectAsync(
+			.SelectAsync<DbResult<List<U>>, T, U>(
 				await DbResultOps.Settled(task).ConfigureAwait(false), map)
 			.ConfigureAwait(false);
 
@@ -174,7 +174,7 @@ public static partial class DbResultTaskExtensions
 		DbResultExtensions.Need(test, nameof(test));
 
 		return task.IsCompletedSuccessfully
-			? DbResultOps.WhereAsync(task.Result, test)
+			? DbResultOps.WhereAsync<DbResult<List<T>>, T>(task.Result, test)
 			: WhereAwaited(task, test);
 	}
 
@@ -182,7 +182,7 @@ public static partial class DbResultTaskExtensions
 		ValueTask<DbResult<List<T>>> task,
 		Func<T, ValueTask<bool>> test)
 		=> await DbResultOps
-			.WhereAsync(
+			.WhereAsync<DbResult<List<T>>, T>(
 				await DbResultOps.Settled(task).ConfigureAwait(false), test)
 			.ConfigureAwait(false);
 
@@ -204,7 +204,7 @@ public static partial class DbResultTaskExtensions
 		DbResultExtensions.Need(map, nameof(map));
 
 		return task.IsCompletedSuccessfully
-			? DbResultOps.SelectAsync(task.Result, map)
+			? DbResultOps.SelectAsync<DbResult<U[]>, T, U>(task.Result, map)
 			: SelectAwaited(task, map);
 	}
 
@@ -212,7 +212,7 @@ public static partial class DbResultTaskExtensions
 		ValueTask<DbResult<T[]>> task,
 		Func<T, ValueTask<U>> map)
 		=> await DbResultOps
-			.SelectAsync(
+			.SelectAsync<DbResult<U[]>, T, U>(
 				await DbResultOps.Settled(task).ConfigureAwait(false), map)
 			.ConfigureAwait(false);
 
@@ -233,7 +233,7 @@ public static partial class DbResultTaskExtensions
 		DbResultExtensions.Need(test, nameof(test));
 
 		return task.IsCompletedSuccessfully
-			? DbResultOps.WhereAsync(task.Result, test)
+			? DbResultOps.WhereAsync<DbResult<T[]>, T>(task.Result, test)
 			: WhereAwaited(task, test);
 	}
 
@@ -241,7 +241,7 @@ public static partial class DbResultTaskExtensions
 		ValueTask<DbResult<T[]>> task,
 		Func<T, ValueTask<bool>> test)
 		=> await DbResultOps
-			.WhereAsync(
+			.WhereAsync<DbResult<T[]>, T>(
 				await DbResultOps.Settled(task).ConfigureAwait(false), test)
 			.ConfigureAwait(false);
 }

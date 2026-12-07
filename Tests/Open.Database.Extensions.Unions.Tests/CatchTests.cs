@@ -9,8 +9,9 @@ public static class CatchTests
 	const string NeverAssigned
 		= "This DbResult was never assigned. Return a value, new None(), or an exception.";
 
-	static Task<DbResult<int>> Catch(Mode mode, DbResult<int> input, Func<Exception, int> recover)
-		=> Modes.Run(mode, input, r => r.Catch(recover), t => t.Catch(recover));
+	// The catch-all Catch gives a DbOption; the tests that share assertions with the typed one read it widened.
+	static async Task<DbResult<int>> Catch(Mode mode, DbResult<int> input, Func<Exception, int> recover)
+		=> await Modes.Run(mode, input, r => r.Catch(recover), t => t.Catch(recover));
 
 	static Task<DbResult<int>> CatchOf<TException>(Mode mode, DbResult<int> input, Func<TException, int> recover)
 		where TException : Exception

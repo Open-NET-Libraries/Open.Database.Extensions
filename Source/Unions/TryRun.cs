@@ -39,6 +39,12 @@ static class TryRun
 			UnionMessages.Canceled, ex, cancellationToken);
 	}
 
+	// The same for a terminal that gives a DbTry.
+	public static DbTry<T> FailTry<T>(
+		Exception ex,
+		CancellationToken cancellationToken)
+		=> new(Fail<T>(ex, cancellationToken));
+
 	/// <summary>
 	/// Throws Core's own exception when a call is a <see langword="default"/> value, which is bound to nothing.
 	/// </summary>
@@ -87,13 +93,6 @@ static class TryRun
 		/// <param name="input">What the call produced.</param>
 		/// <returns>The result.</returns>
 		static abstract DbResult<TOut> Convert(TIn input);
-	}
-
-	/// <summary>The output is the value.</summary>
-	/// <typeparam name="T">The type of the value.</typeparam>
-	public readonly struct Identity<T> : IConvert<T, T>
-	{
-		public static DbResult<T> Convert(T input) => new(input);
 	}
 
 	/// <summary>The output says whether a row was found.</summary>
@@ -146,6 +145,29 @@ static class TryRun
 		catch (Exception ex)
 		{
 			return Fail<TOut>(ex, cancellationToken);
+		}
+	}
+
+	// Settle and Await for a terminal that gives a DbTry: the output of the call is the value.
+	public static ValueTask<DbTry<T>> SettleTry<T>(
+		ValueTask<T> task,
+		CancellationToken cancellationToken)
+		=> task.IsCompletedSuccessfully
+			? new ValueTask<DbTry<T>>(new DbTry<T>(task.Result))
+			: AwaitTry(task, cancellationToken);
+
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+	static async ValueTask<DbTry<T>> AwaitTry<T>(
+		ValueTask<T> task,
+		CancellationToken cancellationToken)
+	{
+		try
+		{
+			return new DbTry<T>(await task.ConfigureAwait(false));
+		}
+		catch (Exception ex)
+		{
+			return FailTry<T>(ex, cancellationToken);
 		}
 	}
 }

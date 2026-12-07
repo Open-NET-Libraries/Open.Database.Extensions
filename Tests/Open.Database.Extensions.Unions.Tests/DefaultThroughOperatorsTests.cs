@@ -99,7 +99,7 @@ public static class DefaultThroughOperatorsTests
 		Func<InvalidOperationException, int> typed = _ => { calls++; return 9; };
 		Func<Exception, int> general = _ => { calls++; return 9; };
 
-		AssertNeverAssignedFailure(await Modes.Run(mode, default(DbResult<int>), r => r.Catch(any), t => t.Catch(any)));
+		AssertNeverAssignedFailure<int>(await Modes.Run(mode, default(DbResult<int>), r => r.Catch(any), t => t.Catch(any)));
 		AssertNeverAssignedFailure(await Modes.Run(mode, default(DbResult<int>), r => r.Catch(typed), t => t.Catch(typed)));
 		AssertNeverAssignedFailure(await Modes.Run(mode, default(DbResult<int>), r => r.Catch<int, Exception>(general), t => t.Catch<int, Exception>(general)));
 		Assert.Equal(0, calls);
