@@ -116,6 +116,7 @@ public readonly struct DbResult<T> : IUnion, IEquatable<DbResult<T>>
 	/// Gets whether this is the failure case: an exception that was thrown, or a result that was never assigned.
 	/// </summary>
 	/// <value><see langword="true"/> for a failure and for a <see langword="default"/> result; otherwise, <see langword="false"/>.</value>
+	[MemberNotNullWhen(true, nameof(Error))]
 	public bool IsFailure => _state is Failed or Unassigned;
 
 	/// <summary>
