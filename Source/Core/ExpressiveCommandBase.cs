@@ -1344,6 +1344,9 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// <exception cref="OperationCanceledException">
 	/// <paramref name="cancellationToken"/> is already canceled.
 	/// </exception>
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	async ValueTask<TResult> ExecutePlainAsync<TState, TResult>(
 		TState state,
 		Func<TCommand, ConnectionState, TState, ValueTask<TResult>> func,
@@ -1543,11 +1546,15 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		CancellationToken.ThrowIfCancellationRequested(); // Thrown synchronously, not through the returned task.
 
 		// Completes a ValueTask<T> as a plain ValueTask without allocating when it has already finished.
-		return ValueTaskHelpers.Discard(ExecuteCoreAsync(handler, static async (cmd, _, h) =>
-		{
-			await h(cmd).ConfigureAwait(false);
-			return false;
-		}));
+		return ValueTaskHelpers.Discard(ExecuteCoreAsync(handler,
+#if NET6_0_OR_GREATER
+			[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
+			static async ValueTask<bool> (cmd, _, h) =>
+			{
+				await h(cmd).ConfigureAwait(false);
+				return false;
+			}));
 	}
 
 	/// <inheritdoc />
@@ -1705,24 +1712,28 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		CommandBehavior behavior,
 		CancellationToken cancellationToken,
 		CaptureHolder? captures = null)
-		=> ExecuteCoreAsync((state, transform, behavior: WithAccess(behavior), cancellationToken), static async (cmd, prior, s) =>
-		{
-			ReaderAbandon.ArmFor(s.transform, cmd);
-			CommandBehavior b = ConnectionExtensions.ReaderBehavior(prior, s.behavior);
-			if (cmd is DbCommand dbCommand)
-			{
-#if NETSTANDARD2_0
-				using DbDataReader dbReader = await dbCommand.ExecuteReaderAsync(b, s.cancellationToken).ConfigureAwait(false);
-#else
-				DbDataReader dbReader = await dbCommand.ExecuteReaderAsync(b, s.cancellationToken).ConfigureAwait(false);
-				await using var dbReaderDisposal = dbReader.ConfigureAwait(false);
+		=> ExecuteCoreAsync((state, transform, behavior: WithAccess(behavior), cancellationToken),
+#if NET6_0_OR_GREATER
+			[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 #endif
-				return await s.transform(dbReader, s.state).ConfigureAwait(false);
-			}
+			static async ValueTask<TResult> (cmd, prior, s) =>
+			{
+				ReaderAbandon.ArmFor(s.transform, cmd);
+				CommandBehavior b = ConnectionExtensions.ReaderBehavior(prior, s.behavior);
+				if (cmd is DbCommand dbCommand)
+				{
+#if NETSTANDARD2_0
+					using DbDataReader dbReader = await dbCommand.ExecuteReaderAsync(b, s.cancellationToken).ConfigureAwait(false);
+#else
+					DbDataReader dbReader = await dbCommand.ExecuteReaderAsync(b, s.cancellationToken).ConfigureAwait(false);
+					await using var dbReaderDisposal = dbReader.ConfigureAwait(false);
+#endif
+					return await s.transform(dbReader, s.state).ConfigureAwait(false);
+				}
 
-			using IDataReader reader = cmd.ExecuteReader(b);
-			return await s.transform(reader, s.state).ConfigureAwait(false);
-		}, cancellationToken, captures);
+				using IDataReader reader = cmd.ExecuteReader(b);
+				return await s.transform(reader, s.state).ConfigureAwait(false);
+			}, cancellationToken, captures);
 
 	/// <inheritdoc />
 	internal void ExecuteReader(Action<TReader> handler, CommandBehavior behavior = CommandBehavior.Default)
@@ -1844,11 +1855,15 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		if (handler is null) throw new ArgumentNullException(nameof(handler));
 		Contract.EndContractBlock();
 
-		return ValueTaskHelpers.Discard(ExecuteReaderAsync(handler, static async (reader, h) =>
-		{
-			await h(EnsureReaderType(reader)).ConfigureAwait(false);
-			return false;
-		}, behavior, cancellationToken));
+		return ValueTaskHelpers.Discard(ExecuteReaderAsync(handler,
+#if NET6_0_OR_GREATER
+			[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
+			static async ValueTask<bool> (reader, h) =>
+			{
+				await h(EnsureReaderType(reader)).ConfigureAwait(false);
+				return false;
+			}, behavior, cancellationToken));
 	}
 
 	/// <summary>
@@ -1958,11 +1973,15 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		if (handler is null) throw new ArgumentNullException(nameof(handler));
 		Contract.EndContractBlock();
 
-		return ValueTaskHelpers.Discard(ExecuteReaderAsync(handler, static async (reader, h) =>
-		{
-			await h(reader).ConfigureAwait(false);
-			return false;
-		}, behavior));
+		return ValueTaskHelpers.Discard(ExecuteReaderAsync(handler,
+#if NET6_0_OR_GREATER
+			[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
+			static async ValueTask<bool> (reader, h) =>
+			{
+				await h(reader).ConfigureAwait(false);
+				return false;
+			}, behavior));
 	}
 
 	ValueTask<T> IExecuteReader.ExecuteReaderAsync<T>(Func<IDataReader, ValueTask<T>> transform, CommandBehavior behavior)
@@ -1994,17 +2013,21 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		// command is completed as canceled).
 		ThrowIfCanceled(cancellationToken);
 
-		return ExecuteCombinedAsync(cancellationToken, static async (cmd, _, token) =>
-		{
-			IDbDataParameter returnParameter = cmd.AddReturnParameter();
+		return ExecuteCombinedAsync(cancellationToken,
+#if NET6_0_OR_GREATER
+			[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
+			static async ValueTask<object?> (cmd, _, token) =>
+			{
+				IDbDataParameter returnParameter = cmd.AddReturnParameter();
 
-			if (cmd is DbCommand dbCommand)
-				await dbCommand.ExecuteNonQueryAsync(token).ConfigureAwait(false);
-			else
-				cmd.ExecuteNonQuery();
+				if (cmd is DbCommand dbCommand)
+					await dbCommand.ExecuteNonQueryAsync(token).ConfigureAwait(false);
+				else
+					cmd.ExecuteNonQuery();
 
-			return returnParameter.Value;
-		})!;
+				return returnParameter.Value;
+			});
 	}
 
 	/// <summary>
@@ -2030,6 +2053,9 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		return ReturnAsync<T>(ExecuteReturnAsync(cancellationToken));
 	}
 
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	static async ValueTask<T> ReturnAsync<T>(ValueTask<object?> run)
 		=> RowMap<T>.ConvertScalar(await run.ConfigureAwait(false));
 }

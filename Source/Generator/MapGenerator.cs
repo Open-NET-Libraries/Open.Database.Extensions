@@ -26,7 +26,13 @@ public sealed class MapGenerator : IIncrementalGenerator
 	{
 		IncrementalValueProvider<Options> options = context.ParseOptionsProvider
 			.Combine(context.AnalyzerConfigOptionsProvider)
-			.Select(static (pair, _) => ReadOptions(pair.Left, pair.Right));
+			.Select(static (pair, _) => ReadOptions(pair.Left, pair.Right))
+			.Combine(context.CompilationProvider)
+			.Select(static (pair, _) => pair.Left with
+			{
+				GeneratedCode = CanName(pair.Right, "System.CodeDom.Compiler.GeneratedCodeAttribute"),
+				ExcludeFromCoverage = CanName(pair.Right, "System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverageAttribute"),
+			});
 
 		IncrementalValuesProvider<Site> sites = context.SyntaxProvider
 			.CreateSyntaxProvider(static (node, _) => IsCandidate(node), static (ctx, ct) => Transform(ctx, ct))
@@ -59,6 +65,12 @@ public sealed class MapGenerator : IIncrementalGenerator
 		bool off = string.Equals(generate?.Trim(), "false", StringComparison.OrdinalIgnoreCase);
 		return new Options(language && allowed && !off, string.Equals(counters?.Trim(), "true", StringComparison.OrdinalIgnoreCase));
 	}
+
+	// Whether the generated file can name the type: one the compilation declares itself, which wins over any reference, or else exactly one that the
+	// references make accessible (two would be ambiguous, CS0433).
+	static bool CanName(Compilation compilation, string type)
+		=> compilation.Assembly.GetTypeByMetadataName(type) is not null
+			|| compilation.GetTypesByMetadataName(type).Count(t => compilation.IsSymbolAccessibleWithin(t, compilation.Assembly)) == 1;
 
 	// x.Map<T>(): a generic name with one type argument and no arguments. The static form CoreExtensions.Map<T>(x) is not intercepted.
 	static bool IsCandidate(SyntaxNode node)

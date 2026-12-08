@@ -544,6 +544,9 @@ internal static class RowReader
 	/// <returns>A task whose result is the sink, holding the rows.</returns>
 	// ref parameters cannot cross an await, so the sink is passed and returned
 	// by value.
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	public static async ValueTask<TSink> FillAsync<T, TSink>(
 		IRowSource<T> source, DbDataReader reader, int skip, int take, bool useReadAsync, TSink sink, CancellationToken cancellationToken, ReaderAbandon? abandon = null)
 		where TSink : struct, IRowSink<T>
@@ -603,6 +606,9 @@ internal static class RowReader
 	// state machine, so a read that really suspends boxes one machine, not a
 	// wrapper around another. build is a struct, so what it carries rides in
 	// the machine, not in a delegate and a state object.
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	public static async ValueTask<TResult> CollectAsync<T, TBuild, TResult>(
 		IRowSource<T> source, DbDataReader reader, int skip, int take, bool useReadAsync,
 		TBuild build, ChunkConfig<T> config,
@@ -644,6 +650,9 @@ internal static class RowReader
 		return build.Build(chain);
 	}
 
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	public static async ValueTask<(bool Found, T? Item)> TryFirstAsync<T>(
 		IRowSource<T> source, DbDataReader reader, int skip, int take, bool useReadAsync, CancellationToken cancellationToken, ReaderAbandon? abandon = null)
 	{
@@ -659,6 +668,9 @@ internal static class RowReader
 		return (true, item);
 	}
 
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	public static async ValueTask<(bool Found, T? Item)> TrySingleAsync<T>(
 		IRowSource<T> source, DbDataReader reader, int skip, int take, bool useReadAsync, CancellationToken cancellationToken, ReaderAbandon? abandon = null)
 	{
@@ -692,6 +704,9 @@ internal static class RowReader
 	/// <include file="../Mapped.docs.xml" path="docs/members[@name='token-read']/*" />
 	/// <param name="abandon">Cancels the command at an early stop, or <see langword="null"/>.</param>
 	/// <returns>A task whose result is <see langword="true"/> if there is a row; otherwise, <see langword="false"/>.</returns>
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	public static async ValueTask<bool> AnyAsync(
 		IDataReader reader, int skip, int take, bool useReadAsync,
 		CancellationToken cancellationToken, ReaderAbandon? abandon = null)
@@ -717,6 +732,9 @@ internal static class RowReader
 	/// <param name="abandon">Cancels the command at the take limit, or <see langword="null"/>.</param>
 	/// <returns>A task whose result is the number of rows.</returns>
 	/// <exception cref="OverflowException">There are more than <see cref="int.MaxValue"/> rows.</exception>
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	public static async ValueTask<int> CountAsync(
 		IDataReader reader, int skip, int take, bool useReadAsync,
 		CancellationToken cancellationToken, ReaderAbandon? abandon = null)
@@ -812,6 +830,9 @@ internal static class RowReader
 
 		return Core(db, token);
 
+#if NET6_0_OR_GREATER
+		[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder))]
+#endif
 		static async ValueTask Core(DbDataReader db, CancellationToken token)
 		{
 			while (await db.NextResultAsync(token).ConfigureAwait(false)) { }
@@ -823,6 +844,9 @@ internal static class RowReader
 		if (skip <= 0) return new ValueTask<bool>(true);
 		return Core(reader, skip, useReadAsync, cancellationToken);
 
+#if NET6_0_OR_GREATER
+		[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 		static async ValueTask<bool> Core(DbDataReader reader, int skip, bool useReadAsync, CancellationToken cancellationToken)
 		{
 			for (; skip > 0; skip--)

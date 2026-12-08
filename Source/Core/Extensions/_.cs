@@ -6,6 +6,9 @@
 public static partial class CoreExtensions
 {
 
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	internal static async ValueTask<bool> CancelledAsFalse(this Task<bool> task)
 	{
 		try

@@ -73,7 +73,10 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 
 		return RunOutputAsync(
 			new OutputRun(layout),
-			static async (cmd, _, run) =>
+#if NET6_0_OR_GREATER
+			[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
+			static async ValueTask<TOut> (cmd, _, run) =>
 			{
 				if (cmd is DbCommand dbCommand)
 					await dbCommand.ExecuteNonQueryAsync(run.Token).ConfigureAwait(false);
@@ -207,6 +210,9 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// <param name="value">The value, as <see cref="ExecuteOutputDecimalAsync(string, byte, byte, CancellationToken)"/> reads it.</param>
 	/// <returns>The value.</returns>
 	/// <exception cref="ValueMappingException">The value is NULL.</exception>
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	static async ValueTask<decimal> NotNullAsync(string name, ValueTask<decimal?> value)
 		=> await value.ConfigureAwait(false)
 			?? throw OutputArguments.DecimalNull(name, OutputForm.Execute);
@@ -284,7 +290,10 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 
 		return RunOutputAsync(
 			new OutputRun(layout),
-			static async (cmd, _, run) =>
+#if NET6_0_OR_GREATER
+			[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
+			static async ValueTask<T> (cmd, _, run) =>
 			{
 				if (cmd is DbCommand dbCommand)
 					await dbCommand.ExecuteNonQueryAsync(run.Token).ConfigureAwait(false);

@@ -222,3 +222,6 @@ dotnet_diagnostic.IDE0028.severity = silent
 
 # IDE0008: var
 dotnet_diagnostic.IDE0008.severity = silent
+
+# CA2012: Use ValueTasks correctly. Core pools the state machines behind its ValueTasks on .NET 6 and later, so a ValueTask is consumed exactly once.
+dotnet_diagnostic.CA2012.severity = error

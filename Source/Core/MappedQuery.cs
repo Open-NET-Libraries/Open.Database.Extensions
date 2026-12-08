@@ -360,6 +360,9 @@ readonly partial struct MappedQueryCore<T>(
 			? ExecuteReaderAsync(state, transform, behavior, token)
 			: ExecuteLinkedAsync(this, state, transform, behavior, linked, token);
 
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	static async ValueTask<TResult> ExecuteLinkedAsync<TState, TResult>(MappedQueryCore<T> self, TState state, Func<IDataReader, TState, ValueTask<TResult>> transform, CommandBehavior behavior, CancellationTokenSource linked, CancellationToken token)
 	{
 		using (linked)
@@ -405,12 +408,16 @@ readonly partial struct MappedQueryCore<T>(
 				!SingleResult, linked, token)
 			: SingleResult
 				? ExecuteAsync(state, transform, behavior, linked, token)
-				: ExecuteAsync((state, transform, token), static async (reader, s) =>
-				{
-					TResult result = await s.transform(reader, s.state).ConfigureAwait(false);
-					await RowReader.ReadThroughAsync(reader, s.token).ConfigureAwait(false);
-					return result;
-				}, behavior, linked, token);
+				: ExecuteAsync((state, transform, token),
+#if NET6_0_OR_GREATER
+					[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
+					static async ValueTask<TResult> (reader, s) =>
+					{
+						TResult result = await s.transform(reader, s.state).ConfigureAwait(false);
+						await RowReader.ReadThroughAsync(reader, s.token).ConfigureAwait(false);
+						return result;
+					}, behavior, linked, token);
 
 	// Made on the thread that calls the terminal (see ReaderAbandon). A read that is started on another thread makes it before it goes there.
 	public ReaderAbandon? NewAbandon()
@@ -512,6 +519,9 @@ readonly partial struct MappedQueryCore<T>(
 
 	/// <inheritdoc cref="ExecuteAbandonable"/>
 	// Async, so a refusal is the task's exception, as the executors' own refusals are.
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	async ValueTask<TResult> ExecuteAbandonableAsync<TState, TResult>(TState state, Func<IDataReader, TState, ValueTask<TResult>> transform, CommandBehavior behavior, ReaderAbandon abandon, bool readThrough, CancellationTokenSource? linked, CancellationToken token)
 	{
 		using (linked)
@@ -583,7 +593,10 @@ readonly partial struct MappedQueryCore<T>(
 		return ValueTaskHelpers.Discard(ExecuteAsync(
 			(handler, _source, _skip, _take,
 				SingleResult, AsyncReads, abandon, token),
-			static async (reader, s) =>
+#if NET6_0_OR_GREATER
+			[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
+			static async ValueTask<bool> (reader, s) =>
 			{
 				await s.handler(
 					StreamAsync(
@@ -798,7 +811,10 @@ readonly partial struct MappedQueryCore<T>(
 		CancellationToken token = Combine(cancellationToken, out CancellationTokenSource? linked);
 		return RunAsync(
 			(_source, _skip, _take, AsyncReads, abandon, token),
-			static async (reader, s) =>
+#if NET6_0_OR_GREATER
+			[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
+			static async ValueTask<T?> (reader, s) =>
 			{
 				if (reader is DbDataReader db)
 				{
@@ -826,7 +842,10 @@ readonly partial struct MappedQueryCore<T>(
 		CancellationToken token = Combine(cancellationToken, out CancellationTokenSource? linked);
 		return RunAsync(
 			(_source, _skip, _take, AsyncReads, abandon, token),
-			static async (reader, s) =>
+#if NET6_0_OR_GREATER
+			[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
+			static async ValueTask<T?> (reader, s) =>
 			{
 				if (reader is DbDataReader db)
 				{
@@ -863,7 +882,10 @@ readonly partial struct MappedQueryCore<T>(
 
 		return RunAsync(
 			(_source, _skip, _take, AsyncReads, abandon, token),
-			static async (reader, s) =>
+#if NET6_0_OR_GREATER
+			[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
+			static async ValueTask<(bool Found, T? Item)> (reader, s) =>
 			{
 				if (reader is DbDataReader db)
 				{
@@ -879,6 +901,9 @@ readonly partial struct MappedQueryCore<T>(
 			FirstBehavior, abandon, linked, token);
 	}
 
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	public async ValueTask<T> FirstAsync(CancellationToken cancellationToken)
 	{
 		(bool found, T? row) = await TryFirstAsync(cancellationToken).ConfigureAwait(false);
@@ -901,7 +926,10 @@ readonly partial struct MappedQueryCore<T>(
 
 		return RunAsync(
 			(_source, _skip, _take, AsyncReads, abandon, token),
-			static async (reader, s) =>
+#if NET6_0_OR_GREATER
+			[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
+			static async ValueTask<(bool Found, T? Item)> (reader, s) =>
 			{
 				if (reader is DbDataReader db)
 				{
@@ -917,6 +945,9 @@ readonly partial struct MappedQueryCore<T>(
 			Behavior, abandon, linked, token);
 	}
 
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	public async ValueTask<T> SingleAsync(CancellationToken cancellationToken)
 	{
 		(bool found, T? row) = await TrySingleAsync(cancellationToken).ConfigureAwait(false);
@@ -1076,7 +1107,10 @@ readonly partial struct MappedQueryCore<T>(
 			cancellationToken, out CancellationTokenSource? linked);
 		return RunAsync(
 			(_source, _skip, _take, AsyncReads, token, sink, abandon),
-			static async (reader, s) =>
+#if NET6_0_OR_GREATER
+			[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
+			static async ValueTask<bool> (reader, s) =>
 			{
 				if (reader is DbDataReader db)
 				{

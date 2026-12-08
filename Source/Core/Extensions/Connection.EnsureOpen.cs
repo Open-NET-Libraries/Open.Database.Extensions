@@ -77,6 +77,9 @@ public static partial class ConnectionExtensions
 	/// before the exception is thrown.
 	/// </remarks>
 	/// <exception cref="ArgumentNullException"><paramref name="connection"/> is <see langword="null"/>. The exception is reported through the returned task.</exception>
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	public static async ValueTask<ConnectionState> EnsureOpenAsync(
 		this DbConnection connection,
 		CancellationToken cancellationToken = default)
@@ -116,6 +119,9 @@ public static partial class ConnectionExtensions
 	/// <see cref="EnsureOpen(IDbConnection)"/>, after the token has been checked.
 	/// </remarks>
 	/// <inheritdoc cref="EnsureOpenAsync(DbConnection, CancellationToken)"/>
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	public static async ValueTask<ConnectionState> EnsureOpenAsync(
 		this IDbConnection connection,
 		CancellationToken cancellationToken = default)
@@ -184,6 +190,9 @@ public static partial class ConnectionExtensions
 	/// <returns>The connection and the state it was found in; <see cref="ConnectionScope{TConnection}.DisposeAsync"/> closes it again if the scope opened it.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="connection"/> is <see langword="null"/>. The exception is reported through the returned task.</exception>
 	// Opens with DbConnection.OpenAsync for a DbConnection. The scope's DisposeAsync uses CloseAsync where the target has it; netstandard2.0 closes synchronously.
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	public static async ValueTask<ConnectionScope<TConnection>> EnsureOpenScopeAsync<TConnection>(
 		this TConnection connection,
 		CancellationToken cancellationToken = default)
@@ -213,6 +222,9 @@ public static partial class ConnectionExtensions
 
 		return OpenCoreAsync(connection, cancellationToken);
 
+#if NET6_0_OR_GREATER
+		[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder))]
+#endif
 		static async ValueTask OpenCoreAsync(IDbConnection connection, CancellationToken cancellationToken)
 		{
 			if (connection is DbConnection c)
@@ -249,6 +261,9 @@ public static partial class ConnectionExtensions
 	}
 #else
 	/// <inheritdoc cref="CloseQuietly(IDbConnection)"/>
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder))]
+#endif
 	internal static async ValueTask CloseQuietlyAsync(IDbConnection? connection)
 	{
 		try

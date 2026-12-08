@@ -41,6 +41,11 @@
 		</PackageReference>
 	</ItemGroup>
 
+	<!-- The check that Core pools its async methods, for the net10.0 build; the Core tests run it for net11.0. -->
+	<ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
+		<Compile Include="..\Shared\Pooling\*.cs" Link="Shared\Pooling\%(Filename)%(Extension)" />
+	</ItemGroup>
+
 	<ItemGroup>
 		<ProjectReference Include="..\..\Source\Core\Open.Database.Extensions.Core.csproj" />
 	</ItemGroup>

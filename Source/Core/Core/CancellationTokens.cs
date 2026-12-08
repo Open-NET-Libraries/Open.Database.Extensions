@@ -68,6 +68,9 @@ internal static class CancellationTokens
 			? start(state, token)
 			: Linked(linked, token, state, start);
 
+#if NET6_0_OR_GREATER
+		[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 		static async ValueTask<TResult> Linked(
 			CancellationTokenSource linked,
 			CancellationToken token,

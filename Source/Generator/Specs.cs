@@ -98,5 +98,5 @@ enum Receiver
 /// <summary>One intercepted call: where it is, what it binds to, and the model it maps.</summary>
 sealed record Site(int Version, string Data, Receiver Receiver, string ReceiverType, string ReturnType, ModelSpec Model);
 
-/// <summary>What the consuming compilation allows and asks for.</summary>
-sealed record Options(bool Enabled, bool Counters);
+/// <summary>What the consuming compilation allows and asks for, and which of the marking attributes it can name.</summary>
+sealed record Options(bool Enabled, bool Counters, bool GeneratedCode = false, bool ExcludeFromCoverage = false);

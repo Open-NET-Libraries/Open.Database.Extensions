@@ -107,6 +107,9 @@ public static class DataReaderExtensions
 	/// <exception cref="OperationCanceledException">
 	/// The token was canceled and cut the read short.
 	/// </exception>
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder))]
+#endif
 	public static async ValueTask ForEachAsync(this DbDataReader reader,
 		Action<IDataRecord> handler,
 		bool useReadAsync = true,
@@ -132,6 +135,9 @@ public static class DataReaderExtensions
 	}
 
 	/// <inheritdoc cref="ForEachAsync(DbDataReader, Action{IDataRecord}, bool, CancellationToken)"/>
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder))]
+#endif
 	public static async ValueTask ForEachAsync(
 		this DbDataReader reader,
 		Func<IDataRecord, ValueTask> handler,
@@ -662,6 +668,9 @@ public static class DataReaderExtensions
 
 	// The rows go into pooled chunks and are copied once into a result of exactly their number, as the mapped terminals do.
 	// The build is a struct type argument, so each result has its own code and none has a closure.
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	static async ValueTask<TResult> CollectAsync<T, TBuild, TResult>(DbDataReader reader,
 		Func<IDataRecord, ValueTask<T>> transform, CancellationToken cancellationToken)
 		where TBuild : struct, IChainBuild<T, TResult>
@@ -827,6 +836,9 @@ public static class DataReaderExtensions
 	/// </remarks>
 	/// <returns>A task that represents the asynchronous iteration.</returns>
 	/// <inheritdoc cref="IterateWhile(IDataReader, Func{IDataRecord, bool}, CancellationToken)" path="/*[not(self::summary) and not(self::remarks) and not(self::returns)]"/>
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder))]
+#endif
 	public static async ValueTask IterateWhileAsync(
 		this DbDataReader reader,
 		Func<IDataRecord, bool> predicate,
@@ -866,6 +878,9 @@ public static class DataReaderExtensions
 	/// </para>
 	/// </remarks>
 	/// <inheritdoc cref="IterateWhile(IDataReader, Func{IDataRecord, bool}, CancellationToken)" path="/*[not(self::summary) and not(self::remarks) and not(self::param) and not(self::returns)]"/>
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder))]
+#endif
 	public static async ValueTask IterateWhileAsync(this DbDataReader reader, Func<IDataRecord, bool> predicate, bool useReadAsync, CancellationToken cancellationToken = default)
 	{
 		if (reader is null) throw new ArgumentNullException(nameof(reader));
@@ -888,6 +903,9 @@ public static class DataReaderExtensions
 		}
 	}
 
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder))]
+#endif
 	static async ValueTask IterateWhileAsyncInternal(IDataReader reader, Func<IDataRecord, ValueTask<bool>> predicate, CancellationToken cancellationToken)
 	{
 		while (ReadNext(reader, cancellationToken))
@@ -914,6 +932,9 @@ public static class DataReaderExtensions
 	/// </remarks>
 	/// <returns>A task that represents the asynchronous iteration.</returns>
 	/// <inheritdoc cref="IterateWhile(IDataReader, Func{IDataRecord, bool}, CancellationToken)" path="/*[not(self::summary) and not(self::remarks) and not(self::returns)]"/>
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder))]
+#endif
 	public static async ValueTask IterateWhileAsync(
 		this IDataReader reader,
 		Func<IDataRecord, ValueTask<bool>> predicate,

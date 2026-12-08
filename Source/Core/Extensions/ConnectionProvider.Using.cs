@@ -181,6 +181,9 @@ public static partial class ConnectionExtensions
 	/// <include file="Connections.docs.xml" path="docs/members[@name='factory-async']/*" />
 	/// <include file="Connections.docs.xml" path="docs/members[@name='returns-value-task']/*" />
 	/// <include file="Connections.docs.xml" path="docs/members[@name='using-disposed']/*" />
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	public static async ValueTask<T> UsingAsync<T>(this IDbConnectionFactory connectionFactory, Func<IDbConnection, ValueTask<T>> action)
 	{
 		if (connectionFactory is null) throw new ArgumentNullException(nameof(connectionFactory));
@@ -198,6 +201,9 @@ public static partial class ConnectionExtensions
 	/// <include file="Connections.docs.xml" path="docs/members[@name='factory-async']/*" />
 	/// <include file="Connections.docs.xml" path="docs/members[@name='returns-task']/*" />
 	/// <include file="Connections.docs.xml" path="docs/members[@name='using-disposed']/*" />
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder))]
+#endif
 	public static async ValueTask UsingAsync(this IDbConnectionFactory connectionFactory, Func<IDbConnection, ValueTask> action)
 	{
 		if (connectionFactory is null) throw new ArgumentNullException(nameof(connectionFactory));
@@ -217,6 +223,9 @@ public static partial class ConnectionExtensions
 	/// <include file="Connections.docs.xml" path="docs/members[@name='factory-async']/*" />
 	/// <include file="Connections.docs.xml" path="docs/members[@name='returns-value-task']/*" />
 	/// <include file="Connections.docs.xml" path="docs/members[@name='using-disposed']/*" />
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	public static async ValueTask<T> UsingAsync<TConnection, T>(this IDbConnectionFactory<TConnection> connectionFactory, Func<TConnection, ValueTask<T>> action)
 		where TConnection : IDbConnection
 	{
@@ -236,6 +245,9 @@ public static partial class ConnectionExtensions
 	/// <include file="Connections.docs.xml" path="docs/members[@name='factory-async']/*" />
 	/// <include file="Connections.docs.xml" path="docs/members[@name='returns-task']/*" />
 	/// <include file="Connections.docs.xml" path="docs/members[@name='using-disposed']/*" />
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder))]
+#endif
 	public static async ValueTask UsingAsync<TConnection>(this IDbConnectionFactory<TConnection> connectionFactory, Func<TConnection, ValueTask> action)
 		where TConnection : IDbConnection
 	{
@@ -255,6 +267,9 @@ public static partial class ConnectionExtensions
 	/// <include file="Connections.docs.xml" path="docs/members[@name='pool-async']/*" />
 	/// <include file="Connections.docs.xml" path="docs/members[@name='returns-value-task']/*" />
 	/// <include file="Connections.docs.xml" path="docs/members[@name='using-given-back']/*" />
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	public static async ValueTask<T> UsingAsync<T>(this IDbConnectionPool connectionPool, Func<IDbConnection, ValueTask<T>> action)
 	{
 		if (connectionPool is null) throw new ArgumentNullException(nameof(connectionPool));
@@ -272,6 +287,9 @@ public static partial class ConnectionExtensions
 	/// <include file="Connections.docs.xml" path="docs/members[@name='pool-async']/*" />
 	/// <include file="Connections.docs.xml" path="docs/members[@name='returns-task']/*" />
 	/// <include file="Connections.docs.xml" path="docs/members[@name='using-given-back']/*" />
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder))]
+#endif
 	public static async ValueTask UsingAsync(this IDbConnectionPool connectionPool, Func<IDbConnection, ValueTask> action)
 	{
 		if (connectionPool is null) throw new ArgumentNullException(nameof(connectionPool));
@@ -291,6 +309,9 @@ public static partial class ConnectionExtensions
 	/// <include file="Connections.docs.xml" path="docs/members[@name='pool-async']/*" />
 	/// <include file="Connections.docs.xml" path="docs/members[@name='returns-value-task']/*" />
 	/// <include file="Connections.docs.xml" path="docs/members[@name='using-given-back']/*" />
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	public static async ValueTask<T> UsingAsync<TConnection, T>(this IDbConnectionPool<TConnection> connectionPool, Func<TConnection, ValueTask<T>> action)
 		where TConnection : IDbConnection
 	{
@@ -310,6 +331,9 @@ public static partial class ConnectionExtensions
 	/// <include file="Connections.docs.xml" path="docs/members[@name='pool-async']/*" />
 	/// <include file="Connections.docs.xml" path="docs/members[@name='returns-task']/*" />
 	/// <include file="Connections.docs.xml" path="docs/members[@name='using-given-back']/*" />
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder))]
+#endif
 	public static async ValueTask UsingAsync<TConnection>(this IDbConnectionPool<TConnection> connectionPool, Func<TConnection, ValueTask> action)
 		where TConnection : IDbConnection
 	{
@@ -330,6 +354,9 @@ public static partial class ConnectionExtensions
 	/// <include file="Connections.docs.xml" path="docs/members[@name='func-async']/*" />
 	/// <include file="Connections.docs.xml" path="docs/members[@name='returns-value-task']/*" />
 	/// <include file="Connections.docs.xml" path="docs/members[@name='using-disposed']/*" />
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	public static async ValueTask<T> UsingAsync<TConnection, T>(this Func<TConnection> connectionFactory, Func<TConnection, ValueTask<T>> action)
 		where TConnection : IDbConnection
 	{
@@ -349,6 +376,9 @@ public static partial class ConnectionExtensions
 	/// <include file="Connections.docs.xml" path="docs/members[@name='func-async']/*" />
 	/// <include file="Connections.docs.xml" path="docs/members[@name='returns-task']/*" />
 	/// <include file="Connections.docs.xml" path="docs/members[@name='using-disposed']/*" />
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder))]
+#endif
 	public static async ValueTask UsingAsync<TConnection>(this Func<TConnection> connectionFactory, Func<TConnection, ValueTask> action)
 		where TConnection : IDbConnection
 	{

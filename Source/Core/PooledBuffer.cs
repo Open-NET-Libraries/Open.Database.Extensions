@@ -450,6 +450,9 @@ public sealed class PooledBuffer<T>
 	/// A task that completes when the producer has stopped and the arrays
 	/// are returned.
 	/// </returns>
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder))]
+#endif
 	public async ValueTask DisposeAsync()
 		=> await DisposeCore().ConfigureAwait(false);
 

@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace Open.Database.Extensions.Generator;
 
@@ -49,6 +50,9 @@ static class Emitter
 	const string Ns = "global::Open.Database.Extensions";
 	const string DbReader = "global::System.Data.Common.DbDataReader";
 
+	// The generator's own version: a constant of the build, so one build of the generator always writes the same text.
+	static readonly string GeneratorVersion = typeof(Emitter).Assembly.GetName().Version.ToString();
+
 	public static string Emit(IReadOnlyList<Site> sites, Options options)
 	{
 		var sb = new StringBuilder();
@@ -62,6 +66,7 @@ static class Emitter
 		namespace System.Runtime.CompilerServices
 		{
 			[global::System.AttributeUsage(global::System.AttributeTargets.Method, AllowMultiple = true)]
+			[odx:generated]
 			file sealed class InterceptsLocationAttribute(int version, string data) : global::System.Attribute { }
 		}
 
@@ -89,8 +94,23 @@ static class Emitter
 
 		// One line ending whatever the platform: AppendLine writes the host's, a raw literal keeps the line endings of the file the generator
 		// was built from, and the output must not depend on either.
-		return sb.Replace("\r\n", "\n").ToString();
+		return Mark(sb.Replace("\r\n", "\n").ToString(), options);
 	}
+
+	// The templates put [odx:generated] on a line of its own above every type they declare. It becomes the attributes that say the type is generated code
+	// and keep it out of code coverage, each only where the consuming compilation can name its type.
+	static string Mark(string source, Options options)
+		=> Regex.Replace(source, @"^(\t*)\[odx:generated\]\n", m =>
+		{
+			string indent = m.Groups[1].Value;
+			string written = options.GeneratedCode
+				? indent + "[global::System.CodeDom.Compiler.GeneratedCode(\"Open.Database.Extensions.Generator\", \"" + GeneratorVersion + "\")]\n"
+				: "";
+
+			return options.ExcludeFromCoverage
+				? written + indent + "[global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]\n"
+				: written;
+		}, RegexOptions.Multiline);
 
 	static string Identifier(string type)
 	{
@@ -111,6 +131,7 @@ static class Emitter
 		/// <remarks>
 		/// Counted per call and per result set only: a row reader counts nothing.
 		/// </remarks>
+		[odx:generated]
 		public static class OdxGeneratedCounters
 		{
 			/// <summary>
@@ -139,6 +160,7 @@ static class Emitter
 	static void EmitInterceptors(StringBuilder sb, IReadOnlyList<Site> sites, Dictionary<ModelSpec, string> ids, Options options)
 	{
 		sb.AppendLine("""
+			[odx:generated]
 			file static class OdxInterceptors
 			{
 		""");
@@ -208,6 +230,7 @@ static class Emitter
 	static void EmitShared(StringBuilder sb) => sb.AppendLine("""
 		// What one slot declares, for the matcher
 		// (RowMap's Slot, for a map with no pairs).
+		[odx:generated]
 		file sealed class OdxSlot(string name, string column, int order, bool notMapped, bool required)
 		{
 			public readonly string Name = name;
@@ -219,6 +242,7 @@ static class Emitter
 
 		// One result-set layout: the column names,
 		// and what the generated code does with it.
+		[odx:generated]
 		file abstract class OdxLayout
 		{
 			public readonly string[] Names;
@@ -262,6 +286,7 @@ static class Emitter
 
 		// Whether the built type of a partial model
 		// has the constructors and settable properties the generator saw.
+		[odx:generated]
 		file static class OdxShape
 		{
 			public static bool AsSeen(global::System.Reflection.PropertyInfo[] properties, int constructors, int expected, string[] settable)
@@ -279,6 +304,7 @@ static class Emitter
 			}
 		}
 
+		[odx:generated]
 		file static class OdxMatch
 		{
 			// The fed slots (a column, mapped) ordered by their column.
@@ -391,6 +417,7 @@ static class Emitter
 				return index;
 			}
 
+			[odx:generated]
 			sealed class IgnoreCaseAndUnderscores : global::System.Collections.Generic.IEqualityComparer<string>
 			{
 				public static readonly IgnoreCaseAndUnderscores Instance = new();
@@ -436,6 +463,7 @@ static class Emitter
 		// A race makes two maps, each correct; the last one stays.
 		sb.AppendLine($$"""
 			// {{T}}
+			[odx:generated]
 			file sealed class {{id}}
 			{
 				// The map every intercepted call of {{m.Name}}
@@ -608,6 +636,7 @@ static class Emitter
 		sb.AppendLine($$"""
 				// One result-set layout and, for a mode that reads the layout's
 				// ordinals, its row readers (delegates closed over the layout).
+				[odx:generated]
 				sealed class Layout : OdxLayout
 				{
 		{{fields}}

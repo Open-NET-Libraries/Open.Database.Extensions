@@ -22,6 +22,9 @@ public static partial class CommandExtensions
 			? connection.EnsureOpenScope()
 			: default;
 
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	internal static async ValueTask<ConnectionScope<IDbConnection>> EnsureOpenScopeAsync(
 		this IDbCommand command,
 		CancellationToken cancellationToken)
@@ -68,6 +71,9 @@ public static partial class CommandExtensions
 	}
 
 	/// <inheritdoc cref="OpenAndExecuteReader{TCommand, TReader}(TCommand, CommandBehavior, Func{TCommand, CommandBehavior, TReader})"/>
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	internal static async ValueTask<TReader> OpenAndExecuteReaderAsync<TCommand, TReader>(TCommand command, CommandBehavior behavior, Func<TCommand, CommandBehavior, CancellationToken, Task<TReader>> execute, CancellationToken cancellationToken)
 		where TCommand : IDbCommand
 	{
@@ -102,6 +108,9 @@ public static partial class CommandExtensions
 	// lambda that calls it, so there is no closure.
 	// The null checks are here, inside the async method,
 	// so a null is still reported through the returned task.
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder))]
+#endif
 	static async ValueTask ExecuteReaderCoreAsync<TArg>(
 		DbCommand command,
 		TArg arg,
@@ -123,6 +132,9 @@ public static partial class CommandExtensions
 		await handle(reader, arg).ConfigureAwait(false);
 	}
 
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	static async ValueTask<TResult> ExecuteReaderCoreAsync<TArg, TResult>(
 		DbCommand command,
 		TArg arg,
@@ -166,6 +178,9 @@ public static partial class CommandExtensions
 	/// Its result is the reader.
 	/// </returns>
 	/// <include file="Readers.docs.xml" path="docs/members[@name='null-command']/*" />
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	public static async ValueTask<IDataReader> ExecuteReaderAsync(this IDbCommand command,
 		CommandBehavior behavior,
 		CancellationToken cancellationToken = default)
@@ -226,6 +241,9 @@ public static partial class CommandExtensions
 	/// <include file="Readers.docs.xml" path="docs/members[@name='cancellationToken']/*" />
 	/// <returns>A task that represents the asynchronous operation.</returns>
 	/// <include file="Readers.docs.xml" path="docs/members[@name='null-command-handler']/*" />
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder))]
+#endif
 	public static async ValueTask ExecuteReaderAsync(this IDbCommand command,
 		Func<IDataReader, ValueTask> handler,
 		CommandBehavior behavior,
@@ -333,6 +351,9 @@ public static partial class CommandExtensions
 				behavior, cancellationToken)
 			: ExecuteReaderAsyncCore(command, transform, behavior);
 
+#if NET6_0_OR_GREATER
+		[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 		static async ValueTask<T> ExecuteReaderAsyncCore(IDbCommand command, Func<IDataReader, ValueTask<T>> transform, CommandBehavior behavior)
 		{
 			using IDataReader reader = command.OpenAndExecuteReader(behavior);

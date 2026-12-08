@@ -275,6 +275,9 @@ internal sealed class StallStream<T> : IAsyncEnumerable<T>, IStallSignal
 		writer.TryComplete(error);
 	}
 
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder))]
+#endif
 	async ValueTask PumpAsync(IAsyncEnumerable<T> rows, CancellationToken token)
 	{
 		await foreach (T row in rows.WithCancellation(token).ConfigureAwait(false))
@@ -286,6 +289,9 @@ internal sealed class StallStream<T> : IAsyncEnumerable<T>, IStallSignal
 	CancellationToken HandOffToken
 		=> (_stop ?? _read)!.Token;
 
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder))]
+#endif
 	async ValueTask HandOffAsync(T row, CancellationToken token)
 	{
 		ChannelWriter<T> writer = _writer!;

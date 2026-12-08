@@ -90,6 +90,35 @@ public class GeneratorDriverTests
 		Assert.DoesNotContain("RowMap<global::Post>", With("Lib"), StringComparison.Ordinal);
 	}
 
+	// A library that declares a public type of the same name leaves the name ambiguous (CS0433), as a package that polyfills it would.
+	[Theory]
+	[InlineData("System.CodeDom.Compiler", "GeneratedCodeAttribute", GeneratedCodeName, ExcludeFromCoverageName)]
+	[InlineData("System.Diagnostics.CodeAnalysis", "ExcludeFromCodeCoverageAttribute", ExcludeFromCoverageName, GeneratedCodeName)]
+	public void An_attribute_the_consumer_cannot_name_is_left_out_and_the_output_still_builds(string space, string type, string absent, string present)
+	{
+		byte[] library = Emit(Compile("copies", $"namespace {space} {{ public sealed class {type} : System.Attribute {{ }} }}"));
+
+		string generated = Generate(Compile("consumer_of_copies", PartialConsumer, MetadataReference.CreateFromImage(library))).Generated;
+
+		Assert.DoesNotContain(absent, generated, StringComparison.Ordinal);
+		Assert.Contains(present, generated, StringComparison.Ordinal);
+	}
+
+	[Fact]
+	public void The_attributes_are_written_where_the_consumer_can_name_them_with_the_generator_version()
+	{
+		string generated = Generate(Compile("plain_consumer", PartialConsumer)).Generated;
+		string version = typeof(MapGenerator).Assembly.GetName().Version!.ToString();
+
+		Assert.Contains($"[{GeneratedCodeName}(\"Open.Database.Extensions.Generator\", \"{version}\")]", generated, StringComparison.Ordinal);
+		Assert.Contains($"[{ExcludeFromCoverageName}]", generated, StringComparison.Ordinal);
+		GeneratedSourceTests.AssertEveryTypeIsMarked(generated);
+	}
+
+	const string GeneratedCodeName = GeneratedSourceTests.GeneratedCodeName;
+
+	const string ExcludeFromCoverageName = GeneratedSourceTests.ExcludeFromCoverageName;
+
 	// A second source generator: it gives the partial model a constructor the ODX generator cannot see.
 	sealed class AddsConstructor : IIncrementalGenerator
 	{

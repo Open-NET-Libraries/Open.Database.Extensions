@@ -41,6 +41,11 @@
     <Compile Include="..\..\Benchmarks\Open.Database.Extensions.Benchmarks\BenchProvider.cs" Link="TestHelpers\Synthetic\BenchProvider.cs" />
   </ItemGroup>
 
+  <!-- The check that Core pools its async methods: shared with the LegacyCompiler tests, whose net10.0 leg reads the net10.0 build. -->
+  <ItemGroup>
+    <Compile Include="..\Shared\Pooling\*.cs" Link="Shared\Pooling\%(Filename)%(Extension)" />
+  </ItemGroup>
+
   <!-- The NullPolicy parity matrix: data only, shared with the generator's tests so both readers answer the same cases. -->
   <ItemGroup>
     <Compile Include="..\Shared\NullPolicyMatrix\*.cs" Link="Shared\NullPolicyMatrix\%(Filename)%(Extension)" />

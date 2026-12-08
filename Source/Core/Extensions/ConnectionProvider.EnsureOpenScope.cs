@@ -58,6 +58,9 @@ public static partial class ConnectionExtensions
 	/// <param name="pool">The pool the connection was taken from, or <see langword="null"/> when a factory created it.</param>
 	/// <include file="Connections.docs.xml" path="docs/members[@name='cancel-open']/*" />
 	/// <inheritdoc cref="OpenOwned{TConnection}(TConnection, IDbConnectionPool)" path="/*[not(self::summary) and not(self::param) and not(self::typeparam)]"/>
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	internal static async ValueTask<ConnectionScope<TConnection>> OpenOwnedAsync<TConnection>(
 		TConnection connection,
 		IDbConnectionPool? pool,
@@ -159,6 +162,9 @@ public static partial class ConnectionExtensions
 	/// <include file="Connections.docs.xml" path="docs/members[@name='scope-factory-async']/*" />
 	/// <include file="Connections.docs.xml" path="docs/members[@name='cancel-open']/*" />
 	/// <include file="Connections.docs.xml" path="docs/members[@name='returns-scope']/*" />
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	public static async ValueTask<ConnectionScope<IDbConnection>> EnsureOpenScopeAsync(
 		this IDbConnectionFactory connectionFactory,
 		CancellationToken cancellationToken = default)
@@ -179,6 +185,9 @@ public static partial class ConnectionExtensions
 	/// <include file="Connections.docs.xml" path="docs/members[@name='scope-factory-async']/*" />
 	/// <include file="Connections.docs.xml" path="docs/members[@name='cancel-open']/*" />
 	/// <include file="Connections.docs.xml" path="docs/members[@name='returns-scope']/*" />
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	public static async ValueTask<ConnectionScope<TConnection>> EnsureOpenScopeAsync<TConnection>(
 		this IDbConnectionFactory<TConnection> connectionFactory,
 		CancellationToken cancellationToken = default)
@@ -245,6 +254,9 @@ public static partial class ConnectionExtensions
 	/// <include file="Connections.docs.xml" path="docs/members[@name='scope-pool-async']/*" />
 	/// <include file="Connections.docs.xml" path="docs/members[@name='cancel-open']/*" />
 	/// <include file="Connections.docs.xml" path="docs/members[@name='returns-scope']/*" />
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	public static async ValueTask<ConnectionScope<IDbConnection>> EnsureOpenScopeAsync(
 		this IDbConnectionPool connectionPool,
 		CancellationToken cancellationToken = default)
@@ -265,6 +277,9 @@ public static partial class ConnectionExtensions
 	/// <include file="Connections.docs.xml" path="docs/members[@name='scope-pool-async']/*" />
 	/// <include file="Connections.docs.xml" path="docs/members[@name='cancel-open']/*" />
 	/// <include file="Connections.docs.xml" path="docs/members[@name='returns-scope']/*" />
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	public static async ValueTask<ConnectionScope<TConnection>> EnsureOpenScopeAsync<TConnection>(
 		this IDbConnectionPool<TConnection> connectionPool,
 		CancellationToken cancellationToken = default)
