@@ -9,6 +9,7 @@ namespace Samples.Unions;
 // UnionsChecks runs both on a test server.
 [ApiController]
 [Route("today/mvc/posts")]
+[System.Diagnostics.CodeAnalysis.SuppressMessage("Roslynator", "RCS1084:Use coalesce expression instead of conditional expression", Justification = "A post and a NotFound result have no common type, so ?? does not compile.")]
 public sealed class TodayPostsController(PostCommands posts, ILogger<PostCommands> log) : ControllerBase
 {
 	#region unions_mvc_today

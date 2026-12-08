@@ -274,7 +274,7 @@ public static partial class ParamTypeGateOverloadTests
 		Assert.Equal("DbQuery" + typed, Bound((DbQuery d) => d.ParamType("Amt", DbType.Decimal, 0, 18, 2)));
 		Assert.Equal("DbQuery" + typed, Bound((DbQuery d) => d.ParamType("When", DbType.DateTime2)));
 		Assert.Equal("DbQuery" + typed, Bound((DbQuery d) => d.ParamType("X", 0)));
-		Assert.Equal("DbQuery" + configured, Bound((DbQuery d) => d.ParamType("Rows", static p => { })));
+		Assert.Equal("DbQuery" + configured, Bound((DbQuery d) => d.ParamType("Rows", static _ => { })));
 		Assert.Equal("DbQuery" + configured, Bound((DbQuery d) => d.ParamType("Rows", Configure)));
 		Assert.Equal("DbQuery" + configured, Bound((DbQuery d) => d.ParamType("X", null!)));
 		Assert.Equal(provider, Bound((DbQuery d) => d.ParamType("Via", SqlDbType.VarChar, 32)));

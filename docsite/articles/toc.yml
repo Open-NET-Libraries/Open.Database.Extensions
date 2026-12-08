@@ -4,6 +4,7 @@
   - href: getting-started.md
   - href: how-little-code.md
   - href: coming-from-dapper.md
+  - href: moving-from-ado.md
 - name: Queries
   items:
   - href: ways-to-run-a-query.md

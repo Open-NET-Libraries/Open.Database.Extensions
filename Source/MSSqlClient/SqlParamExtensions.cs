@@ -86,7 +86,7 @@ public static class SqlParamExtensions
 
 	/// <typeparam name="TKind">What the call returns.</typeparam>
 	/// <typeparam name="TValue">The type of the value.</typeparam>
-	/// <inheritdoc cref="AddParam{TValue}(DbQueryUsing, string, TValue, SqlDbType, int, byte?, byte?)"/>
+	/// <inheritdoc cref="AddParam{TValue}(DbQueryUsing, string, TValue, SqlDbType, int, byte?, byte?)" path="/*[not(self::typeparam)]"/>
 	public static BoundCall<TKind> AddParam<TKind, TValue>(
 		this BoundCall<TKind> call,
 		string name,
@@ -99,7 +99,7 @@ public static class SqlParamExtensions
 
 	/// <typeparam name="TKind">What the call returns.</typeparam>
 	/// <typeparam name="TValue">The type of the value.</typeparam>
-	/// <inheritdoc cref="AddParam{TValue}(DbQueryUsing, string, TValue, SqlDbType, int, byte?, byte?)"/>
+	/// <inheritdoc cref="AddParam{TValue}(DbQueryUsing, string, TValue, SqlDbType, int, byte?, byte?)" path="/*[not(self::typeparam)]"/>
 	public static PendingCall<TKind> AddParam<TKind, TValue>(
 		this PendingCall<TKind> call,
 		string name,
@@ -125,7 +125,7 @@ public static class SqlParamExtensions
 
 	/// <typeparam name="T">The type of the scalar.</typeparam>
 	/// <typeparam name="TValue">The type of the value.</typeparam>
-	/// <inheritdoc cref="AddParam{TValue}(DbQueryUsing, string, TValue, SqlDbType, int, byte?, byte?)"/>
+	/// <inheritdoc cref="AddParam{TValue}(DbQueryUsing, string, TValue, SqlDbType, int, byte?, byte?)" path="/*[not(self::typeparam)]"/>
 	public static PendingCall<ScalarKind<T>> AddParam<T, TValue>(
 		this ScalarDbQuery<T> call,
 		string name,
@@ -140,7 +140,7 @@ public static class SqlParamExtensions
 
 	/// <typeparam name="T">The type each row is mapped to.</typeparam>
 	/// <typeparam name="TValue">The type of the value.</typeparam>
-	/// <inheritdoc cref="AddParam{TValue}(DbQueryUsing, string, TValue, SqlDbType, int, byte?, byte?)"/>
+	/// <inheritdoc cref="AddParam{TValue}(DbQueryUsing, string, TValue, SqlDbType, int, byte?, byte?)" path="/*[not(self::typeparam)]"/>
 	public static UnboundCall<T> AddParam<T, TValue>(
 		this MappedDbQuery<T> call,
 		string name,
@@ -155,7 +155,7 @@ public static class SqlParamExtensions
 
 	/// <typeparam name="T">The type each row is mapped to.</typeparam>
 	/// <typeparam name="TValue">The type of the value.</typeparam>
-	/// <inheritdoc cref="AddParam{TValue}(DbQueryUsing, string, TValue, SqlDbType, int, byte?, byte?)"/>
+	/// <inheritdoc cref="AddParam{TValue}(DbQueryUsing, string, TValue, SqlDbType, int, byte?, byte?)" path="/*[not(self::typeparam)]"/>
 	public static UnboundCall<T> AddParam<T, TValue>(
 		this UnboundCall<T> call,
 		string name,
@@ -168,7 +168,7 @@ public static class SqlParamExtensions
 
 	/// <typeparam name="TOut">The type of the outputs.</typeparam>
 	/// <typeparam name="TValue">The type of the value.</typeparam>
-	/// <inheritdoc cref="AddParam{TValue}(DbQueryUsing, string, TValue, SqlDbType, int, byte?, byte?)"/>
+	/// <inheritdoc cref="AddParam{TValue}(DbQueryUsing, string, TValue, SqlDbType, int, byte?, byte?)" path="/*[not(self::typeparam)]"/>
 	public static PendingCall<OutputKind<TOut>> AddParam<TOut, TValue>(
 		this OutputDbNonQuery<TOut> call,
 		string name,
@@ -184,7 +184,7 @@ public static class SqlParamExtensions
 	/// <typeparam name="T">The type each row is mapped to.</typeparam>
 	/// <typeparam name="TValue">The type of the value.</typeparam>
 	/// <exception cref="InvalidOperationException">The query was not made from a <see cref="DbQuery"/> definition.</exception>
-	/// <inheritdoc cref="AddParam{TValue}(DbQueryUsing, string, TValue, SqlDbType, int, byte?, byte?)"/>
+	/// <inheritdoc cref="AddParam{TValue}(DbQueryUsing, string, TValue, SqlDbType, int, byte?, byte?)" path="/*[not(self::typeparam)]"/>
 	public static MappedQuery<T> AddParam<T, TValue>(
 		this MappedQuery<T> call,
 		string name,
