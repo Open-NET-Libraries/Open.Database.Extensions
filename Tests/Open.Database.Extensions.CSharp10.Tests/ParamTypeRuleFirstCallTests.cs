@@ -1,3 +1,4 @@
+using Microsoft.Data.SqlClient;
 using System;
 using System.Collections.Generic;
 using System.Data;
@@ -6,7 +7,6 @@ using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Data.SqlClient;
 using Xunit;
 
 namespace Open.Database.Extensions.CSharp10.Tests;
@@ -38,7 +38,7 @@ public static class ParamTypeRuleFirstCallTests
 			DbNonQuery save = DbNonQuery
 				.Procedure(procedure)
 				.ParamType("Via", p => sent.Add((((SqlParameter)p).SqlDbType, p.Size)));
-			string via = "abc";
+			const string via = "abc";
 
 			Assert.False(PackageLoaded, "The package was loaded before the first call: the test proves nothing.");
 			await save.Using(connection).AddParam(via).ExecuteNonQueryAsync(token);

@@ -33,17 +33,16 @@ public static class ParamTypeGateBoxingTests
 	}
 
 	static IEnumerable<MethodBase> HookPath()
-		=>
-		[
-			.. Members(typeof(ProviderParamType<>), "Spec", "TryApply", "Equivalent"),
-			.. Members(typeof(ParamSpec)),
-			.. Members(typeof(ParamTypeRules)),
-			.. Members(typeof(ProviderParamTypes), "get_Current"),
-			.. Members(typeof(DbQuery), "PairFor", "DeclaredFor"),
-			.. Members(typeof(TypedName)),
-			.. Members(typeof(SqlTypes), "Store", "Load", "TryApply", "Equivalent"),
-			.. Members(typeof(SqlParamExtensions)),
-		];
+	=> [
+		.. Members(typeof(ProviderParamType<>), "Spec", "TryApply", "Equivalent"),
+		.. Members(typeof(ParamSpec)),
+		.. Members(typeof(ParamTypeRules)),
+		.. Members(typeof(ProviderParamTypes), "get_Current"),
+		.. Members(typeof(DbQuery), "PairFor", "DeclaredFor"),
+		.. Members(typeof(TypedName)),
+		.. Members(typeof(SqlTypes), "Store", "Load", "TryApply", "Equivalent"),
+		.. Members(typeof(SqlParamExtensions)),
+	];
 
 	static bool Boxes(MethodBase method)
 		=> ParamTypeGateIl.Read(method).Any(i => i.Code == OpCodes.Box);

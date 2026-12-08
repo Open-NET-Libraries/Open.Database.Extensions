@@ -11,7 +11,7 @@ public static class ParamTypeGateAllocationTests
 #if !DEBUG
 	const string Value = "value";
 
-	sealed record Args(string data);
+	sealed record Args(string _);
 
 	static readonly Args Values = new(Value);
 
@@ -118,9 +118,8 @@ public static class ParamTypeGateAllocationTests
 		Assert.Skip($"Release only (derived: {derived}).");
 #else
 		using var provider = new ProviderScope(new FactProvider());
-		string data = Value;
 		Func<DbNonQuery, FactConnection, BoundCall<NonQueryKind>> call = derived
-			? (d, c) => d.Using(c).AddParam(data)
+			? (d, c) => d.Using(c).AddParam(Value)
 			: static (d, c) => d.Using(c).AddParams(Values);
 
 		long plain = Measure(Declined(), DbNonQuery.Procedure(Proc()), call, null, 0);
@@ -137,7 +136,7 @@ public static class ParamTypeGateAllocationTests
 		Assert.Skip("Release only.");
 #else
 		using var provider = new ProviderScope(new FactProvider());
-		DbNonQuery Definition()
+		static DbNonQuery Definition()
 			=> DbNonQuery.Procedure(Proc()).ParamType("data", DbType.String);
 
 		long unfilled = Measure(Declined(), Definition(), static (d, c) => d.Using(c).AddParams(Values), DbType.String, 0);
@@ -154,9 +153,8 @@ public static class ParamTypeGateAllocationTests
 		Assert.Skip("Release only.");
 #else
 		using var provider = new ProviderScope(new FactProvider());
-		string other = Value;
-		Func<DbNonQuery, FactConnection, BoundCall<NonQueryKind>> call
-			= (d, c) => d.Using(c).AddParam("data", Value, DbType.String).AddParam(other);
+		static BoundCall<NonQueryKind> call
+			(DbNonQuery d, FactConnection c) => d.Using(c).AddParam("data", Value, DbType.String).AddParam(Value);
 
 		long unfilled = Measure(Declined(), DbNonQuery.Procedure(Proc()), call, DbType.String, 0);
 		long filled = Measure(Answered(), DbNonQuery.Procedure(Proc()), call, DbType.String, 20);

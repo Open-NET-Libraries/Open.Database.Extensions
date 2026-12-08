@@ -246,7 +246,7 @@ public static class ParamTypeProcedureNameCheckTests
 	{
 		using var provider = new ProviderScope(new FactProvider());
 		FactServer server = Server();
-		DbQuery definition = DbQuery.Procedure(Proc());
+		var definition = DbQuery.Procedure(Proc());
 
 		for (int i = 0; i < 3; i++) await Written(async, definition, new FactFactory(server));
 

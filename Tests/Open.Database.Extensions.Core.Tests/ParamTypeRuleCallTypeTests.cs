@@ -49,82 +49,82 @@ public static class ParamTypeRuleCallTypeTests
 		switch (kind)
 		{
 			case CallType.DbQueryUsing:
-			{
-				var call = sql ? query.Using(c).AddParam("v", v, st, size, p, s) : query.Using(c).AddParam("v", v, t, size, p, s);
-				var next = call.AddParam("d", 1m);
-				return () => next.Map<int>(r => r.GetInt32(0)).ToList();
-			}
+				{
+					var call = sql ? query.Using(c).AddParam("v", v, st, size, p, s) : query.Using(c).AddParam("v", v, t, size, p, s);
+					var next = call.AddParam("d", 1m);
+					return () => next.Map<int>(r => r.GetInt32(0)).ToList();
+				}
 
 			case CallType.DbQueryCall:
-			{
-				var start = query.Using(c).AddParam("first", 1);
-				var call = sql ? start.AddParam("v", v, st, size, p, s) : start.AddParam("v", v, t, size, p, s);
-				var next = call.AddParam("d", 1m);
-				return () => next.Map<int>(r => r.GetInt32(0)).ToList();
-			}
+				{
+					var start = query.Using(c).AddParam("first", 1);
+					var call = sql ? start.AddParam("v", v, st, size, p, s) : start.AddParam("v", v, t, size, p, s);
+					var next = call.AddParam("d", 1m);
+					return () => next.Map<int>(r => r.GetInt32(0)).ToList();
+				}
 
 			case CallType.BoundCall:
-			{
-				var start = nonQuery.Using(c);
-				var call = sql ? start.AddParam("v", v, st, size, p, s) : start.AddParam("v", v, t, size, p, s);
-				var next = call.AddParam("d", 1m);
-				return () => next.Run();
-			}
+				{
+					var start = nonQuery.Using(c);
+					var call = sql ? start.AddParam("v", v, st, size, p, s) : start.AddParam("v", v, t, size, p, s);
+					var next = call.AddParam("d", 1m);
+					return () => next.Run();
+				}
 
 			case CallType.PendingCall:
-			{
-				var start = nonQuery.AddParam("first", 1);
-				var call = sql ? start.AddParam("v", v, st, size, p, s) : start.AddParam("v", v, t, size, p, s);
-				var next = call.AddParam("d", 1m);
-				return () => next.Using(c).Run();
-			}
+				{
+					var start = nonQuery.AddParam("first", 1);
+					var call = sql ? start.AddParam("v", v, st, size, p, s) : start.AddParam("v", v, t, size, p, s);
+					var next = call.AddParam("d", 1m);
+					return () => next.Using(c).Run();
+				}
 
 			case CallType.DbNonQuery:
-			{
-				var call = sql ? nonQuery.AddParam("v", v, st, size, p, s) : nonQuery.AddParam("v", v, t, size, p, s);
-				var next = call.AddParam("d", 1m);
-				return () => next.Using(c).Run();
-			}
+				{
+					var call = sql ? nonQuery.AddParam("v", v, st, size, p, s) : nonQuery.AddParam("v", v, t, size, p, s);
+					var next = call.AddParam("d", 1m);
+					return () => next.Using(c).Run();
+				}
 
 			case CallType.ScalarDbQuery:
-			{
-				var start = query.Scalar<int>();
-				var call = sql ? start.AddParam("v", v, st, size, p, s) : start.AddParam("v", v, t, size, p, s);
-				var next = call.AddParam("d", 1m);
-				return () => next.Using(c).Run();
-			}
+				{
+					var start = query.Scalar<int>();
+					var call = sql ? start.AddParam("v", v, st, size, p, s) : start.AddParam("v", v, t, size, p, s);
+					var next = call.AddParam("d", 1m);
+					return () => next.Using(c).Run();
+				}
 
 			case CallType.MappedDbQuery:
-			{
-				var start = query.Map<int>(r => r.GetInt32(0));
-				var call = sql ? start.AddParam("v", v, st, size, p, s) : start.AddParam("v", v, t, size, p, s);
-				var next = call.AddParam("d", 1m);
-				return () => next.Using(c).ToList();
-			}
+				{
+					var start = query.Map<int>(r => r.GetInt32(0));
+					var call = sql ? start.AddParam("v", v, st, size, p, s) : start.AddParam("v", v, t, size, p, s);
+					var next = call.AddParam("d", 1m);
+					return () => next.Using(c).ToList();
+				}
 
 			case CallType.UnboundCall:
-			{
-				var start = query.Map<int>(r => r.GetInt32(0)).AddParam("first", 1);
-				var call = sql ? start.AddParam("v", v, st, size, p, s) : start.AddParam("v", v, t, size, p, s);
-				var next = call.AddParam("d", 1m);
-				return () => next.Using(c).ToList();
-			}
+				{
+					var start = query.Map<int>(r => r.GetInt32(0)).AddParam("first", 1);
+					var call = sql ? start.AddParam("v", v, st, size, p, s) : start.AddParam("v", v, t, size, p, s);
+					var next = call.AddParam("d", 1m);
+					return () => next.Using(c).ToList();
+				}
 
 			case CallType.OutputDbNonQuery:
-			{
-				var start = nonQuery.Output<int>("o");
-				var call = sql ? start.AddParam("v", v, st, size, p, s) : start.AddParam("v", v, t, size, p, s);
-				var next = call.AddParam("d", 1m);
-				return () => next.Using(c).ExecuteOutputAsync(TestContext.Current.CancellationToken).AsTask().GetAwaiter().GetResult();
-			}
+				{
+					var start = nonQuery.Output<int>("o");
+					var call = sql ? start.AddParam("v", v, st, size, p, s) : start.AddParam("v", v, t, size, p, s);
+					var next = call.AddParam("d", 1m);
+					return () => next.Using(c).ExecuteOutputAsync(TestContext.Current.CancellationToken).AsTask().GetAwaiter().GetResult();
+				}
 
 			default:
-			{
-				var start = query.Using(c).Map<int>(r => r.GetInt32(0));
-				var call = sql ? start.AddParam("v", v, st, size, p, s) : start.AddParam("v", v, t, size, p, s);
-				var next = call.AddParam("d", 1m);
-				return () => next.ToList();
-			}
+				{
+					var start = query.Using(c).Map<int>(r => r.GetInt32(0));
+					var call = sql ? start.AddParam("v", v, st, size, p, s) : start.AddParam("v", v, t, size, p, s);
+					var next = call.AddParam("d", 1m);
+					return () => next.ToList();
+				}
 		}
 	}
 
@@ -195,7 +195,9 @@ public static class ParamTypeRuleCallTypeTests
 			using var c = new ParamTypeRuleConnection();
 
 			// Thrown while the call is built: what would run it is never returned.
+#pragma warning disable RCS1021 // Convert lambda expression body to expression body
 			ParamException ex = Assert.Throws<ParamException>(() => { _ = Add(kind, c, new("abcde", sql, 4)); });
+#pragma warning restore RCS1021 // Convert lambda expression body to expression body
 
 			Assert.Equal(ParamTypeMessages.LongerThanCallSize("v", 5, 4, false), ex.Message);
 			Assert.Equal("v", ex.ParameterName);
@@ -213,7 +215,9 @@ public static class ParamTypeRuleCallTypeTests
 		{
 			using var c = new ParamTypeRuleConnection();
 
+#pragma warning disable RCS1021 // Convert lambda expression body to expression body
 			Assert.Throws<ArgumentOutOfRangeException>("size", () => { _ = Add(kind, c, new("a", sql, -2)); });
+#pragma warning restore RCS1021 // Convert lambda expression body to expression body
 		}
 	}
 

@@ -34,7 +34,7 @@ public static class ParamTypeRuleOutputTests
 	[Fact]
 	public static async Task ATypedCall_KeepsItsType_IsSentAsMax_AndTakesALongerValueBack()
 	{
-		using var c = new ParamTypeRuleConnection { Returns = Long };
+		await using var c = new ParamTypeRuleConnection { Returns = Long };
 
 		string back = await Output(DbNonQuery.Text(Sql)).AddParam("v", "ab", DbType.AnsiString, 4).Using(c).ExecuteOutputAsync(Token);
 
@@ -45,7 +45,7 @@ public static class ParamTypeRuleOutputTests
 	[Fact]
 	public static async Task ADeclaredType_IsKept_AndTheValueBackMayBeLonger()
 	{
-		using var c = new ParamTypeRuleConnection { Returns = Long };
+		await using var c = new ParamTypeRuleConnection { Returns = Long };
 		DbNonQuery definition = DbNonQuery.Text(Sql).ParamType("v", DbType.AnsiString, 4);
 
 		Assert.Equal(Long, await Output(definition).AddParam("v", "ab").Using(c).ExecuteOutputAsync(Token));
@@ -58,7 +58,7 @@ public static class ParamTypeRuleOutputTests
 	[Fact]
 	public static async Task AnUntypedInput_TakesTheOutputsType()
 	{
-		using var c = new ParamTypeRuleConnection { Returns = "z" };
+		await using var c = new ParamTypeRuleConnection { Returns = "z" };
 
 		await Output(DbNonQuery.Text(Sql)).AddParam("v", "ab").Using(c).ExecuteOutputAsync(Token);
 
@@ -68,7 +68,7 @@ public static class ParamTypeRuleOutputTests
 	[Fact]
 	public static async Task TheValueGoingIn_IsStillCheckedAgainstAStatedSize()
 	{
-		using var c = new ParamTypeRuleConnection { Returns = "z" };
+		await using var c = new ParamTypeRuleConnection { Returns = "z" };
 		DbNonQuery definition = DbNonQuery.Text(Sql).ParamType("v", DbType.AnsiString, 4);
 
 		Assert.Throws<ParamException>(() => Output(DbNonQuery.Text(Sql)).AddParam("v", "abcde", DbType.AnsiString, 4));
@@ -85,7 +85,7 @@ public static class ParamTypeRuleOutputTests
 	[Fact]
 	public static async Task ASqlDbType_IsKeptOnTheSqlParameter()
 	{
-		using var c = new ParamTypeRuleConnection(sqlParameters: true) { Returns = "z" };
+		await using var c = new ParamTypeRuleConnection(sqlParameters: true) { Returns = "z" };
 
 		await Output(DbNonQuery.Text(Sql)).AddParam("v", "ab", SqlDbType.Text, 4).Using(c).ExecuteOutputAsync(Token);
 
@@ -102,7 +102,7 @@ public static class ParamTypeRuleOutputTests
 	[Fact]
 	public static async Task TheOutputsPrecisionAndScale_ReplaceTheStatedOnesOnTheWire()
 	{
-		using var c = new ParamTypeRuleConnection { Returns = 2m };
+		await using var c = new ParamTypeRuleConnection { Returns = 2m };
 
 		await DbNonQuery.Text(Sql)
 			.Output<decimal>("v", 19, 4)
@@ -124,7 +124,7 @@ public static class ParamTypeRuleOutputTests
 			seen.Add((p.Direction, p.Size));
 			p.Size = 77;
 		});
-		using var c = new ParamTypeRuleConnection { Returns = "z" };
+		await using var c = new ParamTypeRuleConnection { Returns = "z" };
 
 		await Output(definition).AddParam("v", "ab").Using(c).ExecuteOutputAsync(Token);
 
@@ -135,7 +135,7 @@ public static class ParamTypeRuleOutputTests
 	[Fact]
 	public static async Task AnotherInput_BesideAnOutput_KeepsItsStatedFacts()
 	{
-		using var c = new ParamTypeRuleConnection { Returns = 3 };
+		await using var c = new ParamTypeRuleConnection { Returns = 3 };
 
 		await DbNonQuery.Text("set @o = len(@v)")
 			.ParamType("v", DbType.AnsiString, 8)

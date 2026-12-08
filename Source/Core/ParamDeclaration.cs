@@ -37,9 +37,9 @@ sealed class ParamDeclaration(string name, ParamSpec? spec, ImmutableArray<Actio
 		unchecked
 		{
 			int hash = 17;
-			foreach (char c in DbQueryBinding.Bare(Name)) hash = (hash * 31) + char.ToUpperInvariant(c);
-			hash = (hash * 31) + (Spec is { } spec ? spec.GetHashCode() : 0);
-			foreach (Action<DbParameter> configure in Configure) hash = (hash * 31) + RuntimeHelpers.GetHashCode(configure);
+			foreach (char c in DbQueryBinding.Bare(Name)) hash = hash * 31 + char.ToUpperInvariant(c);
+			hash = hash * 31 + (Spec is { } spec ? spec.GetHashCode() : 0);
+			foreach (Action<DbParameter> configure in Configure) hash = hash * 31 + RuntimeHelpers.GetHashCode(configure);
 			return hash;
 		}
 	}

@@ -280,9 +280,8 @@ static class ProcedureSchemaNames
 	// What the provider reads of each input, in the order of the rows; null when it tells nothing.
 	static DeclaredParam?[]? Declared(List<KeyValuePair<int, DataRow>> rows, DbConnection connection, ProviderParamType? provider)
 	{
-		if (provider is null
-			|| !provider.ConnectionType.IsInstanceOfType(connection)
-			|| !rows[0].Value.Table.Columns.Contains(ParameterModeColumn))
+		if (provider?.ConnectionType.IsInstanceOfType(connection) != true
+		|| !rows[0].Value.Table.Columns.Contains(ParameterModeColumn))
 		{
 			return null;
 		}

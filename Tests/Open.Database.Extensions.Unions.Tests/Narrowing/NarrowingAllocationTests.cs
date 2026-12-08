@@ -578,7 +578,7 @@ public static class NarrowingAllocationTests
 			Sink<int>.Value = await Held(5).ConfigureAwait(false);
 		});
 
-		Assert.Equal(without + (3 * IntPtr.Size), with);
+		Assert.Equal(without + 3 * IntPtr.Size, with);
 	}
 
 	[Fact]

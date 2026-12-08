@@ -1,7 +1,6 @@
 extern alias mssql;
-
-using System.Data.Common;
 using mssql::Open.Database.Extensions;
+using System.Data.Common;
 
 namespace Open.Database.Extensions.Tests;
 
@@ -51,17 +50,20 @@ public static class ParamTypeRuleCheckTests
 		{
 			object v = value;
 			definition.Using(c).AddParam(v).Run();
-		});
+		}
+		);
 		yield return ("AddParams(object), anonymous", c =>
 		{
 			object model = new { v = value };
 			definition.Using(c).AddParams(model).Run();
-		});
+		}
+		);
 		yield return ("AddParams(object), member typed object", c =>
 		{
 			object model = new ObjectMember(value);
 			definition.Using(c).AddParams(model).Run();
-		});
+		}
+		);
 		yield return ("AddParams(TParams)", c => DbQueryOf(definition).Params<TypedObject>().Using(c).AddParams(new TypedObject(value)).Map<int>(r => r.GetInt32(0)).ToList());
 	}
 
@@ -343,7 +345,7 @@ public static class ParamTypeRuleCheckTests
 	[Fact]
 	public static void ParamType_ChecksItsArguments()
 	{
-		DbQuery query = DbQuery.Text(Sql);
+		var query = DbQuery.Text(Sql);
 
 		Assert.Throws<ArgumentNullException>("name", () => query.ParamType(null!, DbType.String));
 		Assert.Throws<ArgumentException>("name", () => query.ParamType(" ", DbType.String));
@@ -369,7 +371,7 @@ public static class ParamTypeRuleCheckTests
 	[Fact]
 	public static void ParamType_ReturnsANewDefinition_AndLeavesTheFirstAlone()
 	{
-		DbQuery first = DbQuery.Text(Sql);
+		var first = DbQuery.Text(Sql);
 		DbQuery second = first.ParamType("v", DbType.AnsiString, 4);
 
 		Assert.NotSame(first, second);
@@ -397,7 +399,7 @@ public static class ParamTypeRuleCheckTests
 	[Fact]
 	public static void TheOrderAndSpellingOfNames_DoNotMatterToEquality()
 	{
-		DbQuery text = DbQuery.Text("select @a, @b");
+		var text = DbQuery.Text("select @a, @b");
 		DbQuery ab = text.ParamType("a", DbType.Int32).ParamType("b", DbType.Int64);
 		DbQuery ba = text.ParamType("@B", DbType.Int64).ParamType("A", DbType.Int32);
 
@@ -412,7 +414,7 @@ public static class ParamTypeRuleCheckTests
 	[Fact]
 	public static void Delegates_CompareByReference()
 	{
-		DbQuery text = DbQuery.Text(Sql);
+		var text = DbQuery.Text(Sql);
 
 		Assert.Equal(text.ParamType("v", SetOne), text.ParamType("v", SetOne));
 		Assert.Equal(text.ParamType("v", SetOne).GetHashCode(), text.ParamType("v", SetOne).GetHashCode());
@@ -423,8 +425,8 @@ public static class ParamTypeRuleCheckTests
 	[Fact]
 	public static void ThePairsATypedCallLeaves_AreNotPartOfTheDefinition()
 	{
-		DbQuery used = DbQuery.Text(Sql);
-		DbQuery fresh = DbQuery.Text(Sql);
+		var used = DbQuery.Text(Sql);
+		var fresh = DbQuery.Text(Sql);
 		int hash = used.GetHashCode();
 		using var c = new ParamTypeRuleConnection();
 
@@ -439,7 +441,7 @@ public static class ParamTypeRuleCheckTests
 	[Fact]
 	public static void TwoTypesOnOneNameOfAText_HashApart()
 	{
-		DbQuery text = DbQuery.Text(Sql);
+		var text = DbQuery.Text(Sql);
 		using var c = new ParamTypeRuleConnection();
 
 		int Hash(DbType type)
@@ -467,7 +469,7 @@ public static class ParamTypeRuleCheckTests
 	[Fact]
 	public static void PastThePairsADefinitionKeeps_ACallStillGetsItsOwnType()
 	{
-		DbNonQuery definition = DbNonQuery.Text(Sql);
+		var definition = DbNonQuery.Text(Sql);
 		using var c = new ParamTypeRuleConnection();
 		for (int size = 1; size <= DbQuery.MaxPairs + 3; size++)
 		{
