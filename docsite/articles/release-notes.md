@@ -1,10 +1,10 @@
 # Release notes
 
-Version 11 is `11.0.1`. For moving a 10.x codebase, read [Coming from earlier versions](whats-new-11.md) first; this page lists each release.
+Version 11 is `11.1.0`. For moving a 10.x codebase, read [Coming from earlier versions](whats-new-11.md) first; this page lists each release.
 
 ## Version 11.1.0
 
-Parameters can be given a type, and with `Open.Database.Extensions.MSSqlClient` 11.1 a stored procedure's own declarations are used.
+Parameters can be given a type, and with `Open.Database.Extensions.MSSqlClient` 11.1 a stored procedure's own declarations are used. Every package is `11.1.0`. `Channel`, `Dataflow`, `Open.Database.Extensions` and `Unions` have no changes of their own beyond moving to Core 11.1. Update `MSSqlClient` together with Core: version 11.0.1 does not apply a size, precision or scale given to its commands.
 
 ### What is sent differently with the MSSqlClient package
 
@@ -31,6 +31,15 @@ To decide a parameter yourself, state its type and size with `ParamType`.
 
 - **A timeout or deadlock no longer makes the next call read the names again** (with `MSSqlClient`), nor, on .NET 6 and later, does a failure the provider marks transient. A `ParamException` does not either. See [Parameter names are read once](parameters.md#parameter-names-are-read-once).
 - **When the execute call of a `DbQuery` or `DbNonQuery` throws something other than a `DbException`** (SqlClient refusing a value), the next call now reads the names again. A cancellation reported as `OperationCanceledException` and a `ParamException` keep them.
+
+### Async calls and generated readers
+
+- **Await a `ValueTask` the library returns once.** On .NET 6 and later a call that suspends no longer allocates Core's async state machines: they are pooled, so a second `await` can throw or give another call's result. To await it twice or share it, call `.AsTask()` once. The `netstandard` builds are unchanged.
+- **Generated row readers are marked `[GeneratedCode]` and excluded from code coverage.**
+
+### Package dependencies
+
+`System.Threading.Tasks.Dataflow` (`Dataflow`) moves from 11.0.0 to 11.0.1. On `netstandard2.1` it moves from 10.0.15 to 10.0.16, and so does `System.Collections.Immutable` (Core). The other dependencies of the packages are the same as in 11.0.1.
 
 ## Unions 11.0.2
 
