@@ -1,6 +1,6 @@
 # Expressive commands
 
-An expressive command is a small object you build with chained calls: pick the SQL (or stored procedure), add parameters, then call a terminal that runs it. The call an application runs again and again is best [declared once](#defining-a-query-once) and bound where it runs; a call you need once is built where you need it, as in [Building a command where you need it](#building-a-command-where-you-need-it).
+An expressive command is a small object you build with chained calls: pick the SQL (or stored procedure), add parameters, then call a terminal that runs it. The call an application runs again and again is best [declared once](#defining-a-query-once) and bound where it runs; a call you need once is built where you need it, as in [Building a command where you need it](#building-a-command-where-you-need-it). [Ways to run a query](ways-to-run-a-query.md) sets both beside the helpers on plain ADO.NET objects.
 
 ## Defining a query once
 
@@ -50,7 +50,7 @@ public class PostQueries(IDbConnectionFactory<DbConnection> db)
 
 ### Map the definition too
 
-`Map<T>()` also works on the definition, before any connection exists. The result, a `MappedDbQuery<T>`, is immutable like the `DbQuery` under it, so it too lives in a `static readonly` field, and the map, with the reader compiled from it, lives with it: there is no separate `RowMap<T>` field to declare. (`DbQuery<TParams>` has the same `Map`, giving a `MappedDbQuery<TParams, T>`.) A class that holds its queries as definitions, then the same class building each command on every call:
+`Map<T>()` also works on the definition, before any connection exists. The result, a `MappedDbQuery<T>`, is immutable like the `DbQuery` under it, so it too lives in a `static readonly` field, and it keeps the map. A plain `Map<T>()` uses the shared map of `T`, the same one a command's `Map<T>()` uses, so there is no `RowMap<T>` field to declare; a `RowMap<T>` you pass to `Map` is held by the definition. (`DbQuery<TParams>` has the same `Map`, giving a `MappedDbQuery<TParams, T>`.) A class that holds its queries as definitions, then the same class building each command on every call:
 
 [!code-csharp[](../samples/MapFirst.cs#mapfirst_after)]
 

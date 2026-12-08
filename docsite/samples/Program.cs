@@ -403,6 +403,16 @@ Check(mapFirstBefore.Count == 3 && mapFirstBefore.Select(p => p.Id).SequenceEqua
 Check((await new PostQueriesBefore(factory).FirstByAuthorAsync(42, CancellationToken.None))?.Id == (await new PostQueriesAfter(factory).FirstByAuthorAsync(42, CancellationToken.None))?.Id, "a mapped definition and the command built on every call return the same first row");
 Check((await MapFirstSamples.ValuesFirstAsync(factory, 42, CancellationToken.None)).Select(p => p.Id).SequenceEqual([1, 2, 3]), "the values can come before the source");
 Check((await MapFirstSamples.PagedAsync(factory, mapFirstByAuthor, 42, CancellationToken.None)).Select(p => p.Id).SequenceEqual([2]), "Skip and Take are chosen where the definition runs");
+// Ways to run a query: every step returns the same rows.
+int[][] ways =
+[
+	[.. (await WaysHelpers.ByAuthorAsync(factory, 42, CancellationToken.None)).Select(static p => p.Id)],
+	[.. (await WaysCommand.ByAuthorAsync(factory, 42, CancellationToken.None)).Select(static p => p.Id)],
+	[.. (await WaysDefinition.ByAuthorAsync(factory, 42, CancellationToken.None)).Select(static p => p.Id)],
+	[.. (await WaysMapped.ByAuthorAsync(factory, 42, CancellationToken.None)).Select(static p => p.Id)],
+	[.. (await WaysTyped.ByAuthorAsync(factory, 42, CancellationToken.None)).Select(static p => p.Id)],
+];
+Check(ways.All(static ids => ids.SequenceEqual([1, 2, 3])), "every way to run the query returns posts 1-3");
 // Writes and scalars, declared once.
 PostWrites postWrites = new(factory);
 Check(await postWrites.CountAsync(42, CancellationToken.None) == 3 && await postWrites.LastIdAsync(42, CancellationToken.None) == 3, "a scalar definition reads one value");
