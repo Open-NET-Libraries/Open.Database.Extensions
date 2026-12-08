@@ -1,6 +1,33 @@
 # Memory and pooling
 
-Which pool the arrays come from, what is cleared, your own pool, and when the clear happens.
+What a call allocates, which pool the arrays come from, what is cleared, your own pool, and when the clear happens.
+
+## What a call allocates
+
+A call of a `DbQuery` or `DbNonQuery` defined once uses the same provider command and parameters as hand-written ADO.NET, and a value type is boxed once, as `parameter.Value = 1` boxes it. What the library adds:
+
+- **The parameter array.** A call with parameters keeps their names and values in one `object[]`, because it is built before there is a connection or a command. On a 64-bit process it is about 24 + 16n bytes for n parameters: 40, 56 and 72 bytes for one to three, 136 for seven. It is sized by the `@name` markers of the definition's text. A definition with none, such as a stored procedure, sizes it by the most parameters one of its calls has had, and by four before the first.
+- **No array** for a call with no parameters. A call whose values are all one `AddParams` object, such as the typed values of [`Params<TParams>()`](ways-to-run-a-query.md#4-map-the-definition-too), holds them in one small object instead.
+- **Types given on a call** can add bytes: see [Type a parameter on the call](parameters.md#type-a-parameter-on-the-call).
+
+A definition or a command built on each call is [built again each time](ways-to-run-a-query.md).
+
+### Rows
+
+`Map(selector)` allocates the least: it does not check the result's columns, so a row costs what your function makes.
+
+[!code-csharp[](../samples/Allocation.cs#allocation_selector)]
+
+`Map<T>()` also checks, on each call, that the result has the columns its reader was made for. A [generated reader](generated-readers.md) reads the column names for this, and the runtime map reads the names and the types. What that costs is what your provider allocates to answer. `Microsoft.Data.Sqlite` builds them for every reader: for seven columns, 272 bytes with a generated reader and 352 with the runtime map.
+
+### Async
+
+When the provider has to wait, each async method that waits needs its state kept on the heap.
+
+- **The `net10.0` and `net11.0` builds** of `Core` reuse that memory. With SqlClient, a scalar or a non-query then allocates no more than hand-written async ADO.NET. This is why a returned `ValueTask` is [awaited once](mapping.md#terminals).
+- **The `netstandard2.0` and `netstandard2.1` builds,** which .NET Framework, .NET 8 and .NET 9 applications use, allocate it each time. Expect about 0.3 KB per call more than hand-written ADO.NET for a scalar or a non-query, and more for rows.
+
+A call that completes without waiting allocates none of this on any build.
 
 ## Pooled memory
 
