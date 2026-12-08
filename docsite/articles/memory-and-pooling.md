@@ -24,8 +24,8 @@ A definition or a command built on each call is [built again each time](ways-to-
 
 When the provider has to wait, each async method that waits needs its state kept on the heap.
 
-- **The `net10.0` and `net11.0` builds** of `Core` reuse that memory. With SqlClient, a scalar or a non-query then allocates no more than hand-written async ADO.NET. This is why a returned `ValueTask` is [awaited once](mapping.md#terminals).
-- **The `netstandard2.0` and `netstandard2.1` builds,** which .NET Framework, .NET 8 and .NET 9 applications use, allocate it each time. Expect about 0.3 KB per call more than hand-written ADO.NET for a scalar or a non-query, and more for rows.
+- **The `net10.0` and `net11.0` builds** of `Core` reuse that memory. A scalar or a non-query then allocates about what hand-written async ADO.NET does. This is why a returned `ValueTask` is [awaited once](mapping.md#terminals).
+- **The `netstandard2.0` and `netstandard2.1` builds,** which .NET Framework, .NET 8 and .NET 9 applications use, allocate it each time a call waits.
 
 A call that completes without waiting allocates none of this on any build.
 
