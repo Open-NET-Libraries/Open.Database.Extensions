@@ -39,7 +39,7 @@ To decide a parameter yourself, state its type and size with `ParamType`.
 
 ### Async calls and generated readers
 
-- **Await a `ValueTask` the library returns once.** On .NET 6 and later a call that suspends no longer allocates Core's async state machines: they are pooled, so a second `await` can throw or give another call's result. To await it twice or share it, call `.AsTask()` once. The `netstandard` builds are unchanged.
+- **Await a `ValueTask` the library returns once.** On .NET 10 and later a call that suspends no longer allocates Core's async state machines: they are pooled, so a second `await` can throw or give another call's result. To await it twice or share it, call `.AsTask()` once. The `netstandard` builds, which .NET Framework, .NET 8 and .NET 9 applications use, are unchanged.
 - **Generated row readers are marked `[GeneratedCode]` and excluded from code coverage.**
 
 ### Package dependencies
