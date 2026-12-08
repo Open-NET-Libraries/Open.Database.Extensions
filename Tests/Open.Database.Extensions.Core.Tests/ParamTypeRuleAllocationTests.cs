@@ -1,9 +1,8 @@
 extern alias mssql;
-
 using Microsoft.Data.SqlClient;
+using mssql::Open.Database.Extensions;
 using Open.Database.Extensions.Benchmarks;
 using System.Data.Common;
-using mssql::Open.Database.Extensions;
 using SqlTypes = mssql::Open.Database.Extensions.SqlParamTypes;
 
 namespace Open.Database.Extensions.Tests;
@@ -120,7 +119,7 @@ public static class ParamTypeRuleAllocationTests
 #if DEBUG
 		Assert.Skip("Release only.");
 #else
-		DbQuery definition = DbQuery.Text(Sql);
+		var definition = DbQuery.Text(Sql);
 		var parameter = new SqlParameter("p0", Value);
 		ParamSpec spec = SqlTypes.Instance.Spec(SqlDbType.VarChar, 32);
 
@@ -143,7 +142,7 @@ public static class ParamTypeRuleAllocationTests
 		Assert.Skip("Release only.");
 #else
 		using SyntheticConnection c = NewConnection();
-		DbNonQuery full = DbNonQuery.Text(Sql);
+		var full = DbNonQuery.Text(Sql);
 		for (int size = 100; size < 100 + DbQuery.MaxPairs; size++)
 		{
 			_ = full.Using(c).AddParam("p0", Value, DbType.AnsiString, size);

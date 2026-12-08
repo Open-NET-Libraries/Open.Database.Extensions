@@ -1,4 +1,4 @@
-// The models of the matrix: one per row of Policies x Targets in NullPolicyMatrix.cs, one member per row of Kinds; keep the three in step.
+// The models of the matrix: one per row of Policies x Targets in NullPolicyMatrix._.cs, one member per row of Kinds; keep the three in step.
 // One model per (policy, target): P_<policy>_<target>, seven members, one per kind. Default = the initializer, and the declared default of a parameter.
 #nullable enable
 

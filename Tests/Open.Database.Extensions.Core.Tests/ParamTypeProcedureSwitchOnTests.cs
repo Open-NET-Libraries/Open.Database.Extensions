@@ -297,7 +297,7 @@ public static class ParamTypeProcedureSwitchOnTests
 				Assert.Equal(20, server.Sent("data").Size);
 			}
 
-			Assert.Equal(2 + (2 * round), server.Reads);
+			Assert.Equal(2 + 2 * round, server.Reads);
 		}
 
 		// Read again by the definition's call first: one read.

@@ -11,7 +11,7 @@ public static class ParamTypePairTests
 	[Fact]
 	public static void TheSameNameAndTypeWithAnotherSize_IsAnotherPair()
 	{
-		DbQuery definition = DbQuery.Text("SELECT 1");
+		var definition = DbQuery.Text("SELECT 1");
 
 		TypedName small = definition.PairFor("p", ParamSpec.Of(DbType.AnsiString, 8));
 		TypedName large = definition.PairFor("p", ParamSpec.Of(DbType.AnsiString, 32));
@@ -27,7 +27,7 @@ public static class ParamTypePairTests
 	{
 		const int Rounds = 2_000;
 		const int Threads = 8;
-		ParamSpec spec = ParamSpec.Of(DbType.AnsiString, 32);
+		var spec = ParamSpec.Of(DbType.AnsiString, 32);
 		using Barrier barrier = new(Threads);
 		DbQuery[] definitions = [.. Enumerable.Range(0, Rounds).Select(_ => DbQuery.Text("SELECT 1"))];
 		int wrong = 0;
@@ -42,7 +42,7 @@ public static class ParamTypePairTests
 					DbQuery definition = definitions[round];
 					for (int i = 0; i < Names.Length; i++)
 					{
-						string name = Names[(i + (worker * 3)) % Names.Length];
+						string name = Names[(i + worker * 3) % Names.Length];
 						TypedName pair = definition.PairFor(name, spec);
 						if (!pair.Is(name, spec)) Interlocked.Increment(ref wrong);
 					}
@@ -64,7 +64,7 @@ public static class ParamTypePairTests
 	[Fact]
 	public static void DefinitionsMadePerCall_LeaveNothingBehind()
 	{
-		ParamSpec spec = ParamSpec.Of(DbType.AnsiString, 32);
+		var spec = ParamSpec.Of(DbType.AnsiString, 32);
 		Use(spec, 500);
 		long before = Held();
 		Use(spec, 10_000);
@@ -76,7 +76,7 @@ public static class ParamTypePairTests
 		{
 			for (int i = 0; i < count; i++)
 			{
-				DbQuery definition = DbQuery.Text("SELECT 1");
+				var definition = DbQuery.Text("SELECT 1");
 				for (int p = 0; p < 3; p++) _ = definition.PairFor(Names[p], spec);
 			}
 		}

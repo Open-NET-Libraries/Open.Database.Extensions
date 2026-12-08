@@ -2,7 +2,7 @@ namespace Open.Database.Extensions;
 
 // The runs of a definition's call that read output parameters: the outputs of
 // an Output<T>() definition, and the captures of a call. A call without
-// either never comes here: it runs the methods of DbQueryRunner.cs, which are
+// either never comes here: it runs the methods of DbQueryRunner._.cs, which are
 // untouched.
 static partial class DbQueryRunner
 {

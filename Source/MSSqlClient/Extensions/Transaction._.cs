@@ -1,6 +1,6 @@
 ﻿namespace Open.Database.Extensions;
 
-// Keep it in sync with Source/Core/Extensions/Transaction.cs; only the type names and the TFM seams differ.
+// Keep it in sync with Source/Core/Extensions/Transaction._.cs; only the type names and the TFM seams differ.
 // A copy of the TransactionExtensions methods for DbConnection with the types replaced by their Sql versions,
 // so that the SqlTransaction type flows through to the action rather than a plain transaction.
 // Restoring the connection afterwards is not copied: it takes a DbConnection, so TransactionExtensions.RestoreConnection serves both.

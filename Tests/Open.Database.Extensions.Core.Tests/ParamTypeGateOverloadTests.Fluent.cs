@@ -129,7 +129,7 @@ public static partial class ParamTypeGateOverloadTests
 		IEnumerable<MetadataReference> references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
 			.Split(Path.PathSeparator)
 			.Select(path => MetadataReference.CreateFromFile(path));
-		CSharpCompilation compilation = CSharpCompilation.Create(
+		var compilation = CSharpCompilation.Create(
 			"Form",
 			[CSharpSyntaxTree.ParseText(code, cancellationToken: TestContext.Current.CancellationToken)],
 			references,

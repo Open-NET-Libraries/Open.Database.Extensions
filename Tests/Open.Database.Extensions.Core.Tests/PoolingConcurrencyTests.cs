@@ -32,7 +32,7 @@ public static class PoolingConcurrencyTests
 			await using SuspendingConnection connection = new();
 			for (int i = 0; i < CallsPerWorker; i++)
 			{
-				int a = (worker * CallsPerWorker) + i;
+				int a = worker * CallsPerWorker + i;
 				switch (i % 6)
 				{
 					case 0:

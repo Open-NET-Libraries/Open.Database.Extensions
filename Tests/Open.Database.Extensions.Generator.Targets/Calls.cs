@@ -16,13 +16,12 @@ public static class Calls
 
 	/// <summary>The query receivers.</summary>
 	public static object[] OverQueries(DbConnection connection)
-		=>
-		[
-			Query.Map<Plain>(),
-			Query.Params<Args>().Map<Plain>(),
-			Query.Using(connection).AddParam("a", 1).Map<Partly>(),
-			Query.Using(connection).Map<Built>(),
-		];
+	=> [
+		Query.Map<Plain>(),
+		Query.Params<Args>().Map<Plain>(),
+		Query.Using(connection).AddParam("a", 1).Map<Partly>(),
+		Query.Using(connection).Map<Built>(),
+	];
 }
 
 /// <summary>Settable properties, matched by name.</summary>

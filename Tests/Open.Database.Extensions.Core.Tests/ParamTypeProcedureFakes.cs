@@ -84,7 +84,10 @@ sealed class FactProvider(Type? connectionType = null) : ProviderParamType
 }
 
 /// <summary>A database failure: one the provider knows to pass, one the failure itself marks transient, or neither.</summary>
-sealed class FactFailure(bool keep = false, bool transient = false) : DbException("The fake database failed.")
+#pragma warning disable RCS1194 // Implement exception constructors
+sealed class FactFailure(bool keep = false, bool transient = false)
+#pragma warning restore RCS1194 // Implement exception constructors
+	: DbException("The fake database failed.")
 {
 	public bool Keep { get; } = keep;
 

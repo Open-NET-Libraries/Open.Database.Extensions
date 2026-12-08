@@ -46,7 +46,7 @@
   reader-token        The cancellationToken parameter.
   reader-remarks      The remarks: what propagates and what is disposed.
 
-  Transactions (Transaction.cs)
+  Transactions (Transaction._.cs)
   tresult             The T type parameter: the type the action returns.
   returns-value       Returns: the value the action returned.
   tx-common           The connection, isolationLevel and cancellationToken

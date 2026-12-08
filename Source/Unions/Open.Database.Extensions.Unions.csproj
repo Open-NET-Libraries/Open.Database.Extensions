@@ -9,7 +9,17 @@
 
 		<!-- This package alone is ahead of the shared version of Source/Directory.Build.props. -->
 		<VersionPrefix>11.0.2</VersionPrefix>
+
+		<!-- Listed below, in order. -->
+		<EnableDefaultCompileItems>false</EnableDefaultCompileItems>
 	</PropertyGroup>
+
+	<!-- The main file of a partial class (Name._.cs) compiles first. A file system lists "_" after the letters, and the order of the members
+	     decides which overload the compiler names for a call that does not compile: main file last gives a more confusing error. -->
+	<ItemGroup>
+		<Compile Include="*._.cs" />
+		<Compile Include="**\*.cs" Exclude="*._.cs;bin\**;obj\**" />
+	</ItemGroup>
 
 	<ItemGroup>
 		<PackageReference Include="Microsoft.SourceLink.GitHub" PrivateAssets="All" />

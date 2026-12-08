@@ -92,7 +92,7 @@ public static class PoolingGuardTests
 	{
 		Type type = method.ReturnType;
 		return type == typeof(ValueTask)
-			|| (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(ValueTask<>));
+			|| type.IsGenericType && type.GetGenericTypeDefinition() == typeof(ValueTask<>);
 	}
 
 	static string NameOf(MethodInfo method)

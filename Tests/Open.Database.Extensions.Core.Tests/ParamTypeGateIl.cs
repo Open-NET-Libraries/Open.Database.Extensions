@@ -30,7 +30,7 @@ static class ParamTypeGateIl
 				OperandType.ShortInlineBrTarget or OperandType.ShortInlineI or OperandType.ShortInlineVar => 1,
 				OperandType.InlineVar => 2,
 				OperandType.InlineI8 or OperandType.InlineR => 8,
-				OperandType.InlineSwitch => 4 + (4 * BitConverter.ToInt32(il, at)),
+				OperandType.InlineSwitch => 4 + 4 * BitConverter.ToInt32(il, at),
 				_ => 4,
 			};
 

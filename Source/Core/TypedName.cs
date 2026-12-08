@@ -15,6 +15,6 @@ sealed class TypedName(object name, in ParamSpec spec)
 
 	/// <summary>Determines whether this is the name, spelled the same way, with the same type.</summary>
 	public bool Is(object name, in ParamSpec spec)
-		=> (ReferenceEquals(Name, name) || (Name is string mine && name is string other && string.Equals(mine, other, StringComparison.Ordinal)))
+		=> (ReferenceEquals(Name, name) || Name is string mine && name is string other && string.Equals(mine, other, StringComparison.Ordinal))
 		&& Spec.Equals(spec);
 }

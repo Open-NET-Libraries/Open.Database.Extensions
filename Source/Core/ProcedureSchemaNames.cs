@@ -281,7 +281,7 @@ static class ProcedureSchemaNames
 	static DeclaredParam?[]? Declared(List<KeyValuePair<int, DataRow>> rows, DbConnection connection, ProviderParamType? provider)
 	{
 		if (provider?.ConnectionType.IsInstanceOfType(connection) != true
-			|| !rows[0].Value.Table.Columns.Contains(ParameterModeColumn))
+		|| !rows[0].Value.Table.Columns.Contains(ParameterModeColumn))
 		{
 			return null;
 		}

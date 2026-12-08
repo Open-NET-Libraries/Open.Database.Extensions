@@ -33,7 +33,7 @@ public static class PoolingAllocationTests
 	[Fact]
 	public static async Task AScalarCallThatSuspends_AddsNoMoreThan64Bytes()
 	{
-		using SuspendingConnection connection = new();
+		await using SuspendingConnection connection = new();
 
 		long ado = await BytesPerCall(() => new ValueTask<int>(AdoScalar(connection)));
 		long odx = await BytesPerCall(() => ScalarQuery.Using(connection).AddParam("a", 1).AddParam("b", 2).ExecuteScalarAsync());
@@ -44,7 +44,7 @@ public static class PoolingAllocationTests
 	[Fact]
 	public static async Task ASingleRowCallThatSuspends_AddsNoMoreThan256Bytes()
 	{
-		using SuspendingConnection connection = new();
+		await using SuspendingConnection connection = new();
 
 		long ado = await BytesPerCall(() => new ValueTask<Row>(AdoRow(connection)));
 		long odx = await BytesPerCall(() => RowQuery.Using(connection).AddParam("a", 1).AddParam("b", 2).FirstAsync());
@@ -55,7 +55,7 @@ public static class PoolingAllocationTests
 	[Fact]
 	public static async Task ANonQueryCallThatSuspends_AddsNoMoreThan64Bytes()
 	{
-		using SuspendingConnection connection = new();
+		await using SuspendingConnection connection = new();
 
 		long ado = await BytesPerCall(() => new ValueTask<int>(AdoNonQuery(connection)));
 		long odx = await BytesPerCall(() => Update.AddParam("v", 5).AddParam("id", 1).Using(connection).ExecuteNonQueryAsync());
@@ -97,7 +97,7 @@ public static class PoolingAllocationTests
 
 	static async Task<int> AdoScalar(DbConnection connection)
 	{
-		using DbCommand command = connection.CreateCommand();
+		await using DbCommand command = connection.CreateCommand();
 		command.CommandText = "SELECT @a + @b";
 		Add(command, "@a", 1);
 		Add(command, "@b", 2);
@@ -107,12 +107,12 @@ public static class PoolingAllocationTests
 
 	static async Task<Row> AdoRow(DbConnection connection)
 	{
-		using DbCommand command = connection.CreateCommand();
+		await using DbCommand command = connection.CreateCommand();
 		command.CommandText = "SELECT @a AS Id, @b AS V";
 		Add(command, "@a", 1);
 		Add(command, "@b", 2);
 
-		using DbDataReader reader = await command.ExecuteReaderAsync(CommandBehavior.SingleRow).ConfigureAwait(false);
+		await using DbDataReader reader = await command.ExecuteReaderAsync(CommandBehavior.SingleRow).ConfigureAwait(false);
 		_ = await reader.ReadAsync().ConfigureAwait(false);
 
 		return new Row(reader.GetInt32(0), reader.GetInt32(1));
@@ -120,7 +120,7 @@ public static class PoolingAllocationTests
 
 	static async Task<int> AdoNonQuery(DbConnection connection)
 	{
-		using DbCommand command = connection.CreateCommand();
+		await using DbCommand command = connection.CreateCommand();
 		command.CommandText = "UPDATE t SET v = @v WHERE id = @id";
 		Add(command, "@v", 5);
 		Add(command, "@id", 1);

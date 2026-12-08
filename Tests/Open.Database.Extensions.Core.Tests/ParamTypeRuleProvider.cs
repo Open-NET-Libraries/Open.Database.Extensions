@@ -55,6 +55,7 @@ internal sealed class ParamTypeRuleConnection(bool sqlParameters = false) : DbCo
 [ExcludeFromCodeCoverage]
 internal sealed class ParamTypeRuleCommand(ParamTypeRuleConnection connection) : DbCommand
 {
+
 	// Kept as it was at execution: the command is disposed afterwards.
 	public List<DbParameter> All { get; } = [];
 
