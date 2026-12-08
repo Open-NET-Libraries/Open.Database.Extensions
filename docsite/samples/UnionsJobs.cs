@@ -64,7 +64,7 @@ public static class DraftJobs
 		// A DbException becomes an empty list. A failure of another type stays a failure.
 		DbTry<List<Post>> result = await posts.Drafts()
 			.Try().ToListAsync(ct)
-			.Catch((DbException ex) => []);
+			.Catch((DbException _) => []);
 		#endregion
 
 		return result;

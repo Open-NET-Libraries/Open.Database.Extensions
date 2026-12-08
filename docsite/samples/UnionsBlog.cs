@@ -69,7 +69,7 @@ public sealed class PostCommands(IDbConnectionFactory<SqliteConnection> connecti
 		= DbQuery.Text($"select {PostColumns} from posts where slug = @slug").Map<Post>();
 
 	static readonly MappedDbQuery<Post> ByFormerSlugQuery
-		= DbQuery.Text($"select p.id, p.author_id as AuthorId, p.title, p.is_published as IsPublished from posts p join former_slugs f on f.post = p.id where f.slug = @slug").Map<Post>();
+		= DbQuery.Text("select p.id, p.author_id as AuthorId, p.title, p.is_published as IsPublished from posts p join former_slugs f on f.post = p.id where f.slug = @slug").Map<Post>();
 
 	static readonly MappedDbQuery<Post> ByAuthorQuery
 		= DbQuery.Text($"select {PostColumns} from posts where author_id = @authorId order by id").Map<Post>();

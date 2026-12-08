@@ -401,7 +401,7 @@ public static class UnionsChecks
 
 		// Catch with a typed lambda catches that exception type, and only that.
 		DbResult<List<Post>> recovered = await DraftJobs.TryCatchTypedAsync(broken, ct);
-		DbResult<List<Post>> passedThrough = await broken.Drafts().Try().ToListAsync(ct).Catch((InvalidOperationException ex) => []);
+		DbResult<List<Post>> passedThrough = await broken.Drafts().Try().ToListAsync(ct).Catch((InvalidOperationException _) => []);
 		check(recovered is List<Post> { Count: 0 } && passedThrough.Error is SqliteException, "unions Catch: a lambda that types its parameter catches that exception type, and a failure of another type passes through");
 
 		// The conflict arm of the article matches SQLite's constraint code, because SqlState is null there.
