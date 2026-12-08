@@ -22,7 +22,7 @@
 
 	<!--
 		The System.* packages Core and Dataflow take on their netstandard targets. Each target gets the newest version its consumers can use.
-		The 11.0.0 packages support .NET Framework (the netstandard2.0 build's consumers) and .NET 10 and later, and warn at build time when a
+		The 11.0.x packages support .NET Framework (the netstandard2.0 build's consumers) and .NET 10 and later, and warn at build time when a
 		.NET 8 or .NET 9 project, which takes the netstandard2.1 build, references them ("doesn't support net8.0"). That build stays on the
 		newest 10.0.x until .NET 8 and .NET 9 are out of the picture.
 	-->
@@ -32,13 +32,13 @@
 		<PackageVersion Include="System.Threading.Channels" Version="11.0.0" Condition="'$(TargetFramework)' != 'netstandard2.1'" />
 		<PackageVersion Include="System.Threading.Channels" Version="10.0.15" Condition="'$(TargetFramework)' == 'netstandard2.1'" />
 		<PackageVersion Include="System.Collections.Immutable" Version="11.0.0" Condition="'$(TargetFramework)' != 'netstandard2.1'" />
-		<PackageVersion Include="System.Collections.Immutable" Version="10.0.15" Condition="'$(TargetFramework)' == 'netstandard2.1'" />
-		<PackageVersion Include="System.Threading.Tasks.Dataflow" Version="11.0.0" Condition="'$(TargetFramework)' != 'netstandard2.1'" />
-		<PackageVersion Include="System.Threading.Tasks.Dataflow" Version="10.0.15" Condition="'$(TargetFramework)' == 'netstandard2.1'" />
+		<PackageVersion Include="System.Collections.Immutable" Version="10.0.16" Condition="'$(TargetFramework)' == 'netstandard2.1'" />
+		<PackageVersion Include="System.Threading.Tasks.Dataflow" Version="11.0.1" Condition="'$(TargetFramework)' != 'netstandard2.1'" />
+		<PackageVersion Include="System.Threading.Tasks.Dataflow" Version="10.0.16" Condition="'$(TargetFramework)' == 'netstandard2.1'" />
 	</ItemGroup>
 
 	<ItemGroup Label="Build tools of the packages">
-		<PackageVersion Include="Microsoft.SourceLink.GitHub" Version="11.0.100" />
+		<PackageVersion Include="Microsoft.SourceLink.GitHub" Version="11.0.101" />
 		<PackageVersion Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" Version="5.6.0" />
 		<!-- The source generator: the lowest Roslyn it has been built and run against. Generator.Tests runs the generator itself on it. -->
 		<PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" />
@@ -46,7 +46,7 @@
 	</ItemGroup>
 
 	<ItemGroup Label="Tests">
-		<PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+		<PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.12.1" />
 		<PackageVersion Include="xunit.v3" Version="4.0.4" />
 		<PackageVersion Include="xunit.runner.visualstudio" Version="4.0.2" />
 		<PackageVersion Include="coverlet.collector" Version="10.1.1" />

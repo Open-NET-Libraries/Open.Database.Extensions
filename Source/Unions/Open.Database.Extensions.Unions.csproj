@@ -7,9 +7,6 @@
 		<!-- C# unions need .NET 11: one target, instead of the four of Source/Directory.Build.props. -->
 		<TargetFrameworks>net11.0</TargetFrameworks>
 
-		<!-- This package alone is ahead of the shared version of Source/Directory.Build.props. -->
-		<VersionPrefix>11.0.2</VersionPrefix>
-
 		<!-- Listed below, in order. -->
 		<EnableDefaultCompileItems>false</EnableDefaultCompileItems>
 	</PropertyGroup>

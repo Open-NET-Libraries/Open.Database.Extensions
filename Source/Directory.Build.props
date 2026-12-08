@@ -3,7 +3,7 @@
 	<PropertyGroup>
 		<RootNamespace>Open.Database.Extensions</RootNamespace>
 		
-		<VersionPrefix>11.0.1</VersionPrefix>
+		<VersionPrefix>11.1.0</VersionPrefix>
 		<VersionSuffix Condition="'$(Configuration)' == 'Debug'">debug</VersionSuffix>
 
 		<!-- A package built on a developer machine must not carry that machine's folder names. In a Release build the SDK maps the repository root to a neutral prefix
