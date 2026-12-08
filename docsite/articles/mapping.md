@@ -152,6 +152,8 @@ Some columns are not the type the model wants: a number the model keeps as text,
 
 `ToArrayAsync`, `ToListAsync`, `ToImmutableArrayAsync`, `ToDictionaryAsync`, `ToHashSetAsync`, `FirstAsync`, `FirstOrDefaultAsync`, `SingleAsync` and `SingleOrDefaultAsync`. `FirstAsync` and `SingleAsync` throw `InvalidOperationException` when the query returns no row (and `SingleAsync` when it returns more than one); the `OrDefault` forms return `null` (`default` for a value type such as `int`) for no rows. A row whose value is `NULL` is still a row. Prefer `ToArrayAsync` for results you only read: it allocates one exactly sized array, and an empty result is the shared empty array. Use `ToListAsync` when you add to or remove from the result afterwards.
 
+Await a `ValueTask` the library returns once. On .NET 6 and later it is pooled, so a second `await` can throw or give another call's result: to await it twice or share it, call `.AsTask()` once and use the `Task`.
+
 An application declares these queries once and runs them where it needs them, so the queries are declared first, and each call below is shown on them, then written ad hoc, with nothing to declare:
 
 [!code-csharp[](../samples/Defined.cs#defined_queries)]

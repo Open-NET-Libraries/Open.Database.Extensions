@@ -208,6 +208,9 @@ static partial class DbQueryRunner
 	// the claim is the first statement, reached synchronously from the
 	// terminal. The layout function gives what the run reads: the captures'
 	// layout as is, or with the return code after it.
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	static async ValueTask<TResult> CapturedAsync<TValue, TResult>(
 		DbQuery definition,
 		object source,
@@ -252,6 +255,9 @@ static partial class DbQueryRunner
 
 	// A scalar and a write that read outputs: the run of ExecuteAsync, with
 	// the outputs resolved and copied off the command before it is disposed.
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	static async ValueTask<TResult> ExecuteWithOutputAsync<TValue, TResult>(
 		DbQuery definition,
 		object source,
@@ -330,6 +336,9 @@ static partial class DbQueryRunner
 	/// <param name="transform">The function that reads the reader.</param>
 	/// <param name="behavior">The behavior to run the reader with.</param>
 	/// <returns>A task that represents the asynchronous operation; its result is the result of <paramref name="transform"/>.</returns>
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	public static async ValueTask<TResult> RunCapturedAsync<TState, TResult>(
 		DbQuery definition,
 		object source,

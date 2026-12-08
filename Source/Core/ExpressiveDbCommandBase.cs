@@ -176,6 +176,9 @@ public abstract partial class ExpressiveDbCommandBase<TConnection, TCommand, TRe
 	/// A task that represents the asynchronous operation; its result is the
 	/// value returned from the transform.
 	/// </returns>
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	public async ValueTask<T> ExecuteScalarAsync<T>(
 		Func<object?, T> transform,
 		CancellationToken cancellationToken = default)
@@ -203,6 +206,9 @@ public abstract partial class ExpressiveDbCommandBase<TConnection, TCommand, TRe
 	/// <inheritdoc cref="Synchronous.SyncExpressiveExtensions.ExecuteScalar{T}(IExecuteCommand)"/>
 	/// <include file="Commands.docs.xml" path="docs/members[@name='token']/*" />
 	/// <exception cref="ValueMappingException">There was no row or the value is NULL and <typeparamref name="T"/> is a non-nullable value type (ask for the nullable type and use <c>??</c> for a default), the value does not convert to <typeparamref name="T"/>, or it is out of its range (the conversion's own error is the inner exception).</exception>
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	public async ValueTask<T> ExecuteScalarAsync<T>(
 		CancellationToken cancellationToken = default)
 		// Converted after the command has released the connection.
@@ -223,6 +229,9 @@ public abstract partial class ExpressiveDbCommandBase<TConnection, TCommand, TRe
 	/// A task that represents the asynchronous operation; its result is the
 	/// value returned from the transform.
 	/// </returns>
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	public async ValueTask<T> ExecuteScalarAsync<T>(
 		Func<object?, ValueTask<T>> transform,
 		CancellationToken cancellationToken = default)

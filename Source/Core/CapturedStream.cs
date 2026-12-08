@@ -85,6 +85,9 @@ sealed class CapturedStream<TItem>(
 		return new(more);
 	}
 
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	async ValueTask<bool> AwaitNext(ValueTask<bool> next)
 	{
 		try
@@ -103,6 +106,9 @@ sealed class CapturedStream<TItem>(
 		}
 	}
 
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder))]
+#endif
 	public async ValueTask DisposeAsync()
 	{
 		if (Interlocked.Exchange(ref _disposed, 1) != 0) return;

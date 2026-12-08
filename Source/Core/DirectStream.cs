@@ -223,6 +223,9 @@ internal sealed class DirectStream<T>
 		else _consumerGate.SetException(error);
 	}
 
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder))]
+#endif
 	async ValueTask PumpAsync(IAsyncEnumerable<T> rows, CancellationToken token)
 	{
 		await foreach (T row in rows.WithCancellation(token).ConfigureAwait(false))
@@ -318,6 +321,9 @@ internal sealed class DirectStream<T>
 
 	#endregion
 
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder))]
+#endif
 	async ValueTask DisposeCoreAsync()
 	{
 		// The timestamp is only read while the state is Idle, so a disposed

@@ -114,6 +114,9 @@ internal sealed class ReaderAbandon
 	/// <param name="reader">The reader.</param>
 	/// <param name="s">As for <see cref="Read"/>, with the token of the read-through.</param>
 	/// <returns>A task that produces the result of the transform.</returns>
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	public async ValueTask<TResult> ReadAsync<TState, TResult>(IDataReader reader, (TState state, Func<IDataReader, TState, ValueTask<TResult>> transform, bool readThrough, CancellationToken token) s)
 	{
 		RequireArmed();
@@ -242,6 +245,9 @@ internal sealed class ReaderAbandon
 	/// <param name="useReadAsync">Whether to read with <c>ReadAsync</c>.</param>
 	/// <include file="Mapped.docs.xml" path="docs/members[@name='token-read']/*" />
 	/// <returns>A task that represents the asynchronous operation.</returns>
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder))]
+#endif
 	public async ValueTask CancelIfMoreAsync(IDataReader reader, bool useReadAsync, CancellationToken cancellationToken)
 	{
 		if (await RowReader.NextRowAsync(reader, useReadAsync, cancellationToken).ConfigureAwait(false))

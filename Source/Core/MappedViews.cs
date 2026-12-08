@@ -486,7 +486,10 @@ abstract class ViewExecutor : IExecuteReaderSync
 		Debug.Assert(handler is not null);
 		return ValueTaskHelpers.Discard(ExecuteReaderAsync(
 			handler,
-			static async (reader, h) =>
+#if NET6_0_OR_GREATER
+			[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
+			static async ValueTask<bool> (reader, h) =>
 			{
 				await h(reader).ConfigureAwait(false);
 				return false;
@@ -568,6 +571,9 @@ sealed class CommandExecutor(IDbCommand command) : ViewExecutor, ICommandHandOut
 		return transform(reader, state);
 	}
 
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	public override async ValueTask<TResult> ExecuteReaderAsync<TState, TResult>(
 		TState state,
 		Func<IDataReader, TState, ValueTask<TResult>> transform,
@@ -640,6 +646,9 @@ sealed class TableExecutor(DataTable table) : ViewExecutor
 		return ReadAsync(state, transform);
 	}
 
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	async ValueTask<TResult> ReadAsync<TState, TResult>(
 		TState state,
 		Func<IDataReader, TState, ValueTask<TResult>> transform)

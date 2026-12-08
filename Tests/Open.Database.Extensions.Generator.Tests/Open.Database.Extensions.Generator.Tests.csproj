@@ -49,6 +49,14 @@
 		<ProjectReference Include="..\..\Source\Generator.Roslyn5\Open.Database.Extensions.Generator.Roslyn5.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="true" Condition="'$(OdxGeneratorRoslyn)' == '5.12'" />
 	</ItemGroup>
 
+	<!--
+		Not referenced, only built, on all its targets: the generator's output compiled for each, whose files GeneratedSourceTests reads.
+		Left out of a build without project references (Visual Studio, no-dependencies), which would ask the outer build for a target it lacks.
+	-->
+	<ItemGroup Condition="'$(BuildProjectReferences)' != 'false'">
+		<ProjectReference Include="..\Open.Database.Extensions.Generator.Targets\Open.Database.Extensions.Generator.Targets.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" UndefineProperties="TargetFramework" />
+	</ItemGroup>
+
 	<!-- A value other than 5.12 would silently test the 4.14 build, so it is refused. -->
 	<Target Name="CheckOdxGeneratorRoslyn" BeforeTargets="CollectPackageReferences" Condition="'$(OdxGeneratorRoslyn)' != '' and '$(OdxGeneratorRoslyn)' != '5.12'">
 		<Error Text="OdxGeneratorRoslyn is empty (the generator built against Roslyn 4.14) or 5.12 (built against Roslyn 5.12), not '$(OdxGeneratorRoslyn)'." />

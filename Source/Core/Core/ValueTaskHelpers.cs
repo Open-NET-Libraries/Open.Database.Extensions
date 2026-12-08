@@ -21,6 +21,9 @@ internal static class ValueTaskHelpers
 
 		return AwaitIt(task);
 
+#if NET6_0_OR_GREATER
+		[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder))]
+#endif
 		static async ValueTask AwaitIt(ValueTask<T> pending) => await pending.ConfigureAwait(false);
 	}
 }

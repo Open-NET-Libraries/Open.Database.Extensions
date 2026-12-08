@@ -99,6 +99,9 @@ static partial class DbQueryRunner
 		/// <include file="Mapped.docs.xml" path="docs/members[@name='token-call']/*" />
 		/// <returns>A task that represents the asynchronous operation; its result is the lease.</returns>
 		/// <inheritdoc cref="Open(object)" path="/exception"/>
+#if NET6_0_OR_GREATER
+		[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 		public static async ValueTask<Lease> OpenAsync(
 			object source,
 			CancellationToken cancellationToken)
@@ -448,6 +451,9 @@ static partial class DbQueryRunner
 	/// <returns>A task that represents the asynchronous operation; its result is the result of <paramref name="transform"/>.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="transform"/> is <see langword="null"/>.</exception>
 	/// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> is already canceled.</exception>
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	public static async ValueTask<TResult> RunAsync<TState, TResult>(
 		DbQuery definition,
 		object source,
@@ -572,6 +578,9 @@ static partial class DbQueryRunner
 	/// <include file="Mapped.docs.xml" path="docs/members[@name='token-call']/*" />
 	/// <remarks>Internal for the Unions package, which tells no row from a NULL by what <paramref name="convert"/> is given.</remarks>
 	// One state machine for the whole call.
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	public static async ValueTask<TResult> ExecuteAsync<TValue, TResult>(
 		DbQuery definition,
 		object source,
@@ -693,7 +702,10 @@ static partial class DbQueryRunner
 			source,
 			call,
 			handler,
-			static async (reader, h) =>
+#if NET6_0_OR_GREATER
+			[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
+			static async ValueTask<bool> (reader, h) =>
 			{
 				await h(reader).ConfigureAwait(false);
 				return false;

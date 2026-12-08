@@ -185,6 +185,9 @@ public static partial class ConnectionExtensions
 	/// <include file="Connections.docs.xml" path="docs/members[@name='cancel-open']/*" />
 	/// <include file="Connections.docs.xml" path="docs/members[@name='returns-value-task']/*" />
 	/// <include file="Connections.docs.xml" path="docs/members[@name='open-disposed']/*" />
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	public static async ValueTask<T> OpenAsync<T>(this IDbConnectionFactory connectionFactory, Func<IDbConnection, ValueTask<T>> action, CancellationToken cancellationToken = default)
 	{
 		if (connectionFactory is null) throw new ArgumentNullException(nameof(connectionFactory));
@@ -205,6 +208,9 @@ public static partial class ConnectionExtensions
 	/// <include file="Connections.docs.xml" path="docs/members[@name='cancel-open']/*" />
 	/// <include file="Connections.docs.xml" path="docs/members[@name='returns-task']/*" />
 	/// <include file="Connections.docs.xml" path="docs/members[@name='open-disposed']/*" />
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder))]
+#endif
 	public static async ValueTask OpenAsync(
 		this IDbConnectionFactory connectionFactory,
 		Func<IDbConnection, ValueTask> action,
@@ -230,6 +236,9 @@ public static partial class ConnectionExtensions
 	/// <include file="Connections.docs.xml" path="docs/members[@name='cancel-open']/*" />
 	/// <include file="Connections.docs.xml" path="docs/members[@name='returns-value-task']/*" />
 	/// <include file="Connections.docs.xml" path="docs/members[@name='open-disposed']/*" />
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	public static async ValueTask<T> OpenAsync<TConnection, T>(
 		this IDbConnectionFactory<TConnection> connectionFactory,
 		Func<TConnection, ValueTask<T>> action,
@@ -255,6 +264,9 @@ public static partial class ConnectionExtensions
 	/// <include file="Connections.docs.xml" path="docs/members[@name='cancel-open']/*" />
 	/// <include file="Connections.docs.xml" path="docs/members[@name='returns-task']/*" />
 	/// <include file="Connections.docs.xml" path="docs/members[@name='open-disposed']/*" />
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder))]
+#endif
 	public static async ValueTask OpenAsync<TConnection>(
 		this IDbConnectionFactory<TConnection> connectionFactory,
 		Func<TConnection, ValueTask> action,
@@ -280,6 +292,9 @@ public static partial class ConnectionExtensions
 	/// <include file="Connections.docs.xml" path="docs/members[@name='cancel-open']/*" />
 	/// <include file="Connections.docs.xml" path="docs/members[@name='returns-value-task']/*" />
 	/// <include file="Connections.docs.xml" path="docs/members[@name='open-given-back']/*" />
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	public static async ValueTask<T> OpenAsync<T>(this IDbConnectionPool connectionPool, Func<IDbConnection, ConnectionState, ValueTask<T>> action, CancellationToken cancellationToken = default)
 	{
 		if (connectionPool is null) throw new ArgumentNullException(nameof(connectionPool));
@@ -298,6 +313,9 @@ public static partial class ConnectionExtensions
 	/// <include file="Connections.docs.xml" path="docs/members[@name='cancel-open']/*" />
 	/// <include file="Connections.docs.xml" path="docs/members[@name='returns-task']/*" />
 	/// <include file="Connections.docs.xml" path="docs/members[@name='open-given-back']/*" />
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder))]
+#endif
 	public static async ValueTask OpenAsync(this IDbConnectionPool connectionPool, Func<IDbConnection, ConnectionState, ValueTask> action, CancellationToken cancellationToken = default)
 	{
 		if (connectionPool is null) throw new ArgumentNullException(nameof(connectionPool));
@@ -318,6 +336,9 @@ public static partial class ConnectionExtensions
 	/// <include file="Connections.docs.xml" path="docs/members[@name='cancel-open']/*" />
 	/// <include file="Connections.docs.xml" path="docs/members[@name='returns-value-task']/*" />
 	/// <include file="Connections.docs.xml" path="docs/members[@name='open-given-back']/*" />
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	public static async ValueTask<T> OpenAsync<TConnection, T>(
 		this IDbConnectionPool<TConnection> connectionPool,
 		Func<TConnection, ConnectionState, ValueTask<T>> action,
@@ -341,6 +362,9 @@ public static partial class ConnectionExtensions
 	/// <include file="Connections.docs.xml" path="docs/members[@name='cancel-open']/*" />
 	/// <include file="Connections.docs.xml" path="docs/members[@name='returns-task']/*" />
 	/// <include file="Connections.docs.xml" path="docs/members[@name='open-given-back']/*" />
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder))]
+#endif
 	public static async ValueTask OpenAsync<TConnection>(this IDbConnectionPool<TConnection> connectionPool, Func<TConnection, ConnectionState, ValueTask> action, CancellationToken cancellationToken = default)
 		where TConnection : IDbConnection
 	{
@@ -362,6 +386,9 @@ public static partial class ConnectionExtensions
 	/// <include file="Connections.docs.xml" path="docs/members[@name='cancel-open']/*" />
 	/// <include file="Connections.docs.xml" path="docs/members[@name='returns-value-task']/*" />
 	/// <include file="Connections.docs.xml" path="docs/members[@name='open-disposed']/*" />
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	public static async ValueTask<T> OpenAsync<TConnection, T>(
 		this Func<TConnection> connectionFactory,
 		Func<TConnection, ValueTask<T>> action,
@@ -385,6 +412,9 @@ public static partial class ConnectionExtensions
 	/// <include file="Connections.docs.xml" path="docs/members[@name='cancel-open']/*" />
 	/// <include file="Connections.docs.xml" path="docs/members[@name='returns-task']/*" />
 	/// <include file="Connections.docs.xml" path="docs/members[@name='open-disposed']/*" />
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder))]
+#endif
 	public static async ValueTask OpenAsync<TConnection>(
 		this Func<TConnection> connectionFactory,
 		Func<TConnection, ValueTask> action,

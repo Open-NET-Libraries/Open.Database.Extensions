@@ -218,6 +218,9 @@ public abstract partial class ExpressiveCommandBase<
 	/// <param name="cancellationToken">The token that governs the call.</param>
 	/// <returns>A task that produces the result of
 	/// <paramref name="func"/>.</returns>
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	async ValueTask<TResult> ExecuteCapturedAsync<TState, TResult>(
 		CaptureHolder captures,
 		TState state,
@@ -280,6 +283,9 @@ public abstract partial class ExpressiveCommandBase<
 			Func<TCommand, ConnectionState, OutputRun, ValueTask<TResult>>
 			Invoke = InvokeAsync;
 
+#if NET6_0_OR_GREATER
+		[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 		static async ValueTask<TResult> InvokeAsync(
 			TCommand command,
 			ConnectionState prior,

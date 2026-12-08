@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!--
+		The generator's output compiled on every target Core supports: building this library is the test (netstandard2.0 and netstandard2.1 have fewer types
+		than the .NET targets, and a consumer on them compiles the same generated text). Open.Database.Extensions.Generator.Tests builds it, and reads the
+		file each target generated. Nothing here is run.
+	-->
+	<PropertyGroup>
+		<TargetFrameworks>netstandard2.0;netstandard2.1;net10.0;net11.0</TargetFrameworks>
+		<LangVersion>latest</LangVersion>
+		<Nullable>enable</Nullable>
+		<IsPackable>false</IsPackable>
+		<EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\..\Source\Core\Open.Database.Extensions.Core.csproj" />
+		<ProjectReference Include="..\..\Source\Generator\Open.Database.Extensions.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" Condition="'$(OdxGeneratorRoslyn)' != '5.12'" />
+		<ProjectReference Include="..\..\Source\Generator.Roslyn5\Open.Database.Extensions.Generator.Roslyn5.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" Condition="'$(OdxGeneratorRoslyn)' == '5.12'" />
+	</ItemGroup>
+
+	<Import Project="..\..\Source\Generator\build\Open.Database.Extensions.Generator.targets" />
+
+</Project>

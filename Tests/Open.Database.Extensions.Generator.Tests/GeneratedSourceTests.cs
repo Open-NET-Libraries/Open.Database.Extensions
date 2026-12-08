@@ -1,3 +1,5 @@
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 using System.Text.RegularExpressions;
 
 namespace Open.Database.Extensions.Generator.Tests;
@@ -12,13 +14,53 @@ public partial class GeneratedSourceTests
 	[GeneratedRegex(@"public global::\S+ \w+\(global::System\.Data\.Common\.DbDataReader r\)")]
 	private static partial Regex LayoutReader();
 
-	static string GeneratedSource()
+	public const string GeneratedCodeName = "global::System.CodeDom.Compiler.GeneratedCode";
+
+	public const string ExcludeFromCoverageName = "global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage";
+
+	// A walk of the syntax, so a type the generator learns to write later cannot be left unmarked.
+	internal static void AssertEveryTypeIsMarked(string source)
+	{
+		MemberDeclarationSyntax[] types =
+		[
+			.. CSharpSyntaxTree.ParseText(source, cancellationToken: TestContext.Current.CancellationToken)
+				.GetRoot(TestContext.Current.CancellationToken)
+				.DescendantNodes()
+				.OfType<MemberDeclarationSyntax>()
+				.Where(static node => node is BaseTypeDeclarationSyntax or DelegateDeclarationSyntax),
+		];
+
+		Assert.NotEmpty(types);
+		foreach (MemberDeclarationSyntax type in types)
+		{
+			string[] attributes = [.. type.AttributeLists.SelectMany(static list => list.Attributes).Select(static attribute => attribute.Name.ToString())];
+			Assert.Contains(GeneratedCodeName, attributes);
+			Assert.Contains(ExcludeFromCoverageName, attributes);
+		}
+	}
+
+	[Fact]
+	public void Every_type_in_the_generated_file_is_marked_as_generated_and_excluded_from_coverage()
+		=> AssertEveryTypeIsMarked(GeneratedSource());
+
+	// The same output compiled by a consumer on each target Core supports: that the project built is the other half of the check.
+	[Theory]
+	[InlineData("netstandard2.0")]
+	[InlineData("netstandard2.1")]
+	[InlineData("net10.0")]
+	[InlineData("net11.0")]
+	public void The_output_compiled_for_each_target_is_there_and_marked(string target)
+		=> AssertEveryTypeIsMarked(GeneratedSource("Open.Database.Extensions.Generator.Targets", target));
+
+	static string GeneratedSource(string? other = null, string? target = null)
 	{
 		// bin/{Configuration}/{tfm}/ -> the project's obj/{Configuration}/{tfm}/generated/...
 		var output = new DirectoryInfo(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
-		string tfm = output.Name;
+		string tfm = target ?? output.Name;
 		string configuration = output.Parent!.Name;
 		string project = output.Parent.Parent!.Parent!.FullName;
+		if (other is not null) project = Path.Combine(Path.GetDirectoryName(project)!, other);
+
 		string path = Path.Combine(
 			project, "obj", configuration, tfm, "generated",
 			"Open.Database.Extensions.Generator", "Open.Database.Extensions.Generator.MapGenerator", "OdxMaps.g.cs");

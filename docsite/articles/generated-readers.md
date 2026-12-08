@@ -2,7 +2,7 @@
 
 When the build writes the reader and how it differs from the runtime map.
 
-The Core package carries a source generator. A plain `Map<T>()` on a command, a reader or a `DbQuery` gets its row reader written at build time. The call and its terminals are the same, and so are the results except as below.
+The Core package carries a source generator. A plain `Map<T>()` on a command, a reader or a `DbQuery` gets its row reader written at build time. The call and its terminals are the same, and so are the results except as below. The generated types are marked with `[GeneratedCode]` and excluded from code coverage.
 
 A `Map<T>()` either gets a generated reader or is read by the runtime map described on [Mapping rows to objects](mapping.md). The runtime map is chosen at build time for the cases marked "At build", once for a model type for "Per type", and for each result set, when its rows arrive, for "Per result set". The last column says what to change to get a generated reader.
 
