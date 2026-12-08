@@ -11,7 +11,9 @@ public static class ParamTypeGateAllocationTests
 #if !DEBUG
 	const string Value = "value";
 
-	sealed record Args(string _);
+	// AddParams sends the member's name as the parameter's name: it must stay "data". Nothing reads it in C#.
+	// ReSharper disable once NotAccessedPositionalProperty.Local
+	sealed record Args(string data);
 
 	static readonly Args Values = new(Value);
 
@@ -118,8 +120,11 @@ public static class ParamTypeGateAllocationTests
 		Assert.Skip($"Release only (derived: {derived}).");
 #else
 		using var provider = new ProviderScope(new FactProvider());
+		// AddParam(data) sends the argument's own name as the parameter's name: do not inline or rename it.
+		// ReSharper disable once InlineTemporaryVariable
+		const string data = Value;
 		Func<DbNonQuery, FactConnection, BoundCall<NonQueryKind>> call = derived
-			? (d, c) => d.Using(c).AddParam(Value)
+			? static (d, c) => d.Using(c).AddParam(data)
 			: static (d, c) => d.Using(c).AddParams(Values);
 
 		long plain = Measure(Declined(), DbNonQuery.Procedure(Proc()), call, null, 0);
@@ -153,8 +158,11 @@ public static class ParamTypeGateAllocationTests
 		Assert.Skip("Release only.");
 #else
 		using var provider = new ProviderScope(new FactProvider());
+		// AddParam(other) sends the argument's own name as the parameter's name: do not inline or rename it.
+		// ReSharper disable once InlineTemporaryVariable
+		const string other = Value;
 		static BoundCall<NonQueryKind> call
-			(DbNonQuery d, FactConnection c) => d.Using(c).AddParam("data", Value, DbType.String).AddParam(Value);
+			(DbNonQuery d, FactConnection c) => d.Using(c).AddParam("data", Value, DbType.String).AddParam(other);
 
 		long unfilled = Measure(Declined(), DbNonQuery.Procedure(Proc()), call, DbType.String, 0);
 		long filled = Measure(Answered(), DbNonQuery.Procedure(Proc()), call, DbType.String, 20);
