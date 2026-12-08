@@ -4,7 +4,12 @@ Version 11 is `11.1.0`. For moving a 10.x codebase, read [Coming from earlier ve
 
 ## Version 11.1.0
 
-Parameters can be given a type, and with `Open.Database.Extensions.MSSqlClient` 11.1 a stored procedure's own declarations are used. Every package is `11.1.0`. `Channel`, `Dataflow`, `Open.Database.Extensions` and `Unions` have no changes of their own beyond moving to Core 11.1. Update `MSSqlClient` together with Core: version 11.0.1 does not apply a size, precision or scale given to its commands.
+Parameters can be given a type, and with `Open.Database.Extensions.MSSqlClient` 11.1 a stored procedure's own declarations are used. Every package is `11.1.0`. `Channel`, `Dataflow`, `Open.Database.Extensions` and `Unions` have no changes of their own beyond moving to Core 11.1 and, for `Dataflow`, a [dependency update](#package-dependencies).
+
+Update these together with Core:
+
+- **`MSSqlClient`:** version 11.0.1 does not apply a size, precision or scale given to its commands.
+- **`Unions`:** version 11.0.2 requires Core 11.0.1 exactly. Beside Core 11.1, NuGet warns (NU1608, an error where warnings are errors), or fails the restore (NU1107) when your project gets Core only through other packages.
 
 ### What is sent differently with the MSSqlClient package
 
