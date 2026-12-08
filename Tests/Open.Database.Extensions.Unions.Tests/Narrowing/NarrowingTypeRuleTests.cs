@@ -151,7 +151,7 @@ public static class NarrowingTypeRuleTests
 		for (string? dir = AppContext.BaseDirectory; dir is not null; dir = Path.GetDirectoryName(dir))
 		{
 			string candidate = Path.Combine(dir, "Source", "Unions");
-			if (File.Exists(Path.Combine(candidate, "DbResultOps.cs")))
+			if (File.Exists(Path.Combine(candidate, "DbResultOps._.cs")))
 			{
 				return candidate;
 			}

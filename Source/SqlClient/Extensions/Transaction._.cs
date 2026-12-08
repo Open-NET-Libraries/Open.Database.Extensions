@@ -2,7 +2,7 @@
 
 // NOTE: This is simply a copy of the IDb and Db extensions but replacing types with their Sql versions.
 // Why?  To ensure the Sql types are propagated through the type flow.
-// Keep it in sync with Source/Core/Extensions/Transaction.cs; only the type names and the TFM seams differ.
+// Keep it in sync with Source/Core/Extensions/Transaction._.cs; only the type names and the TFM seams differ.
 
 /// <summary>
 /// System.Data.SqlClient specific extensions for database transactions.
