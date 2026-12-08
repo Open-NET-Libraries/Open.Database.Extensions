@@ -56,6 +56,12 @@ Several helpers exist to keep the time a connection is open short:
 - `EnsureOpen()` and `EnsureOpenAsync()` open a closed (or broken) connection and return its prior state, so you can restore it.
 - Rows are read with `Map<T>()` and a terminal ([Mapping rows to objects](mapping.md)); a buffered terminal such as `ToListAsync` releases the connection as soon as it returns.
 
+## When opening fails
+
+A failure to create or open a connection reaches you as it was thrown: the library does not wrap it. A connection it got from a factory is disposed first, and one from a pool is given back. It leaves the same call that a failure of the command would, so to tell them apart, open the connection yourself and pass it with `Using(connection)`, or catch around the call and tell them apart by the exception.
+
+[!code-csharp[](../samples/OpenFailures.cs#open_failure)]
+
 ## Connection scopes
 
 `EnsureOpenScope()` and `EnsureOpenScopeAsync()` open a connection if it needs opening and return a `ConnectionScope<TConnection>`: the connection, the state it was found in, and what to do with it when the scope is disposed. One type covers every source of a connection, and what disposing does depends on where the connection came from:
