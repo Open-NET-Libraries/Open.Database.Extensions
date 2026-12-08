@@ -143,6 +143,17 @@ public class ProviderSetupTests
 		Assert.Null(Generate(Compile("ambiguous", Application, withPackage: true, more: second)).File);
 	}
 
+	// A package marks a top-level, non-generic public type of its own: another mark is passed over.
+	[Theory]
+	[InlineData("Nested.Outer.Setup", "namespace Nested { public class Outer { public class Setup { } } }")]
+	[InlineData("Generic.Setup<>", "namespace Generic { public class Setup<T> { } }")]
+	public void A_mark_on_a_nested_or_generic_type_gives_no_line(string type, string body)
+	{
+		MetadataReference package = Marked("odd_mark", type, body: body);
+
+		Assert.Null(Generate(Compile("odd_mark_user", Application, withPackage: false, more: package)).File);
+	}
+
 	[Fact]
 	public void Two_packages_and_a_second_mark_of_one_type_give_one_class_and_two_lines_in_name_order()
 	{

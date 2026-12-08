@@ -167,7 +167,6 @@ public readonly struct PendingCall<TKind>
 		byte? scale = null)
 		=> AddParam(name, value, ParamSpec.Of(type, size, precision, scale));
 
-	/// <summary>Adds a parameter with a type as a provider package makes it.</summary>
 	internal PendingCall<TKind> AddParam<TValue>(string name, TValue value, in ParamSpec spec)
 		=> new(Definition, _list.AddTyped(Definition, DbQueryCall.CheckedName(name), value, spec));
 

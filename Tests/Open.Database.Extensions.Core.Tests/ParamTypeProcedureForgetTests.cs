@@ -340,7 +340,7 @@ public static class ParamTypeProcedureForgetTests
 	{
 		SqlException failure = Sql(number);
 		Assert.Equal(keeps, SqlParamTypes.Instance.SaysNothingAboutParameters(failure));
-		Assert.False(((DbException)failure).IsTransient);
+		Assert.False(failure.IsTransient);
 
 		using var provider = new ProviderScope(SqlParamTypes.Instance);
 		foreach (Site site in new[] { Site.SyncRows, Site.NonQuery, Site.Output, Site.FluentSync })

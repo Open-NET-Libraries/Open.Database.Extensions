@@ -58,10 +58,14 @@ static partial class DbQueryRunner
 		NameSet? names = needed ? Resolve(definition, source, connection) : null;
 		if (definition.ChecksNames)
 		{
-			if (names is not null)
-				definition.CheckNames(names);
-			else if (!definition.NamesAsked)
-				CheckWrittenNames(definition, source, connection);
+			if (names is null)
+			{
+				if (!definition.NamesAsked) CheckWrittenNames(definition, source, connection);
+			}
+			else if (definition.MissingName(names) is { } missing)
+			{
+				names = Confirm(names, missing, definition, source, connection);
+			}
 		}
 
 		return names;
@@ -99,17 +103,65 @@ static partial class DbQueryRunner
 				.ConfigureAwait(false)
 			: null;
 
-		if (names is not null)
+		if (names is null)
 		{
-			definition.CheckNames(names);
+			if (!definition.NamesAsked)
+			{
+				await CheckWrittenNamesAsync(definition, source, connection, cancellationToken)
+					.ConfigureAwait(false);
+			}
 		}
-		else if (!definition.NamesAsked)
+		else if (definition.MissingName(names) is { } missing)
 		{
-			await CheckWrittenNamesAsync(definition, source, connection, cancellationToken)
+			names = await ConfirmAsync(names, missing, definition, source, connection, cancellationToken)
 				.ConfigureAwait(false);
 		}
 
 		return names;
+	}
+
+	/// <summary>
+	/// Checks again a set that lacks a declared name: the procedure may have gained the parameter since the set was read.
+	/// </summary>
+	/// <param name="names">A set that lacks a declared name.</param>
+	/// <param name="missing">That name.</param>
+	/// <param name="definition">The query definition.</param>
+	/// <param name="source">The connection, transaction, pool or factory.</param>
+	/// <param name="connection">The connection of the run.</param>
+	/// <returns>The set just read, or <paramref name="names"/> when the procedure could not be read, which refuses nothing.</returns>
+	/// <exception cref="ParamException">The name is not in the procedure as just read, or as read for an earlier refusal.</exception>
+	// A set that has refused the name was read for it: it refuses again without a read.
+	static NameSet Confirm(
+		NameSet names,
+		string missing,
+		DbQuery definition,
+		object source,
+		DbConnection connection)
+	{
+		NameSet? latest = names.Refused(missing) ? names : Reread(names, definition, source, connection);
+		if (latest is null) return names;
+
+		definition.CheckNames(latest);
+		return latest;
+	}
+
+	/// <summary>Asynchronously checks again a set that lacks a declared name. See <see cref="Confirm"/>.</summary>
+	static async ValueTask<NameSet> ConfirmAsync(
+		NameSet names,
+		string missing,
+		DbQuery definition,
+		object source,
+		DbConnection connection,
+		CancellationToken cancellationToken)
+	{
+		NameSet? latest = names.Refused(missing)
+			? names
+			: await RereadAsync(names, definition, source, connection, cancellationToken)
+				.ConfigureAwait(false);
+		if (latest is null) return names;
+
+		definition.CheckNames(latest);
+		return latest;
 	}
 
 	/// <summary>
@@ -145,12 +197,9 @@ static partial class DbQueryRunner
 				ProcedureSchemaNames.Read(connection, definition.CommandText));
 		}
 
-		if (!LacksTypes(kept, source)) return kept;
-
-		if (ReadAgain(kept, definition, owner, connection) is { } fresh) return fresh;
-
-		kept.MarkTypesTried();
-		return kept;
+		return LacksTypes(kept, source)
+			? ReadAgain(kept, definition, owner, connection) ?? kept
+			: kept;
 	}
 
 	/// <summary>
@@ -215,14 +264,12 @@ static partial class DbQueryRunner
 	{
 		NameSet? fresh = await ReadAgainAsync(kept, definition, owner, connection, cancellationToken)
 			.ConfigureAwait(false);
-		if (fresh is not null) return fresh;
-
-		kept.MarkTypesTried();
-		return kept;
+		return fresh ?? kept;
 	}
 
 	// A read the call can do without: a failure, or an answer of no names, leaves the kept set as it is and the call goes on.
 	// Only a cancellation is thrown, and a failure that closed the connection, as the call cannot run then.
+	// An answer of no names marks the set as asked for its types: asking again would answer the same. A failure does not.
 	static NameSet? ReadAgain(
 		NameSet old,
 		DbQuery definition,
@@ -232,7 +279,10 @@ static partial class DbQueryRunner
 		try
 		{
 			ProcedureRead read = ProcedureSchemaNames.Read(connection, definition.CommandText);
-			return read.Names.IsDefaultOrEmpty ? null : ProcedureParameterNames.Replace(old, owner, read);
+			if (!read.Names.IsDefaultOrEmpty) return ProcedureParameterNames.Replace(old, owner, read);
+
+			old.MarkTypesTried();
+			return null;
 		}
 		catch (Exception ex) when (ex is not OperationCanceledException && connection.State == ConnectionState.Open)
 		{
@@ -252,7 +302,10 @@ static partial class DbQueryRunner
 			ProcedureRead read = await ProcedureSchemaNames
 				.ReadAsync(connection, definition.CommandText, cancellationToken)
 				.ConfigureAwait(false);
-			return read.Names.IsDefaultOrEmpty ? null : ProcedureParameterNames.Replace(old, owner, read);
+			if (!read.Names.IsDefaultOrEmpty) return ProcedureParameterNames.Replace(old, owner, read);
+
+			old.MarkTypesTried();
+			return null;
 		}
 		catch (Exception ex) when (
 			ex is not OperationCanceledException
@@ -293,7 +346,14 @@ static partial class DbQueryRunner
 			}
 		}
 
-		definition.CheckNames(set);
+		if (definition.MissingName(set) is { } missing)
+		{
+			// A set that may be stale cannot be read again in a caller's transaction: a later call checks.
+			if (!set.Refused(missing) && InCallerTransaction(source)) return;
+
+			Confirm(set, missing, definition, source, connection);
+		}
+
 		definition.MarkNamesAsked();
 	}
 
@@ -325,19 +385,26 @@ static partial class DbQueryRunner
 			}
 		}
 
-		definition.CheckNames(set!);
+		if (definition.MissingName(set!) is { } missing)
+		{
+			// As above.
+			if (!set!.Refused(missing) && InCallerTransaction(source)) return;
+
+			await ConfirmAsync(set!, missing, definition, source, connection, cancellationToken)
+				.ConfigureAwait(false);
+		}
+
 		definition.MarkNamesAsked();
 	}
 
 	// Not in a caller's transaction, and not when the answer would serve this call only: a later call may do it.
 	static bool MayReadNames(DbQuery definition, object source)
 		=> !InCallerTransaction(source)
-		&& (source is not DbConnection
-			|| ProcedureSchemaNames.Restrictions(definition.CommandText) is { } restrictions && restrictions[1] is not null);
+		&& (source is not DbConnection || definition.NamesASchema);
 
-	// ---- a value longer than a size the procedure gave ----
+	// ---- reading a procedure again: a value longer than a size it gave, or a declared name it lacks ----
 
-	// The size may be stale, so the procedure is read again, outside the block that builds the command: its failure forgets nothing.
+	// What was kept may be stale, so the procedure is read again, outside the block that builds the command: its failure forgets nothing.
 	static NameSet? Reread(
 		NameSet old,
 		DbQuery definition,

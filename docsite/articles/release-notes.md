@@ -30,7 +30,7 @@ To decide a parameter yourself, state its type and size with `ParamType`.
 ### Stored-procedure parameter names
 
 - **A timeout or deadlock no longer makes the next call read the names again** (with `MSSqlClient`), nor, on .NET 6 and later, does a failure the provider marks transient. A `ParamException` does not either. See [Parameter names are read once](parameters.md#parameter-names-are-read-once).
-- **When the execute call of a `DbQuery` or `DbNonQuery` throws something other than a `DbException`** (SqlClient refusing a value), the next call now reads the names again.
+- **When the execute call of a `DbQuery` or `DbNonQuery` throws something other than a `DbException`** (SqlClient refusing a value), the next call now reads the names again. A cancellation reported as `OperationCanceledException` and a `ParamException` keep them.
 
 ## Unions 11.0.2
 

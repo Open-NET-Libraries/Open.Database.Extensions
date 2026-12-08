@@ -6,6 +6,7 @@
   - href: coming-from-dapper.md
 - name: Queries
   items:
+  - href: ways-to-run-a-query.md
   - href: expressive-commands.md
   - href: parameters.md
     items:

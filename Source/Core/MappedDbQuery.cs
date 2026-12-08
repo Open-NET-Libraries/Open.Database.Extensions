@@ -353,7 +353,6 @@ public readonly struct UnboundCall<T>
 		byte? scale = null)
 		=> AddParam(name, value, ParamSpec.Of(type, size, precision, scale));
 
-	/// <summary>Adds a parameter with a type as a provider package makes it.</summary>
 	internal UnboundCall<T> AddParam<TValue>(string name, TValue value, in ParamSpec spec)
 		=> new(Definition, _list.AddTyped(Definition.Query, DbQueryCall.CheckedName(name), value, spec));
 
@@ -507,7 +506,6 @@ public static class MappedDbQueryExtensions
 		byte? scale = null)
 		=> AddParam(query, name, value, ParamSpec.Of(type, size, precision, scale));
 
-	/// <summary>Adds a parameter with a type as a provider package makes it.</summary>
 	internal static MappedQuery<T> AddParam<T, TValue>(MappedQuery<T> query, string name, TValue value, in ParamSpec spec)
 		=> query.WithCall(CallOf(query).AddParam(name, value, spec));
 

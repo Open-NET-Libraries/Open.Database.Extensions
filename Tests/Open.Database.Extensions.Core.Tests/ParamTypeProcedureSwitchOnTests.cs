@@ -134,7 +134,7 @@ public static class ParamTypeProcedureSwitchOnTests
 	[InlineData(FactPath.Output, false)]
 	[InlineData(FactPath.SyncRows, true)]
 	[InlineData(FactPath.NonQuery, true)]
-	public static async Task AReadThatTellsNothing_IsMadeOnce_AndTheSetIsKept(FactPath path, bool noRows)
+	public static async Task AReadThatTellsNothingOrFails_KeepsTheSet_AndOnlyAnAnswerEndsTheAsking(FactPath path, bool noRows)
 	{
 		FactServer server = Server();
 		FactConnection connection = server.Connect();
@@ -153,7 +153,8 @@ public static class ParamTypeProcedureSwitchOnTests
 			Assert.Equal(0, server.Sent("data").Size);
 		}
 
-		Assert.Equal(2, server.Reads);
+		// An answer of no names would be the same again. A failure may pass, so each call asks.
+		Assert.Equal(noRows ? 2 : 11, server.Reads);
 	}
 
 	[Theory]
@@ -322,9 +323,9 @@ public static class ParamTypeProcedureSwitchOnTests
 		FactServer server = new(FactRow.Of("@data", DbType.AnsiString, 20));
 		FactConnection connection = server.Connect();
 		string procedure = qualified ? Proc() : Proc()["dbo.".Length..];
-		server.OnRead = (other, read) =>
+		server.OnRead = (_, read) =>
 		{
-			if (read == 1) _ = FactCalls.Send(server, DbQuery.Procedure(procedure), u => u.AddParams(new { data = "abc" }), connection);
+			if (read == 1) FactCalls.Send(server, DbQuery.Procedure(procedure), u => u.AddParams(new { data = "abc" }), connection);
 		};
 
 		await Fluent(async: false, connection, procedure);

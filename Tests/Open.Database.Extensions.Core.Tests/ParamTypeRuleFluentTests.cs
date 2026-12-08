@@ -83,7 +83,7 @@ public static class ParamTypeRuleFluentTests
 		probe.AddParam("s", "abc", DbType.AnsiString, 32)
 			.AddParam("d", 1m, DbType.Decimal, precision: 18, scale: 4)
 			.AddParam("m", "abc", DbType.String, -1)
-			.AddParam("n", (object?)null, DbType.AnsiString, 8);
+			.AddParam("n", null, DbType.AnsiString, 8);
 
 		List<BareParameter> sent = probe.Build();
 
@@ -141,6 +141,35 @@ public static class ParamTypeRuleFluentTests
 
 		Assert.Equal((byte)18, c.Recorded("d").GivenPrecision);
 		Assert.Equal((byte)4, c.Recorded("d").GivenScale);
+	}
+
+	// Such a parameter has the interface's setters alone.
+	[Fact]
+	public static void SizePrecisionAndScale_ReachAParameterThatIsNotADbParameter()
+	{
+		var parameter = new InterfaceParameter();
+
+		new ExpressiveCommand.Param("d", 1m, DbType.Decimal, 9, 18, 4).ApplyFacets(parameter);
+
+		Assert.Equal(9, parameter.Size);
+		Assert.Equal((byte)18, parameter.Precision);
+		Assert.Equal((byte)4, parameter.Scale);
+	}
+
+	sealed class InterfaceParameter : IDbDataParameter
+	{
+		public byte Precision { get; set; }
+		public byte Scale { get; set; }
+		public int Size { get; set; }
+		public DbType DbType { get; set; }
+		public ParameterDirection Direction { get; set; }
+		public bool IsNullable => true;
+		[AllowNull]
+		public string ParameterName { get; set; } = "";
+		[AllowNull]
+		public string SourceColumn { get; set; } = "";
+		public DataRowVersion SourceVersion { get; set; }
+		public object? Value { get; set; }
 	}
 
 	[Fact]

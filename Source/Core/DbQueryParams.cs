@@ -329,7 +329,7 @@ readonly struct ParamList
 				h = h * 31 + key switch
 				{
 					string s => s.GetHashCode(),
-					TypedName t => t.Spec.GetHashCode() ^ (t.Name as string)?.GetHashCode() ?? 0,
+					TypedName t => t.Spec.GetHashCode() ^ t.Text.GetHashCode(),
 					ParameterNames.DerivedExpression d => d.Expression.GetHashCode(),
 					_ => 0,
 				};

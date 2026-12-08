@@ -321,7 +321,7 @@ public static class ParamTypeProcedureFactsTests
 	{
 		using var provider = new ProviderScope(new FactProvider());
 		var server = new FactServer(FactRow.Of("@data", DbType.AnsiString, 50), FactRow.Of("@other", DbType.Int32));
-		int other = 1;
+		const int other = 1;
 
 		_ = FactCalls.Send(server, DbQuery.Procedure(Proc()), u => u.AddParam("data", "abc", DbType.String, size).AddParam(other));
 
@@ -337,7 +337,7 @@ public static class ParamTypeProcedureFactsTests
 		using var provider = new ProviderScope(new FactProvider());
 		var server = new FactServer(FactRow.Of("@data", DbType.Binary, 50), FactRow.Of("@other", DbType.Int32));
 		DbQuery definition = FactCalls.Query(Proc(), new("data", DbType.AnsiString, 32));
-		int other = 1;
+		const int other = 1;
 
 		_ = FactCalls.Send(server, definition, u => u.AddParam("data", new byte[40], DbType.Binary).AddParam(other));
 		Assert.Equal(DbType.Binary, server.Sent("data").Type);
@@ -400,6 +400,34 @@ public static class ParamTypeProcedureFactsTests
 		Assert.Equal(20, seen);
 		Assert.Equal(1, sent.Size);
 		Assert.Equal(DbType.AnsiString, sent.Type);
+	}
+
+	// ---- a set kept without types ----------------------------------------------
+
+	[Theory]
+	[InlineData(FactPath.SyncRows)]
+	[InlineData(FactPath.AsyncRows)]
+	public static async Task AReadForTheTypesThatFails_IsMadeAgainByTheNextCall(FactPath path)
+	{
+		var server = new FactServer(FactRow.Of("@data", DbType.AnsiString, 20));
+		FactConnection connection = server.Connect();
+		string procedure = Proc();
+		using (new ProviderScope(null))
+		{
+			await FactCalls.Run(path, connection, procedure, new { data = "abc" });
+		}
+
+		using var provider = new ProviderScope(new FactProvider());
+		server.OnRead = static (_, _) => throw new FactFailure();
+		await FactCalls.Run(path, connection, procedure, new { data = "abc" });
+		Assert.Null(server.Sent("data").Type);
+
+		server.OnRead = null;
+		for (int i = 0; i < 3; i++) await FactCalls.Run(path, connection, procedure, new { data = "abc" });
+
+		Assert.Equal(DbType.AnsiString, server.Sent("data").Type);
+		Assert.Equal(20, server.Sent("data").Size);
+		Assert.Equal(3, server.Reads);
 	}
 
 	// ---- output calls ---------------------------------------------------------

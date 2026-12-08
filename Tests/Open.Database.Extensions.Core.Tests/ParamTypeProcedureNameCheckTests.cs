@@ -62,7 +62,7 @@ public static class ParamTypeProcedureNameCheckTests
 			Assert.Contains($"ParamType(\"datta\", ...) on '{procedure}' names a parameter the procedure does not declare. It declares: @data, @optional, @total.", ex.Message);
 		}
 
-		Assert.Equal(1, server.Reads);
+		Assert.Equal(2, server.Reads); // the names, and once more before the first refusal
 		Assert.Equal(0, server.Commands);
 	}
 
@@ -100,7 +100,7 @@ public static class ParamTypeProcedureNameCheckTests
 	[Theory]
 	[InlineData(false)]
 	[InlineData(true)]
-	public static async Task AWrittenCall_WithAMisspeltName_Throws_AndReadsOnce(bool async)
+	public static async Task AWrittenCall_WithAMisspeltName_Throws_AndReadsOnlyTwice(bool async)
 	{
 		using var provider = new ProviderScope(new FactProvider());
 		FactServer server = Server();
@@ -113,7 +113,7 @@ public static class ParamTypeProcedureNameCheckTests
 			Assert.Equal("datta", ex.ParameterName);
 		}
 
-		Assert.Equal(1, server.Reads);
+		Assert.Equal(2, server.Reads);
 		Assert.Equal(0, server.Commands);
 	}
 
@@ -136,7 +136,7 @@ public static class ParamTypeProcedureNameCheckTests
 
 		Assert.Equal(0, server.Reads);
 		await Assert.ThrowsAsync<ParamException>(() => Written(async, definition, new FactFactory(server)));
-		Assert.Equal(1, server.Reads);
+		Assert.Equal(2, server.Reads);
 	}
 
 	[Theory]
@@ -200,7 +200,7 @@ public static class ParamTypeProcedureNameCheckTests
 		await Assert.ThrowsAsync<ParamException>(
 			() => FactCalls.Run(FactPath.SyncRows, server.Connect(), procedure, new { data = "abc" }, Misspelt));
 
-		Assert.Equal(2, server.Reads);
+		Assert.Equal(3, server.Reads);
 	}
 
 	[Theory]
@@ -236,7 +236,7 @@ public static class ParamTypeProcedureNameCheckTests
 
 		server.OnRead = null;
 		await Assert.ThrowsAsync<ParamException>(() => Written(async, definition, connection));
-		Assert.Equal(2, server.Reads);
+		Assert.Equal(3, server.Reads);
 	}
 
 	[Theory]
@@ -256,7 +256,7 @@ public static class ParamTypeProcedureNameCheckTests
 	[Theory]
 	[InlineData(false)]
 	[InlineData(true)]
-	public static async Task AKeptSet_IsCheckedWithoutARead(bool async)
+	public static async Task AKeptSetThatLacksTheName_IsReadAgain_BeforeItRefuses(bool async)
 	{
 		using var provider = new ProviderScope(new FactProvider());
 		FactServer server = Server();
@@ -266,7 +266,123 @@ public static class ParamTypeProcedureNameCheckTests
 
 		await Assert.ThrowsAsync<ParamException>(() => Written(async, FactCalls.Query(procedure, Misspelt), connection));
 
+		Assert.Equal(2, server.Reads);
+	}
+
+	// ---- the procedure gains the parameter while the application runs ----
+
+	static readonly Declare Added = new("added");
+
+	static void Gain(FactServer server)
+		=> server.Rows = [.. server.Rows, FactRow.Of("@added", DbType.String, 20)];
+
+	[Theory]
+	[InlineData(FactPath.SyncRows)]
+	[InlineData(FactPath.AsyncRows)]
+	[InlineData(FactPath.NonQuery)]
+	[InlineData(FactPath.Output)]
+	public static async Task AParameterTheProcedureGained_IsFound_OnADerivedCall(FactPath path)
+	{
+		using var provider = new ProviderScope(new FactProvider());
+		FactServer server = Server();
+		FactConnection connection = server.Connect();
+		string procedure = Proc();
+		await FactCalls.Run(path, connection, procedure, new { data = "abc" });
+		Gain(server);
+
+		for (int i = 0; i < 3; i++) await FactCalls.Run(path, connection, procedure, new { data = "abc", added = "x" }, Added);
+
+		Assert.Equal(2, server.Reads);
+		Assert.Equal(20, server.Sent("added").Size); // the call is built with what was just read
+	}
+
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public static async Task AParameterTheProcedureGained_IsFound_OnAWrittenCall(bool async)
+	{
+		using var provider = new ProviderScope(new FactProvider());
+		FactServer server = Server();
+		FactConnection connection = server.Connect();
+		string procedure = Proc();
+		await FactCalls.Run(FactPath.SyncRows, connection, procedure, new { data = "abc" });
+		Gain(server);
+		DbQuery definition = FactCalls.Query(procedure, Added);
+
+		for (int i = 0; i < 3; i++) await Written(async, definition, connection);
+
+		Assert.Equal(2, server.Reads);
+		Assert.Equal(4, server.Runs.Count);
+	}
+
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public static async Task InACallersTransaction_AKeptSetIsNotRead_AndRefusesNothing(bool written)
+	{
+		using var provider = new ProviderScope(new FactProvider());
+		FactServer server = Server();
+		FactConnection connection = server.Connect();
+		string procedure = Proc();
+
+		// A transaction keeps what it reads with its connection.
+		System.Data.Common.DbTransaction transaction = connection.BeginTransaction();
+		await FactCalls.Run(FactPath.SyncRows, transaction, procedure, new { data = "abc" });
+
+		if (written)
+			await Written(false, FactCalls.Query(procedure, Misspelt), transaction);
+		else
+			await FactCalls.Run(FactPath.SyncRows, transaction, procedure, new { data = "abc" }, Misspelt);
+
 		Assert.Equal(1, server.Reads);
+		Assert.Equal(2, server.Runs.Count);
+	}
+
+	[Theory]
+	[InlineData(FactPath.SyncRows)]
+	[InlineData(FactPath.AsyncRows)]
+	public static async Task ASetThatRefused_RefusesInATransaction_WithoutARead(FactPath path)
+	{
+		using var provider = new ProviderScope(new FactProvider());
+		FactServer server = Server();
+		FactConnection connection = server.Connect();
+		string procedure = Proc();
+		DbQuery definition = FactCalls.Query(procedure, Misspelt);
+		await Assert.ThrowsAsync<ParamException>(() => Written(path == FactPath.AsyncRows, definition, connection));
+
+		using var scope = new TransactionScope(TransactionScopeAsyncFlowOption.Enabled);
+		await Assert.ThrowsAsync<ParamException>(() => Written(path == FactPath.AsyncRows, definition, connection));
+
+		Assert.Equal(2, server.Reads);
+	}
+
+	[Theory]
+	[InlineData(false, false)]
+	[InlineData(true, false)]
+	[InlineData(false, true)]
+	[InlineData(true, true)]
+	public static async Task AReadThatCannotCheckAgain_RefusesNothing(bool async, bool noRows)
+	{
+		using var provider = new ProviderScope(new FactProvider());
+		FactServer server = Server();
+		FactConnection connection = server.Connect();
+		string procedure = Proc();
+		await FactCalls.Run(FactPath.SyncRows, connection, procedure, new { data = "abc" });
+		FactRow[] rows = server.Rows;
+		if (noRows)
+			server.Rows = [];
+		else
+			server.OnRead = static (_, _) => throw new FactFailure();
+
+		FactPath path = async ? FactPath.AsyncRows : FactPath.SyncRows;
+		await FactCalls.Run(path, connection, procedure, new { data = "abc" }, Misspelt);
+		Assert.Equal(2, server.Reads);
+
+		// A derived call asks again once the database answers.
+		server.OnRead = null;
+		server.Rows = rows;
+		await Assert.ThrowsAsync<ParamException>(() => FactCalls.Run(path, connection, procedure, new { data = "abc" }, Misspelt));
+		Assert.Equal(3, server.Reads);
 	}
 
 	[Theory]

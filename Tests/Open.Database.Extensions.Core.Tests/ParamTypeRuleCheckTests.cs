@@ -260,10 +260,10 @@ public static class ParamTypeRuleCheckTests
 		Action[] declare =
 		[
 			() => DbQuery.Text(two).ParamType("Vai", DbType.String),
-			() => DbQuery.Text(two).ParamType("Vai", p => { }),
+			() => DbQuery.Text(two).ParamType("Vai", static _ => { }),
 			() => DbQuery.Text(two).ParamType("Vai", SqlDbType.VarChar),
 			() => DbNonQuery.Text(two).ParamType("Vai", DbType.String),
-			() => DbNonQuery.Text(two).ParamType("Vai", p => { }),
+			() => DbNonQuery.Text(two).ParamType("Vai", static _ => { }),
 			() => DbNonQuery.Text(two).ParamType("Vai", SqlDbType.VarChar),
 		];
 
@@ -296,7 +296,7 @@ public static class ParamTypeRuleCheckTests
 		[
 			() => query.ParamType(again, DbType.String),
 			() => query.ParamType(again, SqlDbType.NVarChar),
-			() => query.ParamType("v", p => { }).ParamType(again, DbType.AnsiString),
+			() => query.ParamType("v", static _ => { }).ParamType(again, DbType.AnsiString),
 			() => Plain.ParamType("v", SqlDbType.VarChar).ParamType(again, DbType.AnsiString),
 		];
 
@@ -347,10 +347,10 @@ public static class ParamTypeRuleCheckTests
 
 		Assert.Throws<ArgumentNullException>("name", () => query.ParamType(null!, DbType.String));
 		Assert.Throws<ArgumentException>("name", () => query.ParamType(" ", DbType.String));
-		Assert.Throws<ArgumentException>("name", () => query.ParamType("", p => { }));
+		Assert.Throws<ArgumentException>("name", () => query.ParamType("", static _ => { }));
 		Assert.Throws<ArgumentNullException>("name", () => Plain.ParamType(null!, SqlDbType.VarChar));
-		Assert.Throws<ArgumentNullException>("configure", () => query.ParamType("v", (Action<DbParameter>)null!));
-		Assert.Throws<ArgumentNullException>("configure", () => Plain.ParamType("v", (Action<DbParameter>)null!));
+		Assert.Throws<ArgumentNullException>("configure", () => query.ParamType("v", null!));
+		Assert.Throws<ArgumentNullException>("configure", () => Plain.ParamType("v", null!));
 		Assert.Throws<ArgumentNullException>("definition", () => ((DbQuery)null!).ParamType("v", SqlDbType.VarChar));
 		Assert.Throws<ArgumentNullException>("definition", () => ((DbNonQuery)null!).ParamType("v", SqlDbType.VarChar));
 	}
@@ -433,6 +433,24 @@ public static class ParamTypeRuleCheckTests
 		Assert.Equal(1, used.Pairs.Length);
 		Assert.Equal(fresh, used);
 		Assert.Equal(hash, used.GetHashCode());
+	}
+
+	// A name of the text is held as the set's entry, and the type is part of the hash as it is of equality.
+	[Fact]
+	public static void TwoTypesOnOneNameOfAText_HashApart()
+	{
+		DbQuery text = DbQuery.Text(Sql);
+		using var c = new ParamTypeRuleConnection();
+
+		int Hash(DbType type)
+			=> text
+				.Using(c)
+				.AddParam("v", "a", type)
+				.Params
+				.EntriesHash();
+
+		Assert.Equal(Hash(DbType.String), Hash(DbType.String));
+		Assert.NotEqual(Hash(DbType.String), Hash(DbType.AnsiString));
 	}
 
 	[Fact]

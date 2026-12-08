@@ -337,8 +337,8 @@ static class ProcedureParameterNames
 	{
 		if (old.Home is { } home && home.TryGetTarget(out Entries? entries) && entries.ByProcedure.ContainsKey(old.Key))
 		{
-			// The newest read stays, whatever took the old set's place meanwhile, so the set a call uses is the one kept: its
-			// failure forgets it.
+			// This read takes the place, whatever took the old set's meanwhile, so the set a call uses is the one kept: its
+			// failure forgets it. Of two reads that race, the one that finishes last stays; a stale one is read again when it fails.
 			NameSet next = SetOf(read, entries.Weak, old.Key);
 			entries.ByProcedure[old.Key] = next;
 			return next;

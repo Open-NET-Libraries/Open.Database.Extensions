@@ -107,11 +107,11 @@ sealed class NameSet
 	/// </summary>
 	public bool TypesTried => Volatile.Read(ref _typesTried);
 
-	/// <summary>Records that the read for the declarations was tried and gave nothing to keep, so it is not repeated.</summary>
+	/// <summary>Records that the read for the declarations was answered with nothing to keep, so it is not repeated.</summary>
 	public void MarkTypesTried()
 		=> Volatile.Write(ref _typesTried, true);
 
-	/// <summary>The declarations of the definition whose names were last found in this set (see <see cref="DbQuery.CheckNames"/>).</summary>
+	/// <summary>The declarations of the definition whose names were last found in this set (see <see cref="DbQuery.MissingName"/>).</summary>
 	// One slot, so a check costs one comparison however many definitions there are, and holds on to one definition's declarations at most.
 	ParamDeclaration[]? _checked;
 
@@ -122,6 +122,18 @@ sealed class NameSet
 	/// <summary>Records that every one of these declarations names a parameter of this set.</summary>
 	public void MarkPassed(ParamDeclaration[] declarations)
 		=> Volatile.Write(ref _checked, declarations);
+
+	/// <summary>The declared name this set last refused: the set was read for it, and it is not there.</summary>
+	// A name, not a definition's declarations: a definition made for each call refuses the same name each time.
+	string? _refused;
+
+	/// <summary>Determines whether this is the name the set last refused.</summary>
+	public bool Refused(string name)
+		=> Volatile.Read(ref _refused) is { } refused && DbQueryBinding.SameName(refused, name);
+
+	/// <summary>Records that a declared name is no parameter of this set, so that it is not read again to say so.</summary>
+	public void MarkRefused(string name)
+		=> Volatile.Write(ref _refused, name);
 
 	/// <summary>How the procedure declares each input parameter, aligned with <see cref="Names"/>; <see langword="null"/> when no provider told.</summary>
 	readonly DeclaredParam?[]? _declared;

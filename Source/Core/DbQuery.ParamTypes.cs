@@ -16,6 +16,26 @@ public sealed partial class DbQuery
 	// A memo, as the pairs are.
 	bool _namesAsked;
 
+	/// <summary>Whether the command text is a name with a schema: 0 until asked, then 1 or -1.</summary>
+	// A memo too. Asking splits the name, which allocates, and a call that may not read the procedure asks every time.
+	int _schemaNamed;
+
+	/// <summary>Gets whether the command text is a procedure name with a schema.</summary>
+	internal bool NamesASchema
+	{
+		get
+		{
+			int known = Volatile.Read(ref _schemaNamed);
+			if (known == 0)
+			{
+				known = ProcedureSchemaNames.Restrictions(CommandText) is [_, not null, ..] ? 1 : -1;
+				Volatile.Write(ref _schemaNamed, known);
+			}
+
+			return known > 0;
+		}
+	}
+
 	/// <summary>Gets whether the declared names are to be checked against a procedure's parameters.</summary>
 	internal bool ChecksNames
 		=> _declared is not null && Kind == CommandType.StoredProcedure;
@@ -28,21 +48,34 @@ public sealed partial class DbQuery
 	internal void MarkNamesAsked()
 		=> Volatile.Write(ref _namesAsked, true);
 
-	/// <summary>Checks that every declared name is a parameter of the procedure.</summary>
+	/// <summary>
+	/// Checks that every declared name is a parameter of the procedure, as a set just read gives them. A set that refuses keeps that it did.
+	/// </summary>
 	/// <param name="set">The procedure's parameters; a set with no names cannot tell.</param>
 	/// <exception cref="ParamException">A declared name is not one of them.</exception>
 	internal void CheckNames(NameSet set)
 	{
+		if (MissingName(set) is not { } missing) return;
+
+		set.MarkRefused(missing);
+		throw new ParamException(ParamTypeMessages.NotInProcedure(missing, CommandText, set.Names), missing);
+	}
+
+	/// <summary>
+	/// Gets the first declared name that is not a parameter in the set, or <see langword="null"/> when there is none or the set cannot tell.
+	/// </summary>
+	internal string? MissingName(NameSet set)
+	{
 		ParamDeclaration[]? declared = _declared;
-		if (declared is null || set.Names.Length == 0 || set.Passed(declared)) return;
+		if (declared is null || set.Names.Length == 0 || set.Passed(declared)) return null;
 
 		foreach (ParamDeclaration declaration in declared)
 		{
-			if (set.Find(declaration.Name) is null)
-				throw new ParamException(ParamTypeMessages.NotInProcedure(declaration.Name, CommandText, set.Names), declaration.Name);
+			if (set.Find(declaration.Name) is null) return declaration.Name;
 		}
 
 		set.MarkPassed(declared);
+		return null;
 	}
 
 	/// <summary>Gets the remembered pairs.</summary>

@@ -49,7 +49,7 @@ static class ProviderSetup
 				if (attribute.AttributeClass is not { } marker || ModelReader.FullName(marker) != Mark) continue;
 				if (attribute.ConstructorArguments.Length != 1 || attribute.ConstructorArguments[0].Value is not INamedTypeSymbol type) continue;
 
-				// One the generated file can write inside typeof.
+				// One the generated file can write inside typeof. A package marks a top-level, non-generic type of its own: another is passed over.
 				if (type is { DeclaredAccessibility: Accessibility.Public, ContainingType: null, Arity: 0 }
 					&& MapGenerator.CanName(compilation, ModelReader.FullName(type))
 					&& ModelReader.CanName(type, compilation))

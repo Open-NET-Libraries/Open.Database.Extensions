@@ -17,7 +17,7 @@ public static class PoolingGuardTests
 	const string FirstCallOnly = "Runs only on the first call for a stored procedure; the answer is cached, so there is no per-call state machine to reuse.";
 
 	const string SchemaReadOnly = "Runs only when a procedure's parameters are read from the database (first use, once after a provider package registers, "
-		+ "or a value longer than the size held): the round trip costs far more than the state machine.";
+		+ "a value longer than the size held, or a declared name it lacks): the round trip costs far more than the state machine.";
 
 	// Type.Member, where the member of a lambda or a local function is the method that declares it. Each entry stands for exactly one method.
 	static readonly Dictionary<string, string> Excluded = new()
@@ -33,6 +33,7 @@ public static class PoolingGuardTests
 		{ "DbQueryRunner.ReadTypesAsync", SchemaReadOnly },
 		{ "DbQueryRunner.ReadAgainAsync", SchemaReadOnly },
 		{ "DbQueryRunner.CheckWrittenNamesAsync", SchemaReadOnly },
+		{ "DbQueryRunner.ConfirmAsync", SchemaReadOnly },
 	};
 
 	// The call paths that must be found, and pooled: without them the check could pass by finding nothing.

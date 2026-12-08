@@ -60,7 +60,7 @@ public static class TypedParameters
 		decimal rating,
 		CancellationToken cancellationToken)
 		=> SavePost.Using(connectionFactory)
-			// The size, 100, still comes from ParamType.
+			// SavePost declares ParamType("title", DbType.AnsiString, 100): the size, 100, still applies.
 			.AddParam("title", title, DbType.AnsiString)
 			.AddParam("rating", rating, DbType.Decimal, precision: 4, scale: 2)
 			// A null literal needs its type written.
