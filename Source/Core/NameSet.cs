@@ -32,11 +32,20 @@ sealed class NameSet
 	/// <param name="names">The names.</param>
 	/// <param name="home">Where a procedure's set is kept (see <see cref="Home"/>).</param>
 	/// <param name="key">What it is kept under.</param>
-	// The names are set here, before the set is published, and never change;
-	// the only field written afterwards is the metadata (once).
-	public NameSet(ImmutableArray<string> names, WeakReference<ProcedureParameterNames.Entries>? home = null, ProcedureKey key = default)
+	/// <param name="declared">How the procedure declares each name, in the order of <paramref name="names"/>, or <see langword="null"/>.</param>
+	/// <param name="typesTried">Whether a provider package was there to ask for the declarations.</param>
+	// The names and declarations are set here, before the set is published, and never change;
+	// what is written afterwards is the metadata (once) and two one-way memos.
+	public NameSet(
+		ImmutableArray<string> names,
+		WeakReference<ProcedureParameterNames.Entries>? home = null,
+		ProcedureKey key = default,
+		DeclaredParam?[]? declared = null,
+		bool typesTried = false)
 	{
 		Debug.Assert(!names.IsDefault, "A set is made from names, not from 'not known'.");
+		_declared = declared;
+		_typesTried = typesTried;
 		Home = home;
 		Key = key;
 		Names = names;
@@ -89,6 +98,54 @@ sealed class NameSet
 			}
 		}
 	}
+
+	/// <summary>Whether a provider package has been asked for the declarations; it only ever turns on.</summary>
+	bool _typesTried;
+
+	/// <summary>
+	/// Gets whether a provider package was there when the set was read, or a later read for it was tried. A set without that is read once more when a provider has registered.
+	/// </summary>
+	public bool TypesTried => Volatile.Read(ref _typesTried);
+
+	/// <summary>Records that the read for the declarations was answered with nothing to keep, so it is not repeated.</summary>
+	public void MarkTypesTried()
+		=> Volatile.Write(ref _typesTried, true);
+
+	/// <summary>The declarations of the definition whose names were last found in this set (see <see cref="DbQuery.MissingName"/>).</summary>
+	// One slot, so a check costs one comparison however many definitions there are, and holds on to one definition's declarations at most.
+	ParamDeclaration[]? _checked;
+
+	/// <summary>Determines whether these declarations were the last found to name parameters of this set.</summary>
+	public bool Passed(ParamDeclaration[] declarations)
+		=> ReferenceEquals(Volatile.Read(ref _checked), declarations);
+
+	/// <summary>Records that every one of these declarations names a parameter of this set.</summary>
+	public void MarkPassed(ParamDeclaration[] declarations)
+		=> Volatile.Write(ref _checked, declarations);
+
+	/// <summary>The declared name this set last refused: the set was read for it, and it is not there.</summary>
+	// A name, not a definition's declarations: a definition made for each call refuses the same name each time.
+	string? _refused;
+
+	/// <summary>Determines whether this is the name the set last refused.</summary>
+	public bool Refused(string name)
+		=> Volatile.Read(ref _refused) is { } refused && DbQueryBinding.SameName(refused, name);
+
+	/// <summary>Records that a declared name is no parameter of this set, so that it is not read again to say so.</summary>
+	public void MarkRefused(string name)
+		=> Volatile.Write(ref _refused, name);
+
+	/// <summary>How the procedure declares each input parameter, aligned with <see cref="Names"/>; <see langword="null"/> when no provider told.</summary>
+	readonly DeclaredParam?[]? _declared;
+
+	/// <summary>Gets whether the procedure's declared types are known.</summary>
+	public bool HasDeclared => _declared is not null;
+
+	/// <summary>Gets how the procedure declares a parameter, or <see langword="null"/> when it is not known.</summary>
+	public DeclaredParam? DeclaredAt(Entry? entry)
+		=> entry is not null && _declared is { } declared && entry.Index < declared.Length
+			? declared[entry.Index]
+			: null;
 
 	/// <summary>What the database says about each parameter; <see langword="null"/> when it was not asked.</summary>
 	// Written at most once, and only by a call with output parameters (see
@@ -178,9 +235,8 @@ sealed class NameSet
 			if (!entries.ContainsKey(Names[i])) entries.Add(Names[i], new Entry(Names[i], i));
 		}
 
-		// Two threads may both build: the entries are the same.
-		Volatile.Write(ref _entries, entries);
-		return entries;
+		// Two threads may both build: one wins for both, because an entry is also told apart by reference (TypedName).
+		return Interlocked.CompareExchange(ref _entries, entries, null) ?? entries;
 	}
 
 	/// <summary>

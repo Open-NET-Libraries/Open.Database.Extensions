@@ -187,6 +187,20 @@ public sealed class OutputDbNonQuery<TOut>
 		TValue value)
 		=> Pending.AddParam(name, value);
 
+	/// <inheritdoc cref="DbQueryUsing.AddParam{TValue}(string, TValue, DbType, int, byte?, byte?)"/>
+	public PendingCall<OutputKind<TOut>> AddParam<TValue>(
+		string name,
+		TValue value,
+		DbType type,
+		int size = 0,
+		byte? precision = null,
+		byte? scale = null)
+		=> AddParam(name, value, ParamSpec.Of(type, size, precision, scale));
+
+	/// <summary>Adds a parameter with a type as a provider package makes it.</summary>
+	internal PendingCall<OutputKind<TOut>> AddParam<TValue>(string name, TValue value, in ParamSpec spec)
+		=> Pending.AddParam(name, value, spec);
+
 	/// <inheritdoc cref="DbQueryUsing.AddParam(string, string?)"/>
 	public PendingCall<OutputKind<TOut>> AddParam(string name, string? value)
 		=> Pending.AddParam(name, value);

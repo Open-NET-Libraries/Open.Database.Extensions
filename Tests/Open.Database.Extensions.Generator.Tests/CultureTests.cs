@@ -41,7 +41,7 @@ public class CultureTests
 			GeneratorDriver run = CSharpGeneratorDriver.Create([new MapGenerator().AsSourceGenerator()], parseOptions: parse);
 			run = run.RunGeneratorsAndUpdateCompilation(compilation, out Compilation built, out _, TestContext.Current.CancellationToken);
 
-			Assert.Single(run.GetRunResult().GeneratedTrees);
+			Assert.Single(run.GetRunResult().GeneratedTrees, static tree => tree.FilePath.EndsWith("OdxMaps.g.cs", StringComparison.Ordinal));
 			Assert.Empty(built.GetDiagnostics(TestContext.Current.CancellationToken).Where(static d => d.Severity == DiagnosticSeverity.Error));
 		}
 		finally

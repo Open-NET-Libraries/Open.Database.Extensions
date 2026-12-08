@@ -69,7 +69,8 @@ static class DbQueryBinding
 	/// <param name="definition">The query definition.</param>
 	/// <param name="names">The remembered names, or <see langword="null"/> when they are not known.</param>
 	/// <param name="index">The names the command is looked up in, or <see langword="null"/>.</param>
-	/// <param name="seen">Which names of <paramref name="index"/> the command already has.</param>
+	/// <param name="state">What this bind keeps as it goes.</param>
+	/// <param name="typed">The type given on the call, or <see langword="null"/>.</param>
 	public static void AddValue(
 		DbCommand command,
 		string name,
@@ -78,12 +79,13 @@ static class DbQueryBinding
 		DbQuery definition,
 		NameSet? names,
 		NameSet? index,
-		ref ulong seen)
+		ref BindState state,
+		TypedName? typed = null)
 	{
 		if (value is NullValue none)
-			Add(command, name, entry, null, none.ClrType, definition, names, index, ref seen);
+			Add(command, name, entry, null, none.ClrType, definition, names, index, ref state, typed);
 		else
-			Add(command, name, entry, value, value.GetType(), definition, names, index, ref seen);
+			Add(command, name, entry, value, value.GetType(), definition, names, index, ref state, typed);
 	}
 
 	/// <summary>
@@ -102,7 +104,7 @@ static class DbQueryBinding
 	/// <param name="names">The remembered names, or <see langword="null"/> when they are not known.</param>
 	/// <param name="index">The names the command is looked up in, or <see langword="null"/>.</param>
 	/// <param name="whole">The entries of the whole call.</param>
-	/// <param name="seen">Which names of <paramref name="index"/> the command already has.</param>
+	/// <param name="state">What this bind keeps as it goes.</param>
 	// The members of the values are found once per type.
 	public static void BindMembers<T>(
 		DbCommand command,
@@ -111,7 +113,7 @@ static class DbQueryBinding
 		NameSet? names,
 		NameSet? index,
 		ParamList whole,
-		ref ulong seen)
+		ref BindState state)
 	{
 		bool known = Known(names);
 		if (typeof(T) == typeof(object))
@@ -138,7 +140,7 @@ static class DbQueryBinding
 					definition,
 					names,
 					index,
-					ref seen);
+					ref state);
 			}
 
 			return;
@@ -157,7 +159,7 @@ static class DbQueryBinding
 			string? name = chosen[i];
 			if (name is null || whole.Claims(name, names, definition)) continue;
 
-			Add(command, name, match?.Entries[i], getters[i](value), types[i], definition, names, index, ref seen);
+			Add(command, name, match?.Entries[i], getters[i](value), types[i], definition, names, index, ref state);
 		}
 	}
 
@@ -213,23 +215,33 @@ static class DbQueryBinding
 		DbQuery definition,
 		NameSet? names,
 		NameSet? index,
-		ref ulong seen)
+		ref BindState state,
+		TypedName? typed = null)
 	{
 		// A name of the set is told apart by its place, in one step; any other name is looked for among the parameters the command has.
 		entry ??= index?.Find(name);
 		if (entry is { Index: < 64 })
 		{
 			ulong bit = 1UL << entry.Index;
-			if ((seen & bit) != 0) throw Collision(name, definition, names);
+			if ((state.Seen & bit) != 0) throw Collision(name, definition, names);
 
-			seen |= bit;
+			state.Seen |= bit;
 		}
 		else if (Has(command, name))
 		{
 			throw Collision(name, definition, names);
 		}
 
-		Append(command, name, value, clrType);
+		DbParameter parameter = Append(command, name, value, clrType);
+		ParamDeclaration? declaration = definition.DeclaredFor(name);
+		ParamTypeRules.Apply(
+			parameter, name, value, clrType,
+			typed?.Spec, declaration?.Spec,
+			state.UseProcedure ? names?.DeclaredAt(entry) : null,
+			definition, ref state);
+
+		// The delegates have the last word on the parameter.
+		if (!state.DeferConfigure) declaration?.Apply(parameter);
 	}
 
 	/// <summary>
@@ -241,7 +253,7 @@ static class DbQueryBinding
 	/// <param name="clrType">The CLR type of the argument.</param>
 	// A NULL carries no type, so it is sent with the type of its argument, as
 	// the command builders do.
-	static void Append(
+	static DbParameter Append(
 		DbCommand command,
 		string name,
 		object? value,
@@ -261,6 +273,7 @@ static class DbQueryBinding
 		}
 
 		command.Parameters.Add(parameter);
+		return parameter;
 	}
 
 	/// <summary>

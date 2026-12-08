@@ -145,7 +145,7 @@ static class ProcedureParameterMetadata
 	/// <param name="table">The schema table.</param>
 	/// <param name="names">The procedure's set.</param>
 	/// <returns>The metadata; <see cref="ParameterMetadata.Unknown"/> when the table tells nothing usable.</returns>
-	static ParameterMetadata ReadRows(DataTable table, NameSet names)
+	public static ParameterMetadata ReadRows(DataTable table, NameSet names)
 	{
 		DataColumnCollection columns = table.Columns;
 		bool hasMode = columns.Contains(ProcedureSchemaNames.ParameterModeColumn);

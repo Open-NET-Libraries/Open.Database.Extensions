@@ -67,6 +67,22 @@ public readonly struct DbQueryCall
 			SourceCore,
 			Params.AddNamed(Definition, CheckedName(name), value));
 
+	/// <inheritdoc cref="DbQueryUsing.AddParam{TValue}(string, TValue, DbType, int, byte?, byte?)"/>
+	public DbQueryCall AddParam<TValue>(
+		string name,
+		TValue value,
+		DbType type,
+		int size = 0,
+		byte? precision = null,
+		byte? scale = null)
+		=> AddParam(name, value, ParamSpec.Of(type, size, precision, scale));
+
+	/// <summary>Adds a parameter with a type as a provider package makes it.</summary>
+	internal DbQueryCall AddParam<TValue>(string name, TValue value, in ParamSpec spec)
+		=> new(
+			Definition,
+			SourceCore,
+			Params.AddTyped(Definition, CheckedName(name), value, spec));
 	/// <inheritdoc cref="DbQueryUsing.AddParam(string, string?)"/>
 	public DbQueryCall AddParam(string name, string? value)
 		=> new(

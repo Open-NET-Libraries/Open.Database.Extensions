@@ -139,12 +139,21 @@ jobs:
           }
           if ($failed) { throw "The LegacyCompiler tests failed on: $($failed -join ', ')." }
 
+      # A consumer at C# 10 that uses the SQL Server package: the source generator writes no switch-on line there, so the package switches on
+      # at the first use of one of its members. A project of its own with one test, because nothing else in the process may touch the package first.
+      - name: Run the C# 10 first-call test
+        env:
+          ODX_REQUIRE_SQL: 1
+        run: dotnet test --project Tests/Open.Database.Extensions.CSharp10.Tests -c Release --report-xunit-trx --report-xunit-trx-filename csharp10.trx --results-directory TestResults/csharp10
+
       - name: Upload the TRX files
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: trx-legacy-compiler
-          path: TestResults/legacy-compiler/*.trx
+          path: |
+            TestResults/legacy-compiler/*.trx
+            TestResults/csharp10/*.trx
 
   generator:
     name: Test the source generator
@@ -189,7 +198,8 @@ jobs:
         run: dotnet test --project Tests/Open.Database.Extensions.Generator.Tests -c Release -p:OdxGeneratorRoslyn=5.12 --report-xunit-trx --report-xunit-trx-filename generator-roslyn5.12.trx --results-directory TestResults/generator-roslyn5.12
 
       # What a NuGet user gets: the packages are packed, and a project that references only them is built and run with the generator on,
-      # arriving through MSSqlClient alone, arriving through the Open.Database.Extensions meta-package alone, switched off, and with C# 12.
+      # arriving through MSSqlClient alone, arriving through the Open.Database.Extensions meta-package alone, switched off, with C# 12, and with
+      # the line that switches on the SQL Server package turned off.
       # It runs on net472 and net11.0, against LocalDB and SQLite.
       - name: Run the package consumer tests
         env:
@@ -240,7 +250,7 @@ jobs:
               }
             } finally { $package.Dispose() }
           }
-          $variants = [ordered]@{ core = @(); mssqlclient = @('-p:OdxVia=MSSqlClient'); extensions = @('-p:OdxVia=Extensions'); off = @('-p:OdxGenerateMaps=false'); csharp12 = @('-p:LangVersion=12') }
+          $variants = [ordered]@{ core = @(); mssqlclient = @('-p:OdxVia=MSSqlClient'); extensions = @('-p:OdxVia=Extensions'); off = @('-p:OdxGenerateMaps=false'); csharp12 = @('-p:LangVersion=12'); nosetup = @('-p:OdxVia=MSSqlClient', '-p:OdxGenerateProviderSetup=false') }
           $failed = @()
           foreach ($variant in $variants.Keys) {
             $options = @("-p:OdxFeed=$feed", "-p:OdxPackageVersion=$prefix-$suffix") + $variants[$variant]

@@ -99,7 +99,7 @@ static class Emitter
 
 	// The templates put [odx:generated] on a line of its own above every type they declare. It becomes the attributes that say the type is generated code
 	// and keep it out of code coverage, each only where the consuming compilation can name its type.
-	static string Mark(string source, Options options)
+	public static string Mark(string source, Options options)
 		=> Regex.Replace(source, @"^(\t*)\[odx:generated\]\n", m =>
 		{
 			string indent = m.Groups[1].Value;

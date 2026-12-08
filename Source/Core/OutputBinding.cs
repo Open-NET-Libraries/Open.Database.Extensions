@@ -417,23 +417,27 @@ static class OutputBinding
 
 	/// <summary>
 	/// Finds an input among the parameters a definition's call put on the
-	/// provider's command: a value given to the call is an input of unknown
-	/// type, which an output of the same name turns into InputOutput.
+	/// provider's command: a value given to the call is an input, which an
+	/// output of the same name turns into InputOutput. It keeps a type that the
+	/// call or the definition gave for the name.
 	/// </summary>
 	/// <param name="command">The command, built with the call's values.</param>
-	public readonly struct CommandInputs(IDbCommand command) : IInputLookup
+	/// <param name="definition">The definition, for the types it declares.</param>
+	/// <param name="call">The call, for the types given on it.</param>
+	public readonly struct CommandInputs(IDbCommand command, DbQuery definition, ParamList call) : IInputLookup
 	{
 		/// <inheritdoc />
 		public bool TryFind(string name, out string inputName, out bool typed)
 		{
-			typed = false;
 			if (FindParameter(command, name) is { } found)
 			{
 				inputName = found.ParameterName;
+				typed = call.Types(inputName) || definition.DeclaredFor(inputName)?.Spec is not null;
 				return true;
 			}
 
 			inputName = name;
+			typed = false;
 			return false;
 		}
 	}

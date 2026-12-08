@@ -16,6 +16,8 @@
 		<!-- OdxGenerateMaps=false switches the generator off (the user switch). OdxGeneratorCounters=true is test-only: it emits call counters. -->
 		<CompilerVisibleProperty Include="OdxGenerateMaps" />
 		<CompilerVisibleProperty Include="OdxGeneratorCounters" />
+		<!-- OdxGenerateProviderSetup=false: no generated line that switches on the referenced provider packages; each still switches itself on when first used. -->
+		<CompilerVisibleProperty Include="OdxGenerateProviderSetup" />
 	</ItemGroup>
 
 </Project>

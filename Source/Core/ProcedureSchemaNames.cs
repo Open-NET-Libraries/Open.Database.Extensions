@@ -74,15 +74,36 @@ static class ProcedureSchemaNames
 	{
 		if (Restrictions(procedure) is not { } restrictions) return default;
 
+		using DataTable? table = Table(connection, procedure, restrictions);
+		return Names(Parameters(table, schemaGiven: restrictions[1] is not null));
+	}
+
+	/// <summary>
+	/// Reads the names and, from the same rows, what the procedure declares for each. See <see cref="Get"/>.
+	/// </summary>
+	/// <param name="connection">An open connection to run the lookup on.</param>
+	/// <param name="procedure">The procedure name as given to the command.</param>
+	/// <returns>What was read.</returns>
+	public static ProcedureRead Read(DbConnection connection, string procedure)
+	{
+		// Taken once, before the lookup: a provider that registers during it is picked up by one more read.
+		ProviderParamType? provider = ProviderParamTypes.Current;
+		if (Restrictions(procedure) is not { } restrictions) return new(default, typesTried: provider is not null);
+
+		using DataTable? table = Table(connection, procedure, restrictions);
+		return Parse(table, schemaGiven: restrictions[1] is not null, connection, provider);
+	}
+
+	// null: the provider does not support the collection.
+	static DataTable? Table(DbConnection connection, string procedure, string?[] restrictions)
+	{
 		try
 		{
-			using DataTable table
-				= connection.GetSchema(Collection, restrictions);
-			return Names(table, schemaGiven: restrictions[1] is not null);
+			return connection.GetSchema(Collection, restrictions);
 		}
 		catch (Exception ex) when (ex is NotSupportedException or NotImplementedException or ArgumentException)
 		{
-			return default;
+			return null;
 		}
 		catch (Exception ex) when (ex is not OperationCanceledException)
 		{
@@ -106,6 +127,21 @@ static class ProcedureSchemaNames
 		cancellationToken.ThrowIfCancellationRequested();
 		return new(Get(connection, procedure));
 	}
+
+	/// <summary>Asynchronously reads the names and declarations. See <see cref="Read"/>.</summary>
+	/// <param name="connection">An open connection to run the lookup on.</param>
+	/// <param name="procedure">The procedure name as given to the command.</param>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='token-call']/*" />
+	/// <returns>A task that represents the asynchronous operation; its result is what was read.</returns>
+	public static ValueTask<ProcedureRead> ReadAsync(DbConnection connection, string procedure, CancellationToken cancellationToken)
+	{
+		cancellationToken.ThrowIfCancellationRequested();
+
+		// This read cannot be cancelled while it runs: the token is looked at again after it.
+		ProcedureRead read = Read(connection, procedure);
+		cancellationToken.ThrowIfCancellationRequested();
+		return new(read);
+	}
 #else
 	/// <summary>
 	/// Asynchronously gets the names of the parameters a stored procedure
@@ -119,19 +155,39 @@ static class ProcedureSchemaNames
 	{
 		if (Restrictions(procedure) is not { } restrictions) return default;
 
+		using DataTable? table = await TableAsync(connection, procedure, restrictions, cancellationToken)
+			.ConfigureAwait(false);
+		return Names(Parameters(table, schemaGiven: restrictions[1] is not null));
+	}
+
+	/// <summary>Asynchronously reads the names and declarations. See <see cref="Read"/>.</summary>
+	/// <param name="connection">An open connection to run the lookup on.</param>
+	/// <param name="procedure">The procedure name as given to the command.</param>
+	/// <include file="Mapped.docs.xml" path="docs/members[@name='token-call']/*" />
+	/// <returns>A task that represents the asynchronous operation; its result is what was read.</returns>
+	public static async ValueTask<ProcedureRead> ReadAsync(DbConnection connection, string procedure, CancellationToken cancellationToken)
+	{
+		ProviderParamType? provider = ProviderParamTypes.Current;
+		if (Restrictions(procedure) is not { } restrictions) return new(default, typesTried: provider is not null);
+
+		using DataTable? table = await TableAsync(connection, procedure, restrictions, cancellationToken)
+			.ConfigureAwait(false);
+		return Parse(table, schemaGiven: restrictions[1] is not null, connection, provider);
+	}
+
+	static async ValueTask<DataTable?> TableAsync(DbConnection connection, string procedure, string?[] restrictions, CancellationToken cancellationToken)
+	{
 		try
 		{
-			using DataTable table = await connection.GetSchemaAsync(
-					Collection, restrictions, cancellationToken)
+			return await connection.GetSchemaAsync(Collection, restrictions, cancellationToken)
 				.ConfigureAwait(false);
-			return Names(table, schemaGiven: restrictions[1] is not null);
 		}
 		catch (Exception ex) when (ex is NotSupportedException or NotImplementedException or ArgumentException)
 		{
 			// A cancellation that surfaced as one of these is a cancellation, not
 			// "no names": nothing is kept.
 			cancellationToken.ThrowIfCancellationRequested();
-			return default;
+			return null;
 		}
 		catch (Exception ex) when (ex is not OperationCanceledException && !cancellationToken.IsCancellationRequested)
 		{
@@ -207,41 +263,86 @@ static class ProcedureSchemaNames
 		return parts;
 	}
 
+	static ProcedureRead Parse(DataTable? table, bool schemaGiven, DbConnection connection, ProviderParamType? provider)
+	{
+		bool tried = provider is not null;
+		if (Parameters(table, schemaGiven) is not { } rows) return new(default, typesTried: tried);
+
+		// An output call checks the mode and scale: they are in the same rows, so it needs no read of its own.
+		ImmutableArray<string> names = Names(rows);
+		return new(
+			names,
+			Declared(rows, connection, provider),
+			ProcedureParameterMetadata.ReadRows(table!, new NameSet(names)),
+			tried);
+	}
+
+	// What the provider reads of each input, in the order of the rows; null when it tells nothing.
+	static DeclaredParam?[]? Declared(List<KeyValuePair<int, DataRow>> rows, DbConnection connection, ProviderParamType? provider)
+	{
+		if (provider is null
+			|| !provider.ConnectionType.IsInstanceOfType(connection)
+			|| !rows[0].Value.Table.Columns.Contains(ParameterModeColumn))
+		{
+			return null;
+		}
+
+		DeclaredParam?[]? declared = null;
+		for (int i = 0; i < rows.Count; i++)
+		{
+			// Only an input is answered for: the mode is exactly IN.
+			DataRow row = rows[i].Value;
+			if (row[ParameterModeColumn] is "IN" && provider.TryReadDeclared(row, out ParamSpec spec, out string declaredAs))
+			{
+				declared ??= new DeclaredParam?[rows.Count];
+				declared[i] = new(spec, declaredAs);
+			}
+		}
+
+		return declared;
+	}
+
 	/// <summary>
-	/// Gets the names of the rows with a name and an ordinal above 0 (ordinal
-	/// 0 is the return value), in ordinal order.
+	/// Gets the rows with a name and an ordinal above 0 (ordinal 0 is the return value), in ordinal order.
 	/// </summary>
 	/// <remarks>
 	/// When no schema was given, rows from more than one schema are ambiguous.
 	/// </remarks>
 	/// <param name="table">The schema table.</param>
 	/// <param name="schemaGiven"><see langword="true"/> if the procedure name included a schema; otherwise, <see langword="false"/>.</param>
-	/// <returns>The names; default when they are not known or ambiguous.</returns>
-	static ImmutableArray<string> Names(DataTable? table, bool schemaGiven)
+	/// <returns>The rows, each with its ordinal; <see langword="null"/> when there are none, or they are not known or ambiguous.</returns>
+	static List<KeyValuePair<int, DataRow>>? Parameters(DataTable? table, bool schemaGiven)
 	{
-		if (table is null) return default;
+		if (table is null) return null;
 
 		DataColumnCollection columns = table.Columns;
-		if (!columns.Contains(ParameterNameColumn) || !columns.Contains(OrdinalPositionColumn)) return default;
+		if (!columns.Contains(ParameterNameColumn) || !columns.Contains(OrdinalPositionColumn)) return null;
 
-		if (!schemaGiven && SpansSchemas(table)) return default;
+		if (!schemaGiven && SpansSchemas(table)) return null;
 
-		List<KeyValuePair<int, string>> found = [];
+		List<KeyValuePair<int, DataRow>> found = [];
 		foreach (DataRow row in table.Rows)
 		{
-			if (row[ParameterNameColumn] is not string { Length: > 0 } name || row[OrdinalPositionColumn] is DBNull) continue;
+			if (row[ParameterNameColumn] is not string { Length: > 0 } || row[OrdinalPositionColumn] is DBNull) continue;
 
 			// A value that is not a number that fits is not known, as the metadata read of the column treats it.
 			if (!ProcedureParameterMetadata.TryInt(row[OrdinalPositionColumn], out int ordinal)) continue;
 
-			if (ordinal > 0) found.Add(new(ordinal, name));
+			if (ordinal > 0) found.Add(new(ordinal, row));
 		}
 
-		if (found.Count == 0) return default;
+		if (found.Count == 0) return null;
 
 		found.Sort(static (a, b) => a.Key.CompareTo(b.Key));
-		ImmutableArray<string>.Builder names = ImmutableArray.CreateBuilder<string>(found.Count);
-		foreach (KeyValuePair<int, string> pair in found) names.Add(pair.Value);
+		return found;
+	}
+
+	static ImmutableArray<string> Names(List<KeyValuePair<int, DataRow>>? rows)
+	{
+		if (rows is null) return default;
+
+		ImmutableArray<string>.Builder names = ImmutableArray.CreateBuilder<string>(rows.Count);
+		foreach (KeyValuePair<int, DataRow> pair in rows) names.Add((string)pair.Value[ParameterNameColumn]);
 		return names.MoveToImmutable();
 	}
 
@@ -266,4 +367,24 @@ static class ProcedureSchemaNames
 
 		return false;
 	}
+}
+
+/// <summary>What one read of a procedure's parameters told.</summary>
+/// <param name="names">The names in ordinal order; empty or default when they are not known.</param>
+/// <param name="declared">How the procedure declares each name, or <see langword="null"/>.</param>
+/// <param name="metadata">The mode and scale of each name, or <see langword="null"/>.</param>
+/// <param name="typesTried">Whether a provider package was there to ask for the declarations.</param>
+readonly struct ProcedureRead(
+	ImmutableArray<string> names,
+	DeclaredParam?[]? declared = null,
+	ParameterMetadata? metadata = null,
+	bool typesTried = false)
+{
+	public ImmutableArray<string> Names { get; } = names;
+
+	public DeclaredParam?[]? Declared { get; } = declared;
+
+	public ParameterMetadata? Metadata { get; } = metadata;
+
+	public bool TypesTried { get; } = typesTried;
 }

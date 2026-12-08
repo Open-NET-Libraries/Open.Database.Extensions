@@ -35,20 +35,22 @@ namespace Open.Database.Extensions;
 /// <see cref="Scalar{T}"/>. A write is a <see cref="DbNonQuery"/>.
 /// </para>
 /// </remarks>
-public sealed class DbQuery : IEquatable<DbQuery>
+public sealed partial class DbQuery : IEquatable<DbQuery>
 {
 	DbQuery(
 		string text,
 		CommandType kind,
 		int timeout,
 		NameSet? textNames,
-		OutputLayout? output = null)
+		OutputLayout? output = null,
+		ParamDeclaration[]? declared = null)
 	{
 		CommandText = text;
 		Kind = kind;
 		Timeout = timeout;
 		TextNames = textNames;
 		Output = output;
+		_declared = declared;
 	}
 
 	/// <summary>
@@ -64,7 +66,7 @@ public sealed class DbQuery : IEquatable<DbQuery>
 	/// <param name="layout">The outputs.</param>
 	/// <returns>The new definition; this one is not changed.</returns>
 	internal DbQuery WithOutput(OutputLayout layout)
-		=> new(CommandText, Kind, Timeout, TextNames, layout);
+		=> new(CommandText, Kind, Timeout, TextNames, layout, _declared);
 
 	/// <summary>
 	/// Gets the <c>@name</c> markers of a text definition, found once when it
@@ -203,7 +205,7 @@ public sealed class DbQuery : IEquatable<DbQuery>
 	/// </param>
 	/// <returns>The new definition.</returns>
 	public DbQuery SetTimeout(ushort seconds)
-		=> new(CommandText, Kind, seconds, TextNames, Output);
+		=> new(CommandText, Kind, seconds, TextNames, Output, _declared);
 
 	/// <summary>
 	/// Maps each row to a <typeparamref name="T"/> by column name (a single value such as
@@ -379,7 +381,8 @@ public sealed class DbQuery : IEquatable<DbQuery>
 					CommandText,
 					other.CommandText,
 					StringComparison.Ordinal)
-				&& OutputLayout.Same(Output, other.Output));
+				&& OutputLayout.Same(Output, other.Output)
+				&& SameDeclarations(other));
 
 	/// <inheritdoc />
 	public override bool Equals(object? obj)
@@ -393,6 +396,8 @@ public sealed class DbQuery : IEquatable<DbQuery>
 			int h = StringComparer.Ordinal.GetHashCode(CommandText);
 			h = h * 31 + (int)Kind;
 			h = h * 31 + Timeout;
+
+			foreach (ParamDeclaration declared in Declarations) h = h * 31 + declared.Hash();
 
 			// A definition without outputs hashes as before.
 			return Output is null

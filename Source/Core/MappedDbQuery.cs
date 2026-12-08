@@ -172,6 +172,20 @@ public sealed class MappedDbQuery<T>
 	public UnboundCall<T> AddParam<TValue>(string name, TValue value)
 		=> new(this, default(ParamList).AddNamed(Query, DbQueryCall.CheckedName(name), value));
 
+	/// <inheritdoc cref="DbQueryUsing.AddParam{TValue}(string, TValue, DbType, int, byte?, byte?)"/>
+	public UnboundCall<T> AddParam<TValue>(
+		string name,
+		TValue value,
+		DbType type,
+		int size = 0,
+		byte? precision = null,
+		byte? scale = null)
+		=> AddParam(name, value, ParamSpec.Of(type, size, precision, scale));
+
+	/// <summary>Adds a parameter with a type as a provider package makes it.</summary>
+	internal UnboundCall<T> AddParam<TValue>(string name, TValue value, in ParamSpec spec)
+		=> new(this, default(ParamList).AddTyped(Query, DbQueryCall.CheckedName(name), value, spec));
+
 	/// <inheritdoc cref="AddParam{TValue}(string, TValue)"/>
 	public UnboundCall<T> AddParam(string name, string? value)
 		=> new(this, default(ParamList).AddNamed(Query, DbQueryCall.CheckedName(name), value));
@@ -329,6 +343,19 @@ public readonly struct UnboundCall<T>
 	public UnboundCall<T> AddParam<TValue>(string name, TValue value)
 		=> new(Definition, _list.AddNamed(Definition.Query, DbQueryCall.CheckedName(name), value));
 
+	/// <inheritdoc cref="DbQueryUsing.AddParam{TValue}(string, TValue, DbType, int, byte?, byte?)"/>
+	public UnboundCall<T> AddParam<TValue>(
+		string name,
+		TValue value,
+		DbType type,
+		int size = 0,
+		byte? precision = null,
+		byte? scale = null)
+		=> AddParam(name, value, ParamSpec.Of(type, size, precision, scale));
+
+	internal UnboundCall<T> AddParam<TValue>(string name, TValue value, in ParamSpec spec)
+		=> new(Definition, _list.AddTyped(Definition.Query, DbQueryCall.CheckedName(name), value, spec));
+
 	/// <inheritdoc cref="MappedDbQuery{T}.AddParam{TValue}(string, TValue)"/>
 	public UnboundCall<T> AddParam(string name, string? value)
 		=> new(Definition, _list.AddNamed(Definition.Query, DbQueryCall.CheckedName(name), value));
@@ -467,6 +494,20 @@ public static class MappedDbQueryExtensions
 	/// <exception cref="InvalidOperationException"><paramref name="query"/> was not made from a <see cref="DbQuery"/> definition.</exception>
 	public static MappedQuery<T> AddParam<T, TValue>(this MappedQuery<T> query, string name, TValue value)
 		=> query.WithCall(CallOf(query).AddParam(name, value));
+
+	/// <inheritdoc cref="DbQueryUsing.AddParam{TValue}(string, TValue, DbType, int, byte?, byte?)"/>
+	public static MappedQuery<T> AddParam<T, TValue>(
+		this MappedQuery<T> query,
+		string name,
+		TValue value,
+		DbType type,
+		int size = 0,
+		byte? precision = null,
+		byte? scale = null)
+		=> AddParam(query, name, value, ParamSpec.Of(type, size, precision, scale));
+
+	internal static MappedQuery<T> AddParam<T, TValue>(MappedQuery<T> query, string name, TValue value, in ParamSpec spec)
+		=> query.WithCall(CallOf(query).AddParam(name, value, spec));
 
 	/// <inheritdoc cref="AddParam{T, TValue}(MappedQuery{T}, string, TValue)"/>
 	public static MappedQuery<T> AddParam<T>(this MappedQuery<T> query, string name, string? value)

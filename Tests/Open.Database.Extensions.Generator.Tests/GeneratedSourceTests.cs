@@ -52,7 +52,20 @@ public partial class GeneratedSourceTests
 	public void The_output_compiled_for_each_target_is_there_and_marked(string target)
 		=> AssertEveryTypeIsMarked(GeneratedSource("Open.Database.Extensions.Generator.Targets", target));
 
-	static string GeneratedSource(string? other = null, string? target = null)
+	// What a real build writes for a referenced package: this project's own, and the library's on the targets the package has.
+	[Theory]
+	[InlineData(null, null)]
+	[InlineData("Open.Database.Extensions.Generator.Targets", "net10.0")]
+	[InlineData("Open.Database.Extensions.Generator.Targets", "net11.0")]
+	public void A_build_that_references_the_SQL_Server_package_writes_its_switch_on_line(string? project, string? target)
+	{
+		string source = GeneratedSource(project, target, "OdxProviders.g.cs");
+
+		Assert.Contains("typeof(global::Open.Database.Extensions.SqlParamExtensions).Module.ModuleHandle", source, StringComparison.Ordinal);
+		AssertEveryTypeIsMarked(source);
+	}
+
+	static string GeneratedSource(string? other = null, string? target = null, string file = "OdxMaps.g.cs")
 	{
 		// bin/{Configuration}/{tfm}/ -> the project's obj/{Configuration}/{tfm}/generated/...
 		var output = new DirectoryInfo(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
@@ -63,7 +76,7 @@ public partial class GeneratedSourceTests
 
 		string path = Path.Combine(
 			project, "obj", configuration, tfm, "generated",
-			"Open.Database.Extensions.Generator", "Open.Database.Extensions.Generator.MapGenerator", "OdxMaps.g.cs");
+			"Open.Database.Extensions.Generator", "Open.Database.Extensions.Generator.MapGenerator", file);
 
 		return File.ReadAllText(path);
 	}

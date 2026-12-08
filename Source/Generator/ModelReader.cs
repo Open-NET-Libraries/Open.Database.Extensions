@@ -447,7 +447,7 @@ static class ModelReader
 
 	// Whether the generated file, a file of its own, can name the type: no part of it file-local, retired, unresolved, behind an extern alias
 	// only, or a pointer.
-	static bool CanName(ITypeSymbol type, Compilation compilation)
+	public static bool CanName(ITypeSymbol type, Compilation compilation)
 	{
 		if (type is IArrayTypeSymbol array) return CanName(array.ElementType, compilation);
 		if (type is IDynamicTypeSymbol) return true;

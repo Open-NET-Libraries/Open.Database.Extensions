@@ -8,7 +8,8 @@
 		  dotnet test Tests/Open.Database.Extensions.PackageConsumer.Tests -p:OdxFeed=<feed> -p:OdxPackageVersion=<version>-<unique>
 
 		-p:OdxVia=MSSqlClient references that package alone, so Core and its generator arrive transitively; -p:OdxVia=Extensions does the same with the
-		Open.Database.Extensions meta-package (pack Source/Extensions too). -p:OdxGenerateMaps=false switches the generator off.
+		Open.Database.Extensions meta-package (pack Source/Extensions too). -p:OdxGenerateMaps=false switches the generator off, and
+		-p:OdxGenerateProviderSetup=false the line that switches on the SQL Server package.
 	-->
 	<PropertyGroup>
 		<TargetFrameworks>net472;net11.0</TargetFrameworks>
@@ -30,6 +31,9 @@
 		<!-- Test-only: the generated code counts what it served. -->
 		<OdxGeneratorCounters>true</OdxGeneratorCounters>
 		<DefineConstants Condition="'$(OdxGenerateMaps)' != 'false'">$(DefineConstants);ODX_GENERATED</DefineConstants>
+		<!-- What ProviderSwitchOnTests expects: whether the SQL Server package is here, and whether the build's own line switches it on. -->
+		<DefineConstants Condition="'$(OdxVia)' == 'MSSqlClient'">$(DefineConstants);ODX_SQL_PACKAGE</DefineConstants>
+		<DefineConstants Condition="'$(OdxGenerateProviderSetup)' != 'false' and '$(TargetFramework)' == 'net11.0'">$(DefineConstants);ODX_PROVIDER_SETUP</DefineConstants>
 	</PropertyGroup>
 
 	<ItemGroup>

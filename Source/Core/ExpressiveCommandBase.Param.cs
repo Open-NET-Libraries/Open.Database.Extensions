@@ -41,6 +41,55 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		}
 
 		/// <summary>
+		/// Initializes a new instance of the <see cref="Param"/> struct with a size, precision or scale.
+		/// </summary>
+		/// <param name="name">The name of the parameter. Cannot be <see langword="null"/>, empty, or white space.</param>
+		/// <param name="value">The value of the parameter. A <see langword="null"/> value is converted to <see cref="DBNull.Value"/>.</param>
+		/// <param name="type">The database type of the parameter.</param>
+		/// <param name="size">The size in characters for text and in bytes for binary; -1 for max, 0 to leave it out.</param>
+		/// <param name="precision">The precision of a decimal, or <see langword="null"/> to leave it out. Give it with <paramref name="scale"/>.</param>
+		/// <param name="scale">The scale, or <see langword="null"/> to leave it out.</param>
+		/// <exception cref="ArgumentNullException"><paramref name="name"/> is <see langword="null"/>.</exception>
+		/// <exception cref="ArgumentException"><paramref name="name"/> is empty or white space.</exception>
+		/// <exception cref="ArgumentOutOfRangeException"><paramref name="size"/> is below -1.</exception>
+		/// <exception cref="ParamException">A string or binary value is longer than <paramref name="size"/>.</exception>
+		public Param(
+			string name,
+			object? value,
+			TDbType type,
+			int size,
+			byte? precision = null,
+			byte? scale = null)
+			: this(name, value, type)
+		{
+			if (size < -1)
+				throw new ArgumentOutOfRangeException(nameof(size), ParamTypeMessages.SizeBelowMax);
+			if (ParamTypeRules.TooLong(value, size, out int length, out bool binary))
+				throw new ParamException(ParamTypeMessages.LongerThanCallSize(name, length, size, binary), name, size, length);
+
+			Size = size;
+			_precision = precision.GetValueOrDefault();
+			_scale = scale.GetValueOrDefault();
+			_given = (byte)((precision.HasValue ? HasPrecision : 0) | (scale.HasValue ? HasScale : 0));
+		}
+
+		// Three bytes, not two byte? fields: with the size they fill the struct's padding, so an untyped parameter costs what it did.
+		const byte HasPrecision = 1;
+		const byte HasScale = 2;
+		private readonly byte _precision;
+		private readonly byte _scale;
+		private readonly byte _given;
+
+		// The same parameter under another name: the value, the types and the CLR type of the argument stay.
+		private Param(in Param source, string name)
+		{
+			this = source;
+			Name = name;
+			Expression = null;
+			FromObject = false;
+		}
+
+		/// <summary>
 		/// Initializes a new instance for a parameter that is added without a name, with
 		/// <c>AddParam(value)</c>, or from an <c>AddParams</c> object.
 		/// </summary>
@@ -116,7 +165,25 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		/// <param name="name">The real name.</param>
 		/// <returns>The parameter under its real name.</returns>
 		internal Param Resolved(string name)
-			=> new(name, Value, expression: null, fromObject: false, ClrType, Type);
+			=> new(this, name);
+
+		/// <summary>Puts the size, precision and scale that were given on the provider's parameter, after its type.</summary>
+		internal void ApplyFacets(IDbDataParameter parameter)
+		{
+			if (Size != 0) parameter.Size = Size;
+
+			// DbParameter's own setters of the interface's Precision and Scale do nothing: a provider that overrides the class's
+			// members alone is reached through the class.
+			if (parameter is DbParameter typed)
+			{
+				if (Precision is { } digits) typed.Precision = digits;
+				if (Scale is { } places) typed.Scale = places;
+				return;
+			}
+
+			if (Precision is { } precision) parameter.Precision = precision;
+			if (Scale is { } scale) parameter.Scale = scale;
+		}
 
 		/// <summary>Gets the CLR type of the argument a derived parameter came from, so a <c>NULL</c> can be sent with a type.</summary>
 		internal Type? ClrType { get; }
@@ -150,5 +217,19 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		/// A NULL made by a typed <c>AddParam</c> overload reports <see langword="null"/> here and is still sent with the database type of its argument.
 		/// </remarks>
 		public TDbType? Type { get; }
+
+		/// <summary>Gets the size the caller gave: -1 for max, 0 when none was given.</summary>
+		/// <value>The size, or 0.</value>
+		public int Size { get; }
+
+		/// <summary>Gets the precision the caller gave, or <see langword="null"/>.</summary>
+		/// <value>The precision, or <see langword="null"/>.</value>
+		public byte? Precision
+			=> (_given & HasPrecision) != 0 ? _precision : null;
+
+		/// <summary>Gets the scale the caller gave, or <see langword="null"/>.</summary>
+		/// <value>The scale, or <see langword="null"/>.</value>
+		public byte? Scale
+			=> (_given & HasScale) != 0 ? _scale : null;
 	}
 }

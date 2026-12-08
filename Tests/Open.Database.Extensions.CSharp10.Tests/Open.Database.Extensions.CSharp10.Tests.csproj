@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!--
+		A consumer at C# 10 that references the SQL Server package: the source generator writes no switch-on line there (it needs C# 11),
+		so the package switches on at the first use of one of its members. The provider registry is one field per process, so this is a
+		project of its own with one test: nothing else in the process may touch the package first.
+	-->
+	<PropertyGroup>
+		<TargetFramework>net11.0</TargetFramework>
+		<LangVersion>10.0</LangVersion>
+		<!-- xUnit v3 test projects are executables. -->
+		<OutputType>Exe</OutputType>
+		<IsPackable>false</IsPackable>
+		<ImplicitUsings>disable</ImplicitUsings>
+		<Nullable>enable</Nullable>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<PackageReference Include="Microsoft.NET.Test.Sdk" />
+		<PackageReference Include="xunit.v3" />
+		<PackageReference Include="xunit.runner.visualstudio">
+			<PrivateAssets>all</PrivateAssets>
+			<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+		</PackageReference>
+	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\..\Source\Core\Open.Database.Extensions.Core.csproj" />
+		<ProjectReference Include="..\..\Source\MSSqlClient\Open.Database.Extensions.MSSqlClient.csproj" />
+		<ProjectReference Include="..\..\Source\Generator\Open.Database.Extensions.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" Condition="'$(OdxGeneratorRoslyn)' != '5.12'" />
+		<ProjectReference Include="..\..\Source\Generator.Roslyn5\Open.Database.Extensions.Generator.Roslyn5.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" Condition="'$(OdxGeneratorRoslyn)' == '5.12'" />
+	</ItemGroup>
+
+	<Import Project="..\..\Source\Generator\build\Open.Database.Extensions.Generator.targets" />
+
+</Project>

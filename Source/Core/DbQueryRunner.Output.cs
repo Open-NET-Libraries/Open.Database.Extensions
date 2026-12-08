@@ -64,11 +64,14 @@ static partial class DbQueryRunner
 		DbQuery definition,
 		ParamList call,
 		NameSet? names,
-		OutputRun output)
+		OutputRun output,
+		ref BindState bind)
 	{
+		// The declared delegates wait: an output parameter of the same name is set up first, and they have the last word.
+		bind.DeferConfigure = true;
 		DbCommand command = Make(
 			connection, transaction, definition,
-			call, names);
+			call, names, ref bind);
 		try
 		{
 			OutputBinding.Resolve(
@@ -76,10 +79,12 @@ static partial class DbQueryRunner
 				names,
 				definition.Kind,
 				definition.CommandText);
+			int values = command.Parameters.Count;
 			OutputBinding.Add(
 				command,
 				output,
-				new OutputBinding.CommandInputs(command));
+				new OutputBinding.CommandInputs(command, definition, call));
+			definition.Configure(command, values);
 			return command;
 		}
 		catch
@@ -279,13 +284,10 @@ static partial class DbQueryRunner
 			await using var leaseDisposal = lease.ConfigureAwait(false);
 			NameSet? names = null;
 			DbCommand built;
+			BindState bind = default;
 			try
 			{
-				names = await ResolveAsync(
-						definition,
-						source,
-						lease.Connection,
-						cancellationToken)
+				names = await NamesForAsync(definition, source, lease.Connection, needed: true, cancellationToken)
 					.ConfigureAwait(false);
 				await EnsureMetadataAsync(
 						lease.Connection, definition, names, output,
@@ -293,11 +295,19 @@ static partial class DbQueryRunner
 					.ConfigureAwait(false);
 				built = MakeWithOutput(
 					lease.Connection, lease.Transaction,
-					definition, call, names, output);
+					definition, call, names, output, ref bind);
 			}
-			catch (Exception ex) when (ProcedureParameterNames.ForgetUnlessCanceled(names, ex))
+			catch (Exception ex) when (ProcedureParameterNames.ForgetAfter(names, ex))
 			{
 				throw;
+			}
+
+			if (bind.OverLong is { } over)
+			{
+				built.Dispose();
+				NameSet? fresh = await RereadAsync(names!, definition, source, lease.Connection, cancellationToken)
+					.ConfigureAwait(false);
+				built = BuildAgain(fresh, over, lease.Connection, lease.Transaction, definition, call, output, ref names);
 			}
 
 #if NETSTANDARD2_0
@@ -310,12 +320,13 @@ static partial class DbQueryRunner
 			{
 				value = await execute(command, cancellationToken)
 					.ConfigureAwait(false);
-				output.Snapshot();
 			}
-			catch (DbException) when (ProcedureParameterNames.Forget(names))
+			catch (Exception ex) when (ProcedureParameterNames.ForgetAfter(names, ex))
 			{
 				throw;
 			}
+
+			output.Snapshot();
 		}
 
 		return convert(value, output);
@@ -364,13 +375,10 @@ static partial class DbQueryRunner
 				await using var leaseDisposal = lease.ConfigureAwait(false);
 				NameSet? names = null;
 				DbCommand built;
+				BindState bind = default;
 				try
 				{
-					names = await ResolveAsync(
-							definition,
-							source,
-							lease.Connection,
-							cancellationToken)
+					names = await NamesForAsync(definition, source, lease.Connection, needed: true, cancellationToken)
 						.ConfigureAwait(false);
 					await EnsureMetadataAsync(
 							lease.Connection, definition, names, output,
@@ -378,11 +386,19 @@ static partial class DbQueryRunner
 						.ConfigureAwait(false);
 					built = MakeWithOutput(
 						lease.Connection, lease.Transaction,
-						definition, call, names, output);
+						definition, call, names, output, ref bind);
 				}
-				catch (Exception ex) when (ProcedureParameterNames.ForgetUnlessCanceled(names, ex))
+				catch (Exception ex) when (ProcedureParameterNames.ForgetAfter(names, ex))
 				{
 					throw;
+				}
+
+				if (bind.OverLong is { } over)
+				{
+					built.Dispose();
+					NameSet? fresh = await RereadAsync(names!, definition, source, lease.Connection, cancellationToken)
+						.ConfigureAwait(false);
+					built = BuildAgain(fresh, over, lease.Connection, lease.Transaction, definition, call, output, ref names);
 				}
 
 #if NETSTANDARD2_0
@@ -399,14 +415,22 @@ static partial class DbQueryRunner
 					{
 						// The reader is closed before the outputs are copied.
 						{
+							DbDataReader opened;
+							try
+							{
+								opened = await command
+									.ExecuteReaderAsync(b, cancellationToken)
+									.ConfigureAwait(false);
+							}
+							catch (Exception ex) when (ProcedureParameterNames.ForgetAfter(names, ex))
+							{
+								throw;
+							}
+
 #if NETSTANDARD2_0
-							using DbDataReader reader = await command
-								.ExecuteReaderAsync(b, cancellationToken)
-								.ConfigureAwait(false);
+							using DbDataReader reader = opened;
 #else
-							DbDataReader reader = await command
-								.ExecuteReaderAsync(b, cancellationToken)
-								.ConfigureAwait(false);
+							DbDataReader reader = opened;
 							await using var readerDisposal = reader.ConfigureAwait(false);
 #endif
 							result = await transform(reader, state)
@@ -426,7 +450,7 @@ static partial class DbQueryRunner
 						throw;
 					}
 				}
-				catch (DbException) when (ProcedureParameterNames.Forget(names))
+				catch (DbException ex) when (ProcedureParameterNames.ForgetAfter(names, ex))
 				{
 					throw;
 				}

@@ -15,6 +15,8 @@
 
 	<ItemGroup>
 		<ProjectReference Include="..\..\Source\Core\Open.Database.Extensions.Core.csproj" />
+		<!-- A provider package, referenced and not used, on the targets it has: the generator writes its switch-on file there too. -->
+		<ProjectReference Include="..\..\Source\MSSqlClient\Open.Database.Extensions.MSSqlClient.csproj" Condition="'$(TargetFramework)' == 'net10.0' or '$(TargetFramework)' == 'net11.0'" />
 		<ProjectReference Include="..\..\Source\Generator\Open.Database.Extensions.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" Condition="'$(OdxGeneratorRoslyn)' != '5.12'" />
 		<ProjectReference Include="..\..\Source\Generator.Roslyn5\Open.Database.Extensions.Generator.Roslyn5.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" Condition="'$(OdxGeneratorRoslyn)' == '5.12'" />
 	</ItemGroup>
