@@ -49,7 +49,9 @@ internal sealed class ReadRefillRequest : RefillRequest
 		// With a gate the refill ends when the gate does (a test holds the read until it says so); the timer thread is not held.
 		if (_gate is { IsCompleted: false })
 		{
+#pragma warning disable IDE0370 // A false report: without the ! the compiler warns CS8600 and CS8602.
 			_gate.ContinueWith(static (_, state) => ((ReadRefillRequest)state!).Finish(), this, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+#pragma warning restore IDE0370
 			return;
 		}
 

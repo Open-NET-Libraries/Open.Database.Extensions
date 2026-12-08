@@ -297,7 +297,7 @@ public static class ParamTypeProcedureRereadTests
 		var server = new FactServer(FactRow.Of("@data", DbType.AnsiString, 10), FactRow.Of("@blob", DbType.Binary, -1), FactRow.Total);
 		FactConnection connection = server.Connect();
 		string procedure = Proc();
-		using var blob = new MemoryStream([1, 2, 3]);
+		await using var blob = new MemoryStream([1, 2, 3]);
 		await FactCalls.Run(path, connection, procedure, new { data = "abc", blob });
 		server.Rows = [FactRow.Of("@data", DbType.AnsiString, 30), FactRow.Of("@blob", DbType.Binary, -1), FactRow.Total];
 

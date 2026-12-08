@@ -195,7 +195,7 @@ public static class ParamTypeRuleCallTypeTests
 			using var c = new ParamTypeRuleConnection();
 
 			// Thrown while the call is built: what would run it is never returned.
-			ParamException ex = Assert.Throws<ParamException>(() => { _ = Add(kind, c, new("abcde", sql, 4)); });
+			ParamException ex = Assert.Throws<ParamException>(() => _ = Add(kind, c, new("abcde", sql, 4)));
 
 			Assert.Equal(ParamTypeMessages.LongerThanCallSize("v", 5, 4, false), ex.Message);
 			Assert.Equal("v", ex.ParameterName);
@@ -213,7 +213,7 @@ public static class ParamTypeRuleCallTypeTests
 		{
 			using var c = new ParamTypeRuleConnection();
 
-			Assert.Throws<ArgumentOutOfRangeException>("size", () => { _ = Add(kind, c, new("a", sql, -2)); });
+			Assert.Throws<ArgumentOutOfRangeException>("size", () => _ = Add(kind, c, new("a", sql, -2)));
 		}
 	}
 

@@ -55,9 +55,6 @@ internal sealed class ParamTypeRuleConnection(bool sqlParameters = false) : DbCo
 [ExcludeFromCodeCoverage]
 internal sealed class ParamTypeRuleCommand(ParamTypeRuleConnection connection) : DbCommand
 {
-	readonly DbParameterCollection _parameters
-		= connection.SqlParameters ? new SqlCommand().Parameters : new BenchParameterCollection();
-
 	// Kept as it was at execution: the command is disposed afterwards.
 	public List<DbParameter> All { get; } = [];
 
@@ -68,7 +65,8 @@ internal sealed class ParamTypeRuleCommand(ParamTypeRuleConnection connection) :
 	public override bool DesignTimeVisible { get; set; }
 	public override UpdateRowSource UpdatedRowSource { get; set; }
 	protected override DbConnection? DbConnection { get => connection; set { } }
-	protected override DbParameterCollection DbParameterCollection => _parameters;
+	protected override DbParameterCollection DbParameterCollection { get; }
+		= connection.SqlParameters ? new SqlCommand().Parameters : new BenchParameterCollection();
 	protected override DbTransaction? DbTransaction { get; set; }
 	public override void Cancel() { }
 	public override void Prepare() { }
@@ -80,7 +78,7 @@ internal sealed class ParamTypeRuleCommand(ParamTypeRuleConnection connection) :
 	{
 		connection.Executed++;
 		All.Clear();
-		All.AddRange(_parameters.Cast<DbParameter>());
+		All.AddRange(DbParameterCollection.Cast<DbParameter>());
 		foreach (DbParameter p in All)
 		{
 			if (p.Direction != ParameterDirection.Input) p.Value = connection.Returns;
