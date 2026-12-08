@@ -47,7 +47,7 @@ public class ProviderSetupTests
 			[.. Platform(withPackage), .. more],
 			new CSharpCompilationOptions(kind));
 
-	static GeneratorDriver Driver(LanguageVersion version, params (string Key, string Value)[] properties)
+	static CSharpGeneratorDriver Driver(LanguageVersion version, params (string Key, string Value)[] properties)
 		=> CSharpGeneratorDriver.Create(
 			[new MapGenerator().AsSourceGenerator()],
 			parseOptions: Parse(version),
@@ -77,7 +77,7 @@ public class ProviderSetupTests
 	}
 
 	// A provider package of the test's own: the mark is Core's by its full name, which is all the generator goes by.
-	static MetadataReference Marked(string name, string type, string visibility = "public", string? body = null, params MetadataReference[] more)
+	static PortableExecutableReference Marked(string name, string type, string visibility = "public", string? body = null, params MetadataReference[] more)
 	{
 		string[] parts = type.Split('.');
 		string source = $$"""

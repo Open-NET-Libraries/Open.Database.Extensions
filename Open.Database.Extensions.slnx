@@ -7,6 +7,7 @@
   </Folder>
   <Folder Name="/Tests/">
     <Project Path="Tests/Open.Database.Extensions.Core.Tests/Open.Database.Extensions.Core.Tests.csproj" />
+    <Project Path="Tests/Open.Database.Extensions.CSharp10.Tests/Open.Database.Extensions.CSharp10.Tests.csproj" />
     <Project Path="Tests/Open.Database.Extensions.Generator.Models/Open.Database.Extensions.Generator.Models.csproj" />
     <Project Path="Tests/Open.Database.Extensions.Generator.Targets/Open.Database.Extensions.Generator.Targets.csproj" />
     <Project Path="Tests/Open.Database.Extensions.Generator.Tests/Open.Database.Extensions.Generator.Tests.csproj" />

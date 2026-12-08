@@ -3,7 +3,7 @@ namespace Open.Database.Extensions;
 public sealed partial class DbQuery
 {
 	/// <summary>How many (name, type) pairs given on calls a definition remembers.</summary>
-	internal const int MaxPairs = 32;
+	internal static readonly int MaxPairs = 32;
 
 	/// <summary>The pairs, never more than <see cref="MaxPairs"/>: copied on write and published with one compare-and-swap.</summary>
 	// A memo, not part of the definition: left out of equality and hash.

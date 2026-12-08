@@ -134,12 +134,9 @@ static class ParamTypeRules
 			parameter.DbType = provider.Equivalent(spec.Type)
 				?? throw new ParamException(
 					ParamTypeMessages.NoDbType(
-						name,
-						definition.CommandText,
-						provider.Describe(spec.Type),
-						provider.Provider,
-						parameter.GetType(),
-						provider.ConnectionType),
+						name, definition.CommandText,
+						provider.Describe(spec.Type), provider.Provider,
+						parameter.GetType(), provider.ConnectionType),
 					name);
 		}
 
@@ -165,6 +162,9 @@ static class ParamTypeRules
 	static bool SameFamily(in ParamSpec a, in ParamSpec b)
 	{
 		if (ReferenceEquals(a.Provider, b.Provider) && a.Type == b.Type) return true;
+
+		// A provider's type and the DbType it stands for are the same type too.
+		if ((a.Provider is null) != (b.Provider is null) && a.Equivalent == b.Equivalent) return true;
 
 		Family family = FamilyOf(a.Equivalent);
 		return family != Family.Other && family == FamilyOf(b.Equivalent);

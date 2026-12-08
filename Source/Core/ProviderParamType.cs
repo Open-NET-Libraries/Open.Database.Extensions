@@ -25,7 +25,7 @@ abstract class ProviderParamType
 	/// Reads one row of the provider's <c>ProcedureParameters</c> schema table: how the procedure declares that parameter.
 	/// </summary>
 	/// <param name="parameter">The row. Core asks only about rows whose mode is <c>IN</c>.</param>
-	/// <param name="declared">The type, with the size (in the unit <see cref="DbParameter.Size"/> uses, -1 for max) or precision and scale.</param>
+	/// <param name="declared">The type, with the size (in the unit <see cref="DbParameter.Size"/> uses, -1 for max) or precision and scale. The SQL Server package gives no precision or scale.</param>
 	/// <param name="declaredAs">The declaration as written in the provider's language, for a message.</param>
 	/// <returns><see langword="false"/> when nothing is known of the row; the parameter is then bound by its value alone.</returns>
 	public abstract bool TryReadDeclared(DataRow parameter, out ParamSpec declared, out string declaredAs);

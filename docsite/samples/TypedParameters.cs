@@ -53,22 +53,20 @@ public static class TypedParameters
 			.ExecuteNonQueryAsync(cancellationToken);
 	}
 
-	public static async Task OnTheCall(
+	#region param_type_on_call
+	public static ValueTask<int> OnTheCall(
 		SqlConnectionFactory connectionFactory,
 		string title,
 		decimal rating,
 		CancellationToken cancellationToken)
-	{
-		#region param_type_on_call
-		await SavePost.Using(connectionFactory)
+		=> SavePost.Using(connectionFactory)
 			// The size, 100, still comes from ParamType.
 			.AddParam("title", title, DbType.AnsiString)
 			.AddParam("rating", rating, DbType.Decimal, precision: 4, scale: 2)
 			// A null literal needs its type written.
 			.AddParam("subtitle", (string?)null, DbType.String, 100)
 			.ExecuteNonQueryAsync(cancellationToken);
-		#endregion
-	}
+	#endregion
 
 	#region sql_server_param_types
 	static readonly DbNonQuery SaveSummary = DbNonQuery

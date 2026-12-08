@@ -21,7 +21,7 @@ internal static class ParamTypeMessages
 
 	/// <summary>The definition states a size and the value is longer.</summary>
 	public static string LongerThanDeclaredSize(string name, string owner, int length, int size, bool binary)
-		=> $"The value for parameter '{name}' of '{owner}' has {length} {Unit(binary)}, but ParamType(\"{name}\", ...) declares the size {size}. "
+		=> $"The value for parameter '{name}' of '{owner}' has {length} {Unit(binary)}, but ParamType(\"{Unmarked(name)}\", ...) declares the size {size}. "
 		+ $"Send at most {size} {Unit(binary)}, or change the size in ParamType to the one the column or procedure parameter really has.";
 
 	/// <summary>The procedure declares a size, read just now, and the value is longer.</summary>
@@ -35,7 +35,7 @@ internal static class ParamTypeMessages
 		DbType type)
 		=> $"The value for parameter '{name}' of '{procedure}' has {length} {Unit(binary)}, but the procedure declares it as {declaredAs} "
 		+ $"(read from the database just now). Send at most {size} {Unit(binary)}, or widen the parameter in the procedure. "
-		+ $"To send a different size, state it yourself: ParamType(\"{DbQueryBinding.Bare(name).ToString()}\", DbType.{type}, size).";
+		+ $"To send a different size, state it yourself: ParamType(\"{Unmarked(name)}\", DbType.{type}, size).";
 
 	/// <summary>A <c>ParamType</c> name is not a marker of the command text.</summary>
 	public static string NotInText(string name, ImmutableArray<string> declared)
@@ -61,7 +61,11 @@ internal static class ParamTypeMessages
 		Type connectionType)
 		=> $"Parameter '{name}' of '{owner}' was given {type}, a {provider} type with no System.Data.DbType equivalent, "
 		+ $"but the command creates {parameterType}. Run this query on a {connectionType.Name} that is not wrapped, "
-		+ $"or set the type with ParamType(\"{name}\", parameter => ...) on the definition.";
+		+ $"or set the type with ParamType(\"{Unmarked(name)}\", parameter => ...) on the definition in place of {type}.";
+
+	// The name as ParamType takes it in code, without the marker.
+	static string Unmarked(string name)
+		=> DbQueryBinding.Bare(name).ToString();
 
 	static string Unit(bool binary)
 		=> binary ? Bytes : Characters;

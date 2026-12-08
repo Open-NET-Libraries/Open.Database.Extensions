@@ -125,6 +125,7 @@ A `string`, `char[]` or `byte[]` value longer than a size you stated throws `Par
 - Text is counted in characters, binary in bytes ([multi-byte `varchar`](#text-in-a-multi-byte-code-page) differs on the server).
 - The value's runtime type is what is measured, so a string passed as `object` is checked. A stream, a reader, `ReadOnlyMemory<char>`, `ArraySegment<byte>` or a provider's own type is passed on unmeasured.
 - A name that is also a declared [output](output-parameters.md) is sent as input and output. The value going in is checked; a string or binary one is sent as max, so the value coming back is not cut.
+- A `ParamType` for a name that is only an output does nothing: how an output parameter is declared comes from the output itself.
 
 ### A size from the procedure
 

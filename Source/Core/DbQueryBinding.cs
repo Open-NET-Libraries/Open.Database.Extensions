@@ -235,15 +235,10 @@ static class DbQueryBinding
 		DbParameter parameter = Append(command, name, value, clrType);
 		ParamDeclaration? declaration = definition.DeclaredFor(name);
 		ParamTypeRules.Apply(
-			parameter,
-			name,
-			value,
-			clrType,
-			typed?.Spec,
-			declaration?.Spec,
+			parameter, name, value, clrType,
+			typed?.Spec, declaration?.Spec,
 			state.UseProcedure ? names?.DeclaredAt(entry) : null,
-			definition,
-			ref state);
+			definition, ref state);
 
 		// The delegates have the last word on the parameter.
 		if (!state.DeferConfigure) declaration?.Apply(parameter);

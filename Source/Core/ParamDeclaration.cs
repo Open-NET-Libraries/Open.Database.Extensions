@@ -50,9 +50,7 @@ sealed class ParamDeclaration(string name, ParamSpec? spec, ImmutableArray<Actio
 /// <param name="declaredAs">The declaration as the provider writes it, for a message.</param>
 sealed class DeclaredParam(ParamSpec spec, string declaredAs)
 {
-	readonly ParamSpec _spec = spec;
-
-	public ParamSpec Spec => _spec;
+	public ParamSpec Spec { get; } = spec;
 
 	public string DeclaredAs { get; } = declaredAs;
 }

@@ -403,11 +403,8 @@ static partial class DbQueryRunner
 		command.Dispose();
 		throw new ParamException(
 			ParamTypeMessages.LongerThanProcedureSize(
-				still.Name,
-				definition.CommandText,
-				still.Length,
-				still.Size,
-				still.Binary,
+				still.Name, definition.CommandText,
+				still.Length, still.Size, still.Binary,
 				still.Declared.DeclaredAs,
 				// A size is only taken from a text or binary declaration, and both have a DbType.
 				still.Declared.Spec.Equivalent.GetValueOrDefault()),

@@ -98,10 +98,10 @@ readonly struct ProcedureKey(
 /// and none of it is shared.
 /// </para>
 /// <para>
-/// Which failures forget an entry, the one rule for every path: a call that fails while it is being built forgets, unless it was canceled;
-/// once it is built, only a <see cref="DbException"/> does. Reading rows and converting values raise other exceptions and do not.
-/// A <see cref="DbException"/> raised while the rows are read, or by the caller's own code inside the call, also forgets: it is not told apart,
-/// and costs one more lookup. Nothing is retried.
+/// Which failures forget an entry (<c>ForgetAfter</c>): never a cancellation, a <see cref="ParamException"/> or a database failure known to pass.
+/// Otherwise a call that fails while it is being built forgets, and so does a definition whose provider execute call throws, whatever it throws.
+/// While the results are read, and when a command object executes, only a <see cref="DbException"/> does, so a row that cannot be mapped keeps the entry.
+/// A <see cref="DbException"/> from the caller's own code inside the call is not told apart and costs one more lookup. Nothing is retried.
 /// </para>
 /// </remarks>
 static class ProcedureParameterNames
