@@ -126,6 +126,10 @@ public class ExpressiveSqlCommand : ExpressiveDbCommandBase<SqlConnection, SqlCo
 				np.SqlDbType = p.Type.Value;
 			else if (p.NullDbType is { } nullType)
 				np.DbType = nullType; // a NULL carries no type, so give it the argument's
+
+			if (p.Size != 0) np.Size = p.Size;
+			if (p.Precision is { } precision) np.Precision = precision;
+			if (p.Scale is { } scale) np.Scale = scale;
 		}
 	}
 

@@ -44,6 +44,8 @@
 
 	<ItemGroup>
 		<ProjectReference Include="..\..\Source\Core\Open.Database.Extensions.Core.csproj" />
+		<!-- Referenced and not used by name: the generator writes the line that switches it on (ProviderSetupTests). -->
+		<ProjectReference Include="..\..\Source\MSSqlClient\Open.Database.Extensions.MSSqlClient.csproj" />
 		<ProjectReference Include="..\Open.Database.Extensions.Generator.Models\Open.Database.Extensions.Generator.Models.csproj" />
 		<ProjectReference Include="..\..\Source\Generator\Open.Database.Extensions.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="true" Condition="'$(OdxGeneratorRoslyn)' != '5.12'" />
 		<ProjectReference Include="..\..\Source\Generator.Roslyn5\Open.Database.Extensions.Generator.Roslyn5.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="true" Condition="'$(OdxGeneratorRoslyn)' == '5.12'" />

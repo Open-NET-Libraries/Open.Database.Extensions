@@ -189,7 +189,8 @@ jobs:
         run: dotnet test --project Tests/Open.Database.Extensions.Generator.Tests -c Release -p:OdxGeneratorRoslyn=5.12 --report-xunit-trx --report-xunit-trx-filename generator-roslyn5.12.trx --results-directory TestResults/generator-roslyn5.12
 
       # What a NuGet user gets: the packages are packed, and a project that references only them is built and run with the generator on,
-      # arriving through MSSqlClient alone, arriving through the Open.Database.Extensions meta-package alone, switched off, and with C# 12.
+      # arriving through MSSqlClient alone, arriving through the Open.Database.Extensions meta-package alone, switched off, with C# 12, and with
+      # the line that switches on the SQL Server package turned off.
       # It runs on net472 and net11.0, against LocalDB and SQLite.
       - name: Run the package consumer tests
         env:
@@ -240,7 +241,7 @@ jobs:
               }
             } finally { $package.Dispose() }
           }
-          $variants = [ordered]@{ core = @(); mssqlclient = @('-p:OdxVia=MSSqlClient'); extensions = @('-p:OdxVia=Extensions'); off = @('-p:OdxGenerateMaps=false'); csharp12 = @('-p:LangVersion=12') }
+          $variants = [ordered]@{ core = @(); mssqlclient = @('-p:OdxVia=MSSqlClient'); extensions = @('-p:OdxVia=Extensions'); off = @('-p:OdxGenerateMaps=false'); csharp12 = @('-p:LangVersion=12'); nosetup = @('-p:OdxVia=MSSqlClient', '-p:OdxGenerateProviderSetup=false') }
           $failed = @()
           foreach ($variant in $variants.Keys) {
             $options = @("-p:OdxFeed=$feed", "-p:OdxPackageVersion=$prefix-$suffix") + $variants[$variant]

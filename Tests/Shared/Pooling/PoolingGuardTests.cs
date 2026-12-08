@@ -16,7 +16,10 @@ public static class PoolingGuardTests
 {
 	const string FirstCallOnly = "Runs only on the first call for a stored procedure; the answer is cached, so there is no per-call state machine to reuse.";
 
-	// Type.Member, where the member of a lambda or a local function is the method that declares it.
+	const string SchemaReadOnly = "Runs only when a procedure's parameters are read from the database (first use, once after a provider package registers, "
+		+ "or a value longer than the size held): the round trip costs far more than the state machine.";
+
+	// Type.Member, where the member of a lambda or a local function is the method that declares it. Each entry stands for exactly one method.
 	static readonly Dictionary<string, string> Excluded = new()
 	{
 		{ "DbQueryRunner.ReadNamesAsync", FirstCallOnly },
@@ -25,6 +28,11 @@ public static class PoolingGuardTests
 		{ "ExpressiveCommandBase.NamesWithMetadataAsync", FirstCallOnly },
 		{ "ProcedureParameterMetadata.EnsureAsync", FirstCallOnly },
 		{ "ProcedureSchemaNames.GetAsync", FirstCallOnly },
+		{ "ProcedureSchemaNames.ReadAsync", SchemaReadOnly },
+		{ "ProcedureSchemaNames.TableAsync", SchemaReadOnly },
+		{ "DbQueryRunner.ReadTypesAsync", SchemaReadOnly },
+		{ "DbQueryRunner.ReadAgainAsync", SchemaReadOnly },
+		{ "DbQueryRunner.CheckWrittenNamesAsync", SchemaReadOnly },
 	};
 
 	// The call paths that must be found, and pooled: without them the check could pass by finding nothing.
@@ -70,10 +78,13 @@ public static class PoolingGuardTests
 			"These async ValueTask methods of Core have no pooling builder. Add [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))] "
 			+ "(without <> for a ValueTask) inside #if NET6_0_OR_GREATER, or list the method here with the reason: " + string.Join(", ", missing));
 
-		// An entry that no longer names an unpooled method is stale.
-		Assert.Empty(Excluded.Keys.Except(unpooled));
+		// None means the entry is stale; more than one means an overload, lambda or local function is hiding behind its name.
+		string[] wrong = Excluded.Keys.Where(name => unpooled.Count(found => found == name) != 1).OrderBy(name => name).ToArray();
+		Assert.True(
+			wrong.Length == 0,
+			"Each name excluded here must be exactly one method without the pooling builder. Remove an entry that matches none; where it matches "
+			+ "several, give the new one the builder: " + string.Join(", ", wrong));
 		Assert.Empty(Required.Except(pooled));
-		Assert.True(pooled.Count >= Required.Length);
 	}
 
 	static bool ReturnsValueTask(MethodInfo method)

@@ -2,6 +2,36 @@
 
 Version 11 is `11.0.1`. For moving a 10.x codebase, read [Coming from earlier versions](whats-new-11.md) first; this page lists each release.
 
+## Version 11.1.0
+
+Parameters can be given a type, and with `Open.Database.Extensions.MSSqlClient` 11.1 a stored procedure's own declarations are used.
+
+### What is sent differently with the MSSqlClient package
+
+Without the package nothing in this list happens. With it, the changes apply to stored-procedure calls made through a `DbQuery` or `DbNonQuery` that derive a parameter name or use `AddParams`, on input parameters, for values of the declared type's family. They start before the project's first call where the source generator adds its switch-on line; on C# 9 or 10, VB or F#, with analyzers off, on a target below .NET 5, or with `OdxGenerateProviderSetup` set to `false`, at the first use of any member of the package. See [SQL Server](parameters.md#sql-server).
+
+1. A value is sent with the procedure's declared type and size instead of the inferred one (`varchar(32)` instead of `nvarchar(3)`).
+2. A string or binary value longer than the declared size now throws `ParamException`, after the procedure is read again to confirm the size, where the database cut it silently. In a transaction, or when the size cannot be read again, the value is sent as before.
+3. A `DateTime` for a `datetime2` parameter keeps its full precision; it was sent as `datetime`, rounded to about 3 ms. For a `date` parameter it keeps its own day (a time just before midnight was rounded into the next day), and a date before 1753 can be sent.
+4. A string for a `varchar` parameter is converted to the code page by SqlClient instead of by the database.
+5. A `null` whose argument type is of the declared type's family is sent with the declared type.
+
+A value outside the range of a `money`, `smallmoney` or `smalldatetime` parameter is still refused, now by SqlClient (`OverflowException`) instead of with `SqlException`. A `decimal` takes only its type from the procedure, so it is rounded and refused as before.
+
+To decide a parameter yourself, state its type and size with `ParamType`.
+
+### Typed parameters
+
+- **`ParamType` on a `DbQuery` or `DbNonQuery`** declares a parameter's type, size, precision and scale once, or configures the provider's parameter with a delegate. `AddParam(name, value, DbType, ...)` gives them on a call, and the command form's `AddParam`, `AddParamIf` and `Param` take size, precision and scale. These work with `Core` alone. `MSSqlClient` adds the `SqlDbType` forms. See [Give a parameter its type](parameters.md#give-a-parameter-its-type).
+- **A string or binary value longer than a size you state throws `ParamException`** before anything is sent. `ParamException` is a new `InvalidOperationException`.
+- **A `ParamType` name that the command text or the procedure does not declare throws.**
+- **The `Param` record struct has `Size`, `Precision` and `Scale`,** so its `ToString` and equality include them. A command class of your own that overrides `AddParams` does not apply them until it is updated.
+
+### Stored-procedure parameter names
+
+- **A timeout or deadlock no longer makes the next call read the names again** (with `MSSqlClient`), nor, on .NET 6 and later, does a failure the provider marks transient. A `ParamException` does not either. See [Parameter names are read once](parameters.md#parameter-names-are-read-once).
+- **When the execute call of a `DbQuery` or `DbNonQuery` throws something other than a `DbException`** (SqlClient refusing a value), the next call now reads the names again.
+
 ## Unions 11.0.2
 
 Only the `Open.Database.Extensions.Unions` package changes, to `11.0.2`. Core and the other packages are unchanged, and the Unions package still pins Core `11.0.1` exactly.

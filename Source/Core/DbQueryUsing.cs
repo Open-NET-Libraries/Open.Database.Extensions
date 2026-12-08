@@ -134,6 +134,37 @@ public readonly struct DbQueryUsing
 	public DbQueryCall AddParam<T>(string name, T value)
 		=> ToCall().AddParam(name, value);
 
+	/// <summary>
+	/// Adds an input parameter with a database type, and the size, precision or scale given with it.
+	/// </summary>
+	/// <remarks>
+	/// What is given here wins, one fact at a time, over what the definition declares with <c>ParamType</c>.
+	/// What is left out comes from the definition, then, when the call reads a stored procedure's parameters, from the procedure.
+	/// </remarks>
+	/// <typeparam name="TValue">The type of the value.</typeparam>
+	/// <param name="name">The name of the parameter, with or without its <c>@</c>.</param>
+	/// <param name="value">The value of the parameter.</param>
+	/// <param name="type">The database type.</param>
+	/// <param name="size">The size in characters for text and in bytes for binary; -1 for max, 0 to leave it out.</param>
+	/// <param name="precision">The precision of a decimal, or <see langword="null"/> to leave it out. Give it with <paramref name="scale"/>.</param>
+	/// <param name="scale">The scale, or <see langword="null"/> to leave it out.</param>
+	/// <returns>A new query holding the value; this one is not changed.</returns>
+	/// <exception cref="ArgumentNullException"><paramref name="name"/> is <see langword="null"/>.</exception>
+	/// <exception cref="ArgumentException"><paramref name="name"/> is empty or white space.</exception>
+	/// <exception cref="ArgumentOutOfRangeException"><paramref name="size"/> is below -1.</exception>
+	/// <exception cref="ParamException">A string or binary value is longer than <paramref name="size"/>.</exception>
+	public DbQueryCall AddParam<TValue>(
+		string name,
+		TValue value,
+		DbType type,
+		int size = 0,
+		byte? precision = null,
+		byte? scale = null)
+		=> AddParam(name, value, ParamSpec.Of(type, size, precision, scale));
+
+	/// <summary>Adds a parameter with a type as a provider package makes it.</summary>
+	internal DbQueryCall AddParam<TValue>(string name, TValue value, in ParamSpec spec)
+		=> ToCall().AddParam(name, value, spec);
 	/// <summary>Adds an input parameter with a string value.</summary>
 	/// <inheritdoc cref="AddParam{T}(string, T)"/>
 	// Compilers older than C# 13 ignore OverloadResolutionPriority, so without

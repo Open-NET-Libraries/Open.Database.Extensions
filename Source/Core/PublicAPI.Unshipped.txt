@@ -1,1 +1,26 @@
 #nullable enable
+Open.Database.Extensions.BoundCall<TKind>.AddParam<TValue>(string! name, TValue value, System.Data.DbType type, int size = 0, byte? precision = null, byte? scale = null) -> Open.Database.Extensions.BoundCall<TKind>
+Open.Database.Extensions.DbNonQuery.AddParam<TValue>(string! name, TValue value, System.Data.DbType type, int size = 0, byte? precision = null, byte? scale = null) -> Open.Database.Extensions.PendingCall<Open.Database.Extensions.NonQueryKind>
+Open.Database.Extensions.DbNonQuery.ParamType(string! name, System.Action<System.Data.Common.DbParameter!>! configure) -> Open.Database.Extensions.DbNonQuery!
+Open.Database.Extensions.DbNonQuery.ParamType(string! name, System.Data.DbType type, int size = 0, byte? precision = null, byte? scale = null) -> Open.Database.Extensions.DbNonQuery!
+Open.Database.Extensions.DbQuery.ParamType(string! name, System.Action<System.Data.Common.DbParameter!>! configure) -> Open.Database.Extensions.DbQuery!
+Open.Database.Extensions.DbQuery.ParamType(string! name, System.Data.DbType type, int size = 0, byte? precision = null, byte? scale = null) -> Open.Database.Extensions.DbQuery!
+Open.Database.Extensions.DbQueryCall.AddParam<TValue>(string! name, TValue value, System.Data.DbType type, int size = 0, byte? precision = null, byte? scale = null) -> Open.Database.Extensions.DbQueryCall
+Open.Database.Extensions.DbQueryUsing.AddParam<TValue>(string! name, TValue value, System.Data.DbType type, int size = 0, byte? precision = null, byte? scale = null) -> Open.Database.Extensions.DbQueryCall
+Open.Database.Extensions.ExpressiveCommandBase<TConnection, TCommand, TReader, TDbType, TThis>.AddParam(string! name, object? value, TDbType type, int size = 0, byte? precision = null, byte? scale = null) -> TThis!
+Open.Database.Extensions.ExpressiveCommandBase<TConnection, TCommand, TReader, TDbType, TThis>.AddParamIf(bool condition, string! name, object? value, TDbType type, int size = 0, byte? precision = null, byte? scale = null) -> TThis!
+Open.Database.Extensions.ExpressiveCommandBase<TConnection, TCommand, TReader, TDbType, TThis>.Param.Param(string! name, object? value, TDbType type, int size, byte? precision = null, byte? scale = null) -> void
+Open.Database.Extensions.ExpressiveCommandBase<TConnection, TCommand, TReader, TDbType, TThis>.Param.Precision.get -> byte?
+Open.Database.Extensions.ExpressiveCommandBase<TConnection, TCommand, TReader, TDbType, TThis>.Param.Scale.get -> byte?
+Open.Database.Extensions.ExpressiveCommandBase<TConnection, TCommand, TReader, TDbType, TThis>.Param.Size.get -> int
+Open.Database.Extensions.MappedDbQuery<T>.AddParam<TValue>(string! name, TValue value, System.Data.DbType type, int size = 0, byte? precision = null, byte? scale = null) -> Open.Database.Extensions.UnboundCall<T>
+Open.Database.Extensions.OutputDbNonQuery<TOut>.AddParam<TValue>(string! name, TValue value, System.Data.DbType type, int size = 0, byte? precision = null, byte? scale = null) -> Open.Database.Extensions.PendingCall<Open.Database.Extensions.OutputKind<TOut>>
+Open.Database.Extensions.ParamException
+Open.Database.Extensions.ParamException.Length.get -> int?
+Open.Database.Extensions.ParamException.ParameterName.get -> string!
+Open.Database.Extensions.ParamException.ParamException(string! message, string! parameterName, int? size = null, int? length = null) -> void
+Open.Database.Extensions.ParamException.Size.get -> int?
+Open.Database.Extensions.PendingCall<TKind>.AddParam<TValue>(string! name, TValue value, System.Data.DbType type, int size = 0, byte? precision = null, byte? scale = null) -> Open.Database.Extensions.PendingCall<TKind>
+Open.Database.Extensions.ScalarDbQuery<T>.AddParam<TValue>(string! name, TValue value, System.Data.DbType type, int size = 0, byte? precision = null, byte? scale = null) -> Open.Database.Extensions.PendingCall<Open.Database.Extensions.ScalarKind<T>>
+Open.Database.Extensions.UnboundCall<T>.AddParam<TValue>(string! name, TValue value, System.Data.DbType type, int size = 0, byte? precision = null, byte? scale = null) -> Open.Database.Extensions.UnboundCall<T>
+static Open.Database.Extensions.MappedDbQueryExtensions.AddParam<T, TValue>(this Open.Database.Extensions.MappedQuery<T> query, string! name, TValue value, System.Data.DbType type, int size = 0, byte? precision = null, byte? scale = null) -> Open.Database.Extensions.MappedQuery<T>

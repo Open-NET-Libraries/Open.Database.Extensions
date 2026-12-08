@@ -54,6 +54,23 @@ public sealed class DbNonQuery : IEquatable<DbNonQuery>
 	public DbNonQuery SetTimeout(ushort seconds)
 		=> new(_definition.SetTimeout(seconds));
 
+	/// <inheritdoc cref="DbQuery.ParamType(string, DbType, int, byte?, byte?)"/>
+	public DbNonQuery ParamType(
+		string name,
+		DbType type,
+		int size = 0,
+		byte? precision = null,
+		byte? scale = null)
+		=> new(_definition.ParamType(name, type, size, precision, scale));
+
+	/// <inheritdoc cref="DbQuery.ParamType(string, Action{DbParameter})"/>
+	public DbNonQuery ParamType(string name, Action<DbParameter> configure)
+		=> new(_definition.ParamType(name, configure));
+
+	/// <summary>Declares a type as a provider package makes it.</summary>
+	internal DbNonQuery ParamType(string name, in ParamSpec spec)
+		=> new(_definition.ParamType(name, spec));
+
 	PendingCall<NonQueryKind> Pending => new(_definition);
 
 	/// <inheritdoc cref="DbQuery.Params{TParams}"/>
@@ -159,6 +176,20 @@ public sealed class DbNonQuery : IEquatable<DbNonQuery>
 	/// <inheritdoc cref="DbQueryUsing.AddParam{T}(string, T)"/>
 	public PendingCall<NonQueryKind> AddParam<TValue>(string name, TValue value)
 		=> Pending.AddParam(name, value);
+
+	/// <inheritdoc cref="DbQueryUsing.AddParam{TValue}(string, TValue, DbType, int, byte?, byte?)"/>
+	public PendingCall<NonQueryKind> AddParam<TValue>(
+		string name,
+		TValue value,
+		DbType type,
+		int size = 0,
+		byte? precision = null,
+		byte? scale = null)
+		=> AddParam(name, value, ParamSpec.Of(type, size, precision, scale));
+
+	/// <summary>Adds a parameter with a type as a provider package makes it.</summary>
+	internal PendingCall<NonQueryKind> AddParam<TValue>(string name, TValue value, in ParamSpec spec)
+		=> Pending.AddParam(name, value, spec);
 
 	/// <inheritdoc cref="DbQueryUsing.AddParam(string, string?)"/>
 	public PendingCall<NonQueryKind> AddParam(string name, string? value)

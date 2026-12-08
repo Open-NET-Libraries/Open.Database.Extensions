@@ -71,6 +71,33 @@ readonly struct ParamList
 		=> Append(definition, (object?)definition.TextNames?.Find(name) ?? name, Box(value));
 
 	/// <summary>
+	/// Adds a parameter whose name the caller wrote, with the type given on the call.
+	/// </summary>
+	/// <exception cref="ParamException">The value is longer than the size given with it.</exception>
+	public ParamList AddTyped<T>(DbQuery definition, string name, T value, in ParamSpec spec)
+	{
+		object boxed = Box(value);
+
+		// The call knows its value and its size together, so it fails on this line, not when the query runs.
+		if (ParamTypeRules.TooLong(boxed, spec.Size, out int length, out bool binary))
+			throw new ParamException(ParamTypeMessages.LongerThanCallSize(name, length, spec.Size, binary), name, spec.Size, length);
+
+		return Append(definition, definition.PairFor((object?)definition.TextNames?.Find(name) ?? name, spec), boxed);
+	}
+
+	/// <summary>Determines whether the call gave a type for a name.</summary>
+	public bool Types(string name)
+	{
+		for (int i = 0; i < Count; i++)
+		{
+			Get(i, out object key, out _);
+			if (key is TypedName typed && DbQueryBinding.SameName(typed.Text, name)) return true;
+		}
+
+		return false;
+	}
+
+	/// <summary>
 	/// Adds a parameter whose name is derived from the argument's text.
 	/// </summary>
 	/// <typeparam name="T">The type of the value.</typeparam>
@@ -173,7 +200,7 @@ readonly struct ParamList
 			for (int i = 0; i < Count; i++)
 			{
 				Get(i, out object key, out _);
-				if (key is not (string or NameSet.Entry)) return true;
+				if (key is not (string or NameSet.Entry or TypedName)) return true;
 			}
 
 			return false;
@@ -205,6 +232,10 @@ readonly struct ParamList
 					when DbQueryBinding.SameName(entry.Real, name):
 					return true;
 
+				case TypedName typed
+					when DbQueryBinding.SameName(typed.Text, name):
+					return true;
+
 				case ParameterNames.DerivedExpression derived
 					when DbQueryBinding.SameName(
 						DbQueryBinding.ResolveDerived(
@@ -223,36 +254,43 @@ readonly struct ParamList
 	/// <param name="command">The command to add the parameters to.</param>
 	/// <param name="definition">The query definition.</param>
 	/// <param name="names">The remembered names, or <see langword="null"/> when they are not known.</param>
-	public void BindAll(DbCommand command, DbQuery definition, NameSet? names)
+	/// <param name="state">What this bind keeps: new for each bind.</param>
+	public void BindAll(DbCommand command, DbQuery definition, NameSet? names, ref BindState state)
 	{
 		definition.NoteParams(Count);
 
 		// A text definition resolves against its own names; a procedure has none of its own.
 		Debug.Assert(names is null || definition.TextNames is null || ReferenceEquals(names, definition.TextNames));
 
-		// The names the entries are looked up in, and which of them this command already has (a name is used once).
+		// The procedure's declared types go only to a call that needed its names: one that wrote every name is sent as written.
+		state.UseProcedure = !state.IgnoreProcedure && names is { HasDeclared: true } && NeedsNames;
+
+		// The names the entries are looked up in.
 		NameSet? index = names ?? definition.TextNames;
-		ulong seen = 0;
 		for (int i = 0; i < Count; i++)
 		{
 			Get(i, out object key, out object value);
 			switch (key)
 			{
 				case NameSet.Entry entry:
-					DbQueryBinding.AddValue(command, entry.Real, entry, value, definition, names, index, ref seen);
+					DbQueryBinding.AddValue(command, entry.Real, entry, value, definition, names, index, ref state);
 					break;
 
 				case string written:
-					DbQueryBinding.AddValue(command, written, null, value, definition, names, index, ref seen);
+					DbQueryBinding.AddValue(command, written, null, value, definition, names, index, ref state);
+					break;
+
+				case TypedName typed:
+					DbQueryBinding.AddValue(command, typed.Text, typed.Name as NameSet.Entry, value, definition, names, index, ref state, typed);
 					break;
 
 				case ParameterNames.DerivedExpression derived:
 					string real = DbQueryBinding.ResolveDerived(derived, names, definition, out NameSet.Entry? found);
-					DbQueryBinding.AddValue(command, real, found, value, definition, names, index, ref seen);
+					DbQueryBinding.AddValue(command, real, found, value, definition, names, index, ref state);
 					break;
 
 				default:
-					((MemberValues)value).Bind(command, definition, names, index, this, ref seen);
+					((MemberValues)value).Bind(command, definition, names, index, this, ref state);
 					break;
 			}
 		}
@@ -291,6 +329,7 @@ readonly struct ParamList
 				h = h * 31 + key switch
 				{
 					string s => s.GetHashCode(),
+					TypedName t => t.Spec.GetHashCode() ^ (t.Name as string)?.GetHashCode() ?? 0,
 					ParameterNames.DerivedExpression d => d.Expression.GetHashCode(),
 					_ => 0,
 				};
@@ -310,6 +349,8 @@ readonly struct ParamList
 			(NameSet.Entry x, NameSet.Entry y) => string.Equals(x.Real, y.Real, StringComparison.Ordinal),
 			(ParameterNames.DerivedExpression x, ParameterNames.DerivedExpression y)
 				=> string.Equals(x.Expression, y.Expression, StringComparison.Ordinal),
+			(TypedName x, TypedName y)
+				=> x.Spec.Equals(y.Spec) && string.Equals(x.Text, y.Text, StringComparison.Ordinal),
 			_ => ReferenceEquals(a, b),
 		};
 
@@ -350,14 +391,14 @@ abstract class MemberValues
 	/// <param name="names">The remembered names, or <see langword="null"/> when they are not known.</param>
 	/// <param name="index">The names the command is looked up in, or <see langword="null"/>.</param>
 	/// <param name="whole">The entries of the whole call.</param>
-	/// <param name="seen">Which names of <paramref name="index"/> the command already has.</param>
+	/// <param name="state">What this bind keeps as it goes.</param>
 	public abstract void Bind(
 		DbCommand command,
 		DbQuery definition,
 		NameSet? names,
 		NameSet? index,
 		ParamList whole,
-		ref ulong seen);
+		ref BindState state);
 
 	public abstract bool ValueEquals(object other);
 
@@ -379,8 +420,8 @@ sealed class MemberValues<T>(T value) : MemberValues
 		NameSet? names,
 		NameSet? index,
 		ParamList whole,
-		ref ulong seen)
-		=> DbQueryBinding.BindMembers(command, value, definition, names, index, whole, ref seen);
+		ref BindState state)
+		=> DbQueryBinding.BindMembers(command, value, definition, names, index, whole, ref state);
 
 	public override bool ValueEquals(object other)
 		=> other is MemberValues<T> o

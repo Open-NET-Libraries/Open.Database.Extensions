@@ -61,6 +61,20 @@ public readonly struct BoundCall<TKind> : IEquatable<BoundCall<TKind>>
 	public BoundCall<TKind> AddParam<TValue>(string name, TValue value)
 		=> new(Call.AddParam(name, value), Captures);
 
+	/// <inheritdoc cref="DbQueryUsing.AddParam{TValue}(string, TValue, DbType, int, byte?, byte?)"/>
+	public BoundCall<TKind> AddParam<TValue>(
+		string name,
+		TValue value,
+		DbType type,
+		int size = 0,
+		byte? precision = null,
+		byte? scale = null)
+		=> AddParam(name, value, ParamSpec.Of(type, size, precision, scale));
+
+	/// <summary>Adds a parameter with a type as a provider package makes it.</summary>
+	internal BoundCall<TKind> AddParam<TValue>(string name, TValue value, in ParamSpec spec)
+		=> new(Call.AddParam(name, value, spec), Captures);
+
 	/// <inheritdoc cref="DbQueryUsing.AddParam(string, string?)"/>
 	public BoundCall<TKind> AddParam(string name, string? value)
 		=> new(Call.AddParam(name, value), Captures);
@@ -142,6 +156,20 @@ public readonly struct PendingCall<TKind>
 		=> new(
 			Definition,
 			_list.AddNamed(Definition, DbQueryCall.CheckedName(name), value));
+
+	/// <inheritdoc cref="DbQueryUsing.AddParam{TValue}(string, TValue, DbType, int, byte?, byte?)"/>
+	public PendingCall<TKind> AddParam<TValue>(
+		string name,
+		TValue value,
+		DbType type,
+		int size = 0,
+		byte? precision = null,
+		byte? scale = null)
+		=> AddParam(name, value, ParamSpec.Of(type, size, precision, scale));
+
+	/// <summary>Adds a parameter with a type as a provider package makes it.</summary>
+	internal PendingCall<TKind> AddParam<TValue>(string name, TValue value, in ParamSpec spec)
+		=> new(Definition, _list.AddTyped(Definition, DbQueryCall.CheckedName(name), value, spec));
 
 	/// <inheritdoc cref="DbQueryUsing.AddParam(string, string?)"/>
 	public PendingCall<TKind> AddParam(string name, string? value)

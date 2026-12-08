@@ -239,7 +239,7 @@ static class ProcedureParameterNames
 	/// <param name="names">The names as the database reported them; empty or the default array when it reported none.</param>
 	/// <returns>The set kept for the procedure: this one, or the one another call kept first.</returns>
 	public static NameSet Remember(object source, ProcedureKey key, ImmutableArray<string> names)
-		=> RememberIn(Sources, source, key, names);
+		=> RememberIn(Sources, source, key, new(names));
 
 	/// <summary>
 	/// Keeps what the lookup answered, for a command type of the user's own.
@@ -254,18 +254,31 @@ static class ProcedureParameterNames
 		object source,
 		ProcedureKey key,
 		ImmutableArray<string> names)
-		=> RememberIn(UserSources, source, key, names);
+		=> RememberIn(UserSources, source, key, new(names));
 
 	static NameSet RememberIn(
 		ConditionalWeakTable<object, Entries> table,
 		object source,
 		ProcedureKey key,
-		ImmutableArray<string> names)
+		in ProcedureRead read)
 	{
 		Entries entries = table.GetValue(OwnerOf(source), static _ => new Entries());
 		// Only here, where a lookup was just paid for, is the bound checked.
 		if (entries.ByProcedure.Count >= MaxProcedures && !entries.ByProcedure.ContainsKey(key)) entries.ByProcedure.Clear();
-		return entries.ByProcedure.GetOrAdd(key, new NameSet(names.IsDefault ? [] : names, entries.Weak, key));
+		return entries.ByProcedure.GetOrAdd(key, SetOf(read, entries.Weak, key));
+	}
+
+	// Complete before it is published: the metadata that came with the names is on it when another call first sees it.
+	static NameSet SetOf(in ProcedureRead read, WeakReference<Entries> home, ProcedureKey key)
+	{
+		var set = new NameSet(
+			read.Names.IsDefault ? [] : read.Names,
+			home,
+			key,
+			read.Declared,
+			read.TypesTried);
+		if (read.Metadata is { } metadata) set.KeepMetadata(metadata);
+		return set;
 	}
 
 	/// <summary>
@@ -287,17 +300,51 @@ static class ProcedureParameterNames
 		object source,
 		ProcedureKey key,
 		ImmutableArray<string> names)
+		=> RememberShared(source, key, new ProcedureRead(names));
+
+	/// <summary>
+	/// Keeps what a read told, as <see cref="RememberShared(object, ProcedureKey, ImmutableArray{string})"/> does.
+	/// </summary>
+	/// <param name="source">The object commands take their connections from.</param>
+	/// <param name="key">The server, database and procedure the names belong to.</param>
+	/// <param name="read">What was read.</param>
+	/// <returns>The set kept for the procedure: this one, or the one kept first.</returns>
+	public static NameSet RememberShared(
+		object source,
+		ProcedureKey key,
+		in ProcedureRead read)
 	{
-		if (names.IsDefaultOrEmpty
+		if (read.Names.IsDefaultOrEmpty
 			|| !CanShare(key)
 			|| ProcedureSchemaNames.Restrictions(key.Procedure) is not { } restrictions
 			|| restrictions[1] is null
 			|| Shared.ByProcedure.Count >= MaxProcedures)
 		{
-			return Remember(source, key, names);
+			return RememberIn(Sources, source, key, read);
 		}
 
-		return Shared.ByProcedure.GetOrAdd(key, new NameSet(names, Shared.Weak, key));
+		return Shared.ByProcedure.GetOrAdd(key, SetOf(read, Shared.Weak, key));
+	}
+
+	/// <summary>
+	/// Puts a set made from a newer read in the place of an older one.
+	/// </summary>
+	/// <param name="old">The set the call used.</param>
+	/// <param name="source">The object commands take their connections from.</param>
+	/// <param name="read">What was just read; it has names.</param>
+	/// <returns>The set made from <paramref name="read"/>, or, when the old one was already gone, the one now kept.</returns>
+	public static NameSet Replace(NameSet old, object source, in ProcedureRead read)
+	{
+		if (old.Home is { } home && home.TryGetTarget(out Entries? entries) && entries.ByProcedure.ContainsKey(old.Key))
+		{
+			// The newest read stays, whatever took the old set's place meanwhile, so the set a call uses is the one kept: its
+			// failure forgets it.
+			NameSet next = SetOf(read, entries.Weak, old.Key);
+			entries.ByProcedure[old.Key] = next;
+			return next;
+		}
+
+		return RememberShared(source, old.Key, read);
 	}
 
 	/// <summary>
@@ -323,11 +370,26 @@ static class ProcedureParameterNames
 	}
 
 	/// <summary>
-	/// <see cref="Forget"/> for a failure while the call is being built: anything but a cancellation.
+	/// <see cref="Forget"/> for a call that failed, unless the failure says nothing about the procedure's parameters:
+	/// a cancellation, a <see cref="ParamException"/> (a value was refused), or a database failure that is known to pass,
+	/// such as a timeout or a deadlock.
 	/// </summary>
 	/// <param name="names">The set the call used, or <see langword="null"/>.</param>
 	/// <param name="exception">The failure.</param>
 	/// <returns><see langword="false"/>.</returns>
-	public static bool ForgetUnlessCanceled(NameSet? names, Exception exception)
-		=> exception is not OperationCanceledException && Forget(names);
+	// Every place a call can fail asks this one method: while the command is built and while the provider executes it for
+	// any exception, since the provider can refuse a value against a type the procedure no longer declares; while the
+	// results are read only for a DbException, so a row that cannot be mapped keeps the set.
+	public static bool ForgetAfter(NameSet? names, Exception exception)
+		=> exception is not (OperationCanceledException or ParamException)
+		&& !(exception is DbException failure && Passes(failure))
+		&& Forget(names);
+
+	// What the provider package knows to pass, and what the provider itself marks so.
+	static bool Passes(DbException failure)
+		=> ProviderParamTypes.Current?.SaysNothingAboutParameters(failure) == true
+#if NET6_0_OR_GREATER
+		|| failure.IsTransient
+#endif
+		;
 }

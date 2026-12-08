@@ -45,11 +45,18 @@ public sealed class MapGenerator : IIncrementalGenerator
 			if (!o.Enabled || all.IsEmpty) return;
 			spc.AddSource("OdxMaps.g.cs", Emitter.Emit(all, o));
 		});
+
+		ProviderSetup.Register(context, options);
 	}
 
 	static Options ReadOptions(ParseOptions parse, AnalyzerConfigOptionsProvider config)
 	{
 		bool language = parse is CSharpParseOptions { LanguageVersion: >= LanguageVersion.CSharp12 };
+
+		// The switch-on file is a file-local type: C# 11.
+		config.GlobalOptions.TryGetValue("build_property.OdxGenerateProviderSetup", out string? setup);
+		bool providerSetup = parse is CSharpParseOptions { LanguageVersion: >= LanguageVersion.CSharp11 }
+			&& !string.Equals(setup?.Trim(), "false", StringComparison.OrdinalIgnoreCase);
 
 		// Without the namespace in InterceptorsNamespaces the compiler would fail the build (CS9137): emit nothing instead.
 		bool allowed = false;
@@ -63,12 +70,12 @@ public sealed class MapGenerator : IIncrementalGenerator
 		config.GlobalOptions.TryGetValue("build_property.OdxGenerateMaps", out string? generate);
 		config.GlobalOptions.TryGetValue("build_property.OdxGeneratorCounters", out string? counters);
 		bool off = string.Equals(generate?.Trim(), "false", StringComparison.OrdinalIgnoreCase);
-		return new Options(language && allowed && !off, string.Equals(counters?.Trim(), "true", StringComparison.OrdinalIgnoreCase));
+		return new Options(language && allowed && !off, string.Equals(counters?.Trim(), "true", StringComparison.OrdinalIgnoreCase), providerSetup);
 	}
 
 	// Whether the generated file can name the type: one the compilation declares itself, which wins over any reference, or else exactly one that the
 	// references make accessible (two would be ambiguous, CS0433).
-	static bool CanName(Compilation compilation, string type)
+	public static bool CanName(Compilation compilation, string type)
 		=> compilation.Assembly.GetTypeByMetadataName(type) is not null
 			|| compilation.GetTypesByMetadataName(type).Count(t => compilation.IsSymbolAccessibleWithin(t, compilation.Assembly)) == 1;
 

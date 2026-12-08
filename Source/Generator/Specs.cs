@@ -99,4 +99,4 @@ enum Receiver
 sealed record Site(int Version, string Data, Receiver Receiver, string ReceiverType, string ReturnType, ModelSpec Model);
 
 /// <summary>What the consuming compilation allows and asks for, and which of the marking attributes it can name.</summary>
-sealed record Options(bool Enabled, bool Counters, bool GeneratedCode = false, bool ExcludeFromCoverage = false);
+sealed record Options(bool Enabled, bool Counters, bool ProviderSetup, bool GeneratedCode = false, bool ExcludeFromCoverage = false);

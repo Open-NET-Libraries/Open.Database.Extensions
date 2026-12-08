@@ -385,6 +385,29 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	public TThis AddParam(string name, object? value, TDbType type)
 		=> AddParam(new(name, value, type));
 
+	/// <summary>
+	/// Adds a parameter with a database type and the size, precision or scale given with it.
+	/// </summary>
+	/// <param name="name">The name of the parameter.</param>
+	/// <param name="value">The value of the parameter.</param>
+	/// <param name="type">The database type of the parameter.</param>
+	/// <param name="size">The size in characters for text and in bytes for binary; -1 for max, 0 to leave it out.</param>
+	/// <param name="precision">The precision of a decimal, or <see langword="null"/> to leave it out. Give it with <paramref name="scale"/>.</param>
+	/// <param name="scale">The scale, or <see langword="null"/> to leave it out.</param>
+	/// <returns>This instance for use in method chaining.</returns>
+	/// <exception cref="ArgumentNullException"><paramref name="name"/> is <see langword="null"/>.</exception>
+	/// <exception cref="ArgumentException"><paramref name="name"/> is empty or white space.</exception>
+	/// <exception cref="ArgumentOutOfRangeException"><paramref name="size"/> is below -1.</exception>
+	/// <exception cref="ParamException">A string or binary value is longer than <paramref name="size"/>.</exception>
+	public TThis AddParam(
+		string name,
+		object? value,
+		TDbType type,
+		int size = 0,
+		byte? precision = null,
+		byte? scale = null)
+		=> AddParam(new(name, value, type, size, precision, scale));
+
 	/// <inheritdoc cref="AddParam(string, object, TDbType)"/>
 	public TThis AddParam(string name, object? value)
 		=> AddParam(new(name, value, null));
@@ -585,6 +608,27 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// <inheritdoc cref="AddParam(string, object, TDbType)" path="/*[not(self::param)]"/>
 	public TThis AddParamIf(bool condition, string name, object? value, TDbType type)
 		=> condition ? AddParam(name, value, type) : (TThis)this;
+
+	/// <summary>
+	/// Conditionally adds a parameter with a database type and the size, precision or scale given with it.
+	/// </summary>
+	/// <include file="Commands.docs.xml" path="docs/members[@name='condition']/*" />
+	/// <param name="name">The name of the parameter.</param>
+	/// <param name="value">The value of the parameter.</param>
+	/// <param name="type">The database type of the parameter.</param>
+	/// <param name="size">The size in characters for text and in bytes for binary; -1 for max, 0 to leave it out.</param>
+	/// <param name="precision">The precision of a decimal, or <see langword="null"/> to leave it out. Give it with <paramref name="scale"/>.</param>
+	/// <param name="scale">The scale, or <see langword="null"/> to leave it out.</param>
+	/// <inheritdoc cref="AddParam(string, object, TDbType, int, byte?, byte?)" path="/*[not(self::param) and not(self::summary)]"/>
+	public TThis AddParamIf(
+		bool condition,
+		string name,
+		object? value,
+		TDbType type,
+		int size = 0,
+		byte? precision = null,
+		byte? scale = null)
+		=> condition ? AddParam(name, value, type, size, precision, scale) : (TThis)this;
 
 	/// <typeparam name="T">The type of the value.</typeparam>
 	/// <inheritdoc cref="AddParamIf(bool, string, object, TDbType)"/>
@@ -1255,7 +1299,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 				? PrepareDerived(connection, names)
 				: PrepareWritten(connection);
 		}
-		catch (Exception ex) when (ProcedureParameterNames.ForgetUnlessCanceled(names, ex))
+		catch (Exception ex) when (ProcedureParameterNames.ForgetAfter(names, ex))
 		{
 			throw; // Never reached: the filter answers false.
 		}
@@ -1265,7 +1309,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		{
 			return func(cmd, priorState, state);
 		}
-		catch (DbException) when (ProcedureParameterNames.Forget(names))
+		catch (DbException ex) when (ProcedureParameterNames.ForgetAfter(names, ex))
 		{
 			throw;
 		}
@@ -1380,7 +1424,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 					built = PrepareWritten(single);
 				}
 			}
-			catch (Exception ex) when (ProcedureParameterNames.ForgetUnlessCanceled(names, ex))
+			catch (Exception ex) when (ProcedureParameterNames.ForgetAfter(names, ex))
 			{
 				throw;
 			}
@@ -1390,7 +1434,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 			{
 				return await func(cmd, direct.PriorState, state).ConfigureAwait(false);
 			}
-			catch (DbException) when (ProcedureParameterNames.Forget(names))
+			catch (DbException ex) when (ProcedureParameterNames.ForgetAfter(names, ex))
 			{
 				throw;
 			}
@@ -1419,7 +1463,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 				leaseBuilt = PrepareWritten(lease.Connection);
 			}
 		}
-		catch (Exception ex) when (ProcedureParameterNames.ForgetUnlessCanceled(leaseNames, ex))
+		catch (Exception ex) when (ProcedureParameterNames.ForgetAfter(leaseNames, ex))
 		{
 			throw;
 		}
@@ -1429,7 +1473,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		{
 			return await func(leaseCommand, lease.PriorState, state).ConfigureAwait(false);
 		}
-		catch (DbException) when (ProcedureParameterNames.Forget(leaseNames))
+		catch (DbException ex) when (ProcedureParameterNames.ForgetAfter(leaseNames, ex))
 		{
 			throw;
 		}

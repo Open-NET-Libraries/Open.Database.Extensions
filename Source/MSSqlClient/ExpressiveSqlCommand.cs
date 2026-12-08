@@ -123,6 +123,8 @@ public class ExpressiveSqlCommand : ExpressiveDbCommandBase<SqlConnection, SqlCo
 				np.SqlDbType = p.Type.Value;
 			else if (p.NullDbType is { } nullType)
 				np.DbType = nullType; // a NULL carries no type, so give it the argument's
+
+			p.ApplyFacets(np);
 		}
 	}
 
