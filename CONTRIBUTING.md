@@ -11,6 +11,7 @@ How code gets into Open.Database.Extensions (ODX): the code rules a reviewer che
 - **Wrapped initializers.** When an initializer or assignment wraps, its `=` starts the next indented line, as `=>` does, and a joined literal continues with `+` under it. A constant beside it takes the same shape even if it would fit on one line, and each constant has a blank line above it.
 - **Arguments.** Keep a call on one line when it fits. When it does not, break the arguments into groups that belong together, one group per line. A long run of one-argument lines is a sign to regroup.
 - **Braces.** A header that wraps over two or more lines always gets braces, even for one statement. A one-line header with one short statement may skip them (`csharp_prefer_braces = when_multiline`).
+- **Partial types.** Every file of a partial type has a name part after the type's: `DbQueryRunner.Names.cs`, and `DbQueryRunner._.cs` for the main file, never a bare `DbQueryRunner.cs`. The files then sort together, the main one first.
 
 ### Resources and async
 

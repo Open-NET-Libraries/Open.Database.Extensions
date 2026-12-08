@@ -19,7 +19,7 @@ namespace Open.Database.Extensions.Benchmarks;
 //      not -1" (the plan RowMap compiles per layout has no such test). That guard is the price of by-name matching in a generated method; at width 5 fifteen
 //      of the twenty guards are false on every row.
 //
-// Where it runs (what is public at master, read from Source/Core/MappedQuery.cs, RowReader.cs, RowMap.cs):
+// Where it runs (what is public at master, read from Source/Core/MappedQuery._.cs, RowReader.cs, RowMap.cs):
 //   V10   INSIDE ODX's read loop, through the nearest public entry: Map(Func<IDataRecord, T>) (the only public entry that runs caller code in RowReader's loop;
 //         IRowSource<T>, the interface that would take a generated mapper without a delegate, is INTERNAL, and RowMap<T> has no public way to hand it one).
 //         So V10 is NOT delegate-free: one delegate call per row and the selector's reader field. The selector is an object made per query, resolves the
