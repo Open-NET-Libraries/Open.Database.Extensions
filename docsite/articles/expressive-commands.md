@@ -50,7 +50,7 @@ public class PostQueries(IDbConnectionFactory<DbConnection> db)
 
 ### Map the definition too
 
-`Map<T>()` also works on the definition, before any connection exists. The result, a `MappedDbQuery<T>`, is immutable like the `DbQuery` under it, so it too lives in a `static readonly` field, and it keeps the map. A plain `Map<T>()` uses the shared map of `T`, the same one a command's `Map<T>()` uses, so there is no `RowMap<T>` field to declare; a `RowMap<T>` you pass to `Map` is held by the definition. (`DbQuery<TParams>` has the same `Map`, giving a `MappedDbQuery<TParams, T>`.) A class that holds its queries as definitions, then the same class building each command on every call:
+`Map<T>()` also works on the definition, before any connection exists. The result, a `MappedDbQuery<T>`, is immutable like the `DbQuery` under it, so it too lives in a `static readonly` field, and it keeps the map. A plain `Map<T>()` of a model `T` uses the shared map of `T`, the same one a command's `Map<T>()` uses, so there is no `RowMap<T>` field to declare; a `RowMap<T>` you pass to `Map` is held by the definition. (`DbQuery<TParams>` has the same `Map`, giving a `MappedDbQuery<TParams, T>`.) A class that holds its queries as definitions, then the same class building each command on every call:
 
 [!code-csharp[](../samples/MapFirst.cs#mapfirst_after)]
 

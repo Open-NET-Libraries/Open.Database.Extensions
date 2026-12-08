@@ -403,7 +403,6 @@ Check(mapFirstBefore.Count == 3 && mapFirstBefore.Select(p => p.Id).SequenceEqua
 Check((await new PostQueriesBefore(factory).FirstByAuthorAsync(42, CancellationToken.None))?.Id == (await new PostQueriesAfter(factory).FirstByAuthorAsync(42, CancellationToken.None))?.Id, "a mapped definition and the command built on every call return the same first row");
 Check((await MapFirstSamples.ValuesFirstAsync(factory, 42, CancellationToken.None)).Select(p => p.Id).SequenceEqual([1, 2, 3]), "the values can come before the source");
 Check((await MapFirstSamples.PagedAsync(factory, mapFirstByAuthor, 42, CancellationToken.None)).Select(p => p.Id).SequenceEqual([2]), "Skip and Take are chosen where the definition runs");
-// Ways to run a query: every step returns the same rows.
 int[][] ways =
 [
 	[.. (await WaysHelpers.ByAuthorAsync(factory, 42, CancellationToken.None)).Select(static p => p.Id)],

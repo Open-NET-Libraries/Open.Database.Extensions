@@ -63,7 +63,6 @@ public static class MapFirstSamples
 		= DbQuery.Text(ListSql).Map<Post>();
 
 	// The values can come first, and the source last: the same command either way.
-	// Costs the same as adding the values after Using: binding the source allocates nothing.
 	public static ValueTask<List<Post>> ValuesFirstAsync(
 		IDbConnectionFactory<SqliteConnection> connectionFactory,
 		int author,

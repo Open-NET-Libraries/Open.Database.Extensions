@@ -1,11 +1,11 @@
 # Ways to run a query
 
-**For a query you run more than once, define and map it once in a `static readonly` field, then give each call its source and values** ([step 4](#4-map-the-definition-too)). It is recommended because it is declared once and safe to share, the compiler can check its values, its text is parsed once and its map is chosen once.
+**For a query you run more than once, define and map it once in a `static readonly` field, then give each call its source and values** ([step 4](#4-map-the-definition-too)). It is recommended because it is declared once and safe to share, its text is parsed once and its map is chosen once. Declare the type of its values too, as step 4 also shows, and the compiler checks them.
 
 Two things hold on every step:
 
 - A plain `Map<T>()` of a model uses one map per type, shared by the whole process, with a compiled reader for each result-set shape (column names and types). You do not need a definition to get that.
-- The library keeps no provider command and no connection for later calls. Each run of an expressive command or of a definition creates its own provider command.
+- The library keeps no provider command and no connection for later calls.
 
 ## 1. Reader and command helpers
 
@@ -13,7 +13,7 @@ Two things hold on every step:
 
 [!code-csharp[](../samples/WaysToRun.cs#ways_helpers)]
 
-You create the command, its text and its parameters on each call. `command.Map<T>()` and `reader.Map<T>()` use the shared map, and nothing else about your call is remembered. See [Reader and command helpers](reader-and-command-helpers.md) and [Mapping a reader or a command you already have](mapping.md#mapping-a-reader-or-a-command-you-already-have).
+You create the command, its text and its parameters on each call. `command.Map<T>()` and `reader.Map<T>()` use the shared map. See [Reader and command helpers](reader-and-command-helpers.md) and [Mapping a reader or a command you already have](mapping.md#mapping-a-reader-or-a-command-you-already-have).
 
 ## 2. Building a command where you need it
 
@@ -34,7 +34,6 @@ Each call builds the command and its parameter list again, then the provider com
 Some habits add work to every call:
 
 - A `RowMap<T>` written at the call site is built and compiled on every call, which [costs 0.19 to 0.87 ms](benchmarks/map-cost.md) for 1 to 20 columns. Declare it once.
-- SQL built at run time is scanned on every run, for each parameter named from its argument.
 - A procedure name without a schema is remembered per factory, pool or connection. With a new one on each call, a call that needs the names looks them up each time.
 
 See [Building a command where you need it](expressive-commands.md#building-a-command-where-you-need-it).
@@ -52,7 +51,7 @@ A procedure's parameter names are remembered as in step 2, not on the definition
 
 ## 4. Map the definition too
 
-**Pick it when** the call runs again and again. This is the recommended form.
+**Pick it when** the call runs again and again.
 
 [!code-csharp[](../samples/WaysToRun.cs#ways_mapped)]
 
@@ -67,7 +66,7 @@ See [Map the definition too](expressive-commands.md#map-the-definition-too).
 
 ## Declared maps and local definitions
 
-- Declare a `RowMap<T>` only when a plain `Map<T>()` is not enough, such as for [a column named differently](mapping.md#columns-named-differently), and declare it once. A declared map [does not read faster](benchmarks/map-cost.md) than `Map<T>()`; declaring it once avoids building it on every call.
-- A definition built inside a method keeps nothing for the next call: its SQL text is parsed again each time. Whether that cost is acceptable is your choice. Procedure parameter names and the shared map are still reused.
+- Declare a `RowMap<T>` only when a plain `Map<T>()` is not enough, such as for [a column named differently](mapping.md#columns-named-differently). A declared map [does not read faster](benchmarks/map-cost.md) than `Map<T>()`; declaring it once avoids building it on every call.
+- A definition built inside a method keeps nothing for the next call: its SQL text is parsed again each time. Whether that cost is acceptable is your choice. The shared map is still reused, and so are a procedure's parameter names, unless the name has no schema and the factory, pool or connection is new, as in step 2.
 
 See also [Generated readers](generated-readers.md) and [Benchmarks](performance.md).
