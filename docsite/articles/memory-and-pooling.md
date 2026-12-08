@@ -18,16 +18,14 @@ A definition or a command built on each call is [built again each time](ways-to-
 
 [!code-csharp[](../samples/Allocation.cs#allocation_selector)]
 
-`Map<T>()` also checks, on each call, that the result has the columns its reader was made for. A [generated reader](generated-readers.md) reads the column names for this, and the runtime map reads the names and the types. What that costs is what your provider allocates to answer. `Microsoft.Data.Sqlite` builds them for every reader: for seven columns, 272 bytes with a generated reader and 352 with the runtime map.
+`Map<T>()` also checks, on each call, that the result has the columns its reader was made for. A [generated reader](generated-readers.md) reads the column names for this, and the runtime map reads the names and the types. What that costs is what your provider allocates to answer. `Microsoft.Data.Sqlite` builds them for every reader: for seven columns, 272 bytes with a generated reader and 352 with the runtime map (measured on .NET 11, x64).
 
 ### Async
 
 When the provider has to wait, each async method that waits needs its state kept on the heap.
 
-- **The `net10.0` and `net11.0` builds** of `Core` reuse that memory. A scalar or a non-query then allocates about what hand-written async ADO.NET does. This is why a returned `ValueTask` is [awaited once](mapping.md#terminals).
+- **The `net10.0` and `net11.0` builds** of `Core` reuse that memory. This is why a returned `ValueTask` is [awaited once](mapping.md#terminals).
 - **The `netstandard2.0` and `netstandard2.1` builds,** which .NET Framework, .NET 8 and .NET 9 applications use, allocate it each time a call waits.
-
-A call that completes without waiting allocates none of this on any build.
 
 ## Pooled memory
 

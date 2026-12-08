@@ -417,12 +417,12 @@ Check((await AllocationSelector.ByAuthorAsync(factory, 42, CancellationToken.Non
 DbConnectionFactory<SqliteConnection> unopenable = new(static () => new SqliteConnection("Data Source=no-such-folder/none.db;Mode=ReadOnly"));
 Check((await OpenFailures.ByAuthorAsync(factory, 42, CancellationToken.None))?.Count == 3 && await OpenFailures.ByAuthorAsync(unopenable, 42, CancellationToken.None) is null, "an open failure is told apart by opening the connection yourself");
 Check(await ThrowsAsync<SqliteException>(async () => await OpenFailures.LeftToTheCallAsync(unopenable, CancellationToken.None)), "a call that opens the connection throws the provider's own exception");
-// SqlClient's own default timeout, which a definition without SetTimeout leaves in place. No server is needed.
-using (SqlCommand plainCommand = new())
-using (SqlConnection timeoutConnection = new("Command Timeout=5"))
-using (SqlCommand timeoutCommand = timeoutConnection.CreateCommand())
+// A definition without SetTimeout leaves SqlClient's own timeout on the command it builds. No server is needed.
+await using (CommandRecorder unset = new(string.Empty))
+await using (CommandRecorder fromString = new("Command Timeout=5"))
 {
-	Check(plainCommand.CommandTimeout == 30 && timeoutCommand.CommandTimeout == 5, "SqlClient's command timeout is 30 seconds, or the connection string's");
+	Check((await unset.DefinitionTimeoutsAsync(7, CancellationToken.None)).SequenceEqual([30, 7]), "a definition's command times out after 30 seconds, or what SetTimeout says");
+	Check((await fromString.DefinitionTimeoutsAsync(7, CancellationToken.None)).SequenceEqual([5, 7]), "a definition's command takes the connection string's Command Timeout");
 }
 // Writes and scalars, declared once.
 PostWrites postWrites = new(factory);

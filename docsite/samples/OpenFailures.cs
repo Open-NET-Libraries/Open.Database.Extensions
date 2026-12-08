@@ -1,3 +1,4 @@
+using System.Data.Common;
 using Microsoft.Data.Sqlite;
 using Open.Database.Extensions;
 using static Samples.Sql;
@@ -13,8 +14,8 @@ public static class OpenFailures
 		= DbQuery.Text(ListSql)
 			.Map<Post>();
 
-	// null: the connection could not be opened.
-	// A failure of the query itself still throws.
+	// null: the provider could not open the connection.
+	// Anything else still throws: a bad connection string, or a failure of the query.
 	public static async Task<List<Post>?> ByAuthorAsync(
 		IDbConnectionFactory<SqliteConnection> connectionFactory,
 		int author,
@@ -25,8 +26,7 @@ public static class OpenFailures
 		{
 			await connection.OpenAsync(cancellationToken);
 		}
-		catch (Exception exception)
-			when (exception is not OperationCanceledException)
+		catch (DbException)
 		{
 			return null;
 		}
