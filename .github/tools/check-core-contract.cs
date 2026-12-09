@@ -8,7 +8,8 @@
 //   - a type keeps its shape: class, struct or interface, its generic constraints, and it does not become abstract or, if derived from, sealed;
 //   - a type it derives from asks it to implement nothing new;
 //   - every override it declares still overrides a member that can be overridden.
-// It reads metadata, not code, so a member that changes what it does passes.
+// It reads metadata, not code. Not seen: a member that changes what it does; a changed constant or default parameter value, which is compiled
+// into the caller; a member reached only by reflection; and a class of an application that derives from an abstract class of a package.
 // When this fails: keep the old member with its old signature and add the new one beside it.
 #:property PublishAot=false
 
@@ -41,47 +42,63 @@ foreach (string sibling in siblings)
 	Versions listed = await http.GetFromJsonAsync<Versions>($"{Feed}{id}/index.json")
 		?? throw new InvalidOperationException($"nuget.org gave no version list for {id}. Run the check again.");
 
-	foreach (string version in listed.versions.Where(static v => v.StartsWith("11.", StringComparison.Ordinal) && !v.Contains('-')))
+	string[] versions = [.. listed.versions.Where(static v => v.StartsWith("11.", StringComparison.Ordinal) && !v.Contains('-'))];
+	// Nothing to check is a broken check, not a clean one.
+	if (versions.Length == 0)
+		Problem($"{id}: nuget.org lists no stable 11.x version, so the package was not checked. Fix the package name or the version filter here.");
+
+	foreach (string version in versions)
 	{
 		using ZipArchive package = await Download(id, version);
-		string builtWith = CoreDependency(package);
-		foreach (ZipArchiveEntry entry in package.Entries)
+		string[] builtWith = CoreDependencies(package);
+		if (builtWith.Length != 1)
 		{
-			string[] parts = entry.FullName.Split('/');
-			if (parts is not ["lib", var framework, var file] || !file.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)) continue;
+			Problem($"{id} {version}: the package asks for {builtWith.Length} versions of Core, not one. Teach this check which one each target takes.");
+			continue;
+		}
+
+		int read = 0;
+		foreach (ZipArchiveEntry entry in package.Entries.Where(static e => e.FullName.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)))
+		{
+			if (entry.FullName.Split('/') is not ["lib", var framework, _])
+			{
+				Problem($"{id} {version}: {entry.FullName} is not at lib/<framework>/, so it was not checked. Teach this check that layout.");
+				continue;
+			}
 
 			// A .NET Framework application takes Core's netstandard2.0 build.
 			string coreFramework = framework.StartsWith("net4", StringComparison.Ordinal) ? "netstandard2.0" : framework;
 			string path = Path.Combine(builds, coreFramework, CoreId + ".dll");
 			if (!File.Exists(path))
 			{
-				Console.WriteLine($"PROBLEM {id} {version} {framework}: Core was not built for {coreFramework} ({path}). Build Source/Core for every target first.");
-				problems++;
+				Problem($"{id} {version} {framework}: Core was not built for {coreFramework} ({path}). Build Source/Core for every target first.");
 				continue;
 			}
 
 			using var current = new Core(File.OpenRead(path));
-			Core previous = await Published(builtWith, coreFramework);
-			assemblies++;
-			problems += Check(Read(entry), $"{id} {version} {framework} (built with Core {builtWith})", current, previous);
+			Core previous = await Published(builtWith[0], coreFramework);
+			read++;
+			problems += Check(Read(entry), $"{id} {version} {framework} (built with Core {builtWith[0]})", current, previous);
 		}
+
+		if (read == 0) Problem($"{id} {version}: no assembly of the package was checked.");
+		assemblies += read;
 	}
 }
 
 foreach (Core core in published.Values) core.Dispose();
-
-// Nothing read is a broken check, not a clean one.
-if (assemblies == 0)
-{
-	Console.WriteLine("PROBLEM no published assembly was read, so nothing was checked.");
-	problems++;
-}
 
 Console.WriteLine($"{assemblies} published assemblies checked, {problems} problems.");
 if (problems != 0)
 	Console.WriteLine("Core no longer offers what a published package uses. Keep the old member with its old signature and add the new one beside it.");
 
 return problems == 0 ? 0 : 1;
+
+void Problem(string what)
+{
+	problems++;
+	Console.WriteLine($"PROBLEM {what}");
+}
 
 async Task<ZipArchive> Download(string id, string version)
 	=> new(new MemoryStream(await http.GetByteArrayAsync($"{Feed}{id}/{version}/{id}.{version}.nupkg")), ZipArchiveMode.Read);
@@ -104,17 +121,17 @@ static MemoryStream Read(ZipArchiveEntry entry)
 	return copy;
 }
 
-static string CoreDependency(ZipArchive package)
+// The Core the package was built with: the lower bound of what its target groups ask for.
+static string[] CoreDependencies(ZipArchive package)
 {
 	ZipArchiveEntry entry = package.Entries.Single(static e => !e.FullName.Contains('/') && e.FullName.EndsWith(".nuspec", StringComparison.Ordinal));
 	using Stream stream = entry.Open();
-	string version = System.Xml.Linq.XDocument.Load(stream)
+	return [.. System.Xml.Linq.XDocument.Load(stream)
 		.Descendants()
-		.First(static e => e.Name.LocalName == "dependency" && (string?)e.Attribute("id") == CoreId)
-		.Attribute("version")!
-		.Value;
-	// "11.1.0", "[11.1.0]" or "[11.1.0, )": the lower bound is the Core it was built with.
-	return version.Trim('[', ']', '(', ')').Split(',')[0].Trim();
+		.Where(static e => e.Name.LocalName == "dependency" && (string?)e.Attribute("id") == CoreId)
+		// "11.1.0", "[11.1.0]" or "[11.1.0, )".
+		.Select(static e => e.Attribute("version")!.Value.Trim('[', ']', '(', ')').Split(',')[0].Trim())
+		.Distinct(StringComparer.Ordinal)];
 }
 
 static int Check(Stream assembly, string label, Core current, Core previous)
@@ -179,18 +196,28 @@ static int Check(Stream assembly, string label, Core current, Core previous)
 	{
 		TypeDefinition definition = md.GetTypeDefinition(handle);
 		string derived = names.GetTypeFromDefinition(md, handle, 0);
-		IEnumerable<EntityHandle> parents = definition
-			.GetInterfaceImplementations()
-			.Select(i => md.GetInterfaceImplementation(i).Interface)
-			.Prepend(definition.BaseType);
-
-		foreach (EntityHandle parent in parents)
+		foreach (EntityHandle parent in Parents(definition))
 		{
 			if (parent.IsNil || CoreType(parent) is not var (name, _)) continue;
 			if (current.Type(name, consumer) is { Sealed: true } && previous.Type(name, consumer) is { Sealed: false })
 				Problem($"{derived} derives from {name}, which is now sealed");
-			foreach (string added in current.Unimplemented(name).Except(previous.Unimplemented(name)))
-				Problem($"{derived} derives from {name}, which now asks it to implement: {added}");
+		}
+
+		// Only a type that can be created has to implement everything, through any base classes of the package's own.
+		// An abstract one (an interface too) may leave a member to those that derive from it.
+		if ((definition.Attributes & TypeAttributes.Abstract) == 0)
+		{
+			for (TypeDefinition level = definition; ; level = md.GetTypeDefinition((TypeDefinitionHandle)level.BaseType))
+			{
+				foreach (EntityHandle parent in Parents(level))
+				{
+					if (parent.IsNil || CoreType(parent) is not var (name, _)) continue;
+					foreach (string added in current.Unimplemented(name).Except(previous.Unimplemented(name)))
+						Problem($"{derived} derives from {name}, which now asks it to implement: {added}");
+				}
+
+				if (level.BaseType.IsNil || level.BaseType.Kind != HandleKind.TypeDefinition) break;
+			}
 		}
 
 		// The nearest base class in Core, past any base classes of the package's own.
@@ -213,6 +240,12 @@ static int Check(Stream assembly, string label, Core current, Core previous)
 
 	Console.WriteLine($"{label}: {members} Core members, {problems} problems");
 	return problems;
+
+	IEnumerable<EntityHandle> Parents(TypeDefinition type)
+		=> type
+			.GetInterfaceImplementations()
+			.Select(i => md.GetInterfaceImplementation(i).Interface)
+			.Prepend(type.BaseType);
 }
 
 // The names are those of the JSON from nuget.org.
@@ -292,29 +325,37 @@ sealed class Core : IDisposable
 		return null;
 	}
 
-	// What a type that derives from this one has to implement.
+	// What a type that derives from this one, or implements it, has to implement.
 	public HashSet<string> Unimplemented(string typeName)
 	{
 		var missing = new HashSet<string>(StringComparer.Ordinal);
+		var implemented = new HashSet<string>(StringComparer.Ordinal);
+		var asked = new HashSet<string>(StringComparer.Ordinal);
 		foreach ((TypeDefinition type, string[]? arguments) in Chain(typeName, null).Reverse())
 		{
 			foreach (MethodDefinitionHandle handle in type.GetMethods())
 			{
 				MethodDefinition method = _md.GetMethodDefinition(handle);
-				if ((method.Attributes & MethodAttributes.Abstract) != 0) missing.Add(Signature(method, arguments));
-				else if ((method.Attributes & MethodAttributes.Virtual) != 0 && (method.Attributes & MethodAttributes.NewSlot) == 0)
+				if ((method.Attributes & MethodAttributes.Abstract) != 0)
+				{
+					missing.Add(Signature(method, arguments));
+					continue;
+				}
+
+				implemented.Add(Signature(method, arguments));
+				if ((method.Attributes & MethodAttributes.Virtual) != 0 && (method.Attributes & MethodAttributes.NewSlot) == 0)
 					missing.Remove(Signature(method, arguments));
 			}
 
-			if ((type.Attributes & TypeAttributes.Interface) == 0) continue;
+			// Explicit implementations, under the signature of the member they implement.
+			foreach (MethodImplementationHandle handle in type.GetMethodImplementations())
+				implemented.Add(Declared(_md.GetMethodImplementation(handle).MethodDeclaration, arguments));
+
 			foreach (InterfaceImplementationHandle handle in type.GetInterfaceImplementations())
-			{
-				EntityHandle parent = _md.GetInterfaceImplementation(handle).Interface;
-				if (parent.Kind == HandleKind.TypeDefinition)
-					missing.UnionWith(Unimplemented(_names.GetTypeFromDefinition(_md, (TypeDefinitionHandle)parent, 0)));
-			}
+				Ask(_md.GetInterfaceImplementation(handle).Interface, arguments, asked);
 		}
 
+		missing.UnionWith(asked.Except(implemented));
 		return missing;
 	}
 
@@ -346,14 +387,61 @@ sealed class Core : IDisposable
 		}
 	}
 
+	// Every member of an interface of Core and of the interfaces it extends, generic ones too.
+	void Ask(EntityHandle handle, string[]? arguments, HashSet<string> asked)
+	{
+		string[]? own = null;
+		if (handle.Kind == HandleKind.TypeSpecification)
+		{
+			if (_names.Instance(_md, (TypeSpecificationHandle)handle, arguments) is not { } generic) return;
+			(handle, own) = generic;
+		}
+
+		// An interface from outside Core is not Core's to change.
+		if (handle.Kind != HandleKind.TypeDefinition) return;
+		TypeDefinition type = _md.GetTypeDefinition((TypeDefinitionHandle)handle);
+		foreach (MethodDefinitionHandle methodHandle in type.GetMethods())
+		{
+			MethodDefinition method = _md.GetMethodDefinition(methodHandle);
+			if ((method.Attributes & MethodAttributes.Abstract) != 0) asked.Add(Signature(method, own));
+		}
+
+		foreach (InterfaceImplementationHandle parent in type.GetInterfaceImplementations())
+			Ask(_md.GetInterfaceImplementation(parent).Interface, own, asked);
+	}
+
+	string Declared(EntityHandle handle, string[]? context)
+	{
+		if (handle.Kind == HandleKind.MethodDefinition)
+			return Signature(_md.GetMethodDefinition((MethodDefinitionHandle)handle), null);
+
+		MemberReference member = _md.GetMemberReference((MemberReferenceHandle)handle);
+		string[]? arguments = member.Parent.Kind == HandleKind.TypeSpecification
+			? _names.Instance(_md, (TypeSpecificationHandle)member.Parent, context)?.Arguments
+			: null;
+		return Names.Method(_md.GetString(member.Name), member.DecodeMethodSignature(_names, arguments));
+	}
+
 	string Signature(MethodDefinition method, string[]? arguments)
 		=> Names.Method(_md.GetString(method.Name), method.DecodeSignature(_names, arguments));
 
 	string Shape(TypeDefinition type)
 	{
+		string baseName = type.BaseType.Kind == HandleKind.TypeReference
+			? _md.GetString(_md.GetTypeReference((TypeReferenceHandle)type.BaseType).Name)
+			: "";
 		string kind = (type.Attributes & TypeAttributes.Interface) != 0 ? "interface"
-			: type.BaseType.Kind == HandleKind.TypeReference
-				&& _md.GetString(_md.GetTypeReference((TypeReferenceHandle)type.BaseType).Name) is "ValueType" or "Enum" ? "struct" : "class";
+			: baseName switch
+			{
+				"ValueType" => "struct",
+				// The one instance field of an enum has its underlying type.
+				"Enum" => "enum : " + type
+					.GetFields()
+					.Select(_md.GetFieldDefinition)
+					.Single(static f => (f.Attributes & FieldAttributes.Static) == 0)
+					.DecodeSignature(_names, null),
+				_ => "class",
+			};
 
 		IEnumerable<string> parameters = type.GetGenericParameters().Select(handle =>
 		{
@@ -365,7 +453,8 @@ sealed class Core : IDisposable
 			return $"{(int)parameter.Attributes}:{string.Join("&", constraints)}";
 		});
 
-		return $"{kind}<{string.Join(", ", parameters)}>";
+		string list = string.Join(", ", parameters);
+		return list.Length == 0 ? kind : $"{kind}<{list}>";
 	}
 
 	string TypeName(EntityHandle handle) => handle.Kind switch
