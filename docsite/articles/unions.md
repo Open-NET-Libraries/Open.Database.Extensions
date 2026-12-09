@@ -9,7 +9,7 @@ A call that ends in a terminal after `.Try()` returns a result instead of a valu
 dotnet add package Open.Database.Extensions.Unions
 ```
 
-The package brings Core with it, at the exact version it was built with, because it reads Core internals that are not a stable contract. Its namespace is `Open.Database.Extensions`: adding the package is all it takes.
+The package brings Core with it, at the version it was built with or a later one: it reads Core internals, and CI fails a Core change that removes or changes a member a published Unions package uses. Its namespace is `Open.Database.Extensions`: adding the package is all it takes.
 
 <div style="overflow-x: auto; margin: 1rem 0;"><img src="../images/unions-flow.svg" alt="A terminal after .Try() gives a DbResult (a value, None or an Exception) for First, Single and Scalar, or a DbTry (a value or an Exception) for lists, Any, Count, non-query, return and output. OrElse with a function that gives a value removes None, so a DbResult becomes a DbTry. A catch-all Catch removes the failure: a DbResult becomes a DbOption (a value or None) and a DbTry becomes the plain value. Or, OrDefault, OrNull, OrThrow and Match give the plain value. OnSuccess, OnNone and OnFailure keep every case." style="display: block; width: 100%; min-width: 600px; height: auto;"></div>
 

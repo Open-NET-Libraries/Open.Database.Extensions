@@ -208,6 +208,12 @@ jobs:
           $suffix = "ci.${{ github.run_id }}.${{ github.run_attempt }}"
           # The version prefix of Source/Directory.Build.props, so a version change there never leaves this step behind.
           $prefix = ([xml](Get-Content Source/Directory.Build.props -Raw)).Project.PropertyGroup.VersionPrefix | Where-Object { $_ } | Select-Object -First 1
+          # A package that was patched on its own names its version prefix in its project file; the rest take the shared one.
+          function Get-Prefix($project) {
+            $own = ([xml](Get-Content "Source/$project/*.csproj" -Raw)).Project.PropertyGroup.VersionPrefix | Where-Object { $_ } | Select-Object -First 1
+            if ($own) { $own } else { $prefix }
+          }
+          $coreVersion = "$(Get-Prefix 'Core')-$suffix"
           $feed = Join-Path $env:RUNNER_TEMP 'feed'
           $siblings = 'MSSqlClient', 'Channel', 'Dataflow', 'Extensions', 'Unions'
           foreach ($project in @('Core') + $siblings) {
@@ -218,11 +224,8 @@ jobs:
 
           # The Core package carries the generator and its build targets, and no sibling package holds them back from its consumers.
           Add-Type -AssemblyName System.IO.Compression.FileSystem
-          # A package that was patched on its own names its version prefix in its project file; the rest take the shared one.
           function Read-Package($id, $project) {
-            $own = ([xml](Get-Content "Source/$project/*.csproj" -Raw)).Project.PropertyGroup.VersionPrefix | Where-Object { $_ } | Select-Object -First 1
-            $version = if ($own) { $own } else { $prefix }
-            $path = Join-Path $feed "$id.$version-$suffix.nupkg"
+            $path = Join-Path $feed "$id.$(Get-Prefix $project)-$suffix.nupkg"
             [IO.Compression.ZipFile]::OpenRead($path)
           }
           $core = Read-Package 'Open.Database.Extensions.Core' 'Core'
@@ -242,9 +245,9 @@ jobs:
               if ($dependencies.Count -eq 0) { throw "$id has no dependency on Core" }
               if ($dependencies | Where-Object { $_.exclude -match 'Analyzers|Build' }) { throw "$id keeps Core's generator or build targets from its consumers" }
               # The dependency is on the Core packed here, and the package carries the README and the icon (Source/Directory.Build.props).
-              if ($dependencies | Where-Object { $_.version -notlike "*$prefix-$suffix*" }) { throw "$id depends on a version of Core other than $prefix-$suffix" }
-              # The Unions package reads Core's internals, so it asks for exactly this Core: [x.y.z], where a project reference packs as "x.y.z or later".
-              if ($project -eq 'Unions' -and ($dependencies | Where-Object { $_.version -ne "[$prefix-$suffix]" })) { throw "$id must depend on exactly Core [$prefix-$suffix]" }
+              if ($dependencies | Where-Object { $_.version -ne $coreVersion }) { throw "$id depends on a version of Core other than $coreVersion" }
+              # A project reference packs as "x.y.z or later", with no upper bound: no package pins the Core it needs to one version, so a newer Core never has to wait for a new package.
+              if ($dependencies | Where-Object { $_.version -match '[\[\](),]' }) { throw "$id must depend on Core $coreVersion or later, with no upper bound" }
               foreach ($entry in 'README.md', 'logo.png') {
                 if (-not $package.GetEntry($entry)) { throw "The $id package has no $entry" }
               }
@@ -252,8 +255,11 @@ jobs:
           }
           $variants = [ordered]@{ core = @(); mssqlclient = @('-p:OdxVia=MSSqlClient'); extensions = @('-p:OdxVia=Extensions'); off = @('-p:OdxGenerateMaps=false'); csharp12 = @('-p:LangVersion=12'); nosetup = @('-p:OdxVia=MSSqlClient', '-p:OdxGenerateProviderSetup=false') }
           $failed = @()
+          # The package each variant references is the one whose version it asks for.
+          $via = @{ mssqlclient = 'MSSqlClient'; nosetup = 'MSSqlClient'; extensions = 'Extensions' }
           foreach ($variant in $variants.Keys) {
-            $options = @("-p:OdxFeed=$feed", "-p:OdxPackageVersion=$prefix-$suffix") + $variants[$variant]
+            $viaProject = if ($via.ContainsKey($variant)) { $via[$variant] } else { 'Core' }
+            $options = @("-p:OdxFeed=$feed", "-p:OdxPackageVersion=$(Get-Prefix $viaProject)-$suffix") + $variants[$variant]
             $consumer = 'Tests/Open.Database.Extensions.PackageConsumer.Tests'
             dotnet build $consumer -c Release --no-incremental @options
             if ($LASTEXITCODE -ne 0) { $failed += "$variant (build)"; continue }
