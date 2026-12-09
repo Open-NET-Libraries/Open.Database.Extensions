@@ -53,6 +53,9 @@ jobs:
           dotnet docfx docsite/docfx.json --log docfx-log.json
           if ($LASTEXITCODE -ne 0) { throw "DocFX failed with exit code $LASTEXITCODE" }
 
+      - name: Write llms.txt (one line for each guide page)
+        run: ./docsite/tools/write-llms.ps1
+
       - name: Check that the site has content
         run: |
           $site = 'docsite/_site'
