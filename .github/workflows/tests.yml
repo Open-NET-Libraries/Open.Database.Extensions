@@ -351,6 +351,29 @@ jobs:
           }
           "No style or analyzer findings in $($projects.Count) project(s)."
 
+  # Published packages ask for "this Core or a later one" and call its internals, so a Core that drops or changes a member they use breaks them where nothing else here can see it.
+  core-contract:
+    name: Core stays compatible with published packages
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            10.0.x
+            11.0.x
+
+      - name: Build Core (every target)
+        run: dotnet build Source/Core -c Release
+
+      - name: Check Core against every published 11.x package that uses it
+        run: dotnet run --file .github/tools/check-core-contract.cs -- Source/Core/bin/Release
+
   vulnerable-packages:
     name: Vulnerable packages
     runs-on: windows-latest
