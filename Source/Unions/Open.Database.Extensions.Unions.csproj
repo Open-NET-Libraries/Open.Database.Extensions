@@ -9,9 +9,6 @@
 
 		<!-- Listed below, in order. -->
 		<EnableDefaultCompileItems>false</EnableDefaultCompileItems>
-
-		<!-- Ahead of the shared version of Source/Directory.Build.props: Core and Unions were patched without the other packages. -->
-		<VersionPrefix>11.1.1</VersionPrefix>
 	</PropertyGroup>
 
 	<!-- The main file of a partial class (Name._.cs) compiles first. A file system lists "_" after the letters, and the order of the members

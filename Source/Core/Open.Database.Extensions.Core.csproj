@@ -4,9 +4,6 @@
 		<Description>You write the SQL; this writes the ADO.NET around it. Define a query once, map rows to your types with row readers written at build time, and run it on any ADO.NET provider with best-practice connection handling.</Description>
 		<PackageTags>ado.net;adonet;sql;database;data-access;dbconnection;mapping;stored-procedure;source-generator;connection-factory</PackageTags>
 		<LangVersion>preview</LangVersion>
-
-		<!-- Ahead of the shared version of Source/Directory.Build.props: Core and Unions were patched without the other packages. -->
-		<VersionPrefix>11.1.1</VersionPrefix>
 	</PropertyGroup>
 
 	<ItemGroup>

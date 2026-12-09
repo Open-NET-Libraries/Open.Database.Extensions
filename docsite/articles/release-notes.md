@@ -1,10 +1,8 @@
 # Release notes
 
-Version 11 is `11.1`: `Core` and `Unions` are `11.1.1`, the other packages `11.1.0`. For moving a 10.x codebase, read [Coming from earlier versions](whats-new-11.md) first; this page lists each release.
+Version 11 is `11.1.0`. For moving a 10.x codebase, read [Coming from earlier versions](whats-new-11.md) first; this page lists each release.
 
 ## Version 11.1.1
-
-`Core` and `Unions` only. Update the two together, as `Unions` requires the Core it was built with.
 
 **An asynchronous scalar on SQL Server allocates less.** With `Microsoft.Data.SqlClient` 7 or later, `ExecuteScalarAsync` on a definition, on a command and after `.Try()` reads the value through a reader, in the steps SqlClient's own `ExecuteScalarAsync` takes: 336 bytes less per call (measured on .NET 11, SqlClient 8.0.0, SQL Server 2022). The value, the exception, output parameters and return values are as before. Synchronous calls, other providers and earlier SqlClient versions are unchanged.
 

@@ -121,7 +121,7 @@ public static class ScalarExecutionTests
 	}
 
 	[Fact]
-	public static async Task PassesTheTokenToEveryStep()
+	public static async Task PassesTheTokenToEveryRead()
 	{
 		using var source = new CancellationTokenSource();
 		var reader = new ScriptedReader();

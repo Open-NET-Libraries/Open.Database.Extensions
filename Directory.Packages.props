@@ -52,7 +52,7 @@
 		<PackageVersion Include="coverlet.collector" Version="10.1.1" />
 		<PackageVersion Include="NSubstitute" Version="6.2.0" />
 		<PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
-		<!-- 11.0.0 supports .NET 10 and later only; the net472 consumer project takes the newest 10.x. -->
+		<!-- 11.x supports .NET 10 and later only; the net472 consumer project takes the newest 10.x. -->
 		<PackageVersion Include="Microsoft.Data.Sqlite" Version="11.0.1" Condition="'$(TargetFramework)' != 'net472'" />
 		<PackageVersion Include="Microsoft.Data.Sqlite" Version="10.0.16" Condition="'$(TargetFramework)' == 'net472'" />
 	</ItemGroup>
