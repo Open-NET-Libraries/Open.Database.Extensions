@@ -26,8 +26,8 @@ namespace Open.Database.Extensions;
 // parameters allocates exactly one array. A call that is nothing but one AddParams
 // holds that object itself and no array.
 //
-// Once a call of the definition has been bound, the definition keeps its keys
-// (DbQuery.ParamKeys, set once, never changed). A new call whose keys are those, one
+// Once calls of the definition have been bound twice, the definition keeps the keys
+// of one of them (DbQuery.ParamKeys, set once, never changed). A new call whose keys are those, one
 // by one, keeps only its values, one slot each, and reads entry i's key from there:
 // half the array. Slot i of such an array only ever holds a value for key i, so the
 // compare-and-swap that claims an entry is the one above, on the value's slot (a value
@@ -262,19 +262,17 @@ readonly struct ParamList
 	/// <param name="first">The key of the call's first entry.</param>
 	/// <param name="second">The key of its second entry, or <see langword="null"/> when it has one.</param>
 	/// <returns>The keys; <see langword="null"/> when the call keeps its keys next to its values.</returns>
-	// A call whose keys differ is remembered here, so the next ones skip the copy.
+	// A call that starts with other keys copies nothing, so it leaves ParamKeysDiffer as it is:
+	// a call that is only built, never run, does not end the saving for the calls after it.
 	static object[]? KeysStartingWith(DbQuery definition, object first, object? second)
 	{
 		object[]? keys = definition.ParamKeys;
-		if (keys is null || definition.ParamKeysDiffer) return null;
-		if (SameKey(keys[0], first)
-			&& (second is null || keys.Length > 1 && SameKey(keys[1], second)))
-		{
-			return keys;
-		}
-
-		definition.NoteParamKeysDiffer();
-		return null;
+		return keys is not null
+			&& !definition.ParamKeysDiffer
+			&& SameKey(keys[0], first)
+			&& (second is null || keys.Length > 1 && SameKey(keys[1], second))
+			? keys
+			: null;
 	}
 
 	/// <summary>
@@ -296,9 +294,11 @@ readonly struct ParamList
 	/// <param name="kept">The remembered key.</param>
 	/// <param name="key">The key added.</param>
 	/// <returns><see langword="true"/> if either can stand for the other; otherwise, <see langword="false"/>.</returns>
-	// A NameSet.Entry and a DerivedExpression are one object per name and per text,
-	// and the marker is one object. A written name is compared as KeyEquals does,
-	// and a typed name as DbQuery.PairFor finds one, past its last remembered pair too.
+	// A NameSet.Entry is one object per name of the set, and the marker is one object.
+	// A DerivedExpression is one object per string instance of the argument's text: an
+	// equal text in another string instance does not match, and the call only keeps its
+	// keys next to its values. A written name is compared as KeyEquals does, and a typed
+	// name as DbQuery.PairFor finds one, past its last remembered pair too.
 	static bool SameKey(object kept, object key)
 		=> ReferenceEquals(kept, key)
 		|| (kept, key) switch
@@ -433,12 +433,21 @@ readonly struct ParamList
 			}
 		}
 
-		// The first call bound with its keys next to its values lends them to the calls after it.
+		// Taken from the second bind, not the first: a definition made for one call allocates nothing more.
+		// No more keys than the array of pairs holds values, so a call that keeps values only never
+		// allocates more than one that keeps pairs (NoteParams above has already raised the capacity).
 		if (!HoldsValuesOnly
 			&& _items is object?[] pairs
 			&& Count > 0
+			&& Count <= 2 * definition.ParamCapacity
 			&& definition.ParamKeys is null)
 		{
+			if (!definition.BoundOnce)
+			{
+				definition.NoteBoundOnce();
+				return;
+			}
+
 			var keys = new object[Count];
 			for (int i = 0; i < keys.Length; i++)
 				keys[i] = pairs[i * 2]!;

@@ -236,8 +236,9 @@ public static class DbQueryPathsAllocationTests
 	// A name spelled without its prefix costs the provider an allocation for every parameter when it is sent as written (SQLite builds
 	// the prefixed names to look for). The definition has scanned the text, so a written name is sent as the text declares it and
 	// both spellings cost the same.
-	// The floor is the same call written by hand with the prefixed names; what a call adds to it is the array that holds the values
-	// (16 B a value), so the growth from five parameters to ten is 80 B more than the floor's.
+	// The floor is the same call written by hand with the prefixed names; what a call adds to it is the array that holds the values.
+	// Each definition has run, so a call keeps only its values (8 B a value): the growth from five parameters to ten is 40 B more
+	// than the floor's. Derived names get definitions of their own: a definition keeps the keys of one way of naming.
 	[Fact]
 	public static void AWrittenName_CostsTheProviderNothingMore_WithOrWithoutItsPrefix()
 	{
@@ -252,6 +253,8 @@ public static class DbQueryPathsAllocationTests
 		var q10 = DbQuery.Text("select @p0 + @p1 + @p2 + @p3 + @p4 + @p5 + @p6 + @p7 + @p8 + @p9");
 		MappedDbQuery<long> m5 = q5.Map<long>();
 		MappedDbQuery<long> m10 = q10.Map<long>();
+		MappedDbQuery<long> d5 = DbQuery.Text("select @p0 + @p1 + @p2 + @p3 + @p4").Map<long>();
+		MappedDbQuery<long> d10 = DbQuery.Text("select @p0 + @p1 + @p2 + @p3 + @p4 + @p5 + @p6 + @p7 + @p8 + @p9").Map<long>();
 
 		void raw5()
 		{
@@ -284,11 +287,11 @@ public static class DbQueryPathsAllocationTests
 
 		void bare5() => _ = m5.Using(c).AddParam("p0", p0).AddParam("p1", p1).AddParam("p2", p2).AddParam("p3", p3).AddParam("p4", p4).FirstOrDefault();
 		void at5() => _ = m5.Using(c).AddParam("@p0", p0).AddParam("@p1", p1).AddParam("@p2", p2).AddParam("@p3", p3).AddParam("@p4", p4).FirstOrDefault();
-		void derived5() => _ = m5.Using(c).AddParam(p0).AddParam(p1).AddParam(p2).AddParam(p3).AddParam(p4).FirstOrDefault();
+		void derived5() => _ = d5.Using(c).AddParam(p0).AddParam(p1).AddParam(p2).AddParam(p3).AddParam(p4).FirstOrDefault();
 		void before5() => _ = m5.AddParam("p0", p0).AddParam("p1", p1).AddParam("p2", p2).AddParam("p3", p3).AddParam("p4", p4).Using(c).FirstOrDefault();
 		void bare10() => _ = m10.Using(c).AddParam("p0", p0).AddParam("p1", p1).AddParam("p2", p2).AddParam("p3", p3).AddParam("p4", p4).AddParam("p5", p5).AddParam("p6", p6).AddParam("p7", p7).AddParam("p8", p8).AddParam("p9", p9).FirstOrDefault();
 		void at10() => _ = m10.Using(c).AddParam("@p0", p0).AddParam("@p1", p1).AddParam("@p2", p2).AddParam("@p3", p3).AddParam("@p4", p4).AddParam("@p5", p5).AddParam("@p6", p6).AddParam("@p7", p7).AddParam("@p8", p8).AddParam("@p9", p9).FirstOrDefault();
-		void derived10() => _ = m10.Using(c).AddParam(p0).AddParam(p1).AddParam(p2).AddParam(p3).AddParam(p4).AddParam(p5).AddParam(p6).AddParam(p7).AddParam(p8).AddParam(p9).FirstOrDefault();
+		void derived10() => _ = d10.Using(c).AddParam(p0).AddParam(p1).AddParam(p2).AddParam(p3).AddParam(p4).AddParam(p5).AddParam(p6).AddParam(p7).AddParam(p8).AddParam(p9).FirstOrDefault();
 
 		// The order of the columns of a round.
 		long[][] rounds = RoundsOf(raw5, raw10, bare5, at5, derived5, before5, bare10, at10, derived10);
@@ -305,8 +308,8 @@ public static class DbQueryPathsAllocationTests
 		Near(0, Median(rounds, static r => r[Bare10] - r[At10]));
 		Near(0, Median(rounds, static r => r[Derived10] - r[At10]));
 
-		// Over the floor a call adds 16 B for each value it holds, and nothing the provider does for a name.
-		Near(16 * 5, Median(rounds, static r => r[Bare10] - r[Bare5] - (r[Raw10] - r[Raw5])));
+		// Over the floor a call adds 8 B for each value it holds, and nothing the provider does for a name.
+		Near(8 * 5, Median(rounds, static r => r[Bare10] - r[Bare5] - (r[Raw10] - r[Raw5])));
 #endif
 	}
 
@@ -330,9 +333,13 @@ public static class DbQueryPathsAllocationTests
 		long cold1 = BytesPerCall(() => Sink(m1.Using(c).AddParam("p0", p0)));
 		long cold5 = BytesPerCall(() => Sink(m5.Using(c).AddParam("p0", p0).AddParam("p1", p1).AddParam("p2", p2).AddParam("p3", p3).AddParam("p4", p4)));
 
-		_ = m1.Using(c).AddParam("p0", p0).FirstOrDefault();
-		_ = m5.Using(c).AddParam("p0", p0).AddParam("p1", p1).AddParam("p2", p2).AddParam("p3", p3).AddParam("p4", p4).FirstOrDefault();
-		_ = d5.Using(c).AddParam(p0).AddParam(p1).AddParam(p2).AddParam(p3).AddParam(p4).FirstOrDefault();
+		// The definition takes the keys of its second bind.
+		for (int run = 0; run < 2; run++)
+		{
+			_ = m1.Using(c).AddParam("p0", p0).FirstOrDefault();
+			_ = m5.Using(c).AddParam("p0", p0).AddParam("p1", p1).AddParam("p2", p2).AddParam("p3", p3).AddParam("p4", p4).FirstOrDefault();
+			_ = d5.Using(c).AddParam(p0).AddParam(p1).AddParam(p2).AddParam(p3).AddParam(p4).FirstOrDefault();
+		}
 
 		// After one has run.
 		long warm1 = BytesPerCall(() => Sink(m1.Using(c).AddParam("p0", p0)));
@@ -342,7 +349,7 @@ public static class DbQueryPathsAllocationTests
 		long warmDerived5 = BytesPerCall(() => Sink(d5.Using(c).AddParam(p0).AddParam(p1).AddParam(p2).AddParam(p3).AddParam(p4)));
 
 		// After a call added the values in another order: the keys differ, and every new call keeps its keys again.
-		_ = m5.Using(c).AddParam("p4", p4).AddParam("p3", p3).AddParam("p2", p2).AddParam("p1", p1).AddParam("p0", p0).FirstOrDefault();
+		_ = m5.Using(c).AddParam("p0", p0).AddParam("p2", p2).AddParam("p1", p1).AddParam("p3", p3).AddParam("p4", p4).FirstOrDefault();
 		long differ5 = BytesPerCall(() => Sink(m5.Using(c).AddParam("p0", p0).AddParam("p1", p1).AddParam("p2", p2).AddParam("p3", p3).AddParam("p4", p4)));
 
 		Report($"keys kept by the definition, 1 / 5 strings: before a run {cold1} / {cold5}; after {warm1} / {warm5} "
@@ -352,6 +359,51 @@ public static class DbQueryPathsAllocationTests
 		Same(24 + 16 * 5, cold5, differ5);
 		Same(24 + 8, warm1);
 		Same(24 + 8 * 5, warm5, warmAt5, warmBefore5, warmDerived5);
+#endif
+	}
+
+	// A definition made for one call and dropped: its bind allocates what the bind of a call that keeps its keys next to its
+	// values does, and nothing for keys it would never lend.
+	[Fact]
+	public static void ADefinitionMadeForOneCall_BindsWithoutAllocatingKeys()
+	{
+#if DEBUG
+		Assert.Skip("Release only.");
+#else
+		const string Sql = "select @p0, @p1, @p2, @p3, @p4";
+		const string p0 = Value, p1 = Value, p2 = Value, p3 = Value, p4 = Value;
+		using var c = new SqliteConnection("Data Source=:memory:");
+		using SqliteCommand command = c.CreateCommand();
+
+		void Bind(DbQuery definition, DbQueryCall call)
+		{
+			command.Parameters.Clear();
+			BindState state = default;
+			call.Params.BindAll(command, definition, definition.TextNames, ref state);
+		}
+
+		// A kept definition whose calls differ: every new call keeps pairs and lends nothing.
+		var kept = DbQuery.Text(Sql);
+		for (int run = 0; run < 2; run++)
+			Bind(kept, kept.Using(c).AddParam("p0", p0).AddParam("p1", p1).AddParam("p2", p2).AddParam("p3", p3).AddParam("p4", p4));
+
+		Sink(kept.Using(c).AddParam("p0", p0).AddParam("p1", p1).AddParam("p2", p2).AddParam("p3", p3).AddParam("p4", p4).AddParam("p5", p0));
+		Assert.True(kept.ParamKeysDiffer);
+
+		long oneOffBuilt = BytesPerCall(() => Sink(DbQuery.Text(Sql).Using(c).AddParam("p0", p0).AddParam("p1", p1).AddParam("p2", p2).AddParam("p3", p3).AddParam("p4", p4)));
+		long oneOffBound = BytesPerCall(() =>
+		{
+			var once = DbQuery.Text(Sql);
+			Bind(once, once.Using(c).AddParam("p0", p0).AddParam("p1", p1).AddParam("p2", p2).AddParam("p3", p3).AddParam("p4", p4));
+		});
+		long keptBuilt = BytesPerCall(() => Sink(kept.Using(c).AddParam("p0", p0).AddParam("p1", p1).AddParam("p2", p2).AddParam("p3", p3).AddParam("p4", p4)));
+		long keptBound = BytesPerCall(() => Bind(kept, kept.Using(c).AddParam("p0", p0).AddParam("p1", p1).AddParam("p2", p2).AddParam("p3", p3).AddParam("p4", p4)));
+
+		Report($"one-off definition: built {oneOffBuilt}, bound {oneOffBound}; kept definition with pairs: built {keptBuilt}, bound {keptBound}");
+
+		// The bind of a one-off definition costs what the bind of pairs costs.
+		Same(24 + 16 * 5, keptBuilt);
+		Near(keptBound - keptBuilt, oneOffBound - oneOffBuilt);
 #endif
 	}
 }

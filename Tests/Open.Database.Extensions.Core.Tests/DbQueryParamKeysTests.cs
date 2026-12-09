@@ -51,18 +51,26 @@ public static class DbQueryParamKeysTests
 	static Echo One(IExecuteReader call)
 		=> Assert.Single(call.Map<Echo>().ToList());
 
-	// A new definition whose keys are a, b and c, in that order, learned from one run.
+	// Runs a call twice: the definition takes its keys from the second bind.
+	static Echo Twice(IExecuteReader call)
+	{
+		Echo first = One(call);
+		Assert.Equal(first, One(call));
+		return first;
+	}
+
+	// A new definition whose keys are a, b and c, in that order, learned from two runs.
 	static DbQuery Learned()
 	{
 		var q = DbQuery.Text(EchoSql);
-		Assert.Equal(new Echo(1, 2, 3), One(q.Using(Source).AddParam("a", 1).AddParam("b", 2).AddParam("c", 3)));
+		Assert.Equal(new Echo(1, 2, 3), Twice(q.Using(Source).AddParam("a", 1).AddParam("b", 2).AddParam("c", 3)));
 		Assert.NotNull(q.ParamKeys);
 		Assert.False(q.ParamKeysDiffer);
 		return q;
 	}
 
 	[Fact]
-	public static void TheFirstBoundCall_LendsItsKeys_AndALaterCallKeepsValuesOnly_AndSendsTheSame()
+	public static void TheSecondBoundCall_LendsItsKeys_AndALaterCallKeepsValuesOnly_AndSendsTheSame()
 	{
 		var q = DbQuery.Text(EchoSql);
 		using var c = new Tracked();
@@ -70,6 +78,11 @@ public static class DbQueryParamKeysTests
 		DbQueryCall cold = q.Using(c).AddParam("a", 1).AddParam("b", 2).AddParam("c", 3);
 		Assert.False(cold.Params.HoldsValuesOnly);
 		Assert.Null(q.ParamKeys);
+
+		// The first bind only marks the definition: a definition made for one call allocates nothing more.
+		Assert.Equal(new Echo(1, 2, 3), One(cold));
+		Assert.Null(q.ParamKeys);
+		Assert.True(q.BoundOnce);
 
 		Assert.Equal(new Echo(1, 2, 3), One(cold));
 		object[]? keys = q.ParamKeys;
@@ -80,7 +93,7 @@ public static class DbQueryParamKeysTests
 		DbQueryCall warm = q.Using(c).AddParam("@a", 1).AddParam("b", 2).AddParam("@c", 3);
 		Assert.True(warm.Params.HoldsValuesOnly);
 		Assert.Equal(new Echo(1, 2, 3), One(warm));
-		Assert.Equal(c.SentTo(0), c.SentTo(1));
+		Assert.Equal(c.SentTo(0), c.SentTo(2));
 
 		// Running again, and running the cold call again, changes nothing.
 		Assert.Equal(new Echo(1, 2, 3), One(cold));
@@ -117,7 +130,7 @@ public static class DbQueryParamKeysTests
 		for (int i = 0; i < DbQuery.MaxPairs; i++)
 			_ = typedSql.PairFor("filler" + i, ParamSpec.Of(DbType.Int32));
 
-		Assert.Equal(new Echo(1, 2, 3), One(typedSql.Using(Source).AddParam("a", 1, DbType.Int32).AddParam("b", 2).AddParam("c", 3)));
+		Assert.Equal(new Echo(1, 2, 3), Twice(typedSql.Using(Source).AddParam("a", 1, DbType.Int32).AddParam("b", 2).AddParam("c", 3)));
 		DbQueryCall typedWarm = typedSql.Using(c).AddParam("a", 1, DbType.Int32).AddParam("b", 2);
 		DbQueryCall typedCold = DbQuery.Text("select @a as A, @b as B, @c as C").Using(c).AddParam("a", 1, DbType.Int32).AddParam("b", 2);
 		Assert.True(typedWarm.Params.HoldsValuesOnly);
@@ -132,7 +145,7 @@ public static class DbQueryParamKeysTests
 		// Derived names, and the members of an object.
 		int p = 5;
 		DbQuery derived = DbQuery.Text("select @p as A, @p as B, @p as C");
-		Assert.Equal(new Echo(5, 5, 5), One(derived.Using(Source).AddParam(p)));
+		Assert.Equal(new Echo(5, 5, 5), Twice(derived.Using(Source).AddParam(p)));
 		DbQueryCall derivedWarm = derived.Using(c).AddParam(p);
 		Assert.True(derivedWarm.Params.HoldsValuesOnly);
 		Assert.True(derivedWarm.Params.NeedsNames);
@@ -150,13 +163,13 @@ public static class DbQueryParamKeysTests
 		using var c = new Tracked();
 
 		DbQueryCall cold = q.Using(c).AddParams(new { a = 1 }).AddParam("b", 2).AddParam("c", 3);
-		Assert.Equal(new Echo(1, 2, 3), One(cold));
+		Assert.Equal(new Echo(1, 2, 3), Twice(cold));
 
 		DbQueryCall warm = q.Using(c).AddParams(new { a = 1 }).AddParam("b", 2).AddParam("c", 3);
 		Assert.True(warm.Params.HoldsValuesOnly);
 		Assert.True(warm.Params.NeedsNames);
 		Assert.Equal(new Echo(1, 2, 3), One(warm));
-		Assert.Equal(c.SentTo(0), c.SentTo(1));
+		Assert.Equal(c.SentTo(0), c.SentTo(2));
 		Assert.Equal(cold, warm);
 		Assert.Equal(cold.GetHashCode(), warm.GetHashCode());
 
@@ -293,9 +306,10 @@ public static class DbQueryParamKeysTests
 						for (int i = 0; i < 4; i++)
 						{
 							int v = mine * 100 + i;
+							// The other order starts with the remembered key, so it keeps values only and is copied at its second.
 							DbQueryCall call = ((mine + i) % 2) == 0
 								? q.Using(Source).AddParam("a", v).AddParam("b", v + 1).AddParam("c", v + 2)
-								: q.Using(Source).AddParam("b", v + 1).AddParam("a", v).AddParam("c", v + 2);
+								: q.Using(Source).AddParam("a", v).AddParam("c", v + 2).AddParam("b", v + 1);
 							Echo echo = One(call);
 							if (echo != new Echo(v, v + 1, v + 2))
 								failures.Enqueue($"thread {mine}, call {i}: {echo}");
@@ -360,6 +374,125 @@ public static class DbQueryParamKeysTests
 			Assert.Equal(new Echo(7, 8, 9), One(q.Using(Source).AddParam("c", 9).AddParam("b", 8).AddParam("a", 7)));
 			Assert.Same(keys, q.ParamKeys);
 		}
+	}
+
+	// The keys are published while other threads have calls half built: a call started before keeps pairs to its end, one
+	// started after keeps values only, and each sends its own values.
+	[Fact]
+	public static void PublishingTheKeys_RacingCallsStillBeingBuilt_LosesNothingAndCrossesNothing()
+	{
+		var failures = new ConcurrentQueue<string>();
+
+		for (int round = 0; round < Rounds; round++)
+		{
+			var q = DbQuery.Text(EchoSql);
+			Assert.Equal(new Echo(0, 0, 0), One(q.Using(Source).AddParam("a", 0).AddParam("b", 0).AddParam("c", 0)));
+			Assert.Null(q.ParamKeys);
+			using var gate = new Barrier(Threads);
+			var threads = new Thread[Threads];
+			for (int t = 0; t < Threads; t++)
+			{
+				int mine = t;
+				threads[t] = new Thread(() =>
+				{
+					try
+					{
+						DbQueryCall half = q.Using(Source).AddParam("a", mine);
+						gate.SignalAndWait();
+						if (mine % 4 == 0)
+						{
+							// Binds, and so publishes the keys, while the others go on.
+							Echo bound = One(q.Using(Source).AddParam("a", mine).AddParam("b", -1).AddParam("c", -2));
+							if (bound != new Echo(mine, -1, -2)) failures.Enqueue($"thread {mine}: {bound}");
+						}
+
+						DbQueryCall full = half.AddParam("b", mine + 1).AddParam("c", mine + 2);
+						DbQueryCall late = q.Using(Source).AddParam("a", mine * 10).AddParam("b", mine * 10 + 1);
+						DbQueryCall lateFull = late.AddParam("c", mine * 10 + 2);
+						Echo echo = One(full);
+						if (echo != new Echo(mine, mine + 1, mine + 2)) failures.Enqueue($"thread {mine}: {echo}");
+						Echo lateEcho = One(lateFull);
+						if (lateEcho != new Echo(mine * 10, mine * 10 + 1, mine * 10 + 2))
+							failures.Enqueue($"thread {mine}, late: {lateEcho}");
+
+						if (full.Params.HoldsValuesOnly) failures.Enqueue($"thread {mine}: a call started before the keys changed its layout");
+					}
+					catch (Exception ex)
+					{
+						failures.Enqueue($"thread {mine}: {ex.GetType().Name}: {ex.Message}");
+					}
+				});
+				threads[t].Start();
+			}
+
+			foreach (Thread thread in threads) thread.Join();
+			Assert.Empty(failures);
+			Assert.NotNull(q.ParamKeys);
+			Assert.False(q.ParamKeysDiffer);
+			Assert.True(q.Using(Source).AddParam("a", 1).Params.HoldsValuesOnly);
+		}
+	}
+
+	// A call that is only built with another first key copies nothing and leaves the saving to the calls after it.
+	[Fact]
+	public static void ACallBuiltWithAnotherFirstKey_AndNeverRun_LeavesTheSaving()
+	{
+		DbQuery q = Learned();
+		using var c = new Tracked();
+
+		DbQueryCall other = q.Using(c).AddParam("c", 3).AddParam("b", 2).AddParam("a", 1);
+		Assert.False(other.Params.HoldsValuesOnly);
+		Assert.False(q.ParamKeysDiffer);
+		_ = q.Using(c).AddParams(new { b = 2 }).AddParam("a", 1);
+		Assert.False(q.ParamKeysDiffer);
+
+		DbQueryCall same = q.Using(c).AddParam("a", 1).AddParam("b", 2).AddParam("c", 3);
+		Assert.True(same.Params.HoldsValuesOnly);
+		Assert.Equal(new Echo(1, 2, 3), One(same));
+
+		// Run too, it is sent as given, and the saving stays.
+		Assert.Equal(new Echo(1, 2, 3), One(other));
+		Assert.False(q.ParamKeysDiffer);
+		Assert.True(q.Using(c).AddParam("a", 1).Params.HoldsValuesOnly);
+	}
+
+	// A first bind with more values than the definition's array of pairs holds lends no keys: a later shorter call would keep
+	// more values than a call that keeps pairs. A bind that fits lends them.
+	[Fact]
+	public static void ABindLongerThanTheArrayOfPairs_LendsNoKeys()
+	{
+		var q = DbQuery.Text("select @a as A, @a as B, @a as C");
+		Assert.Equal(1, q.ParamCapacity);
+		Assert.Equal(new Echo(1, 1, 1), Twice(q.Using(Source).AddParam("a", 1).AddParam("x", 2).AddParam("y", 3).AddParam("z", 4)));
+		Assert.Null(q.ParamKeys);
+		Assert.False(q.Using(Source).AddParam("a", 1).Params.HoldsValuesOnly);
+
+		Assert.Equal(new Echo(1, 1, 1), Twice(q.Using(Source).AddParam("a", 1).AddParam("x", 2)));
+		Assert.Equal(2, q.ParamKeys!.Length);
+		Assert.True(q.Using(Source).AddParam("a", 1).Params.HoldsValuesOnly);
+	}
+
+	// A procedure declares no names: the bind raises the capacity first, so a call of more than four values still lends its keys.
+	[Fact]
+	public static void AProcedureOfElevenValues_LendsItsKeys()
+	{
+		var procedure = DbQuery.Procedure("Echo");
+		using var c = new SqliteConnection("Data Source=:memory:");
+		DbQueryCall call = procedure.Using(c).AddParam("p0", 0);
+		for (int i = 1; i < 11; i++) call = call.AddParam("p" + i, i);
+
+		for (int run = 0; run < 2; run++)
+		{
+			using DbCommand command = c.CreateCommand();
+			BindState state = default;
+			call.Params.BindAll(command, procedure, null, ref state);
+			Assert.Equal(11, command.Parameters.Count);
+		}
+
+		Assert.Equal(11, procedure.ParamCapacity);
+		Assert.Equal(11, procedure.ParamKeys!.Length);
+		DbQueryCall again = procedure.Using(c).AddParam("p0", 0).AddParam("p1", 1);
+		Assert.True(again.Params.HoldsValuesOnly);
 	}
 
 	// A call with fewer values than the keys keeps values only; one with more, or another key, moves to keys next to values

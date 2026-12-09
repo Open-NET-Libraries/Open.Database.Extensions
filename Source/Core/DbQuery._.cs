@@ -154,7 +154,7 @@ public sealed partial class DbQuery : IEquatable<DbQuery>
 
 	/// <summary>
 	/// Gets the keys of the parameters of one call of this definition that was
-	/// bound, in the order they were added; <see langword="null"/> until one is bound.
+	/// bound, in the order they were added; <see langword="null"/> until calls are bound twice (<see cref="BoundOnce"/>).
 	/// </summary>
 	/// <remarks>
 	/// A later call whose keys are these, one by one, keeps only its values and
@@ -168,17 +168,39 @@ public sealed partial class DbQuery : IEquatable<DbQuery>
 	/// Remembers the keys of a call that was bound, unless keys are remembered already.
 	/// </summary>
 	/// <param name="keys">The keys, in the order they were added. Not changed after this.</param>
-	// One compare-and-swap: the first call to be bound sets them for every call after it.
 	internal void NoteParamKeys(object[] keys)
 		=> Interlocked.CompareExchange(ref _paramKeys, keys, null);
 
 	/// <summary>
-	/// Gets whether a call of this definition added keys other than <see cref="ParamKeys"/>.
+	/// Gets whether a call of this definition that could lend its keys has been
+	/// bound before.
 	/// </summary>
 	/// <remarks>
-	/// Once set it stays set: every new call then keeps its keys next to its values,
-	/// so a definition used with more than one set of keys never copies a call from
-	/// one way of keeping them to the other more than a few times.
+	/// The keys are taken from the second such call, not the first, so a definition
+	/// made for one call and dropped never allocates them.
+	/// </remarks>
+	internal bool BoundOnce
+	{
+		get => Volatile.Read(ref field);
+		private set => Volatile.Write(ref field, value);
+	}
+
+	/// <summary>
+	/// Remembers that a call that could lend its keys was bound.
+	/// </summary>
+	internal void NoteBoundOnce()
+	{
+		if (!BoundOnce) BoundOnce = true;
+	}
+
+	/// <summary>
+	/// Gets whether a call that kept values only added a key other than
+	/// <see cref="ParamKeys"/> and was copied to keep its keys next to its values.
+	/// </summary>
+	/// <remarks>
+	/// Once set it stays set: every new call then keeps its keys next to its values
+	/// from its first value, so such a copy happens again only in a call that was
+	/// already keeping values only when this was set.
 	/// </remarks>
 	internal bool ParamKeysDiffer
 	{
