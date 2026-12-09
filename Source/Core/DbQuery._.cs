@@ -146,19 +146,15 @@ public sealed partial class DbQuery : IEquatable<DbQuery>
 			Volatile.Write(ref _seenParams, count);
 	}
 
-	/// <summary>
-	/// The keys of the parameters of one call that was bound, in the order they
-	/// were added: set once, never changed.
-	/// </summary>
+	/// <summary>The field of <see cref="ParamKeys"/>.</summary>
 	object[]? _paramKeys;
 
 	/// <summary>
-	/// Gets the keys of the parameters of one call of this definition that was
-	/// bound, in the order they were added; <see langword="null"/> until calls are bound twice (<see cref="BoundOnce"/>).
+	/// Gets the parameter keys of one bound call, in the order they were added;
+	/// <see langword="null"/> until they are taken.
 	/// </summary>
 	/// <remarks>
-	/// A later call whose keys are these, one by one, keeps only its values and
-	/// reads each key here. Never changed once set: such a call reads them again
+	/// Never changed once set: a call that keeps values only reads them again
 	/// every time it is bound, compared or hashed.
 	/// </remarks>
 	internal object[]? ParamKeys
@@ -172,12 +168,11 @@ public sealed partial class DbQuery : IEquatable<DbQuery>
 		=> Interlocked.CompareExchange(ref _paramKeys, keys, null);
 
 	/// <summary>
-	/// Gets whether a call of this definition that could lend its keys has been
-	/// bound before.
+	/// Gets whether a call that could lend its keys has been bound before.
 	/// </summary>
 	/// <remarks>
-	/// The keys are taken from the second such call, not the first, so a definition
-	/// made for one call and dropped never allocates them.
+	/// The keys are taken from the second one, so a definition made for one call
+	/// never allocates them.
 	/// </remarks>
 	internal bool BoundOnce
 	{
@@ -194,13 +189,10 @@ public sealed partial class DbQuery : IEquatable<DbQuery>
 	}
 
 	/// <summary>
-	/// Gets whether a call that kept values only added a key other than
-	/// <see cref="ParamKeys"/> and was copied to keep its keys next to its values.
+	/// Gets whether a call that kept values only added a key other than <see cref="ParamKeys"/>.
 	/// </summary>
 	/// <remarks>
-	/// Once set it stays set: every new call then keeps its keys next to its values
-	/// from its first value, so such a copy happens again only in a call that was
-	/// already keeping values only when this was set.
+	/// Stays set, so later calls keep pairs from the start instead of copying to them.
 	/// </remarks>
 	internal bool ParamKeysDiffer
 	{

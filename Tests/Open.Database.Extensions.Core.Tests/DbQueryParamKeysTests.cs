@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Data.Common;
+using System.Runtime.CompilerServices;
 using Microsoft.Data.Sqlite;
 
 namespace Open.Database.Extensions.Tests;
@@ -204,7 +205,8 @@ public static class DbQueryParamKeysTests
 						inPlace[mine] = b.Params.SharesEntriesWith(held.Params);
 						gate.SignalAndWait();
 						DbQueryCall full = b.AddParam("c", mine * 10);
-						if (!full.Params.HoldsValuesOnly) failures.Enqueue($"thread {mine}: not values only");
+						// The branch that got the slot goes on keeping values only; the others moved to pairs.
+						if (full.Params.HoldsValuesOnly != inPlace[mine]) failures.Enqueue($"thread {mine}: values only {full.Params.HoldsValuesOnly}");
 						Echo echo = One(full);
 						if (echo != new Echo(1, mine, mine * 10))
 							failures.Enqueue($"thread {mine}: {echo}");
@@ -436,6 +438,15 @@ public static class DbQueryParamKeysTests
 			Assert.False(q.ParamKeysDiffer);
 			Assert.True(q.Using(Source).AddParam("a", 1).Params.HoldsValuesOnly);
 		}
+	}
+
+	// A ParamList is part of every call: what it keeps beside its array must not make it, or a call, larger.
+	[Fact]
+	public static void TheParameterList_AndACall_KeepTheirSize()
+	{
+		Assert.SkipUnless(IntPtr.Size == 8, "The sizes are those of a 64-bit process.");
+		Assert.Equal(16, Unsafe.SizeOf<ParamList>());
+		Assert.Equal(32, Unsafe.SizeOf<DbQueryCall>());
 	}
 
 	// A call that is only built with another first key copies nothing and leaves the saving to the calls after it.
