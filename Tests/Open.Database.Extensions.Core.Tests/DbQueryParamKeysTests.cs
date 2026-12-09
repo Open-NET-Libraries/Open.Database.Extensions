@@ -143,7 +143,7 @@ public static class DbQueryParamKeysTests
 			DbQuery.Text("select @a as A, @b as B, @c as C").Using(c).AddParam("a", 1, DbType.Int64).AddParam("b", 2));
 
 		// Derived names, and the members of an object.
-		int p = 5;
+		const int p = 5;
 		DbQuery derived = DbQuery.Text("select @p as A, @p as B, @p as C");
 		Assert.Equal(new Echo(5, 5, 5), Twice(derived.Using(Source).AddParam(p)));
 		DbQueryCall derivedWarm = derived.Using(c).AddParam(p);
