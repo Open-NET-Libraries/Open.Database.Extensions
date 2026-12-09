@@ -13,7 +13,7 @@ public static class ParamTypeGateAllocationTests
 
 	// AddParams sends the member's name as the parameter's name: it must stay "data". Nothing reads it in C#.
 	// ReSharper disable once NotAccessedPositionalProperty.Local
-	sealed record Args(string data);
+	sealed record Args(string _);
 
 	static readonly Args Values = new(Value);
 

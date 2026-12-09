@@ -27,7 +27,7 @@ public static class SharedBoxLocalDbTests
 			"ode_box");
 		await using SqlConnection connection = LocalDbFixture.Create();
 		await connection.OpenAsync(Token);
-		DbNonQuery write = DbNonQuery.Procedure("dbo." + procedure.Name);
+		var write = DbNonQuery.Procedure("dbo." + procedure.Name);
 
 		// Every shared int, with both bools: the input comes back as an InputOutput value, and the saw values as Output ones.
 		for (int n = -1; n <= 255; n++)

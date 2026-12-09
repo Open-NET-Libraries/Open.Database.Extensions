@@ -82,7 +82,7 @@ public static class ScalarExecutionTests
 		ProviderCommands.Register(typeof(PartlySwitchedCommand), CommandSwitches.ScalarThroughReader);
 
 		Assert.True(ProviderCommands.Has(typeof(PartlySwitchedCommand), CommandSwitches.ScalarThroughReader));
-		Assert.False(ProviderCommands.Has(typeof(PartlySwitchedCommand), CommandSwitches.ScalarThroughReader | (CommandSwitches)2));
+		Assert.False(ProviderCommands.Has(typeof(PartlySwitchedCommand), CommandSwitches.ScalarThroughReader | CommandSwitches.SharesBoxes));
 		Assert.False(ProviderCommands.Has(typeof(PartlySwitchedCommand), CommandSwitches.None));
 	}
 

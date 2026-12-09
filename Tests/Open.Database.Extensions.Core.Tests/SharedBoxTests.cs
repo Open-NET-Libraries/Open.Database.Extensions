@@ -1,5 +1,4 @@
 using Microsoft.Data.Sqlite;
-using Open.Database.Extensions.Synchronous;
 using System.Data.Common;
 using System.Runtime.CompilerServices;
 
@@ -235,12 +234,12 @@ public static class SharedBoxTests
 #else
 		MappedDbQuery<long> query = DbQuery.Text("select @v").Map<long>();
 		using var c = new SqliteConnection("Data Source=:memory:");
-		bool yes = true;
+		const bool yes = true;
 		bool? no = false;
-		int small = 255, large = 256;
+		const int small = 255, large = 256;
 		int? optional = -1;
-		long wide = 1;
-		DayOfWeek day = DayOfWeek.Monday;
+		const long wide = 1;
+		const DayOfWeek day = DayOfWeek.Monday;
 
 		long none = BytesPerCall(() => Sink(query.Using(c).AddParam("v", "text")));
 
@@ -268,9 +267,9 @@ public static class SharedBoxTests
 		sharing.Open();
 		plain.Open();
 		MappedDbQuery<long> query = DbQuery.Text("select @a + @b + @c + @d").Map<long>();
-		bool yes = true;
+		const bool yes = true;
 		bool? no = false;
-		int small = 3;
+		const int small = 3;
 		int? optional = -1;
 
 		long shared = BytesPerCall(() => Sink(query.Using(sharing).AddParam("a", yes).AddParam("b", no).AddParam("c", small).AddParam("d", optional).FirstOrDefault()));
@@ -310,7 +309,7 @@ public static class SharedBoxTests
 
 #if !DEBUG
 	[MethodImpl(MethodImplOptions.NoInlining)]
-	static void Sink<TValue>(TValue value)
+	static void Sink<TValue>(TValue _)
 	{
 	}
 

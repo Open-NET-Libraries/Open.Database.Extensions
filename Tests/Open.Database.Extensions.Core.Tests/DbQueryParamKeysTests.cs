@@ -1,7 +1,7 @@
+using Microsoft.Data.Sqlite;
 using System.Collections.Concurrent;
 using System.Data.Common;
 using System.Runtime.CompilerServices;
-using Microsoft.Data.Sqlite;
 
 namespace Open.Database.Extensions.Tests;
 
@@ -145,7 +145,7 @@ public static class DbQueryParamKeysTests
 
 		// Derived names, and the members of an object.
 		const int p = 5;
-		DbQuery derived = DbQuery.Text("select @p as A, @p as B, @p as C");
+		var derived = DbQuery.Text("select @p as A, @p as B, @p as C");
 		Assert.Equal(new Echo(5, 5, 5), Twice(derived.Using(Source).AddParam(p)));
 		DbQueryCall derivedWarm = derived.Using(c).AddParam(p);
 		Assert.True(derivedWarm.Params.HoldsValuesOnly);
