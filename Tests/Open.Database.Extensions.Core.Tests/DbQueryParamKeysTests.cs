@@ -330,9 +330,9 @@ public static class DbQueryParamKeysTests
 		}
 	}
 
-	// Two sets of keys bound for the first time at the same moment: one set is kept, once, and every call sends its own values.
+	// Two sets of keys bound at the same moment, when either can be taken: one set is kept, once, and every call sends its own values.
 	[Fact]
-	public static void TheFirstBinds_RaceToSetTheKeys_AndOneSetIsKept()
+	public static void BindsRacingToSetTheKeys_OneSetIsKept()
 	{
 		var failures = new ConcurrentQueue<string>();
 
@@ -340,6 +340,9 @@ public static class DbQueryParamKeysTests
 		{
 			var q = DbQuery.Text(EchoSql);
 			NameSet.Entry a = q.TextNames!.Find("a")!, b = q.TextNames.Find("b")!, c = q.TextNames.Find("c")!;
+			// The keys are taken from a second bind: this is the first, so every thread's bind can take them.
+			Assert.Equal(new Echo(0, 0, 0), One(q.Using(Source).AddParam("a", 0).AddParam("b", 0).AddParam("c", 0)));
+			Assert.Null(q.ParamKeys);
 			using var gate = new Barrier(Threads);
 			var threads = new Thread[Threads];
 			for (int t = 0; t < Threads; t++)
@@ -416,6 +419,8 @@ public static class DbQueryParamKeysTests
 							failures.Enqueue($"thread {mine}, late: {lateEcho}");
 
 						if (full.Params.HoldsValuesOnly) failures.Enqueue($"thread {mine}: a call started before the keys changed its layout");
+						// This thread's own bind came first, so the keys were there when the late call started.
+						if (mine % 4 == 0 && !late.Params.HoldsValuesOnly) failures.Enqueue($"thread {mine}: a call started after the keys kept pairs");
 					}
 					catch (Exception ex)
 					{
@@ -456,7 +461,7 @@ public static class DbQueryParamKeysTests
 		Assert.True(q.Using(c).AddParam("a", 1).Params.HoldsValuesOnly);
 	}
 
-	// A first bind with more values than the definition's array of pairs holds lends no keys: a later shorter call would keep
+	// A bind with more values than the definition's array of pairs has slots lends no keys: a later shorter call would keep
 	// more values than a call that keeps pairs. A bind that fits lends them.
 	[Fact]
 	public static void ABindLongerThanTheArrayOfPairs_LendsNoKeys()

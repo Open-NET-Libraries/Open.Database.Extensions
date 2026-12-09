@@ -26,8 +26,9 @@ namespace Open.Database.Extensions;
 // parameters allocates exactly one array. A call that is nothing but one AddParams
 // holds that object itself and no array.
 //
-// Once calls of the definition have been bound twice, the definition keeps the keys
-// of one of them (DbQuery.ParamKeys, set once, never changed). A new call whose keys are those, one
+// A call that keeps pairs, and no more entries than the definition's array of pairs has
+// slots, can lend its keys. When a second such call is bound, the definition keeps its
+// keys (DbQuery.ParamKeys, set once, never changed). A new call whose keys are those, one
 // by one, keeps only its values, one slot each, and reads entry i's key from there:
 // half the array. Slot i of such an array only ever holds a value for key i, so the
 // compare-and-swap that claims an entry is the one above, on the value's slot (a value
@@ -256,7 +257,7 @@ readonly struct ParamList
 
 	/// <summary>
 	/// Gets the definition's keys when a new call can keep values only: keys are
-	/// remembered, no call has differed from them, and they start with the call's.
+	/// remembered, no call has been copied away from them, and they start with the call's.
 	/// </summary>
 	/// <param name="definition">The query definition.</param>
 	/// <param name="first">The key of the call's first entry.</param>
@@ -434,7 +435,7 @@ readonly struct ParamList
 		}
 
 		// Taken from the second bind, not the first: a definition made for one call allocates nothing more.
-		// No more keys than the array of pairs holds values, so a call that keeps values only never
+		// No more keys than the array of pairs has slots, so a call that keeps values only never
 		// allocates more than one that keeps pairs (NoteParams above has already raised the capacity).
 		if (!HoldsValuesOnly
 			&& _items is object?[] pairs

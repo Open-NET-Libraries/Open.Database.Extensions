@@ -209,7 +209,7 @@ public sealed partial class DbQuery : IEquatable<DbQuery>
 	}
 
 	/// <summary>
-	/// Remembers that a call added keys other than <see cref="ParamKeys"/>.
+	/// Remembers that a call that kept values only added a key other than <see cref="ParamKeys"/>.
 	/// </summary>
 	internal void NoteParamKeysDiffer()
 	{
