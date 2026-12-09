@@ -1,4 +1,4 @@
-using Microsoft.Data.SqlClient;
+﻿using Microsoft.Data.SqlClient;
 using Microsoft.Data.Sqlite;
 using Open.Database.Extensions.Core;
 using System.Collections;
@@ -22,12 +22,10 @@ public static class ScalarExecutionTests
 		Assert.False(ProviderCommands.Has(typeof(UnregisteredCommand), CommandSwitches.ScalarThroughReader));
 	}
 
+	// This project references the package, and its module is run before any test (ParamTypeProcedureSwitchOn).
 	[Fact]
 	public static void TheSqlServerPackageRegistersSqlCommand()
-	{
-		// This project references the package, and its module is run before any test (ParamTypeProcedureSwitchOn).
-		Assert.True(ProviderCommands.Has(typeof(SqlCommand), CommandSwitches.ScalarThroughReader));
-	}
+		=> Assert.True(ProviderCommands.Has(typeof(SqlCommand), CommandSwitches.ScalarThroughReader));
 
 	[Fact]
 	public static void OnlyTheExactTypeIsRegistered()
@@ -41,12 +39,13 @@ public static class ScalarExecutionTests
 	[Fact]
 	public static void RegisteringKeepsTheSwitchesAlreadyOn()
 	{
-		ProviderCommands.Register(typeof(RegisteredCommand), CommandSwitches.None);
-		Assert.False(ProviderCommands.Has(typeof(RegisteredCommand), CommandSwitches.ScalarThroughReader));
+		// A type of its own: the registry is process-wide, and tests run in any order.
+		ProviderCommands.Register(typeof(SwitchedCommand), CommandSwitches.None);
+		Assert.False(ProviderCommands.Has(typeof(SwitchedCommand), CommandSwitches.ScalarThroughReader));
 
-		ProviderCommands.Register(typeof(RegisteredCommand), CommandSwitches.ScalarThroughReader);
-		ProviderCommands.Register(typeof(RegisteredCommand), CommandSwitches.None);
-		Assert.True(ProviderCommands.Has(typeof(RegisteredCommand), CommandSwitches.ScalarThroughReader));
+		ProviderCommands.Register(typeof(SwitchedCommand), CommandSwitches.ScalarThroughReader);
+		ProviderCommands.Register(typeof(SwitchedCommand), CommandSwitches.None);
+		Assert.True(ProviderCommands.Has(typeof(SwitchedCommand), CommandSwitches.ScalarThroughReader));
 	}
 
 	[Fact]
@@ -72,6 +71,9 @@ public static class ScalarExecutionTests
 	}
 
 	class RegisteredCommand(DbConnection? connection, Func<DbDataReader> readerFactory)
+		: FakeDbCommand(connection, readerFactory);
+
+	sealed class SwitchedCommand(DbConnection? connection, Func<DbDataReader> readerFactory)
 		: FakeDbCommand(connection, readerFactory);
 
 	sealed class UnregisteredCommand(DbConnection? connection, Func<DbDataReader> readerFactory)

@@ -1,5 +1,3 @@
-using Microsoft.Data.SqlClient;
-
 // Core's source generator reads this mark and switches the package on in a project that references it, used or not.
 [assembly: Open.Database.Extensions.ParamTypeProvider(typeof(Open.Database.Extensions.SqlParamExtensions))]
 
