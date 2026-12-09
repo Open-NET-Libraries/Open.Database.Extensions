@@ -185,6 +185,15 @@ public class ExpressiveSqlCommand : ExpressiveDbCommandBase<SqlConnection, SqlCo
 		}
 	}
 
+	// The parameter names of a procedure, in ordinal order: it takes the procedure's name as @procedure
+	// and answers nothing for a name that has a database part.
+	const string ProcedureNamesQuery
+		= "select name from sys.all_parameters "
+		+ "where object_id = object_id(@procedure) "
+		+ "and parsename(@procedure, 3) is null "
+		+ "and parameter_id > 0 "
+		+ "order by parameter_id";
+
 	// Three bracket-quoted parts of 258 characters (128 doubled, plus the
 	// brackets) and two dots: the longest procedure name the lookup takes.
 	const int ProcedureNameLength = 776;
@@ -198,7 +207,7 @@ public class ExpressiveSqlCommand : ExpressiveDbCommandBase<SqlConnection, SqlCo
 	SqlCommand ProcedureNamesCommand(SqlConnection connection, string procedure)
 	{
 		SqlCommand command = connection.CreateCommand();
-		command.CommandText = ProcedureSchemaNames.SqlServerQuery;
+		command.CommandText = ProcedureNamesQuery;
 		command.CommandTimeout = Timeout; // the command's own timeout (SetTimeout), not the provider's default
 		command.Parameters.Add(
 			"@procedure", SqlDbType.NVarChar, ProcedureNameLength)
