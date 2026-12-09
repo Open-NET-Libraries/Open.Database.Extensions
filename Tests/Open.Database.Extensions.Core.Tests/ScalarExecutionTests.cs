@@ -1,4 +1,4 @@
-﻿using Microsoft.Data.SqlClient;
+using Microsoft.Data.SqlClient;
 using Microsoft.Data.Sqlite;
 using Open.Database.Extensions.Core;
 using System.Collections;
@@ -16,10 +16,14 @@ public static class ScalarExecutionTests
 	static CancellationToken Token => TestContext.Current.CancellationToken;
 
 	[Fact]
-	public static void NoCommandIsReadWithAReaderUntilAProviderRegistersIt()
+	public static async Task NoCommandIsReadWithAReaderUntilAProviderRegistersIt()
 	{
 		Assert.False(ProviderCommands.Has(typeof(SqliteCommand), CommandSwitches.ScalarThroughReader));
-		Assert.False(ProviderCommands.Has(typeof(UnregisteredCommand), CommandSwitches.ScalarThroughReader));
+
+		// Through the call itself: the fake's own ExecuteScalar throws, and it records each reader it is asked for.
+		await using var command = new UnregisteredCommand(new SqliteConnection(), static () => new ScriptedReader());
+		await Assert.ThrowsAsync<NotSupportedException>(() => ScalarExecution.ExecuteAsync(command, Token));
+		Assert.Empty(command.Behaviors);
 	}
 
 	// This project references the package, and its module is run before any test (ParamTypeProcedureSwitchOn).
@@ -28,12 +32,25 @@ public static class ScalarExecutionTests
 		=> Assert.True(ProviderCommands.Has(typeof(SqlCommand), CommandSwitches.ScalarThroughReader));
 
 	[Fact]
-	public static void OnlyTheExactTypeIsRegistered()
+	public static async Task OnlyTheExactTypeIsRegistered()
 	{
 		ProviderCommands.Register(typeof(RegisteredCommand), CommandSwitches.ScalarThroughReader);
 
-		// A type that derives from it, such as a wrapper, is not registered.
+		// A type that derives from it, such as a wrapper, is not registered: it runs its own ExecuteScalarAsync.
 		Assert.False(ProviderCommands.Has(typeof(WrappedCommand), CommandSwitches.ScalarThroughReader));
+		await using var command = new WrappedCommand(new SqliteConnection(), static () => new ScriptedReader());
+		await Assert.ThrowsAsync<NotSupportedException>(() => ScalarExecution.ExecuteAsync(command, Token));
+		Assert.Empty(command.Behaviors);
+	}
+
+	[Fact]
+	public static void RegisteringFromManyThreadsLosesNoSwitch()
+	{
+		// Each thread turns on a switch of its own; every one must be on afterwards.
+		Parallel.For(0, 24, static bit => ProviderCommands.Register(typeof(ManyThreadsCommand), (CommandSwitches)(1 << bit)));
+
+		for (int bit = 0; bit < 24; bit++)
+			Assert.True(ProviderCommands.Has(typeof(ManyThreadsCommand), (CommandSwitches)(1 << bit)), $"switch {bit}");
 	}
 
 	[Fact]
@@ -74,6 +91,9 @@ public static class ScalarExecutionTests
 		: FakeDbCommand(connection, readerFactory);
 
 	sealed class SwitchedCommand(DbConnection? connection, Func<DbDataReader> readerFactory)
+		: FakeDbCommand(connection, readerFactory);
+
+	sealed class ManyThreadsCommand(DbConnection? connection, Func<DbDataReader> readerFactory)
 		: FakeDbCommand(connection, readerFactory);
 
 	sealed class UnregisteredCommand(DbConnection? connection, Func<DbDataReader> readerFactory)
