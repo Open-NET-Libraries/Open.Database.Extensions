@@ -4,6 +4,9 @@
 		<TargetFrameworks>net472;net10.0;net11.0</TargetFrameworks>
 		<Description>SQL Server for Open.Database.Extensions on Microsoft.Data.SqlClient: SqlConnectionFactory, stored procedures with parameters named from your arguments, and output parameters read into a model. Includes Open.Database.Extensions.Core.</Description>
 		<PackageTags>ado.net;sql-server;sqlserver;mssql;microsoft.data.sqlclient;stored-procedure;output-parameters;data-access;connection-factory</PackageTags>
+
+		<!-- Patched on its own, ahead of the shared version of Source/Directory.Build.props. -->
+		<VersionPrefix>11.1.1</VersionPrefix>
 	</PropertyGroup>
 
 	<ItemGroup>

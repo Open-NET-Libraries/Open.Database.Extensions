@@ -4,6 +4,9 @@
 		<Description>Add .Try() to a query, scalar or write, and the terminal gives a C# union you switch on instead of throwing. The union has only the cases that can happen: the value, None (no row) and the exception that was thrown. Includes Open.Database.Extensions.Core.</Description>
 		<PackageTags>ado.net;sql;database;union;result;error-handling;async;data-access</PackageTags>
 
+		<!-- Patched on its own, ahead of the shared version of Source/Directory.Build.props. -->
+		<VersionPrefix>11.1.1</VersionPrefix>
+
 		<!-- C# unions need .NET 11: one target, instead of the four of Source/Directory.Build.props. -->
 		<TargetFrameworks>net11.0</TargetFrameworks>
 
@@ -35,12 +38,7 @@
 		<ProjectReference Include="..\Core\Open.Database.Extensions.Core.csproj" PrivateAssets="contentfiles" />
 	</ItemGroup>
 
-	<!-- This package reads Core's internals, which are not a stable contract, so it needs the Core it was built with: the packed dependency is that exact version, [x.y.z],
-	     where a project reference packs as "x.y.z or later". The version is read from Core's own project, so it follows Core (a CI suffix included). -->
-	<Target Name="PinCoreVersion" AfterTargets="_GetProjectReferenceVersions">
-		<ItemGroup>
-			<_ProjectReferencesWithVersions Update="@(_ProjectReferencesWithVersions)" ProjectVersion="[%(ProjectVersion)]" />
-		</ItemGroup>
-	</Target>
+	<!-- This package reads Core's internals. The packed dependency is the project reference's own: Core x.y.z or later, with no upper bound. CI's contract check
+	     (.github/tools/check-core-contract.cs) holds that every published package keeps working on the Core that follows it, so a newer Core needs no new package. -->
 
 </Project>

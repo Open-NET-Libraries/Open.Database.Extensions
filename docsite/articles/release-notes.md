@@ -1,14 +1,29 @@
 # Release notes
 
-Version 11 is `11.1.0`. For moving a 10.x codebase, read [Coming from earlier versions](whats-new-11.md) first; this page lists each release.
+Version 11 is `11.1.1`. For moving a 10.x codebase, read [Coming from earlier versions](whats-new-11.md) first; this page lists each release.
 
 ## Version 11.1.1
+
+Faster calls with fewer allocations, and nothing to change in your code. `Open.Database.Extensions.Core`, `Open.Database.Extensions.MSSqlClient` and `Open.Database.Extensions.Unions` are `11.1.1`; `Channel`, `Dataflow` and `Open.Database.Extensions` stay `11.1.0` and work with it.
+
+Update these together:
+
+- **`MSSqlClient`:** 11.1.1 needs Core 11.1.1 or later. `MSSqlClient` 11.1.0 on Core 11.1.1 works, and does not get the changes below that need the package.
+- **`Unions`:** 11.1.0 asks for Core 11.1.0 exactly, so it cannot sit beside Core 11.1.1 (NuGet warns, NU1608, or fails the restore, NU1107). Take `Unions` 11.1.1 with Core 11.1.1. From 11.1.1 on, `Unions` asks for Core 11.1.1 or later, so a newer Core never has to wait for a new `Unions`.
+
+**A call allocates 8 bytes less per parameter.** A definition keeps the names of its parameters once it has run twice, and a call that adds the same names in the same order keeps only its values. Two parameters save 16 bytes, three 24, seven 56 (live SQL Server 2022, against 11.1.0). A definition made for one call and dropped is 8 bytes larger, and no call costs more than before. No public API or behaviour changes.
 
 **An asynchronous scalar on SQL Server allocates less.** With the `Open.Database.Extensions.MSSqlClient` package [switched on](parameters.md#when-it-starts), `ExecuteScalarAsync` on a definition, on a command and after `.Try()` reads the value through a reader, in the steps SqlClient's own `ExecuteScalarAsync` takes: 336 bytes less per call (measured on .NET 11, SqlClient 8.0.0, SQL Server 2022). The value, the exception, output parameters and return values are as before. Synchronous calls, other providers and SqlClient without the package are unchanged. Core itself knows no provider; the package tells it about `SqlCommand`.
 
 **What changes for monitoring.** SqlClient's diagnostic events now report such a call as a reader execution, which ends when the reader opens. An error that comes with the rows or a later result (a divide by zero in a `SELECT`, a failed conversion) is reported there as a success, though the call still throws. An error before the first result (a `RAISERROR`, a failed insert) is reported as before. Row queries already behave this way.
 
 **Package dependencies of `Core`.** `System.Collections.Immutable`, `System.Linq.AsyncEnumerable`, `System.Threading.Channels` and `Microsoft.Bcl.AsyncInterfaces` move to 11.0.1 on `netstandard2.0`, and the first three to 10.0.16 on `netstandard2.1` (`Immutable` is already there). The `net10.0` and `net11.0` builds have no package dependencies.
+
+**Core names no provider.** What a provider package does better than ADO.NET's default, such as the scalar read above, is switched on for one command type by that package (`MSSqlClient` does it for `SqlCommand`), and a provider whose package does not is run as ADO.NET describes. The query that reads a stored procedure's parameter names from SQL Server's catalog moved from Core into `MSSqlClient`. No public API changes, and a published `MSSqlClient` 11.1.0 keeps working on this Core.
+
+**Core keeps what published packages use.** Every Core change in CI is now checked against the published 11.x packages that use Core's internals (`MSSqlClient`, `Channel`, `Dataflow`, `Unions`): a member one of them calls that changes or goes fails the build. That is why `Unions` no longer needs the exact Core it was built with.
+
+**Using it well.** The Core package's README has a short guide for people and coding agents (define once in a `static readonly` field, call stored procedures with `DbQuery.Procedure`, state a type once on the definition, call the terminal directly, `.Try()` for a result, measure against hand-written ADO.NET), and the docs site publishes an `llms.txt` with one line for each of its pages.
 
 ## Version 11.1.0
 
