@@ -53,9 +53,9 @@
 
 	<!--
 		Not referenced, only built, on all its targets: the generator's output compiled for each, whose files GeneratedSourceTests reads.
-		Left out of a build without project references (Visual Studio, no-dependencies), which would ask the outer build for a target it lacks.
+		Visual Studio and a build without project references ask that project's outer build for GetTargetPath; it answers (see there).
 	-->
-	<ItemGroup Condition="'$(BuildProjectReferences)' != 'false'">
+	<ItemGroup>
 		<ProjectReference Include="..\Open.Database.Extensions.Generator.Targets\Open.Database.Extensions.Generator.Targets.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" UndefineProperties="TargetFramework" />
 	</ItemGroup>
 

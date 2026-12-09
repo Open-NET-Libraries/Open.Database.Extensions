@@ -21,6 +21,13 @@
 		<ProjectReference Include="..\..\Source\Generator.Roslyn5\Open.Database.Extensions.Generator.Roslyn5.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" Condition="'$(OdxGeneratorRoslyn)' == '5.12'" />
 	</ItemGroup>
 
+	<!--
+		Generator.Tests builds this project for its output only (ReferenceOutputAssembly=false, no TargetFramework), so it is built through this outer build. Visual Studio, and
+		any build that does not build project references, ask that outer build for GetTargetPath, which only the per-target builds have: without this, error MSB4057.
+		An empty answer is right: nothing is taken from the output.
+	-->
+	<Target Name="GetTargetPath" Returns="" Condition="'$(TargetFramework)' == ''" />
+
 	<Import Project="..\..\Source\Generator\build\Open.Database.Extensions.Generator.targets" />
 
 </Project>
