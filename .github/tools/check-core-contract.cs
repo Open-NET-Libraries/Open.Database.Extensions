@@ -2,9 +2,13 @@
 //
 //   dotnet run --file .github/tools/check-core-contract.cs -- <Core's bin/Release folder>
 //
-// Every 11.x version of every sibling package is read from nuget.org, and two things are checked against the Core built here:
-//   1. every Core type and member its assemblies refer to is still there, with the same signature, and visible to it;
-//   2. no Core class or interface it derives from has gained an abstract member since the Core it was built with.
+// Every 11.x version of every sibling package is read from nuget.org. Each thing it uses of Core is looked up in the Core built here and compared
+// with the Core it was built with:
+//   - every type and member it refers to is there, with the same signature, and reaches as far (public, internal, protected);
+//   - a type keeps its shape: class, struct or interface, its generic constraints, and it does not become abstract or, if derived from, sealed;
+//   - a type it derives from asks it to implement nothing new;
+//   - every override it declares still overrides a member that can be overridden.
+// It reads metadata, not code, so a member that changes what it does passes.
 // When this fails: keep the old member with its old signature and add the new one beside it.
 #:property PublishAot=false
 
@@ -13,6 +17,7 @@ using System.IO.Compression;
 using System.Net.Http.Json;
 using System.Reflection;
 using System.Reflection.Metadata;
+using System.Reflection.Metadata.Ecma335;
 using System.Reflection.PortableExecutable;
 
 const string CoreId = "Open.Database.Extensions.Core";
@@ -126,50 +131,54 @@ static int Check(Stream assembly, string label, Core current, Core previous)
 		Console.WriteLine($"PROBLEM {label}: {what}");
 	}
 
-	// The name of the Core type an entity refers to (through a generic instantiation too), or null for any other type.
-	string? CoreType(EntityHandle handle)
+	// The Core type an entity refers to, with what stands for its generic parameters; null for any other type.
+	(string Name, string[]? Arguments)? CoreType(EntityHandle handle)
 	{
+		string[]? arguments = null;
 		if (handle.Kind == HandleKind.TypeSpecification)
 		{
-			BlobReader blob = md.GetBlobReader(md.GetTypeSpecification((TypeSpecificationHandle)handle).Signature);
-			if (blob.ReadSignatureTypeCode() != SignatureTypeCode.GenericTypeInstance) return null;
-			blob.ReadCompressedInteger();
-			handle = blob.ReadTypeHandle();
+			if (names.Instance(md, (TypeSpecificationHandle)handle, null) is not { } instance) return null;
+			(handle, arguments) = instance;
 		}
 
 		if (handle.Kind != HandleKind.TypeReference) return null;
 		var reference = (TypeReferenceHandle)handle;
-		for (EntityHandle scope = reference; ; scope = md.GetTypeReference((TypeReferenceHandle)scope).ResolutionScope)
-		{
-			if (scope.Kind == HandleKind.TypeReference) continue;
-			return scope.Kind == HandleKind.AssemblyReference
-				&& md.GetString(md.GetAssemblyReference((AssemblyReferenceHandle)scope).Name) == CoreId
-					? names.GetTypeFromReference(md, reference, 0)
-					: null;
-		}
+		EntityHandle scope = reference;
+		while (scope.Kind == HandleKind.TypeReference) scope = md.GetTypeReference((TypeReferenceHandle)scope).ResolutionScope;
+		return scope.Kind == HandleKind.AssemblyReference && md.GetString(md.GetAssemblyReference((AssemblyReferenceHandle)scope).Name) == CoreId
+			? (names.GetTypeFromReference(md, reference, 0), arguments)
+			: null;
 	}
 
 	foreach (TypeReferenceHandle handle in md.TypeReferences)
 	{
-		if (CoreType(handle) is string name && !current.Offers(name, consumer))
-			Problem($"the type is gone or no longer visible: {name}");
+		if (CoreType(handle) is not var (name, _)) continue;
+		CoreTypeInfo? now = current.Type(name, consumer), was = previous.Type(name, consumer);
+		if (now is null || now.Reach == 0) Problem($"the type is gone or no longer visible: {name}");
+		else if (was is null) continue;
+		else if (now.Reach < was.Reach) Problem($"the type is visible in fewer places: {name}");
+		else if (now.Shape != was.Shape) Problem($"the type changed from {was.Shape} to {now.Shape}: {name}");
+		else if (now.Abstract && !was.Abstract) Problem($"the type became abstract: {name}");
 	}
 
 	foreach (MemberReferenceHandle handle in md.MemberReferences)
 	{
 		MemberReference member = md.GetMemberReference(handle);
-		if (CoreType(member.Parent) is not string type) continue;
+		if (CoreType(member.Parent) is not var (type, _)) continue;
 		members++;
 		string signature = member.GetKind() == MemberReferenceKind.Method
 			? Names.Method(md.GetString(member.Name), member.DecodeMethodSignature(names, null))
 			: md.GetString(member.Name) + " : " + member.DecodeFieldSignature(names, null);
-		if (current.Find(type, signature, consumer) is string wrong)
-			Problem($"{wrong}: {type} :: {signature}");
+		CoreMember? now = current.Find(type, null, signature, consumer), was = previous.Find(type, null, signature, consumer);
+		if (now is null) Problem($"the member is gone or its signature changed: {type} :: {signature}");
+		else if (now.Reach == 0 || now.Reach < was?.Reach) Problem($"the member is no longer visible where it was: {type} :: {signature}");
+		else if (was is not null && now.Storage != was.Storage) Problem($"the field changed from {was.Storage} to {now.Storage}: {type} :: {signature}");
 	}
 
 	foreach (TypeDefinitionHandle handle in md.TypeDefinitions)
 	{
 		TypeDefinition definition = md.GetTypeDefinition(handle);
+		string derived = names.GetTypeFromDefinition(md, handle, 0);
 		IEnumerable<EntityHandle> parents = definition
 			.GetInterfaceImplementations()
 			.Select(i => md.GetInterfaceImplementation(i).Interface)
@@ -177,9 +186,28 @@ static int Check(Stream assembly, string label, Core current, Core previous)
 
 		foreach (EntityHandle parent in parents)
 		{
-			if (parent.IsNil || CoreType(parent) is not string name) continue;
-			foreach (string added in current.Abstract(name).Except(previous.Abstract(name)))
-				Problem($"{names.GetTypeFromDefinition(md, handle, 0)} derives from {name}, which has gained an abstract member: {added}");
+			if (parent.IsNil || CoreType(parent) is not var (name, _)) continue;
+			if (current.Type(name, consumer) is { Sealed: true } && previous.Type(name, consumer) is { Sealed: false })
+				Problem($"{derived} derives from {name}, which is now sealed");
+			foreach (string added in current.Unimplemented(name).Except(previous.Unimplemented(name)))
+				Problem($"{derived} derives from {name}, which now asks it to implement: {added}");
+		}
+
+		// The nearest base class in Core, past any base classes of the package's own.
+		EntityHandle baseType = definition.BaseType;
+		while (baseType.Kind == HandleKind.TypeDefinition && !baseType.IsNil)
+			baseType = md.GetTypeDefinition((TypeDefinitionHandle)baseType).BaseType;
+		if (baseType.IsNil || CoreType(baseType) is not var (root, arguments)) continue;
+
+		foreach (MethodDefinitionHandle methodHandle in definition.GetMethods())
+		{
+			MethodDefinition method = md.GetMethodDefinition(methodHandle);
+			if (!method.Attributes.HasFlag(MethodAttributes.Virtual) || method.Attributes.HasFlag(MethodAttributes.NewSlot)) continue;
+			string signature = Names.Method(md.GetString(method.Name), method.DecodeSignature(names, null));
+			// Not in the older Core: an override of something else, such as ToString.
+			if (previous.Find(root, arguments, signature, consumer) is not { Overridable: true }) continue;
+			if (current.Find(root, arguments, signature, consumer) is not { Overridable: true, Reach: > 0 })
+				Problem($"{derived} overrides a member of {root} that is gone, changed, or can no longer be overridden: {signature}");
 		}
 	}
 
@@ -189,6 +217,11 @@ static int Check(Stream assembly, string label, Core current, Core previous)
 
 // The names are those of the JSON from nuget.org.
 sealed record Versions(string[] versions);
+
+// Reach: 0 not at all, 1 only from a type that derives from the declaring one, 2 from anywhere in the package.
+sealed record CoreTypeInfo(int Reach, string Shape, bool Abstract, bool Sealed);
+
+sealed record CoreMember(int Reach, string Storage, bool Overridable);
 
 sealed class Core : IDisposable
 {
@@ -217,89 +250,183 @@ sealed class Core : IDisposable
 		}
 	}
 
-	public bool Offers(string typeName, string consumer)
-		=> _types.TryGetValue(typeName, out TypeDefinitionHandle handle) && Visible(handle, consumer);
-
-	// null when the member is there and visible; otherwise what is wrong.
-	public string? Find(string typeName, string signature, string consumer)
+	public CoreTypeInfo? Type(string typeName, string consumer)
 	{
-		if (!_types.TryGetValue(typeName, out TypeDefinitionHandle handle)) return "the declaring type is gone";
-		while (true)
-		{
-			TypeDefinition type = _md.GetTypeDefinition(handle);
-			foreach (MethodDefinitionHandle methodHandle in type.GetMethods())
-			{
-				MethodDefinition method = _md.GetMethodDefinition(methodHandle);
-				if (Signature(method) != signature) continue;
-				return Visible((int)(method.Attributes & MethodAttributes.MemberAccessMask), consumer) ? null : "the member is no longer visible";
-			}
-
-			foreach (FieldDefinitionHandle fieldHandle in type.GetFields())
-			{
-				FieldDefinition field = _md.GetFieldDefinition(fieldHandle);
-				if (_md.GetString(field.Name) + " : " + field.DecodeSignature(_names, null) != signature) continue;
-				return Visible((int)(field.Attributes & FieldAttributes.FieldAccessMask), consumer) ? null : "the member is no longer visible";
-			}
-
-			if (type.BaseType.Kind != HandleKind.TypeDefinition) return "the member is gone or its signature changed";
-			handle = (TypeDefinitionHandle)type.BaseType;
-		}
+		if (!_types.TryGetValue(typeName, out TypeDefinitionHandle handle)) return null;
+		TypeDefinition type = _md.GetTypeDefinition(handle);
+		return new(
+			Reach(handle, consumer),
+			Shape(type),
+			type.Attributes.HasFlag(TypeAttributes.Abstract),
+			type.Attributes.HasFlag(TypeAttributes.Sealed));
 	}
 
-	// The abstract methods of a type and of its bases in Core, whether or not a type between them implements one:
-	// the same list is made from the older Core, so only what is new differs.
-	public IEnumerable<string> Abstract(string typeName)
+	// The member a type or one of its base classes in Core has with this signature.
+	public CoreMember? Find(string typeName, string[]? arguments, string signature, string consumer)
+	{
+		bool friend = _friends.Contains(consumer);
+		foreach ((TypeDefinition type, string[]? typeArguments) in Chain(typeName, arguments))
+		{
+			foreach (MethodDefinitionHandle handle in type.GetMethods())
+			{
+				MethodDefinition method = _md.GetMethodDefinition(handle);
+				if (Signature(method, typeArguments) != signature) continue;
+				return new(
+					Reach((int)(method.Attributes & MethodAttributes.MemberAccessMask), friend),
+					"method",
+					method.Attributes.HasFlag(MethodAttributes.Virtual) && !method.Attributes.HasFlag(MethodAttributes.Final));
+			}
+
+			foreach (FieldDefinitionHandle handle in type.GetFields())
+			{
+				FieldDefinition field = _md.GetFieldDefinition(handle);
+				if (_md.GetString(field.Name) + " : " + field.DecodeSignature(_names, typeArguments) != signature) continue;
+				return new(
+					Reach((int)(field.Attributes & FieldAttributes.FieldAccessMask), friend),
+					field.Attributes.HasFlag(FieldAttributes.Literal) ? "a constant"
+						: field.Attributes.HasFlag(FieldAttributes.Static) ? "a static field" : "an instance field",
+					false);
+			}
+		}
+
+		return null;
+	}
+
+	// What a type that derives from this one has to implement.
+	public HashSet<string> Unimplemented(string typeName)
+	{
+		var missing = new HashSet<string>(StringComparer.Ordinal);
+		foreach ((TypeDefinition type, string[]? arguments) in Chain(typeName, null).Reverse())
+		{
+			foreach (MethodDefinitionHandle handle in type.GetMethods())
+			{
+				MethodDefinition method = _md.GetMethodDefinition(handle);
+				if (method.Attributes.HasFlag(MethodAttributes.Abstract)) missing.Add(Signature(method, arguments));
+				else if (method.Attributes.HasFlag(MethodAttributes.Virtual) && !method.Attributes.HasFlag(MethodAttributes.NewSlot))
+					missing.Remove(Signature(method, arguments));
+			}
+
+			if (!type.Attributes.HasFlag(TypeAttributes.Interface)) continue;
+			foreach (InterfaceImplementationHandle handle in type.GetInterfaceImplementations())
+			{
+				EntityHandle parent = _md.GetInterfaceImplementation(handle).Interface;
+				if (parent.Kind == HandleKind.TypeDefinition)
+					missing.UnionWith(Unimplemented(_names.GetTypeFromDefinition(_md, (TypeDefinitionHandle)parent, 0)));
+			}
+		}
+
+		return missing;
+	}
+
+	public void Dispose() => _pe.Dispose();
+
+	// A type and its base classes in Core, each with what stands for its generic parameters.
+	IEnumerable<(TypeDefinition Type, string[]? Arguments)> Chain(string typeName, string[]? arguments)
 	{
 		if (!_types.TryGetValue(typeName, out TypeDefinitionHandle handle)) yield break;
 		while (true)
 		{
 			TypeDefinition type = _md.GetTypeDefinition(handle);
-			foreach (MethodDefinitionHandle methodHandle in type.GetMethods())
+			yield return (type, arguments);
+			EntityHandle parent = type.BaseType;
+			if (parent.IsNil) yield break;
+			if (parent.Kind == HandleKind.TypeDefinition)
 			{
-				MethodDefinition method = _md.GetMethodDefinition(methodHandle);
-				if (method.Attributes.HasFlag(MethodAttributes.Abstract)) yield return Signature(method);
+				(handle, arguments) = ((TypeDefinitionHandle)parent, null);
 			}
-
-			if (type.BaseType.Kind != HandleKind.TypeDefinition) yield break;
-			handle = (TypeDefinitionHandle)type.BaseType;
+			else if (parent.Kind == HandleKind.TypeSpecification
+				&& _names.Instance(_md, (TypeSpecificationHandle)parent, arguments) is { Type.Kind: HandleKind.TypeDefinition } generic)
+			{
+				(handle, arguments) = ((TypeDefinitionHandle)generic.Type, generic.Arguments);
+			}
+			else
+			{
+				yield break;
+			}
 		}
 	}
 
-	public void Dispose() => _pe.Dispose();
+	string Signature(MethodDefinition method, string[]? arguments)
+		=> Names.Method(_md.GetString(method.Name), method.DecodeSignature(_names, arguments));
 
-	string Signature(MethodDefinition method)
-		=> Names.Method(_md.GetString(method.Name), method.DecodeSignature(_names, null));
-
-	bool Visible(TypeDefinitionHandle handle, string consumer)
+	string Shape(TypeDefinition type)
 	{
-		TypeDefinition type = _md.GetTypeDefinition(handle);
-		return (type.Attributes & TypeAttributes.VisibilityMask) switch
+		string kind = type.Attributes.HasFlag(TypeAttributes.Interface) ? "interface"
+			: type.BaseType.Kind == HandleKind.TypeReference
+				&& _md.GetString(_md.GetTypeReference((TypeReferenceHandle)type.BaseType).Name) is "ValueType" or "Enum" ? "struct" : "class";
+
+		IEnumerable<string> parameters = type.GetGenericParameters().Select(handle =>
 		{
-			TypeAttributes.Public => true,
-			TypeAttributes.NestedPublic or TypeAttributes.NestedFamily or TypeAttributes.NestedFamORAssem => Visible(type.GetDeclaringType(), consumer),
-			TypeAttributes.NotPublic => _friends.Contains(consumer),
-			TypeAttributes.NestedAssembly or TypeAttributes.NestedFamANDAssem => _friends.Contains(consumer) && Visible(type.GetDeclaringType(), consumer),
-			_ => false,
-		};
+			GenericParameter parameter = _md.GetGenericParameter(handle);
+			IEnumerable<string> constraints = parameter
+				.GetConstraints()
+				.Select(c => TypeName(_md.GetGenericParameterConstraint(c).Type))
+				.Order(StringComparer.Ordinal);
+			return $"{(int)parameter.Attributes}:{string.Join("&", constraints)}";
+		});
+
+		return $"{kind}<{string.Join(", ", parameters)}>";
 	}
 
-	// The access values are the same for methods and fields: 2 private protected, 3 internal, 4 protected, 5 protected internal, 6 public.
-	bool Visible(int access, string consumer) => access switch
+	string TypeName(EntityHandle handle) => handle.Kind switch
 	{
-		4 or 5 or 6 => true,
-		2 or 3 => _friends.Contains(consumer),
-		_ => false,
+		HandleKind.TypeDefinition => _names.GetTypeFromDefinition(_md, (TypeDefinitionHandle)handle, 0),
+		HandleKind.TypeReference => _names.GetTypeFromReference(_md, (TypeReferenceHandle)handle, 0),
+		_ => _names.GetTypeFromSpecification(_md, null, (TypeSpecificationHandle)handle, 0),
+	};
+
+	int Reach(TypeDefinitionHandle handle, string consumer)
+	{
+		TypeDefinition type = _md.GetTypeDefinition(handle);
+		// The type visibilities, as the member access values below.
+		int access = (type.Attributes & TypeAttributes.VisibilityMask) switch
+		{
+			TypeAttributes.Public or TypeAttributes.NestedPublic => 6,
+			TypeAttributes.NestedFamORAssem => 5,
+			TypeAttributes.NestedFamily => 4,
+			TypeAttributes.NotPublic or TypeAttributes.NestedAssembly => 3,
+			TypeAttributes.NestedFamANDAssem => 2,
+			_ => 1,
+		};
+		int reach = Reach(access, _friends.Contains(consumer));
+		return type.IsNested ? Math.Min(reach, Reach(type.GetDeclaringType(), consumer)) : reach;
+	}
+
+	// 1 private, 2 private protected, 3 internal, 4 protected, 5 protected internal, 6 public.
+	static int Reach(int access, bool friend) => access switch
+	{
+		6 => 2,
+		5 => friend ? 2 : 1,
+		4 => 1,
+		3 => friend ? 2 : 0,
+		2 => friend ? 1 : 0,
+		_ => 0,
 	};
 }
 
 // A signature as text, the same on both sides: type names without their assembly.
-sealed class Names : ISignatureTypeProvider<string, object?>
+sealed class Names : ISignatureTypeProvider<string, string[]?>
 {
 	public static string Method(string name, MethodSignature<string> signature)
 		=> $"{(signature.Header.IsInstance ? "instance " : "static ")}{signature.ReturnType} {name}`{signature.GenericParameterCount}({string.Join(", ", signature.ParameterTypes)})";
 
+	// The generic type and the arguments of an instantiation such as Base<A, B>; null for any other specification.
+	public (EntityHandle Type, string[] Arguments)? Instance(MetadataReader reader, TypeSpecificationHandle handle, string[]? context)
+	{
+		BlobReader blob = reader.GetBlobReader(reader.GetTypeSpecification(handle).Signature);
+		if (blob.ReadSignatureTypeCode() != SignatureTypeCode.GenericTypeInstance) return null;
+		blob.ReadCompressedInteger(); // class or struct
+		EntityHandle type = blob.ReadTypeHandle();
+		var decoder = new SignatureDecoder<string, string[]?>(this, reader, context);
+		var arguments = new string[blob.ReadCompressedInteger()];
+		for (int i = 0; i < arguments.Length; i++) arguments[i] = decoder.DecodeType(ref blob);
+		return (type, arguments);
+	}
+
 	public string GetTypeFromDefinition(MetadataReader reader, TypeDefinitionHandle handle, byte rawTypeKind)
 	{
+		if (rawTypeKind == (byte)SignatureTypeKind.ValueType) return "struct " + GetTypeFromDefinition(reader, handle, 0);
+
 		TypeDefinition type = reader.GetTypeDefinition(handle);
 		string name = reader.GetString(type.Name);
 		if (type.IsNested) return GetTypeFromDefinition(reader, type.GetDeclaringType(), 0) + "+" + name;
@@ -308,13 +435,15 @@ sealed class Names : ISignatureTypeProvider<string, object?>
 
 	public string GetTypeFromReference(MetadataReader reader, TypeReferenceHandle handle, byte rawTypeKind)
 	{
+		if (rawTypeKind == (byte)SignatureTypeKind.ValueType) return "struct " + GetTypeFromReference(reader, handle, 0);
+
 		TypeReference type = reader.GetTypeReference(handle);
 		string name = reader.GetString(type.Name);
 		if (type.ResolutionScope.Kind == HandleKind.TypeReference) return GetTypeFromReference(reader, (TypeReferenceHandle)type.ResolutionScope, 0) + "+" + name;
 		return type.Namespace.IsNil ? name : reader.GetString(type.Namespace) + "." + name;
 	}
 
-	public string GetTypeFromSpecification(MetadataReader reader, object? context, TypeSpecificationHandle handle, byte rawTypeKind)
+	public string GetTypeFromSpecification(MetadataReader reader, string[]? context, TypeSpecificationHandle handle, byte rawTypeKind)
 		=> reader.GetTypeSpecification(handle).DecodeSignature(this, context);
 
 	public string GetPrimitiveType(PrimitiveTypeCode typeCode) => typeCode.ToString();
@@ -331,9 +460,9 @@ sealed class Names : ISignatureTypeProvider<string, object?>
 
 	public string GetGenericInstantiation(string genericType, ImmutableArray<string> typeArguments) => genericType + "<" + string.Join(", ", typeArguments) + ">";
 
-	public string GetGenericTypeParameter(object? genericContext, int index) => "!" + index;
+	public string GetGenericTypeParameter(string[]? genericContext, int index) => genericContext is null ? "!" + index : genericContext[index];
 
-	public string GetGenericMethodParameter(object? genericContext, int index) => "!!" + index;
+	public string GetGenericMethodParameter(string[]? genericContext, int index) => "!!" + index;
 
 	public string GetModifiedType(string modifier, string unmodifiedType, bool isRequired) => $"{unmodifiedType} {(isRequired ? "modreq" : "modopt")}({modifier})";
 
