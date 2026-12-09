@@ -11,7 +11,7 @@ namespace Open.Database.Extensions.Tests;
 /// so it can't be configured on an NSubstitute substitute.)
 /// </summary>
 [ExcludeFromCodeCoverage]
-internal sealed class FakeDbCommand(DbConnection? connection, Func<DbDataReader> readerFactory) : DbCommand
+internal class FakeDbCommand(DbConnection? connection, Func<DbDataReader> readerFactory) : DbCommand
 {
 	public List<CommandBehavior> Behaviors { get; } = [];
 

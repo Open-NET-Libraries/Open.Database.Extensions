@@ -1,9 +1,11 @@
+using Microsoft.Data.SqlClient;
+
 // Core's source generator reads this mark and switches the package on in a project that references it, used or not.
 [assembly: Open.Database.Extensions.ParamTypeProvider(typeof(Open.Database.Extensions.SqlParamExtensions))]
 
 namespace Open.Database.Extensions;
 
-/// <summary>Switches the package on: tells Core how SQL Server declares and takes parameter types.</summary>
+/// <summary>Switches the package on: tells Core how SQL Server declares and takes parameter types, and which of its commands run a scalar through a reader.</summary>
 static class SqlParamSetup
 {
 	// The runtime runs this once, before the first use of anything in this assembly.
@@ -13,5 +15,10 @@ static class SqlParamSetup
 		"CA2255:The 'ModuleInitializer' attribute should not be used in libraries",
 		Justification = "Referencing the package is the setup: a stored procedure's types must be read without a line of code.")]
 	public static void Register()
-		=> ProviderParamTypes.Register(SqlParamTypes.Instance);
+	{
+		ProviderParamTypes.Register(SqlParamTypes.Instance);
+
+		// Microsoft.Data.SqlClient 8 or later, which this package references: its ExecuteScalarAsync reads the response to its end, as a reader does.
+		ProviderCommands.Register(typeof(SqlCommand), CommandSwitches.ScalarThroughReader);
+	}
 }
