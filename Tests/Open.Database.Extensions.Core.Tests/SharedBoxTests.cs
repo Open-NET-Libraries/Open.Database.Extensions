@@ -280,6 +280,34 @@ public static class SharedBoxTests
 #endif
 	}
 
+	// A bool? and an int? that hold a value share the boxes of their bool and int; one that holds null is DBNull, which is nobody's box.
+	[Fact]
+	public static void ANullableValue_IsSharedToo_AndANullIsNeverBoxed()
+	{
+#if DEBUG
+		Assert.Skip("Release only.");
+#else
+		using var sharing = new SharingConnection();
+		using var plain = new PlainConnection();
+		sharing.Open();
+		plain.Open();
+		MappedDbQuery<long> query = DbQuery.Text("select cast(@a as integer) + @b").Map<long>();
+		bool? flag = true;
+		int? count = 200;
+		bool? noFlag = null;
+		int? noCount = null;
+
+		long sharedValues = BytesPerCall(() => Sink(query.Using(sharing).AddParam("a", flag).AddParam("b", count).FirstOrDefault()));
+		long ownValues = BytesPerCall(() => Sink(query.Using(plain).AddParam("a", flag).AddParam("b", count).FirstOrDefault()));
+		Assert.Equal(sharedValues + 2 * 24, ownValues);
+
+		MappedDbQuery<long?> nullQuery = DbQuery.Text("select cast(@a as integer) + @b").Map<long?>();
+		long sharedNulls = BytesPerCall(() => Sink(nullQuery.Using(sharing).AddParam("a", noFlag).AddParam("b", noCount).FirstOrDefault()));
+		long ownNulls = BytesPerCall(() => Sink(nullQuery.Using(plain).AddParam("a", noFlag).AddParam("b", noCount).FirstOrDefault()));
+		Assert.Equal(sharedNulls, ownNulls);
+#endif
+	}
+
 #if !DEBUG
 	[MethodImpl(MethodImplOptions.NoInlining)]
 	static void Sink<TValue>(TValue value)
