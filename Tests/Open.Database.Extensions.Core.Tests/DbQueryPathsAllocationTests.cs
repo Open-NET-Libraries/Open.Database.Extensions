@@ -309,4 +309,49 @@ public static class DbQueryPathsAllocationTests
 		Near(16 * 5, Median(rounds, static r => r[Bare10] - r[Bare5] - (r[Raw10] - r[Raw5])));
 #endif
 	}
+
+	// Once a call of a definition has run, the definition keeps its keys, and a later call with the same keys keeps only its
+	// values: 24 B and 8 B per value, whatever the spelling or the order of values and source. Before any call has run, and
+	// once a call has added other keys, a call keeps each value next to its key, as it always did: 24 B and 16 B per value.
+	[Fact]
+	public static void ADefinitionThatHasRun_KeepsOnlyTheValues_OfACallWithTheSameKeys()
+	{
+#if DEBUG
+		Assert.Skip("Release only.");
+#else
+		using var c = new SqliteConnection("Data Source=:memory:");
+		c.Open();
+		const string p0 = Value, p1 = Value, p2 = Value, p3 = Value, p4 = Value;
+		MappedDbQuery<string> m1 = DbQuery.Text("select @p0").Map<string>();
+		MappedDbQuery<string> m5 = DbQuery.Text("select @p0, @p1, @p2, @p3, @p4").Map<string>();
+		MappedDbQuery<string> d5 = DbQuery.Text("select @p0, @p1, @p2, @p3, @p4").Map<string>();
+
+		// Before any call has run.
+		long cold1 = BytesPerCall(() => Sink(m1.Using(c).AddParam("p0", p0)));
+		long cold5 = BytesPerCall(() => Sink(m5.Using(c).AddParam("p0", p0).AddParam("p1", p1).AddParam("p2", p2).AddParam("p3", p3).AddParam("p4", p4)));
+
+		_ = m1.Using(c).AddParam("p0", p0).FirstOrDefault();
+		_ = m5.Using(c).AddParam("p0", p0).AddParam("p1", p1).AddParam("p2", p2).AddParam("p3", p3).AddParam("p4", p4).FirstOrDefault();
+		_ = d5.Using(c).AddParam(p0).AddParam(p1).AddParam(p2).AddParam(p3).AddParam(p4).FirstOrDefault();
+
+		// After one has run.
+		long warm1 = BytesPerCall(() => Sink(m1.Using(c).AddParam("p0", p0)));
+		long warm5 = BytesPerCall(() => Sink(m5.Using(c).AddParam("p0", p0).AddParam("p1", p1).AddParam("p2", p2).AddParam("p3", p3).AddParam("p4", p4)));
+		long warmAt5 = BytesPerCall(() => Sink(m5.Using(c).AddParam("@p0", p0).AddParam("@p1", p1).AddParam("@p2", p2).AddParam("@p3", p3).AddParam("@p4", p4)));
+		long warmBefore5 = BytesPerCall(() => Sink(m5.AddParam("p0", p0).AddParam("p1", p1).AddParam("p2", p2).AddParam("p3", p3).AddParam("p4", p4)));
+		long warmDerived5 = BytesPerCall(() => Sink(d5.Using(c).AddParam(p0).AddParam(p1).AddParam(p2).AddParam(p3).AddParam(p4)));
+
+		// After a call added the values in another order: the keys differ, and every new call keeps its keys again.
+		_ = m5.Using(c).AddParam("p4", p4).AddParam("p3", p3).AddParam("p2", p2).AddParam("p1", p1).AddParam("p0", p0).FirstOrDefault();
+		long differ5 = BytesPerCall(() => Sink(m5.Using(c).AddParam("p0", p0).AddParam("p1", p1).AddParam("p2", p2).AddParam("p3", p3).AddParam("p4", p4)));
+
+		Report($"keys kept by the definition, 1 / 5 strings: before a run {cold1} / {cold5}; after {warm1} / {warm5} "
+			+ $"(with prefix {warmAt5}, before Using {warmBefore5}, derived {warmDerived5}); after other keys {differ5}");
+
+		Same(24 + 16, cold1);
+		Same(24 + 16 * 5, cold5, differ5);
+		Same(24 + 8, warm1);
+		Same(24 + 8 * 5, warm5, warmAt5, warmBefore5, warmDerived5);
+#endif
+	}
 }

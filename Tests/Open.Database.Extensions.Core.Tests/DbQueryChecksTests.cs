@@ -220,7 +220,7 @@ public static class DbQueryChecksTests
 
 		// The target's hash, times 31, plus the values': as it was before the two calls shared it.
 		int target = unchecked(Q.GetHashCode() * 31 + connection.GetHashCode());
-		Assert.Equal(unchecked(target * 31 + a.Params.EntriesHash()), a.GetHashCode());
+		Assert.Equal(unchecked(target * 31 + a.Params.EntriesHash(Q)), a.GetHashCode());
 		Assert.NotEqual(a, Q.Using(connection).AddParam("x", 2));
 		Assert.NotEqual(a, Q.Using(other).AddParam("x", 1));
 		Assert.NotEqual(a, DbQuery.Text("select 2").Using(connection).AddParam("x", 1));

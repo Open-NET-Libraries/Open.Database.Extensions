@@ -55,7 +55,7 @@ public static class ScalarAndNonQueryAllocationTests
 	}
 
 	// The array a call keeps two values in.
-	const int TwoValues = 24 + 16 * 2;
+	const int TwoValues = 24 + 8 * 2;
 
 	static DbCommand HandCommand(DbConnection connection, bool values)
 	{
@@ -100,7 +100,7 @@ public static class ScalarAndNonQueryAllocationTests
 #endif
 
 	// With no values the run allocates what the hand-written call does; values
-	// add the one array that holds them (24 B and 16 B per value), as on a rows
+	// add the one array that holds them (24 B and 8 B per value), as on a rows
 	// chain, and nothing else.
 	[Fact]
 	public static void AScalarCall_CostsHandWrittenAdoNet_PlusItsValuesArray()
@@ -125,7 +125,7 @@ public static class ScalarAndNonQueryAllocationTests
 	}
 
 	// With no values the run allocates what the hand-written call does; values
-	// add the one array that holds them (24 B and 16 B per value), as on a rows
+	// add the one array that holds them (24 B and 8 B per value), as on a rows
 	// chain, and nothing else.
 	[Fact]
 	public static void AWriteCall_CostsHandWrittenAdoNet_PlusItsValuesArray()
@@ -150,7 +150,7 @@ public static class ScalarAndNonQueryAllocationTests
 	}
 
 	// The hops cost what the rows chain's do: nothing for the source, and one
-	// array (24 B and 16 B per value) in either order.
+	// array (24 B and 8 B per value) in either order.
 	[Fact]
 	public static void TheHops_AllocateWhatTheRowsChainDoes()
 	{

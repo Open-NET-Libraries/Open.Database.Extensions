@@ -146,6 +146,54 @@ public sealed partial class DbQuery : IEquatable<DbQuery>
 			Volatile.Write(ref _seenParams, count);
 	}
 
+	/// <summary>
+	/// The keys of the parameters of one call that was bound, in the order they
+	/// were added: set once, never changed.
+	/// </summary>
+	object[]? _paramKeys;
+
+	/// <summary>
+	/// Gets the keys of the parameters of one call of this definition that was
+	/// bound, in the order they were added; <see langword="null"/> until one is bound.
+	/// </summary>
+	/// <remarks>
+	/// A later call whose keys are these, one by one, keeps only its values and
+	/// reads each key here. Never changed once set: such a call reads them again
+	/// every time it is bound, compared or hashed.
+	/// </remarks>
+	internal object[]? ParamKeys
+		=> Volatile.Read(ref _paramKeys);
+
+	/// <summary>
+	/// Remembers the keys of a call that was bound, unless keys are remembered already.
+	/// </summary>
+	/// <param name="keys">The keys, in the order they were added. Not changed after this.</param>
+	// One compare-and-swap: the first call to be bound sets them for every call after it.
+	internal void NoteParamKeys(object[] keys)
+		=> Interlocked.CompareExchange(ref _paramKeys, keys, null);
+
+	/// <summary>
+	/// Gets whether a call of this definition added keys other than <see cref="ParamKeys"/>.
+	/// </summary>
+	/// <remarks>
+	/// Once set it stays set: every new call then keeps its keys next to its values,
+	/// so a definition used with more than one set of keys never copies a call from
+	/// one way of keeping them to the other more than a few times.
+	/// </remarks>
+	internal bool ParamKeysDiffer
+	{
+		get => Volatile.Read(ref field);
+		private set => Volatile.Write(ref field, value);
+	}
+
+	/// <summary>
+	/// Remembers that a call added keys other than <see cref="ParamKeys"/>.
+	/// </summary>
+	internal void NoteParamKeysDiffer()
+	{
+		if (!ParamKeysDiffer) ParamKeysDiffer = true;
+	}
+
 	internal string CommandText { get; }
 
 	internal CommandType Kind { get; }

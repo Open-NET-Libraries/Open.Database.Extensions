@@ -449,7 +449,7 @@ public static class ParamTypeRuleCheckTests
 				.Using(c)
 				.AddParam("v", "a", type)
 				.Params
-				.EntriesHash();
+				.EntriesHash(text);
 
 		Assert.Equal(Hash(DbType.String), Hash(DbType.String));
 		Assert.NotEqual(Hash(DbType.String), Hash(DbType.AnsiString));
