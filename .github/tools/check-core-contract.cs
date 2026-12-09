@@ -202,7 +202,7 @@ static int Check(Stream assembly, string label, Core current, Core previous)
 		foreach (MethodDefinitionHandle methodHandle in definition.GetMethods())
 		{
 			MethodDefinition method = md.GetMethodDefinition(methodHandle);
-			if (!method.Attributes.HasFlag(MethodAttributes.Virtual) || method.Attributes.HasFlag(MethodAttributes.NewSlot)) continue;
+			if ((method.Attributes & MethodAttributes.Virtual) == 0 || (method.Attributes & MethodAttributes.NewSlot) != 0) continue;
 			string signature = Names.Method(md.GetString(method.Name), method.DecodeSignature(names, null));
 			// Not in the older Core: an override of something else, such as ToString.
 			if (previous.Find(root, arguments, signature, consumer) is not { Overridable: true }) continue;
@@ -257,8 +257,8 @@ sealed class Core : IDisposable
 		return new(
 			Reach(handle, consumer),
 			Shape(type),
-			type.Attributes.HasFlag(TypeAttributes.Abstract),
-			type.Attributes.HasFlag(TypeAttributes.Sealed));
+			(type.Attributes & TypeAttributes.Abstract) != 0,
+			(type.Attributes & TypeAttributes.Sealed) != 0);
 	}
 
 	// The member a type or one of its base classes in Core has with this signature.
@@ -274,7 +274,7 @@ sealed class Core : IDisposable
 				return new(
 					Reach((int)(method.Attributes & MethodAttributes.MemberAccessMask), friend),
 					"method",
-					method.Attributes.HasFlag(MethodAttributes.Virtual) && !method.Attributes.HasFlag(MethodAttributes.Final));
+					(method.Attributes & MethodAttributes.Virtual) != 0 && (method.Attributes & MethodAttributes.Final) == 0);
 			}
 
 			foreach (FieldDefinitionHandle handle in type.GetFields())
@@ -283,8 +283,8 @@ sealed class Core : IDisposable
 				if (_md.GetString(field.Name) + " : " + field.DecodeSignature(_names, typeArguments) != signature) continue;
 				return new(
 					Reach((int)(field.Attributes & FieldAttributes.FieldAccessMask), friend),
-					field.Attributes.HasFlag(FieldAttributes.Literal) ? "a constant"
-						: field.Attributes.HasFlag(FieldAttributes.Static) ? "a static field" : "an instance field",
+					(field.Attributes & FieldAttributes.Literal) != 0 ? "a constant"
+						: (field.Attributes & FieldAttributes.Static) != 0 ? "a static field" : "an instance field",
 					false);
 			}
 		}
@@ -301,12 +301,12 @@ sealed class Core : IDisposable
 			foreach (MethodDefinitionHandle handle in type.GetMethods())
 			{
 				MethodDefinition method = _md.GetMethodDefinition(handle);
-				if (method.Attributes.HasFlag(MethodAttributes.Abstract)) missing.Add(Signature(method, arguments));
-				else if (method.Attributes.HasFlag(MethodAttributes.Virtual) && !method.Attributes.HasFlag(MethodAttributes.NewSlot))
+				if ((method.Attributes & MethodAttributes.Abstract) != 0) missing.Add(Signature(method, arguments));
+				else if ((method.Attributes & MethodAttributes.Virtual) != 0 && (method.Attributes & MethodAttributes.NewSlot) == 0)
 					missing.Remove(Signature(method, arguments));
 			}
 
-			if (!type.Attributes.HasFlag(TypeAttributes.Interface)) continue;
+			if ((type.Attributes & TypeAttributes.Interface) == 0) continue;
 			foreach (InterfaceImplementationHandle handle in type.GetInterfaceImplementations())
 			{
 				EntityHandle parent = _md.GetInterfaceImplementation(handle).Interface;
@@ -351,7 +351,7 @@ sealed class Core : IDisposable
 
 	string Shape(TypeDefinition type)
 	{
-		string kind = type.Attributes.HasFlag(TypeAttributes.Interface) ? "interface"
+		string kind = (type.Attributes & TypeAttributes.Interface) != 0 ? "interface"
 			: type.BaseType.Kind == HandleKind.TypeReference
 				&& _md.GetString(_md.GetTypeReference((TypeReferenceHandle)type.BaseType).Name) is "ValueType" or "Enum" ? "struct" : "class";
 
