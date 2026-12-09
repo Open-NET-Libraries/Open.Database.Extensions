@@ -269,7 +269,11 @@ static class DbQueryBinding
 		}
 		else
 		{
-			parameter.Value = value;
+			// A shared box goes only to a provider that registered that it never writes into the value it is given: any other
+			// provider gets a box of its own, as it would from ADO.NET.
+			parameter.Value = SharedBoxes.IsShared(value) && !ProviderCommands.Has(command.GetType(), CommandSwitches.SharesBoxes)
+				? SharedBoxes.CopyOf(value)
+				: value;
 		}
 
 		command.Parameters.Add(parameter);

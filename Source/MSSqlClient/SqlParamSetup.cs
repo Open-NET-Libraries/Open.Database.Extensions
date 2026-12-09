@@ -16,7 +16,8 @@ static class SqlParamSetup
 	{
 		ProviderParamTypes.Register(SqlParamTypes.Instance);
 
-		// Microsoft.Data.SqlClient 8 or later, which this package references: its ExecuteScalarAsync reads the response to its end, as a reader does.
-		ProviderCommands.Register(typeof(SqlCommand), CommandSwitches.ScalarThroughReader);
+		// Microsoft.Data.SqlClient 8 or later, which this package references: its ExecuteScalarAsync reads the response to its end, as a reader does,
+		// and a SqlParameter keeps the object it is given as Value and replaces it, never writes into it, when an output parameter comes back.
+		ProviderCommands.Register(typeof(SqlCommand), CommandSwitches.ScalarThroughReader | CommandSwitches.SharesBoxes);
 	}
 }
