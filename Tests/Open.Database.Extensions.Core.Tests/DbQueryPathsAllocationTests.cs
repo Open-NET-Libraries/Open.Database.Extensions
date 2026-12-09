@@ -247,7 +247,8 @@ public static class DbQueryPathsAllocationTests
 		using var c = new SqliteConnection("Data Source=:memory:");
 		c.Open();
 		// Locals, not constants: the values stand for values known only at run time.
-		const int p0 = 1, p1 = 2, p2 = 3, p3 = 4, p4 = 5, p5 = 6, p6 = 7, p7 = 8, p8 = 9, p9 = 10;
+		// Ints with no shared box, so the library boxes each one as the floor does.
+		const int p0 = 1001, p1 = 1002, p2 = 1003, p3 = 1004, p4 = 1005, p5 = 1006, p6 = 1007, p7 = 1008, p8 = 1009, p9 = 1010;
 		var q5 = DbQuery.Text("select @p0 + @p1 + @p2 + @p3 + @p4");
 		var q10 = DbQuery.Text("select @p0 + @p1 + @p2 + @p3 + @p4 + @p5 + @p6 + @p7 + @p8 + @p9");
 		MappedDbQuery<long> m5 = q5.Map<long>();

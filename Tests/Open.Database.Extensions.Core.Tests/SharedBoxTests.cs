@@ -1,0 +1,130 @@
+using Microsoft.Data.Sqlite;
+using Open.Database.Extensions.Synchronous;
+using System.Runtime.CompilerServices;
+
+namespace Open.Database.Extensions.Tests;
+
+#nullable enable
+
+// A bool and a small int are not boxed per call: SharedBoxes hands out one box for each value.
+// In "Heap measurements" because the byte counts must not be disturbed.
+[Collection("Heap measurements")]
+[ExcludeFromCodeCoverage]
+public static class SharedBoxTests
+{
+	[Fact]
+	public static void EachBool_HasOneBox()
+	{
+		Assert.Equal(true, SharedBoxes.Of(true));
+		Assert.Equal(false, SharedBoxes.Of(false));
+		Assert.Same(SharedBoxes.Of(true), SharedBoxes.Of(true));
+		Assert.Same(SharedBoxes.Of(false), SharedBoxes.Of(false));
+	}
+
+	[Fact]
+	public static void EachSmallInt_HasOneBox_AndNoOtherIntHasOne()
+	{
+		for (int i = -1; i <= 255; i++)
+		{
+			object box = SharedBoxes.Of(i)!;
+			Assert.Equal((object)i, box);
+			Assert.Same(box, SharedBoxes.Of(i));
+		}
+
+		Assert.Null(SharedBoxes.Of(-2));
+		Assert.Null(SharedBoxes.Of(256));
+		Assert.Null(SharedBoxes.Of(int.MinValue));
+		Assert.Null(SharedBoxes.Of(int.MaxValue));
+	}
+
+	[Theory]
+	[InlineData(-2)]
+	[InlineData(-1)]
+	[InlineData(0)]
+	[InlineData(255)]
+	[InlineData(256)]
+	public static void AnInt_ReachesTheProviderAsItWas(int value)
+	{
+		MappedDbQuery<long> query = DbQuery.Text("select @v").Map<long>();
+		using var c = new SqliteConnection("Data Source=:memory:");
+
+		Assert.Equal(value, query.Using(c).AddParam("v", value).FirstOrDefault());
+		Assert.Equal(value, query.Using(c).AddParam("v", (int?)value).FirstOrDefault());
+		Assert.Equal(value, query.Using(c).AddParam("v", value, DbType.Int32).FirstOrDefault());
+	}
+
+	[Theory]
+	[InlineData(true, 1)]
+	[InlineData(false, 0)]
+	public static void ABool_ReachesTheProviderAsItWas(bool value, long expected)
+	{
+		MappedDbQuery<long> query = DbQuery.Text("select @v").Map<long>();
+		using var c = new SqliteConnection("Data Source=:memory:");
+
+		Assert.Equal(expected, query.Using(c).AddParam("v", value).FirstOrDefault());
+		Assert.Equal(expected, query.Using(c).AddParam("v", (bool?)value).FirstOrDefault());
+	}
+
+	[Fact]
+	public static void ANullBoolOrInt_IsStillNull()
+	{
+		MappedDbQuery<long> query = DbQuery.Text("select @v is null").Map<long>();
+		using var c = new SqliteConnection("Data Source=:memory:");
+
+		Assert.Equal(1, query.Using(c).AddParam("v", (bool?)null).FirstOrDefault());
+		Assert.Equal(1, query.Using(c).AddParam("v", (int?)null).FirstOrDefault());
+	}
+
+	// A string is not boxed, so a call with one is what a call with no box costs. A box of up to eight bytes is 24 B on x64.
+	[Fact]
+	public static void ASharedValue_IsNotBoxed()
+	{
+#if DEBUG
+		Assert.Skip("Release only.");
+#else
+		MappedDbQuery<long> query = DbQuery.Text("select @v").Map<long>();
+		using var c = new SqliteConnection("Data Source=:memory:");
+		bool yes = true;
+		bool? no = false;
+		int small = 255, large = 256;
+		int? optional = -1;
+		long wide = 1;
+		DayOfWeek day = DayOfWeek.Monday;
+
+		long none = BytesPerCall(() => Sink(query.Using(c).AddParam("v", "text")));
+
+		Assert.Equal(none, BytesPerCall(() => Sink(query.Using(c).AddParam("v", yes))));
+		Assert.Equal(none, BytesPerCall(() => Sink(query.Using(c).AddParam("v", no))));
+		Assert.Equal(none, BytesPerCall(() => Sink(query.Using(c).AddParam("v", small))));
+		Assert.Equal(none, BytesPerCall(() => Sink(query.Using(c).AddParam("v", optional))));
+
+		// Any other value is boxed once, as before: an int out of range, a long, an enum (never an int's box).
+		Assert.Equal(none + 24, BytesPerCall(() => Sink(query.Using(c).AddParam("v", large))));
+		Assert.Equal(none + 24, BytesPerCall(() => Sink(query.Using(c).AddParam("v", wide))));
+		Assert.Equal(none + 24, BytesPerCall(() => Sink(query.Using(c).AddParam("v", day))));
+#endif
+	}
+
+#if !DEBUG
+	[MethodImpl(MethodImplOptions.NoInlining)]
+	static void Sink<TValue>(TValue value)
+	{
+	}
+
+	// Bytes per call: after a warm-up, the smallest of five rounds of 2,000 calls, so the figure is of optimized code.
+	static long BytesPerCall(Action call)
+	{
+		for (int i = 0; i < 300; i++) call();
+		long best = long.MaxValue;
+		for (int round = 0; round < 5; round++)
+		{
+			Thread.Sleep(200);
+			long before = GC.GetAllocatedBytesForCurrentThread();
+			for (int i = 0; i < 2000; i++) call();
+			best = Math.Min(best, (GC.GetAllocatedBytesForCurrentThread() - before) / 2000);
+		}
+
+		return best;
+	}
+#endif
+}

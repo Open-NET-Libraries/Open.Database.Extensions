@@ -41,6 +41,8 @@ public static class DbQueryAllocationTests
 	const int VD = 7;
 	const long VB = 1234567890123L;
 	const string VC = "abc";
+	// An int the library boxes per call, unlike VA.
+	const int NoSharedBox = 1042;
 
 	// Every arm declares exactly the parameters it binds: @p0 .. @p{k-1}.
 	static string SqlFor(int k)
@@ -321,6 +323,7 @@ public static class DbQueryAllocationTests
 	}
 
 	// Boxing a value type is the provider's cost, paid once where the value is added: an int is 24 B on top of the array.
+	// (A bool and a small int have a shared box instead: SharedBoxTests.)
 	[Fact]
 	public static void AValueType_IsBoxedOnce_WhereItIsAdded()
 	{
@@ -328,7 +331,7 @@ public static class DbQueryAllocationTests
 		Assert.Skip("Release only.");
 #else
 		using DbConnection c = NewConnection();
-		const int i = VA;
+		const int i = NoSharedBox;
 		const long l = VB;
 
 		long oneInt = BytesPerCall(() => Sink(M1.Using(c).AddParam("p0", i)));
@@ -434,9 +437,9 @@ public static class DbQueryAllocationTests
 		using DbConnection c = NewConnection();
 		// A struct is taken without boxing it, so what is counted is what the call allocates.
 		long binding = BytesPerCall(() => Sink(Q4.Using(c)));
-		long first = BytesPerCall(() => Sink(Q4.Using(c).AddParam("p0", 42)));
-		long both = BytesPerCall(() => Sink(Q4.Using(c).AddParam("p0", 42).AddParam("p1", 7L)));
-		DbQueryCall held = Q4.Using(c).AddParam("p0", 42);
+		long first = BytesPerCall(() => Sink(Q4.Using(c).AddParam("p0", NoSharedBox)));
+		long both = BytesPerCall(() => Sink(Q4.Using(c).AddParam("p0", NoSharedBox).AddParam("p1", 7L)));
+		DbQueryCall held = Q4.Using(c).AddParam("p0", NoSharedBox);
 		long branched = BytesPerCall(() => Sink(held.AddParam("p1", 7L)));
 		long typed = BytesPerCall(() => Sink(T4.Using(c).AddParams(new(VA, VB, VC, VD))));
 

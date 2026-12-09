@@ -127,8 +127,17 @@ readonly struct ParamList
 			: Append(definition, MembersMarker, holder);
 	}
 
+	// The type tests are settled when the method is compiled for T, so another type pays nothing for them,
+	// and a value that has a shared box is never boxed first.
 	static object Box<T>(T value)
-		=> value is null ? NullOf<T>.Instance : value;
+	{
+		if (value is null) return NullOf<T>.Instance;
+		if (typeof(T) == typeof(bool)) return SharedBoxes.Of((bool)(object)value);
+		if (typeof(T) == typeof(bool?)) return SharedBoxes.Of(((bool?)(object)value).GetValueOrDefault());
+		if (typeof(T) == typeof(int)) return SharedBoxes.Of((int)(object)value) ?? value;
+		if (typeof(T) == typeof(int?)) return SharedBoxes.Of(((int?)(object)value).GetValueOrDefault()) ?? value;
+		return value;
+	}
 
 	ParamList Append(DbQuery definition, object key, object value)
 	{
