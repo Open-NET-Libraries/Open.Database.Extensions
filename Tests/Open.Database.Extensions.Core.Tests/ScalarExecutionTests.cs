@@ -38,7 +38,7 @@ public static class ScalarExecutionTests
 	public static async Task AnotherProvidersCommandRunsItsOwnExecuteScalar()
 	{
 		// The fake's ExecuteScalar throws, and it records each reader it is asked for.
-		using var command = new FakeDbCommand(new SqliteConnection(), static () => new ScriptedReader());
+		await using var command = new FakeDbCommand(new SqliteConnection(), static () => new ScriptedReader());
 
 		await Assert.ThrowsAsync<NotSupportedException>(() => ScalarExecution.ExecuteAsync(command, Token));
 
@@ -58,7 +58,7 @@ public static class ScalarExecutionTests
 		await using SqliteCommand command = connection.CreateCommand();
 		command.CommandText = sql;
 
-		Assert.Equal((object?)expected, await ScalarExecution.ReadAsync(command, Token));
+		Assert.Equal(expected, await ScalarExecution.ReadAsync(command, Token));
 	}
 
 	[Fact]
