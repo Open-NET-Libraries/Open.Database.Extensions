@@ -235,7 +235,7 @@ public readonly struct DbQueryCall
 	/// <inheritdoc />
 	public bool Equals(DbQueryCall other)
 		=> SameTarget(_definition, _source, other._definition, other._source)
-		&& Params.SameEntries(other.Params);
+		&& Params.SameEntries(_definition, other.Params, other._definition);
 
 	/// <inheritdoc />
 	public override bool Equals(object? obj)
@@ -260,7 +260,7 @@ public readonly struct DbQueryCall
 	{
 		unchecked
 		{
-			return TargetHash(_definition, _source) * 31 + Params.EntriesHash();
+			return TargetHash(_definition, _source) * 31 + Params.EntriesHash(_definition);
 		}
 	}
 

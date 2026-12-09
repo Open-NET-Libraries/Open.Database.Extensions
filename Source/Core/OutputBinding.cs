@@ -432,7 +432,7 @@ static class OutputBinding
 			if (FindParameter(command, name) is { } found)
 			{
 				inputName = found.ParameterName;
-				typed = call.Types(inputName) || definition.DeclaredFor(inputName)?.Spec is not null;
+				typed = call.Types(definition, inputName) || definition.DeclaredFor(inputName)?.Spec is not null;
 				return true;
 			}
 
