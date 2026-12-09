@@ -45,6 +45,7 @@ How code gets into Open.Database.Extensions (ODX): the code rules a reviewer che
 - Members of an `internal` type are `public` or private, not `internal`.
 - Use the `field` keyword for a lazy or custom-accessor property instead of a private backing field.
 - An overload that takes a `CancellationToken` lets the token be passed positionally at every level.
+- **Published packages call Core's internals.** `MSSqlClient`, `Channel`, `Dataflow` and `Unions` ask for Core at their own version or later, so a newer Core must keep every member they use, with the same signature, and must not add an abstract member to a type they derive from. To change one, add the new member and keep the old. CI checks this against every published 11.x package (`.github/tools/check-core-contract.cs`).
 
 ## Pull requests
 
