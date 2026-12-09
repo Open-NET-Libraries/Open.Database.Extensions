@@ -4,7 +4,7 @@ Version 11 is `11.1.1`. For moving a 10.x codebase, read [Coming from earlier ve
 
 ## Version 11.1.1
 
-Faster calls with fewer allocations, and nothing to change in your code. `Open.Database.Extensions.Core`, `Open.Database.Extensions.MSSqlClient` and `Open.Database.Extensions.Unions` are `11.1.1`; `Channel`, `Dataflow` and `Open.Database.Extensions` stay `11.1.0` and work with it.
+Faster calls with fewer allocations, and nothing to change in your code. `Open.Database.Extensions.Core`, `Open.Database.Extensions.MSSqlClient` and `Open.Database.Extensions.Unions` are `11.1.1`; `Channel` and `Dataflow` stay `11.1.0` and work with it. The umbrella package `Open.Database.Extensions` is not part of this release; its latest on nuget.org is `11.0.1`.
 
 Publish Core 11.1.1 first, then `MSSqlClient` and `Unions`, which depend on it.
 
@@ -31,7 +31,7 @@ Update these together:
 
 ## Version 11.1.0
 
-Parameters can be given a type, and with `Open.Database.Extensions.MSSqlClient` 11.1 a stored procedure's own declarations are used. Every package is `11.1.0`. `Channel`, `Dataflow`, `Open.Database.Extensions` and `Unions` have no changes of their own beyond moving to Core 11.1 and, for `Dataflow`, a [dependency update](#package-dependencies).
+Parameters can be given a type, and with `Open.Database.Extensions.MSSqlClient` 11.1 a stored procedure's own declarations are used. `Core`, `MSSqlClient`, `Channel`, `Dataflow` and `Unions` are `11.1.0`; the umbrella package `Open.Database.Extensions` was not published at 11.1 (its latest on nuget.org is `11.0.1`). `Channel`, `Dataflow` and `Unions` have no changes of their own beyond moving to Core 11.1 and, for `Dataflow`, a [dependency update](#package-dependencies).
 
 Update these together with Core:
 
