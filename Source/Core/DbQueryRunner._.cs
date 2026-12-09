@@ -466,7 +466,7 @@ static partial class DbQueryRunner
 			definition,
 			source,
 			call,
-			static (command, token) => command.ExecuteScalarAsync(token),
+			ScalarExecution.ExecuteAsync,
 			static value => RowMap<T>.ConvertScalar(
 				value,
 				nameof(BoundCallExtensions.ExecuteScalarAsync)),

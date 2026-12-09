@@ -152,8 +152,8 @@ public abstract partial class ExpressiveDbCommandBase<TConnection, TCommand, TRe
 				=> new ValueTask<int>(command.ExecuteNonQueryAsync(token)));
 
 	/// <summary>
-	/// Asynchronously executes the command with
-	/// <see cref="DbCommand.ExecuteScalarAsync(CancellationToken)"/>.
+	/// Asynchronously executes the command and gives its scalar, as
+	/// <see cref="DbCommand.ExecuteScalarAsync(CancellationToken)"/> does.
 	/// </summary>
 	/// <inheritdoc cref="Synchronous.SyncExpressiveExtensions.ExecuteScalar(IExecuteCommand)"/>
 	/// <include file="Commands.docs.xml" path="docs/members[@name='token']/*" />
@@ -162,11 +162,11 @@ public abstract partial class ExpressiveDbCommandBase<TConnection, TCommand, TRe
 		=> ExecuteCombinedAsync(
 			cancellationToken,
 			static (command, _, token)
-				=> new ValueTask<object?>(command.ExecuteScalarAsync(token)));
+				=> new ValueTask<object?>(ScalarExecution.ExecuteAsync(command, token)));
 
 	/// <summary>
-	/// Asynchronously executes the command with
-	/// <see cref="DbCommand.ExecuteScalarAsync(CancellationToken)"/>
+	/// Asynchronously executes the command as
+	/// <see cref="ExecuteScalarAsync(CancellationToken)"/> does
 	/// and passes the value to a transform.
 	/// </summary>
 	/// <typeparam name="T">The type expected.</typeparam>
@@ -199,8 +199,8 @@ public abstract partial class ExpressiveDbCommandBase<TConnection, TCommand, TRe
 	}
 
 	/// <summary>
-	/// Asynchronously executes the command with
-	/// <see cref="DbCommand.ExecuteScalarAsync(CancellationToken)"/>
+	/// Asynchronously executes the command as
+	/// <see cref="ExecuteScalarAsync(CancellationToken)"/> does
 	/// and converts the value to the expected type, as <c>Map&lt;T&gt;()</c> converts a column.
 	/// </summary>
 	/// <inheritdoc cref="Synchronous.SyncExpressiveExtensions.ExecuteScalar{T}(IExecuteCommand)"/>
@@ -218,8 +218,8 @@ public abstract partial class ExpressiveDbCommandBase<TConnection, TCommand, TRe
 			nameof(ExecuteScalarAsync));
 
 	/// <summary>
-	/// Asynchronously executes the command with
-	/// <see cref="DbCommand.ExecuteScalarAsync(CancellationToken)"/>
+	/// Asynchronously executes the command as
+	/// <see cref="ExecuteScalarAsync(CancellationToken)"/> does
 	/// and passes the value to an asynchronous transform.
 	/// </summary>
 	/// <typeparam name="T">The type expected.</typeparam>
