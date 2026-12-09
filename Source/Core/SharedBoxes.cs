@@ -10,7 +10,8 @@ namespace Open.Database.Extensions;
 /// is handed the shared box as <c>parameter.Value</c>; any other provider gets a copy of its own, which is what it
 /// is given by ADO.NET. Nothing may write into a shared box in place (<c>Unsafe.Unbox</c>, reflection): that would change
 /// the value every other call in the process sends. A provider that returns a value, as for an output parameter,
-/// replaces <c>Value</c> with another object.
+/// replaces <c>Value</c> with another object. A shared box comes only from <c>DbQueryParams.Box&lt;T&gt;</c>, for a call of a definition:
+/// the helpers that add a parameter to a command take the caller's own object.
 /// </remarks>
 static class SharedBoxes
 {
