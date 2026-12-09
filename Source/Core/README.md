@@ -73,6 +73,17 @@ Already have a connection or a transaction? Pass it to `Using(...)`, or start fr
 - **`AddParams(source)` sends an object's public members** that the SQL or the procedure declares (every member, when the names are not known). Pass an object you trust, and add a value only the server should decide with `AddParam("name", value)`.
 - **Trimming and native AOT:** the library is not marked trimmable and native AOT is not supported in 11.0. A trimmed app keeps a few types: see [Trimming and native AOT](https://open-net-libraries.github.io/Open.Database.Extensions/articles/mapping.html#trimming-and-native-aot).
 
+## Using it well (for people and coding agents)
+
+- **Define once, in a `static readonly` field,** and map it there: `DbQuery.Text("...").Map<Post>()`, or `.Scalar<T>()` for one value. A definition built on each call is [built again each time](https://open-net-libraries.github.io/Open.Database.Extensions/articles/ways-to-run-a-query.html).
+- **Call a stored procedure with `DbQuery.Procedure("[dbo].[Name]")`,** not `Text("EXEC ...")`. With the MSSqlClient package, a call on a `SqlConnection` (not a wrapper of one) that takes a name from its argument (`AddParam(title)`) or uses `AddParams` gets the [declared types and sizes](https://open-net-libraries.github.io/Open.Database.Extensions/articles/parameters.html#the-procedures-declarations) from SQL Server, so state none; in a transaction, a value longer than the declared size is left to the database. A call that writes every name sends only what you state.
+- **State a fixed type or size once, on the definition:** `ParamType("title", DbType.AnsiString, 100)`. A longer value [throws `ParamException`](https://open-net-libraries.github.io/Open.Database.Extensions/articles/parameters.html#a-size-you-state-is-checked); to cut a value, cut it yourself.
+- **Call the terminal directly** (`ExecuteScalarAsync`, `ToArrayAsync`). An `async` method of your own around it [keeps its own state](https://open-net-libraries.github.io/Open.Database.Extensions/articles/memory-and-pooling.html#async) each time the call waits.
+- **For a result instead of an exception,** end with `.Try()` from the [Unions package](https://open-net-libraries.github.io/Open.Database.Extensions/articles/unions.html) (.NET 11). For a retry, such as after a deadlock, write a loop around the call: the library has none.
+- **Measure against hand-written ADO.NET** with the same provider version. [What a call allocates](https://open-net-libraries.github.io/Open.Database.Extensions/articles/memory-and-pooling.html#what-a-call-allocates) says what the library adds.
+
+Every documentation page, one line each: [llms.txt](https://open-net-libraries.github.io/Open.Database.Extensions/llms.txt).
+
 ## The packages
 
 | Package | What it adds | Targets |
