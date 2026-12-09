@@ -9,7 +9,7 @@
 //   - a type it derives from asks it to implement nothing new;
 //   - every override it declares still overrides a member that can be overridden.
 // It reads metadata, not code. Not seen: a member that changes what it does; a changed constant or default parameter value, which is compiled
-// into the caller; a member reached only by reflection; and a class of an application that derives from an abstract class of a package.
+// into the caller; a member reached only by reflection; and a type of an application that derives from an abstract class, or implements an interface, of a package.
 // When this fails: keep the old member with its old signature and add the new one beside it.
 #:property PublishAot=false
 
@@ -149,12 +149,12 @@ static int Check(Stream assembly, string label, Core current, Core previous)
 	}
 
 	// The Core type an entity refers to, with what stands for its generic parameters; null for any other type.
-	(string Name, string[]? Arguments)? CoreType(EntityHandle handle)
+	(string Name, string[]? Arguments)? CoreType(EntityHandle handle, string[]? context = null)
 	{
 		string[]? arguments = null;
 		if (handle.Kind == HandleKind.TypeSpecification)
 		{
-			if (names.Instance(md, (TypeSpecificationHandle)handle, null) is not { } instance) return null;
+			if (names.Instance(md, (TypeSpecificationHandle)handle, context) is not { } instance) return null;
 			(handle, arguments) = instance;
 		}
 
@@ -207,24 +207,17 @@ static int Check(Stream assembly, string label, Core current, Core previous)
 		// An abstract one (an interface too) may leave a member to those that derive from it.
 		if ((definition.Attributes & TypeAttributes.Abstract) == 0)
 		{
-			for (TypeDefinition level = definition; ; level = md.GetTypeDefinition((TypeDefinitionHandle)level.BaseType))
+			foreach (EntityHandle parent in OwnChain(definition).SelectMany(level => Parents(level.Type)))
 			{
-				foreach (EntityHandle parent in Parents(level))
-				{
-					if (parent.IsNil || CoreType(parent) is not var (name, _)) continue;
-					foreach (string added in current.Unimplemented(name).Except(previous.Unimplemented(name)))
-						Problem($"{derived} derives from {name}, which now asks it to implement: {added}");
-				}
-
-				if (level.BaseType.IsNil || level.BaseType.Kind != HandleKind.TypeDefinition) break;
+				if (parent.IsNil || CoreType(parent) is not var (name, _)) continue;
+				foreach (string added in current.Unimplemented(name).Except(previous.Unimplemented(name)))
+					Problem($"{derived} derives from {name}, which now asks it to implement: {added}");
 			}
 		}
 
 		// The nearest base class in Core, past any base classes of the package's own.
-		EntityHandle baseType = definition.BaseType;
-		while (baseType.Kind == HandleKind.TypeDefinition && !baseType.IsNil)
-			baseType = md.GetTypeDefinition((TypeDefinitionHandle)baseType).BaseType;
-		if (baseType.IsNil || CoreType(baseType) is not var (root, arguments)) continue;
+		(TypeDefinition top, string[]? context) = OwnChain(definition).Last();
+		if (top.BaseType.IsNil || CoreType(top.BaseType, context) is not var (root, arguments)) continue;
 
 		foreach (MethodDefinitionHandle methodHandle in definition.GetMethods())
 		{
@@ -240,6 +233,30 @@ static int Check(Stream assembly, string label, Core current, Core previous)
 
 	Console.WriteLine($"{label}: {members} Core members, {problems} problems");
 	return problems;
+
+	// The type and its base classes of the package's own, generic ones too, each with what stands for its generic parameters.
+	IEnumerable<(TypeDefinition Type, string[]? Arguments)> OwnChain(TypeDefinition type)
+	{
+		string[]? arguments = null;
+		while (true)
+		{
+			yield return (type, arguments);
+			EntityHandle parent = type.BaseType;
+			if (parent.IsNil) yield break;
+			if (parent.Kind == HandleKind.TypeSpecification)
+			{
+				if (names.Instance(md, (TypeSpecificationHandle)parent, arguments) is not { } instance) yield break;
+				(parent, arguments) = instance;
+			}
+			else
+			{
+				arguments = null;
+			}
+
+			if (parent.Kind != HandleKind.TypeDefinition) yield break;
+			type = md.GetTypeDefinition((TypeDefinitionHandle)parent);
+		}
+	}
 
 	IEnumerable<EntityHandle> Parents(TypeDefinition type)
 		=> type
