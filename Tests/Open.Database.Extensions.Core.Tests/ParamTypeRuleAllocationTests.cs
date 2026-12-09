@@ -148,8 +148,11 @@ public static class ParamTypeRuleAllocationTests
 			_ = full.Using(c).AddParam("p0", Value, DbType.AnsiString, size);
 		}
 
+		// A definition of its own, so the untyped call is kept as the typed one is, whatever the other tests ran on Plain:
+		// a definition that has run keeps only the values of a call with the same keys, in an array the size of those keys.
+		var untyped = DbNonQuery.Text(Sql);
 		long one = BytesPerCall(() => full.Using(c).AddParam("p0", Value, DbType.AnsiString, 32).Run());
-		long plain = BytesPerCall(() => Plain.Using(c).AddParam("p0", Value).Run());
+		long plain = BytesPerCall(() => untyped.Using(c).AddParam("p0", Value).Run());
 
 		Same(plain + 48, one);
 #endif

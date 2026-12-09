@@ -25,6 +25,17 @@ namespace Open.Database.Extensions;
 // The array is sized from the definition's parameter count, so a call of that many
 // parameters allocates exactly one array. A call that is nothing but one AddParams
 // holds that object itself and no array.
+//
+// A call that keeps pairs, and no more entries than the definition's array of pairs has
+// slots, can lend its keys. When a second such call is bound, the definition keeps its
+// keys (DbQuery.ParamKeys, set once, never changed). A new call whose keys are those, one
+// by one, keeps only its values, one slot each, and reads entry i's key from there:
+// half the array. Slot i of such an array only ever holds a value for key i, so the
+// compare-and-swap that claims an entry is the one above, on the value's slot (a value
+// is never null, so null means free). A call that finds the slot taken, or adds another
+// key, copies what it sees into an array of (name, value) pairs and goes on there. For
+// another key the definition also remembers that its calls differ
+// (DbQuery.ParamKeysDiffer): from then on every new call keeps pairs from its first value.
 readonly struct ParamList
 {
 	/// <summary>
@@ -34,24 +45,39 @@ readonly struct ParamList
 
 	/// <summary>
 	/// The entries: <see langword="null"/> for none, an array of
-	/// (name, value) slot pairs, or the <see cref="MemberValues"/> of a call
-	/// that is one <c>AddParams</c>.
+	/// (name, value) slot pairs, an array of values whose keys are the
+	/// definition's <see cref="DbQuery.ParamKeys"/>, or the
+	/// <see cref="MemberValues"/> of a call that is one <c>AddParams</c>.
 	/// </summary>
 	readonly object? _items;
 
 	/// <summary>
-	/// Initializes a new instance that sees the first <paramref name="count"/> entries.
+	/// Initializes a new instance that sees the first entries.
 	/// </summary>
 	/// <param name="items">The entries.</param>
 	/// <param name="count">How many entries are seen.</param>
-	ParamList(object? items, int count)
+	/// <param name="needsNames">Whether a seen entry needs the real names of the command.</param>
+	/// <param name="valuesOnly">Whether the array holds values only.</param>
+	ParamList(object? items, int count, bool needsNames, bool valuesOnly = false)
 	{
 		_items = items;
 		Count = count;
+		NeedsNames = needsNames;
+		HoldsValuesOnly = valuesOnly;
 	}
 
 	/// <summary>Gets how many entries are seen.</summary>
 	public int Count { get; }
+
+	/// <summary>Gets whether the array holds values only, keyed by the definition's <see cref="DbQuery.ParamKeys"/>.</summary>
+	public bool HoldsValuesOnly { get; }
+
+	/// <summary>
+	/// Determines whether any entry needs the real names of the command (a
+	/// derived name or members).
+	/// </summary>
+	// Worked out as each entry is added, so it needs neither the keys nor the definition.
+	public bool NeedsNames { get; }
 
 	/// <summary>Determines whether another value keeps its entries in the same array.</summary>
 	/// <param name="other">The other value.</param>
@@ -86,11 +112,13 @@ readonly struct ParamList
 	}
 
 	/// <summary>Determines whether the call gave a type for a name.</summary>
-	public bool Types(string name)
+	/// <param name="definition">The query definition the call was made on.</param>
+	/// <param name="name">The name.</param>
+	public bool Types(DbQuery definition, string name)
 	{
 		for (int i = 0; i < Count; i++)
 		{
-			Get(i, out object key, out _);
+			Get(definition, i, out object key, out _);
 			if (key is TypedName typed && DbQueryBinding.SameName(typed.Text, name)) return true;
 		}
 
@@ -123,7 +151,7 @@ readonly struct ParamList
 	{
 		var holder = new MemberValues<T>(values);
 		return Count == 0
-			? new(holder, 1)
+			? new(holder, 1, needsNames: true)
 			: Append(definition, MembersMarker, holder);
 	}
 
@@ -132,19 +160,62 @@ readonly struct ParamList
 
 	ParamList Append(DbQuery definition, object key, object value)
 	{
+		int count = Count;
+		int next = count + 1;
+		bool needsNames = NeedsNames || key is not (string or NameSet.Entry or TypedName);
+
 		object?[] items;
-		int slot = Count * 2;
+		object?[] values;
+		object[]? keys;
+		int slot = count * 2;
 		switch (_items)
 		{
 			case null:
+				keys = KeysStartingWith(definition, key, null);
+				if (keys is not null)
+				{
+					values = new object?[keys.Length];
+					values[0] = value;
+					return new(values, next, needsNames, valuesOnly: true);
+				}
+
 				items = new object?[2 * definition.ParamCapacity];
 				break;
 
 			case MemberValues single:
+				keys = KeysStartingWith(definition, MembersMarker, key);
+				if (keys is not null)
+				{
+					values = new object?[keys.Length];
+					values[0] = single;
+					values[1] = value;
+					return new(values, next, needsNames, valuesOnly: true);
+				}
+
 				// A call that holds only an AddParams object gets its array here.
 				items = new object?[2 * Math.Max(definition.ParamCapacity, 2)];
 				items[0] = MembersMarker;
 				items[1] = single;
+				break;
+
+			case object?[] own when HoldsValuesOnly:
+				keys = definition.ParamKeys;
+				Debug.Assert(keys is not null && keys.Length == own.Length);
+				bool sameKey = count < keys!.Length && SameKey(keys[count], key);
+				// The slot only ever holds a value for this key, so the value itself claims it.
+				if (sameKey && Interlocked.CompareExchange(ref own[count], value, null) is null)
+					return new(own, next, needsNames, valuesOnly: true);
+
+				// Another key, or the slot is taken by another call that is kept and added to: this one carries on
+				// with its keys next to its values. Only another key says that new calls should too.
+				if (!sameKey) definition.NoteParamKeysDiffer();
+				items = new object?[PairsLength(definition, slot)];
+				for (int i = 0; i < count; i++)
+				{
+					items[i * 2] = keys[i];
+					items[i * 2 + 1] = own[i];
+				}
+
 				break;
 
 			default:
@@ -154,7 +225,7 @@ readonly struct ParamList
 				{
 					// The entry is claimed: nothing else will write it.
 					shared[slot + 1] = value;
-					return new(shared, Count + 1);
+					return new(shared, next, needsNames);
 				}
 
 				// Full, or the slot is taken by another call that is kept and added to:
@@ -166,19 +237,74 @@ readonly struct ParamList
 
 		items[slot] = key;
 		items[slot + 1] = value;
-		return new(items, Count + 1);
+		return new(items, next, needsNames);
 	}
+
+	/// <summary>
+	/// Gets the definition's keys when a new call can keep values only: keys are
+	/// remembered, no call has been copied away from them, and they start with the call's.
+	/// </summary>
+	/// <param name="definition">The query definition.</param>
+	/// <param name="first">The key of the call's first entry.</param>
+	/// <param name="second">The key of its second entry, or <see langword="null"/> when it has one.</param>
+	/// <returns>The keys; <see langword="null"/> when the call keeps its keys next to its values.</returns>
+	// A call that starts with other keys copies nothing, so it leaves ParamKeysDiffer as it is:
+	// a call that is only built, never run, does not end the saving for the calls after it.
+	static object[]? KeysStartingWith(DbQuery definition, object first, object? second)
+	{
+		object[]? keys = definition.ParamKeys;
+		return keys is not null
+			&& !definition.ParamKeysDiffer
+			&& SameKey(keys[0], first)
+			&& (second is null || keys.Length > 1 && SameKey(keys[1], second))
+			? keys
+			: null;
+	}
+
+	/// <summary>Gets the length of the array of pairs a call moves to, as if it had kept pairs from the start.</summary>
+	static int PairsLength(DbQuery definition, int slot)
+	{
+		int length = 2 * definition.ParamCapacity;
+		return slot < length ? length : Math.Max(8, slot * 2);
+	}
+
+	/// <summary>
+	/// Determines whether a key added to a call is the remembered key, so the
+	/// call is bound, compared and hashed the same with either.
+	/// </summary>
+	/// <param name="kept">The remembered key.</param>
+	/// <param name="key">The key added.</param>
+	/// <returns><see langword="true"/> if either can stand for the other; otherwise, <see langword="false"/>.</returns>
+	// A DerivedExpression is one object per string instance of the argument's text: an equal text in another instance
+	// does not match, and that call only keeps its keys next to its values.
+	static bool SameKey(object kept, object key)
+		=> ReferenceEquals(kept, key)
+		|| (kept, key) switch
+		{
+			(string x, string y) => string.Equals(x, y, StringComparison.Ordinal),
+			(TypedName x, TypedName y) => x.Is(y.Name, y.Spec),
+			_ => false,
+		};
 
 	/// <summary>
 	/// Gets the entry at an index.
 	/// </summary>
+	/// <param name="definition">The query definition the call was made on.</param>
 	/// <param name="index">The index, below <see cref="Count"/>.</param>
 	/// <param name="key">What names the entry.</param>
 	/// <param name="value">What the entry holds.</param>
-	void Get(int index, out object key, out object value)
+	void Get(DbQuery? definition, int index, out object key, out object value)
 	{
 		if (_items is object?[] items)
 		{
+			if (HoldsValuesOnly)
+			{
+				Debug.Assert(definition?.ParamKeys is { } k && k.Length == items.Length);
+				key = definition!.ParamKeys![index];
+				value = items[index]!;
+				return;
+			}
+
 			key = items[index * 2]!;
 			value = items[index * 2 + 1]!;
 			return;
@@ -187,24 +313,6 @@ readonly struct ParamList
 		Debug.Assert(index == 0 && _items is MemberValues);
 		key = MembersMarker;
 		value = _items!;
-	}
-
-	/// <summary>
-	/// Determines whether any entry needs the real names of the command (a
-	/// derived name or members).
-	/// </summary>
-	public bool NeedsNames
-	{
-		get
-		{
-			for (int i = 0; i < Count; i++)
-			{
-				Get(i, out object key, out _);
-				if (key is not (string or NameSet.Entry or TypedName)) return true;
-			}
-
-			return false;
-		}
 	}
 
 	/// <summary>
@@ -221,7 +329,7 @@ readonly struct ParamList
 	{
 		for (int i = 0; i < Count; i++)
 		{
-			Get(i, out object key, out _);
+			Get(definition, i, out object key, out _);
 			switch (key)
 			{
 				case string written
@@ -269,7 +377,7 @@ readonly struct ParamList
 		NameSet? index = names ?? definition.TextNames;
 		for (int i = 0; i < Count; i++)
 		{
-			Get(i, out object key, out object value);
+			Get(definition, i, out object key, out object value);
 			switch (key)
 			{
 				case NameSet.Entry entry:
@@ -294,20 +402,45 @@ readonly struct ParamList
 					break;
 			}
 		}
+
+		// Taken from the second bind, not the first: a definition made for one call allocates nothing more.
+		// No more keys than the array of pairs has slots, so a call that keeps values only never
+		// allocates more than one that keeps pairs (NoteParams above has already raised the capacity).
+		if (!HoldsValuesOnly
+			&& _items is object?[] pairs
+			&& Count > 0
+			&& Count <= 2 * definition.ParamCapacity
+			&& definition.ParamKeys is null)
+		{
+			if (!definition.BoundOnce)
+			{
+				definition.NoteBoundOnce();
+				return;
+			}
+
+			var keys = new object[Count];
+			for (int i = 0; i < keys.Length; i++)
+				keys[i] = pairs[i * 2]!;
+
+			definition.NoteParamKeys(keys);
+		}
 	}
 
 	/// <summary>
 	/// Determines whether two values hold the same entries.
 	/// </summary>
+	/// <param name="definition">The query definition this call was made on, or <see langword="null"/> for none.</param>
 	/// <param name="other">The other value.</param>
+	/// <param name="otherDefinition">The query definition the other call was made on, or <see langword="null"/> for none.</param>
 	/// <returns><see langword="true"/> if the entries are equal; otherwise, <see langword="false"/>.</returns>
-	public bool SameEntries(ParamList other)
+	// Each call reads its keys from its own definition, so calls of two equal definitions compare as before.
+	public bool SameEntries(DbQuery? definition, ParamList other, DbQuery? otherDefinition)
 	{
 		if (Count != other.Count) return false;
 		for (int i = 0; i < Count; i++)
 		{
-			Get(i, out object k1, out object v1);
-			other.Get(i, out object k2, out object v2);
+			Get(definition, i, out object k1, out object v1);
+			other.Get(otherDefinition, i, out object k2, out object v2);
 			if (!KeyEquals(k1, k2) || !ValueEquals(v1, v2)) return false;
 		}
 
@@ -317,15 +450,16 @@ readonly struct ParamList
 	/// <summary>
 	/// Gets a hash code of the entries.
 	/// </summary>
+	/// <param name="definition">The query definition the call was made on, or <see langword="null"/> for none.</param>
 	/// <returns>The hash code.</returns>
-	public int EntriesHash()
+	public int EntriesHash(DbQuery? definition)
 	{
 		unchecked
 		{
 			int h = Count;
 			for (int i = 0; i < Count; i++)
 			{
-				Get(i, out object key, out object value);
+				Get(definition, i, out object key, out object value);
 				h = h * 31 + key switch
 				{
 					string s => s.GetHashCode(),

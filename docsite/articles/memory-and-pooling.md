@@ -6,7 +6,7 @@ What a call allocates, which pool the arrays come from, what is cleared, your ow
 
 A call of a `DbQuery` or `DbNonQuery` defined once uses the same provider command and parameters as hand-written ADO.NET, and a value type is boxed once, as `parameter.Value = 1` boxes it. What the library adds:
 
-- **The parameter array.** A call with parameters keeps their names and values in one `object[]`, because it is built before there is a connection or a command. On a 64-bit process it is about 24 + 16n bytes for n parameters: 40, 56 and 72 bytes for one to three, 136 for seven. It is sized by the `@name` markers of the definition's text. A definition with none, such as a stored procedure, sizes it by the most parameters one of its calls has had, and by four before the first.
+- **The parameter array.** A call with parameters keeps them in one `object[]`, because it is built before there is a connection or a command. On a 64-bit process it is about 24 + 8n bytes for n parameters: 32, 40 and 48 bytes for one to three, 80 for seven. A call whose names the definition does not hold yet, or that differ from the ones it holds, keeps them in the array too: about 24 + 16n.
 - **No array** for a call with no parameters. A call whose values are all one `AddParams` object, such as the typed values of [`Params<TParams>()`](ways-to-run-a-query.md#4-map-the-definition-too), holds them in one small object instead.
 - **Types given on a call** can add bytes: see [Type a parameter on the call](parameters.md#type-a-parameter-on-the-call).
 

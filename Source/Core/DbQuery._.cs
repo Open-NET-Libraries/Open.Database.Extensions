@@ -146,6 +146,68 @@ public sealed partial class DbQuery : IEquatable<DbQuery>
 			Volatile.Write(ref _seenParams, count);
 	}
 
+	/// <summary>The field of <see cref="ParamKeys"/>.</summary>
+	object[]? _paramKeys;
+
+	/// <summary>
+	/// Gets the parameter keys of one bound call, in the order they were added;
+	/// <see langword="null"/> until they are taken.
+	/// </summary>
+	/// <remarks>
+	/// Never changed once set: a call that keeps values only reads them again
+	/// every time it is bound, compared or hashed.
+	/// </remarks>
+	internal object[]? ParamKeys
+		=> Volatile.Read(ref _paramKeys);
+
+	/// <summary>
+	/// Remembers the keys of a call that was bound, unless keys are remembered already.
+	/// </summary>
+	/// <param name="keys">The keys, in the order they were added. Not changed after this.</param>
+	internal void NoteParamKeys(object[] keys)
+		=> Interlocked.CompareExchange(ref _paramKeys, keys, null);
+
+	/// <summary>
+	/// Gets whether a call that could lend its keys has been bound before.
+	/// </summary>
+	/// <remarks>
+	/// The keys are taken from the second one, so a definition made for one call
+	/// never allocates them.
+	/// </remarks>
+	internal bool BoundOnce
+	{
+		get => Volatile.Read(ref field);
+		private set => Volatile.Write(ref field, value);
+	}
+
+	/// <summary>
+	/// Remembers that a call that could lend its keys was bound.
+	/// </summary>
+	internal void NoteBoundOnce()
+	{
+		if (!BoundOnce) BoundOnce = true;
+	}
+
+	/// <summary>
+	/// Gets whether a call that kept values only added a key other than <see cref="ParamKeys"/>.
+	/// </summary>
+	/// <remarks>
+	/// Stays set, so later calls keep pairs from the start instead of copying to them.
+	/// </remarks>
+	internal bool ParamKeysDiffer
+	{
+		get => Volatile.Read(ref field);
+		private set => Volatile.Write(ref field, value);
+	}
+
+	/// <summary>
+	/// Remembers that a call that kept values only added a key other than <see cref="ParamKeys"/>.
+	/// </summary>
+	internal void NoteParamKeysDiffer()
+	{
+		if (!ParamKeysDiffer) ParamKeysDiffer = true;
+	}
+
 	internal string CommandText { get; }
 
 	internal CommandType Kind { get; }
