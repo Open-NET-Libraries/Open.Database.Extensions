@@ -10,6 +10,8 @@ Version 11 is `11.1`: `Core` and `Unions` are `11.1.1`, the other packages `11.1
 
 **What changes for monitoring.** SqlClient's diagnostic events now report such a call as a reader execution, which ends when the reader opens. An error that comes with the rows or a later result (a divide by zero in a `SELECT`, a failed conversion) is reported there as a success, though the call still throws. An error before the first result (a `RAISERROR`, a failed insert) is reported as before. Row queries already behave this way.
 
+**Package dependencies of `Core`.** `System.Collections.Immutable`, `System.Linq.AsyncEnumerable`, `System.Threading.Channels` and `Microsoft.Bcl.AsyncInterfaces` move to 11.0.1 on `netstandard2.0`, and the first three to 10.0.16 on `netstandard2.1` (`Immutable` is already there). The `net10.0` and `net11.0` builds have no package dependencies.
+
 ## Version 11.1.0
 
 Parameters can be given a type, and with `Open.Database.Extensions.MSSqlClient` 11.1 a stored procedure's own declarations are used. Every package is `11.1.0`. `Channel`, `Dataflow`, `Open.Database.Extensions` and `Unions` have no changes of their own beyond moving to Core 11.1 and, for `Dataflow`, a [dependency update](#package-dependencies).
