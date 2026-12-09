@@ -211,6 +211,8 @@ The package switches itself on at the first use of any of its members. The libra
 </PropertyGroup>
 ```
 
+The same switching on tells Core to read the asynchronous scalar of a `SqlCommand` through a reader ([Memory and pooling](memory-and-pooling.md#async)); without the package switched on, that call is SqlClient's own `ExecuteScalarAsync`.
+
 Set it for a library that should not have a module initializer, to diagnose start-up, or for a trimmed or AOT build. It removes only the generated line; the package still switches on at first use. Types and sizes you state do not depend on any of this.
 
 ### `SqlDbType`
