@@ -128,7 +128,7 @@ public static class SharedBoxTests
 	}
 
 	[Fact]
-	public static void AValueWithNoSharedBox_IsPassedAsItIs_ForEveryProvider()
+	public static void AValueWithNoSharedBox_ReachesEveryProviderWithItsValue()
 	{
 		using var sharing = new SharingConnection();
 		using var plain = new PlainConnection();
@@ -148,10 +148,17 @@ public static class SharedBoxTests
 		// A provider that wrote the value in place would, with a shared box, have made every later 1 a 2.
 		Run(c, 1);
 		Unsafe.Unbox<int>(c.Given(0)!) = 2;
-
-		Run(c, 1);
-		Assert.Equal(1, c.Given(0));
-		Assert.Equal(1, SharedBoxes.Of(1));
+		try
+		{
+			Run(c, 1);
+			Assert.Equal(1, c.Given(0));
+			Assert.Equal(1, SharedBoxes.Of(1));
+		}
+		finally
+		{
+			// If the bind ever shared the box, the write above changed it for the whole process: put it back for the other tests.
+			Unsafe.Unbox<int>(SharedBoxes.Of(1)!) = 1;
+		}
 	}
 
 	static void Run<T>(ProbeConnection connection, T value)
