@@ -27,7 +27,7 @@ public static class SharedBoxTests
 		for (int i = -1; i <= 255; i++)
 		{
 			object box = SharedBoxes.Of(i)!;
-			Assert.Equal((object)i, box);
+			Assert.Equal(i, Assert.IsType<int>(box));
 			Assert.Same(box, SharedBoxes.Of(i));
 		}
 

@@ -127,8 +127,8 @@ readonly struct ParamList
 			: Append(definition, MembersMarker, holder);
 	}
 
-	// The type tests are settled when the method is compiled for T, so another type pays nothing for them,
-	// and a value that has a shared box is never boxed first.
+	// Compiled for a value type, only that type's branch is left and the casts through object are removed, so a value
+	// with a shared box costs no allocation. (32-bit .NET Framework still allocates once for a nullable.)
 	static object Box<T>(T value)
 	{
 		if (value is null) return NullOf<T>.Instance;

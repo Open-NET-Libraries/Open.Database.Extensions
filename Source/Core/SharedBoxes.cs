@@ -1,7 +1,8 @@
 namespace Open.Database.Extensions;
 
 /// <summary>
-/// One box for each <see cref="bool"/> and for each small <see cref="int"/>, shared by every call that sends that value.
+/// One box for each <see cref="bool"/> and for each small <see cref="int"/>, shared by every call that adds the value
+/// to a definition as a <see cref="bool"/> or an <see cref="int"/>.
 /// </summary>
 /// <remarks>
 /// A box is handed to the provider as <c>parameter.Value</c>. Nothing may write into it in place (<c>Unsafe.Unbox</c>,
@@ -10,7 +11,7 @@ namespace Open.Database.Extensions;
 /// </remarks>
 static class SharedBoxes
 {
-	// -1 is a common "none", and 0 to 255 covers counts, page sizes and codes. About 8 KB, made once.
+	// -1 is a common "none", and 0 to 255 covers counts, page sizes and codes. About 8 KB, made once and kept for the life of the process.
 	const int Lowest = -1;
 	const int Highest = 255;
 

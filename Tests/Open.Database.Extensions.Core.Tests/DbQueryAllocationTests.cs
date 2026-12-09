@@ -41,8 +41,10 @@ public static class DbQueryAllocationTests
 	const int VD = 7;
 	const long VB = 1234567890123L;
 	const string VC = "abc";
+#if !DEBUG
 	// An int the library boxes per call, unlike VA.
 	const int NoSharedBox = 1042;
+#endif
 
 	// Every arm declares exactly the parameters it binds: @p0 .. @p{k-1}.
 	static string SqlFor(int k)

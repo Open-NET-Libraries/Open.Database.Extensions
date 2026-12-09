@@ -52,9 +52,11 @@ internal static class ScalarExecution
 	public static async Task<object?> ReadAsync(DbCommand command, CancellationToken cancellationToken)
 	{
 		// Disposed synchronously, as SqlClient does: netstandard2.0 has nothing else, and nothing is left to read by then.
+#pragma warning disable RCS1261 // Resource can be disposed asynchronously
 		using DbDataReader reader = await command
 			.ExecuteReaderAsync(cancellationToken)
 			.ConfigureAwait(false);
+#pragma warning restore RCS1261
 
 		object? value = null;
 		// A value the provider cannot give is thrown after the rest is read: an error found there is thrown instead.
