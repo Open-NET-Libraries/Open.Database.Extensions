@@ -8,31 +8,73 @@ namespace Open.Database.Extensions.Tests;
 
 #nullable enable
 
-// The asynchronous scalar: which commands are run with a reader, and that running one with a reader keeps the steps of SqlClient's ExecuteScalarAsync
+// The asynchronous scalar: which commands are run with a reader (only those a provider package registered), and that running one with a reader keeps the steps of SqlClient's ExecuteScalarAsync
 // (one row, past every other result, the disposal, and only then a value or an error). The same against a SQL Server is checked live before a release.
 [ExcludeFromCodeCoverage]
 public static class ScalarExecutionTests
 {
 	static CancellationToken Token => TestContext.Current.CancellationToken;
 
-	[Theory]
-	[InlineData("Microsoft.Data.SqlClient.SqlCommand", "7.0.0.0", true)]
-	[InlineData("Microsoft.Data.SqlClient.SqlCommand", "8.0.0.0", true)]
-	// These ignore an error raised after the value, which reading to the end would throw.
-	[InlineData("Microsoft.Data.SqlClient.SqlCommand", "6.0.0.0", false)]
-	[InlineData("Microsoft.Data.SqlClient.SqlCommand", "5.0.0.0", false)]
-	[InlineData("System.Data.SqlClient.SqlCommand", "4.6.1.6", false)]
-	[InlineData("Microsoft.Data.Sqlite.SqliteCommand", "11.0.0.0", false)]
-	[InlineData("Microsoft.Data.SqlClient.SqlCommand", null, false)]
-	[InlineData(null, "8.0.0.0", false)]
-	public static void ReadsWithAReaderOnlyForSqlClientSevenOrLater(string? typeName, string? version, bool expected)
-		=> Assert.Equal(expected, ScalarExecution.IsReadWithReader(typeName, version is null ? null : new Version(version)));
+	[Fact]
+	public static async Task NoCommandIsReadWithAReaderUntilAProviderRegistersIt()
+	{
+		Assert.False(ProviderCommands.Has(typeof(SqliteCommand), CommandSwitches.ScalarThroughReader));
+
+		// Through the call itself: the fake's own ExecuteScalar throws, and it records each reader it is asked for.
+		await using var command = new UnregisteredCommand(new SqliteConnection(), static () => new ScriptedReader());
+		await Assert.ThrowsAsync<NotSupportedException>(() => ScalarExecution.ExecuteAsync(command, Token));
+		Assert.Empty(command.Behaviors);
+	}
+
+	// This project references the package, and its module is run before any test (ParamTypeProcedureSwitchOn).
+	[Fact]
+	public static void TheSqlServerPackageRegistersSqlCommand()
+		=> Assert.True(ProviderCommands.Has(typeof(SqlCommand), CommandSwitches.ScalarThroughReader));
 
 	[Fact]
-	public static void TheReferencedSqlClientIsReadWithAReader()
-		=> Assert.True(ScalarExecution.IsReadWithReader(
-			typeof(SqlCommand).FullName,
-			typeof(SqlCommand).Assembly.GetName().Version));
+	public static async Task OnlyTheExactTypeIsRegistered()
+	{
+		ProviderCommands.Register(typeof(RegisteredCommand), CommandSwitches.ScalarThroughReader);
+
+		// A type that derives from it, such as a wrapper, is not registered: it runs its own ExecuteScalarAsync.
+		Assert.False(ProviderCommands.Has(typeof(WrappedCommand), CommandSwitches.ScalarThroughReader));
+		await using var command = new WrappedCommand(new SqliteConnection(), static () => new ScriptedReader());
+		await Assert.ThrowsAsync<NotSupportedException>(() => ScalarExecution.ExecuteAsync(command, Token));
+		Assert.Empty(command.Behaviors);
+	}
+
+	[Fact]
+	public static void RegisteringFromManyThreadsLosesNoSwitch()
+	{
+		// Each thread turns on a switch of its own; every one must be on afterwards.
+		Parallel.For(0, 24, static bit => ProviderCommands.Register(typeof(ManyThreadsCommand), (CommandSwitches)(1 << bit)));
+
+		for (int bit = 0; bit < 24; bit++)
+			Assert.True(ProviderCommands.Has(typeof(ManyThreadsCommand), (CommandSwitches)(1 << bit)), $"switch {bit}");
+	}
+
+	[Fact]
+	public static void RegisteringKeepsTheSwitchesAlreadyOn()
+	{
+		// A type of its own: the registry is process-wide, and tests run in any order.
+		ProviderCommands.Register(typeof(SwitchedCommand), CommandSwitches.None);
+		Assert.False(ProviderCommands.Has(typeof(SwitchedCommand), CommandSwitches.ScalarThroughReader));
+
+		ProviderCommands.Register(typeof(SwitchedCommand), CommandSwitches.ScalarThroughReader);
+		ProviderCommands.Register(typeof(SwitchedCommand), CommandSwitches.None);
+		Assert.True(ProviderCommands.Has(typeof(SwitchedCommand), CommandSwitches.ScalarThroughReader));
+	}
+
+	[Fact]
+	public static async Task ARegisteredCommandIsReadWithAReader()
+	{
+		ProviderCommands.Register(typeof(RegisteredCommand), CommandSwitches.ScalarThroughReader);
+		await using var command = new RegisteredCommand(new SqliteConnection(), static () => new ScriptedReader());
+
+		Assert.Equal(42, await ScalarExecution.ExecuteAsync(command, Token));
+
+		Assert.Equal([CommandBehavior.Default], command.Behaviors);
+	}
 
 	[Fact]
 	public static async Task AnotherProvidersCommandRunsItsOwnExecuteScalar()
@@ -44,6 +86,21 @@ public static class ScalarExecutionTests
 
 		Assert.Empty(command.Behaviors);
 	}
+
+	class RegisteredCommand(DbConnection? connection, Func<DbDataReader> readerFactory)
+		: FakeDbCommand(connection, readerFactory);
+
+	sealed class SwitchedCommand(DbConnection? connection, Func<DbDataReader> readerFactory)
+		: FakeDbCommand(connection, readerFactory);
+
+	sealed class ManyThreadsCommand(DbConnection? connection, Func<DbDataReader> readerFactory)
+		: FakeDbCommand(connection, readerFactory);
+
+	sealed class UnregisteredCommand(DbConnection? connection, Func<DbDataReader> readerFactory)
+		: FakeDbCommand(connection, readerFactory);
+
+	sealed class WrappedCommand(DbConnection? connection, Func<DbDataReader> readerFactory)
+		: RegisteredCommand(connection, readerFactory);
 
 	[Theory]
 	[InlineData("SELECT 7", 7L)]
