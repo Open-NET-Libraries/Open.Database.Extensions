@@ -155,8 +155,17 @@ readonly struct ParamList
 			: Append(definition, MembersMarker, holder);
 	}
 
+	// Compiled for a value type, only that type's branch is left and the casts through object are removed, so a value
+	// with a shared box costs no allocation. (32-bit .NET Framework still allocates once for a nullable.)
 	static object Box<T>(T value)
-		=> value is null ? NullOf<T>.Instance : value;
+	{
+		if (value is null) return NullOf<T>.Instance;
+		if (typeof(T) == typeof(bool)) return SharedBoxes.Of((bool)(object)value);
+		if (typeof(T) == typeof(bool?)) return SharedBoxes.Of(((bool?)(object)value).GetValueOrDefault());
+		if (typeof(T) == typeof(int)) return SharedBoxes.Of((int)(object)value) ?? value;
+		if (typeof(T) == typeof(int?)) return SharedBoxes.Of(((int?)(object)value).GetValueOrDefault()) ?? value;
+		return value;
+	}
 
 	ParamList Append(DbQuery definition, object key, object value)
 	{

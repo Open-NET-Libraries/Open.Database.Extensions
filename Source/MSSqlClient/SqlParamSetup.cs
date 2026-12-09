@@ -16,7 +16,9 @@ static class SqlParamSetup
 	{
 		ProviderParamTypes.Register(SqlParamTypes.Instance);
 
-		// Microsoft.Data.SqlClient 8 or later, which this package references: its ExecuteScalarAsync reads the response to its end, as a reader does.
-		ProviderCommands.Register(typeof(SqlCommand), CommandSwitches.ScalarThroughReader);
+		// Microsoft.Data.SqlClient 8 or later, which this package references: its ExecuteScalarAsync reads the response to its end, as a reader does,
+		// and a SqlParameter keeps the object it is given as Value and replaces it, never writes into it, when an output or a return value comes back
+		// (read in the source of SqlParameter, SqlCommand and SqlBuffer at 8.0.0: SetSqlBuffer drops the old value; no Unsafe or MemoryMarshal write; and run against SQL Server).
+		ProviderCommands.Register(typeof(SqlCommand), CommandSwitches.ScalarThroughReader | CommandSwitches.SharesBoxes);
 	}
 }

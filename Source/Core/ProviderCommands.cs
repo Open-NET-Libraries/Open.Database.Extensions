@@ -16,6 +16,9 @@ enum CommandSwitches
 
 	/// <summary>An asynchronous scalar is read through a reader, in the steps of the provider's own <c>ExecuteScalarAsync</c>.</summary>
 	ScalarThroughReader = 1,
+
+	/// <summary>The provider never writes into the object it was given as a parameter's <c>Value</c>, so one box may be given to every call.</summary>
+	SharesBoxes = 2,
 }
 
 /// <summary>

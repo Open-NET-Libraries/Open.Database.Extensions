@@ -4,7 +4,7 @@ What a call allocates, which pool the arrays come from, what is cleared, your ow
 
 ## What a call allocates
 
-A call of a `DbQuery` or `DbNonQuery` defined once uses the same provider command and parameters as hand-written ADO.NET, and a value type is boxed once, as `parameter.Value = 1` boxes it. What the library adds:
+A call of a `DbQuery` or `DbNonQuery` defined once uses the same provider command and parameters as hand-written ADO.NET, and a value type is boxed once, as `parameter.Value = 1` boxes it. With the `Open.Database.Extensions.MSSqlClient` package [switched on](parameters.md#when-it-starts), a `bool` or `bool?`, and an `int` or `int?` from -1 to 255, added with `AddParam` to a call of a definition allocates no box on a `SqlCommand`: every call shares one for each value. Any other provider is given a box of its own each time the call runs, as ADO.NET gives it. A value held as `object`, a member of an `AddParams` object, and a value added to a command of your own (`connection.Command(sql).AddParam(...)`) are boxed once, as before. What the library adds:
 
 - **The parameter array.** A call with parameters keeps them in one `object[]`, because it is built before there is a connection or a command. On a 64-bit process it is about 24 + 8n bytes for n parameters: 32, 40 and 48 bytes for one to three, 80 for seven. A call whose names the definition does not hold yet, or that differ from the ones it holds, keeps them in the array too: about 24 + 16n.
 - **No array** for a call with no parameters. A call whose values are all one `AddParams` object, such as the typed values of [`Params<TParams>()`](ways-to-run-a-query.md#4-map-the-definition-too), holds them in one small object instead.
