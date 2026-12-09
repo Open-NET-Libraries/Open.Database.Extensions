@@ -5,7 +5,7 @@
 .DESCRIPTION
   The pages and their groups come from docsite/articles/toc.yml. Each line is the page's first heading, its address
   and the first sentence of prose under the heading, so there is nothing to keep up to date by hand.
-  The script fails when a page has no heading or no such sentence.
+  The script fails when a page has no heading or no such sentence, or when its page is not in the built site.
 
 .PARAMETER Site
   The built site (the DocFX output folder).
@@ -44,7 +44,10 @@ function Get-PageLine([string]$href) {
 
   $summary = $summary -replace '\[([^\]]+)\]\([^)]*\)', '$1' -replace '\*\*', ''
   $summary = ($summary -split '(?<=[.?!])\s+(?=[A-Z`])', 2)[0].Trim()
-  "- [$title]($base/articles/$($href -replace '\.md$', '.html')): $summary"
+  $page = $href -replace '\.md$', '.html'
+  if (-not (Test-Path (Join-Path $Site "articles/$page"))) { throw "${href}: the built site has no articles/$page" }
+
+  "- [$title]($base/articles/$page): $summary"
 }
 
 $lines = [System.Collections.Generic.List[string]]::new()
