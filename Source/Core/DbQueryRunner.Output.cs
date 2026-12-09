@@ -203,7 +203,7 @@ static partial class DbQueryRunner
 		=> CapturedAsync(
 			definition, source, call,
 			captures, static layout => layout,
-			static (command, token) => command.ExecuteScalarAsync(token),
+			ScalarExecution.ExecuteAsync,
 			static (value, _) => RowMap<T>.ConvertScalar(
 				value,
 				nameof(BoundCallExtensions.ExecuteScalarAsync)),

@@ -27,6 +27,8 @@ When the provider has to wait, each async method that waits needs its state kept
 - **The `net10.0` and `net11.0` builds** of `Core` reuse that memory. This is why a returned `ValueTask` is [awaited once](mapping.md#terminals).
 - **The `netstandard2.0` and `netstandard2.1` builds,** which .NET Framework, .NET 8 and .NET 9 applications use, allocate it each time a call waits.
 
+On SQL Server, SqlClient's `ExecuteScalarAsync` allocates more than reading the same value through a reader. With `Microsoft.Data.SqlClient` 7 or later, ODX's `ExecuteScalarAsync` reads it that way: 336 bytes less per call (measured on .NET 11, x64, SqlClient 8.0.0), with the same value and the same exception. SqlClient's [diagnostic events differ](release-notes.md#version-1111).
+
 ## Pooled memory
 
 The rows of a buffer or a stream, and the chunks a collector (`ToListAsync`, `ToArrayAsync` and the rest) reads into before it copies the result once, live in arrays rented from a pool. By default the pool is `ArrayPool<T>.Shared`. An array goes back to its pool when the call, the buffer or the stream is done, and what is in it then is the question this section answers.

@@ -1,3 +1,5 @@
+using Open.Database.Extensions.Core;
+
 namespace Open.Database.Extensions;
 
 /// <summary>
@@ -52,7 +54,7 @@ public readonly struct TryScalar<T>
 					definition,
 					source,
 					call.Params,
-					static (command, token) => command.ExecuteScalarAsync(token),
+					ScalarExecution.ExecuteAsync,
 					static value => value is null
 						? new DbResult<T>(new None())
 						: new DbResult<T>(RowMap<T>.ConvertScalar(value)),

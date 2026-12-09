@@ -219,12 +219,15 @@ jobs:
           # The Core package carries the generator and its build targets, and no sibling package holds them back from its consumers.
           Add-Type -AssemblyName System.IO.Compression.FileSystem
           # A package that was patched on its own names its version prefix in its project file; the rest take the shared one.
-          function Read-Package($id, $project) {
+          function Get-Version($project) {
             $own = ([xml](Get-Content "Source/$project/*.csproj" -Raw)).Project.PropertyGroup.VersionPrefix | Where-Object { $_ } | Select-Object -First 1
-            $version = if ($own) { $own } else { $prefix }
-            $path = Join-Path $feed "$id.$version-$suffix.nupkg"
+            if ($own) { $own } else { $prefix }
+          }
+          function Read-Package($id, $project) {
+            $path = Join-Path $feed "$id.$(Get-Version $project)-$suffix.nupkg"
             [IO.Compression.ZipFile]::OpenRead($path)
           }
+          $coreVersion = "$(Get-Version 'Core')-$suffix"
           $core = Read-Package 'Open.Database.Extensions.Core' 'Core'
           try {
             foreach ($entry in 'analyzers/dotnet/roslyn4.14/cs/Open.Database.Extensions.Generator.dll', 'analyzers/dotnet/roslyn5.12/cs/Open.Database.Extensions.Generator.dll', 'buildTransitive/Open.Database.Extensions.Core.targets') {
@@ -242,9 +245,9 @@ jobs:
               if ($dependencies.Count -eq 0) { throw "$id has no dependency on Core" }
               if ($dependencies | Where-Object { $_.exclude -match 'Analyzers|Build' }) { throw "$id keeps Core's generator or build targets from its consumers" }
               # The dependency is on the Core packed here, and the package carries the README and the icon (Source/Directory.Build.props).
-              if ($dependencies | Where-Object { $_.version -notlike "*$prefix-$suffix*" }) { throw "$id depends on a version of Core other than $prefix-$suffix" }
+              if ($dependencies | Where-Object { $_.version -notlike "*$coreVersion*" }) { throw "$id depends on a version of Core other than $coreVersion" }
               # The Unions package reads Core's internals, so it asks for exactly this Core: [x.y.z], where a project reference packs as "x.y.z or later".
-              if ($project -eq 'Unions' -and ($dependencies | Where-Object { $_.version -ne "[$prefix-$suffix]" })) { throw "$id must depend on exactly Core [$prefix-$suffix]" }
+              if ($project -eq 'Unions' -and ($dependencies | Where-Object { $_.version -ne "[$coreVersion]" })) { throw "$id must depend on exactly Core [$coreVersion]" }
               foreach ($entry in 'README.md', 'logo.png') {
                 if (-not $package.GetEntry($entry)) { throw "The $id package has no $entry" }
               }
@@ -253,7 +256,9 @@ jobs:
           $variants = [ordered]@{ core = @(); mssqlclient = @('-p:OdxVia=MSSqlClient'); extensions = @('-p:OdxVia=Extensions'); off = @('-p:OdxGenerateMaps=false'); csharp12 = @('-p:LangVersion=12'); nosetup = @('-p:OdxVia=MSSqlClient', '-p:OdxGenerateProviderSetup=false') }
           $failed = @()
           foreach ($variant in $variants.Keys) {
-            $options = @("-p:OdxFeed=$feed", "-p:OdxPackageVersion=$prefix-$suffix") + $variants[$variant]
+            # The one package the consumer references, as its csproj picks it from OdxVia.
+            $via = switch ($variant) { { $_ -in 'mssqlclient', 'nosetup' } { 'MSSqlClient' } 'extensions' { 'Extensions' } default { 'Core' } }
+            $options = @("-p:OdxFeed=$feed", "-p:OdxPackageVersion=$(Get-Version $via)-$suffix") + $variants[$variant]
             $consumer = 'Tests/Open.Database.Extensions.PackageConsumer.Tests'
             dotnet build $consumer -c Release --no-incremental @options
             if ($LASTEXITCODE -ne 0) { $failed += "$variant (build)"; continue }

@@ -1,0 +1,240 @@
+using Microsoft.Data.SqlClient;
+using Microsoft.Data.Sqlite;
+using Open.Database.Extensions.Core;
+using System.Collections;
+using System.Data.Common;
+
+namespace Open.Database.Extensions.Tests;
+
+#nullable enable
+
+// The asynchronous scalar: which commands are run with a reader, and that running one with a reader keeps the steps of SqlClient's ExecuteScalarAsync
+// (one row, past every other result, the disposal, and only then a value or an error). The same against a SQL Server is checked live before a release.
+[ExcludeFromCodeCoverage]
+public static class ScalarExecutionTests
+{
+	static CancellationToken Token => TestContext.Current.CancellationToken;
+
+	[Theory]
+	[InlineData("Microsoft.Data.SqlClient.SqlCommand", "7.0.0.0", true)]
+	[InlineData("Microsoft.Data.SqlClient.SqlCommand", "8.0.0.0", true)]
+	// These ignore an error raised after the value, which reading to the end would throw.
+	[InlineData("Microsoft.Data.SqlClient.SqlCommand", "6.0.0.0", false)]
+	[InlineData("Microsoft.Data.SqlClient.SqlCommand", "5.0.0.0", false)]
+	[InlineData("System.Data.SqlClient.SqlCommand", "4.6.1.6", false)]
+	[InlineData("Microsoft.Data.Sqlite.SqliteCommand", "11.0.0.0", false)]
+	[InlineData("Microsoft.Data.SqlClient.SqlCommand", null, false)]
+	[InlineData(null, "8.0.0.0", false)]
+	public static void ReadsWithAReaderOnlyForSqlClientSevenOrLater(string? typeName, string? version, bool expected)
+		=> Assert.Equal(expected, ScalarExecution.IsReadWithReader(typeName, version is null ? null : new Version(version)));
+
+	[Fact]
+	public static void TheReferencedSqlClientIsReadWithAReader()
+		=> Assert.True(ScalarExecution.IsReadWithReader(
+			typeof(SqlCommand).FullName,
+			typeof(SqlCommand).Assembly.GetName().Version));
+
+	[Fact]
+	public static async Task AnotherProvidersCommandRunsItsOwnExecuteScalar()
+	{
+		// The fake's ExecuteScalar throws, and it records each reader it is asked for.
+		using var command = new FakeDbCommand(new SqliteConnection(), static () => new ScriptedReader());
+
+		await Assert.ThrowsAsync<NotSupportedException>(() => ScalarExecution.ExecuteAsync(command, Token));
+
+		Assert.Empty(command.Behaviors);
+	}
+
+	[Theory]
+	[InlineData("SELECT 7", 7L)]
+	[InlineData("SELECT 7 UNION ALL SELECT 8", 7L)]
+	[InlineData("SELECT 7; SELECT 8", 7L)]
+	[InlineData("SELECT 1 WHERE 1 = 0", null)]
+	[InlineData("CREATE TABLE t (id int)", null)]
+	public static async Task GivesTheFirstValueOfTheFirstResult(string sql, long? expected)
+	{
+		await using var connection = new SqliteConnection("Data Source=:memory:");
+		await connection.OpenAsync(Token);
+		await using SqliteCommand command = connection.CreateCommand();
+		command.CommandText = sql;
+
+		Assert.Equal((object?)expected, await ScalarExecution.ReadAsync(command, Token));
+	}
+
+	[Fact]
+	public static async Task ThrowsAnErrorRaisedAfterTheValue()
+	{
+		await using var connection = new SqliteConnection("Data Source=:memory:");
+		await connection.OpenAsync(Token);
+		await using SqliteCommand command = connection.CreateCommand();
+		command.CommandText = "SELECT 7; SELECT abs(-9223372036854775808)";
+
+		await Assert.ThrowsAsync<SqliteException>(() => ScalarExecution.ReadAsync(command, Token));
+	}
+
+	[Fact]
+	public static async Task SkipsEveryOtherResultThenDisposes()
+	{
+		var reader = new ScriptedReader { Rows = 2, MoreResults = 2 };
+
+		Assert.Equal(42, await Run(reader));
+		Assert.Equal(["Read", "GetValue", "NextResult", "NextResult", "NextResult", "Dispose"], reader.Calls);
+	}
+
+	[Fact]
+	public static async Task AsksForNoValueWithoutARow()
+	{
+		var reader = new ScriptedReader { Rows = 0 };
+
+		Assert.Null(await Run(reader));
+		Assert.Equal(["Read", "NextResult", "Dispose"], reader.Calls);
+	}
+
+	[Fact]
+	public static async Task GivesDBNullAsTheProviderGivesIt()
+		=> Assert.Same(DBNull.Value, await Run(new ScriptedReader { Value = static () => DBNull.Value }));
+
+	[Fact]
+	public static async Task ThrowsForAnUnreadableValueAfterTheRestIsRead()
+	{
+		var reader = new ScriptedReader { Value = static () => throw new OverflowException("unreadable"), MoreResults = 1 };
+
+		OverflowException thrown = await Assert.ThrowsAsync<OverflowException>(() => Run(reader));
+
+		Assert.Equal("unreadable", thrown.Message);
+		Assert.Equal(["Read", "GetValue", "NextResult", "NextResult", "Dispose"], reader.Calls);
+	}
+
+	[Fact]
+	public static async Task ALaterErrorIsThrownInsteadOfAnUnreadableValue()
+	{
+		var reader = new ScriptedReader
+		{
+			Value = static () => throw new OverflowException("unreadable"),
+			NextError = new InvalidOperationException("later"),
+		};
+
+		InvalidOperationException thrown = await Assert.ThrowsAsync<InvalidOperationException>(() => Run(reader));
+
+		Assert.Equal("later", thrown.Message);
+		Assert.Equal(["Read", "GetValue", "NextResult", "Dispose"], reader.Calls);
+	}
+
+	[Fact]
+	public static async Task PassesTheTokenToEveryStep()
+	{
+		using var source = new CancellationTokenSource();
+		var reader = new ScriptedReader();
+
+		await Run(reader, source.Token);
+
+		Assert.Equal([source.Token, source.Token], reader.Tokens);
+	}
+
+	static Task<object?> Run(ScriptedReader reader, CancellationToken? token = null)
+		=> ScalarExecution.ReadAsync(
+			new FakeDbCommand(new SqliteConnection(), () => reader),
+			token ?? Token);
+
+	sealed class ScriptedReader : DbDataReader
+	{
+		int _row;
+		int _result;
+
+		public List<string> Calls { get; } = [];
+
+		public List<CancellationToken> Tokens { get; } = [];
+
+		public int Rows { get; init; } = 1;
+
+		public int MoreResults { get; init; }
+
+		public Exception? NextError { get; init; }
+
+		public Func<object> Value { get; init; } = static () => 42;
+
+		public override int FieldCount => 1;
+
+		public override Task<bool> ReadAsync(CancellationToken cancellationToken)
+		{
+			Tokens.Add(cancellationToken);
+			Calls.Add("Read");
+			return Task.FromResult(_row++ < Rows);
+		}
+
+		public override Task<bool> NextResultAsync(CancellationToken cancellationToken)
+		{
+			Tokens.Add(cancellationToken);
+			Calls.Add("NextResult");
+			return NextError is null
+				? Task.FromResult(_result++ < MoreResults)
+				: Task.FromException<bool>(NextError);
+		}
+
+		public override object GetValue(int ordinal)
+		{
+			Calls.Add("GetValue");
+			return Value();
+		}
+
+		protected override void Dispose(bool disposing) => Calls.Add("Dispose");
+
+		public override bool Read() => throw new NotSupportedException();
+
+		public override bool NextResult() => throw new NotSupportedException();
+
+		public override int Depth => 0;
+
+		public override bool HasRows => Rows > 0;
+
+		public override bool IsClosed => false;
+
+		public override int RecordsAffected => -1;
+
+		public override object this[int ordinal] => throw new NotSupportedException();
+
+		public override object this[string name] => throw new NotSupportedException();
+
+		public override bool GetBoolean(int ordinal) => throw new NotSupportedException();
+
+		public override byte GetByte(int ordinal) => throw new NotSupportedException();
+
+		public override long GetBytes(int ordinal, long dataOffset, byte[]? buffer, int bufferOffset, int length) => throw new NotSupportedException();
+
+		public override char GetChar(int ordinal) => throw new NotSupportedException();
+
+		public override long GetChars(int ordinal, long dataOffset, char[]? buffer, int bufferOffset, int length) => throw new NotSupportedException();
+
+		public override string GetDataTypeName(int ordinal) => throw new NotSupportedException();
+
+		public override DateTime GetDateTime(int ordinal) => throw new NotSupportedException();
+
+		public override decimal GetDecimal(int ordinal) => throw new NotSupportedException();
+
+		public override double GetDouble(int ordinal) => throw new NotSupportedException();
+
+		public override IEnumerator GetEnumerator() => throw new NotSupportedException();
+
+		public override Type GetFieldType(int ordinal) => throw new NotSupportedException();
+
+		public override float GetFloat(int ordinal) => throw new NotSupportedException();
+
+		public override Guid GetGuid(int ordinal) => throw new NotSupportedException();
+
+		public override short GetInt16(int ordinal) => throw new NotSupportedException();
+
+		public override int GetInt32(int ordinal) => throw new NotSupportedException();
+
+		public override long GetInt64(int ordinal) => throw new NotSupportedException();
+
+		public override string GetName(int ordinal) => throw new NotSupportedException();
+
+		public override int GetOrdinal(string name) => throw new NotSupportedException();
+
+		public override string GetString(int ordinal) => throw new NotSupportedException();
+
+		public override int GetValues(object[] values) => throw new NotSupportedException();
+
+		public override bool IsDBNull(int ordinal) => throw new NotSupportedException();
+	}
+}
