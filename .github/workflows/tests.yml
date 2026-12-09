@@ -245,7 +245,7 @@ jobs:
               if ($dependencies.Count -eq 0) { throw "$id has no dependency on Core" }
               if ($dependencies | Where-Object { $_.exclude -match 'Analyzers|Build' }) { throw "$id keeps Core's generator or build targets from its consumers" }
               # The dependency is on the Core packed here, and the package carries the README and the icon (Source/Directory.Build.props).
-              if ($dependencies | Where-Object { $_.version -notlike "*$coreVersion*" }) { throw "$id depends on a version of Core other than $coreVersion" }
+              if ($dependencies | Where-Object { $_.version -ne $coreVersion }) { throw "$id depends on a version of Core other than $coreVersion" }
               # A project reference packs as "x.y.z or later", with no upper bound: no package pins the Core it needs to one version, so a newer Core never has to wait for a new package.
               if ($dependencies | Where-Object { $_.version -match '[\[\](),]' }) { throw "$id must depend on Core $coreVersion or later, with no upper bound" }
               foreach ($entry in 'README.md', 'logo.png') {

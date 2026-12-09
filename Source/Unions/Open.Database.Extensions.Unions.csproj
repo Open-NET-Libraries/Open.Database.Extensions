@@ -39,6 +39,6 @@
 	</ItemGroup>
 
 	<!-- This package reads Core's internals. The packed dependency is the project reference's own: Core x.y.z or later, with no upper bound. CI's contract check
-	     (.github/tools/check-core-contract.cs) holds that every published package keeps working on the Core that follows it, so a newer Core needs no new package. -->
+	     (.github/tools/check-core-contract.cs) fails a Core change that removes or changes a member a published package uses (it reads members, not behaviour), so a newer Core needs no new package. -->
 
 </Project>

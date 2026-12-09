@@ -6,6 +6,8 @@ Version 11 is `11.1.1`. For moving a 10.x codebase, read [Coming from earlier ve
 
 Faster calls with fewer allocations, and nothing to change in your code. `Open.Database.Extensions.Core`, `Open.Database.Extensions.MSSqlClient` and `Open.Database.Extensions.Unions` are `11.1.1`; `Channel`, `Dataflow` and `Open.Database.Extensions` stay `11.1.0` and work with it.
 
+Publish Core 11.1.1 first, then `MSSqlClient` and `Unions`, which depend on it.
+
 Update these together:
 
 - **`MSSqlClient`:** 11.1.1 needs Core 11.1.1 or later. `MSSqlClient` 11.1.0 on Core 11.1.1 works, and does not get the changes below that need the package.
@@ -23,7 +25,7 @@ Update these together:
 
 **Core names no provider.** What a provider package does better than ADO.NET's default, such as the scalar read above, is switched on for one command type by that package (`MSSqlClient` does it for `SqlCommand`), and a provider whose package does not is run as ADO.NET describes. The query that reads a stored procedure's parameter names from SQL Server's catalog moved from Core into `MSSqlClient`. No public API changes, and a published `MSSqlClient` 11.1.0 keeps working on this Core.
 
-**Core keeps what published packages use.** Every Core change in CI is now checked against the published 11.x packages that use Core's internals (`MSSqlClient`, `Channel`, `Dataflow`, `Unions`): a member one of them calls that changes or goes fails the build. That is why `Unions` no longer needs the exact Core it was built with.
+**Core keeps what published packages use.** Every Core change in CI is now checked against the published 11.x packages that use Core's internals (`MSSqlClient`, `Channel`, `Dataflow`, `Unions`): a removed or changed member that one of them uses fails the build. The check reads what members exist and their shape, not what they do, so it does not replace the tests. It is why `Unions` no longer needs the exact Core it was built with.
 
 **Using it well.** The Core package's README has a short guide for people and coding agents (define once in a `static readonly` field, call stored procedures with `DbQuery.Procedure`, state a type once on the definition, call the terminal directly, `.Try()` for a result, measure against hand-written ADO.NET), and the docs site publishes an `llms.txt` with one line for each of its pages.
 
