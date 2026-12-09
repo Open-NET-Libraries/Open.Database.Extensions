@@ -47,10 +47,11 @@ static class ProviderCommands
 		while (Interlocked.CompareExchange(ref entry.Value, seen | (int)switches, seen) != seen);
 	}
 
-	/// <summary>Determines whether a switch is on for the commands of a type.</summary>
+	/// <summary>Determines whether every switch asked about is on for the commands of a type.</summary>
 	/// <param name="commandType">The exact type of the command.</param>
-	/// <param name="switch">The switch.</param>
-	/// <returns><see langword="true"/> if a provider package turned it on for this type; otherwise, <see langword="false"/>.</returns>
+	/// <param name="switch">The switch, or the switches that must all be on. <see cref="CommandSwitches.None"/> is never on.</param>
+	/// <returns><see langword="true"/> if a provider package turned them all on for this type; otherwise, <see langword="false"/>.</returns>
 	public static bool Has(Type commandType, CommandSwitches @switch)
-		=> (Volatile.Read(ref Types.GetValue(commandType, Create).Value) & (int)@switch) != 0;
+		=> @switch != CommandSwitches.None
+		&& (Volatile.Read(ref Types.GetValue(commandType, Create).Value) & (int)@switch) == (int)@switch;
 }

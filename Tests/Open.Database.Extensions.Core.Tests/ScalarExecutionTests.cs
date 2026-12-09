@@ -16,7 +16,7 @@ public static class ScalarExecutionTests
 	static CancellationToken Token => TestContext.Current.CancellationToken;
 
 	[Fact]
-	public static async Task NoCommandIsReadWithAReaderUntilAProviderRegistersIt()
+	public static async Task AnUnregisteredCommandRunsItsOwnExecuteScalar()
 	{
 		Assert.False(ProviderCommands.Has(typeof(SqliteCommand), CommandSwitches.ScalarThroughReader));
 
@@ -77,17 +77,19 @@ public static class ScalarExecutionTests
 	}
 
 	[Fact]
-	public static async Task AnotherProvidersCommandRunsItsOwnExecuteScalar()
+	public static void SwitchesAskedAboutTogetherNeedAllOfThem()
 	{
-		// The fake's ExecuteScalar throws, and it records each reader it is asked for.
-		await using var command = new FakeDbCommand(new SqliteConnection(), static () => new ScriptedReader());
+		ProviderCommands.Register(typeof(PartlySwitchedCommand), CommandSwitches.ScalarThroughReader);
 
-		await Assert.ThrowsAsync<NotSupportedException>(() => ScalarExecution.ExecuteAsync(command, Token));
-
-		Assert.Empty(command.Behaviors);
+		Assert.True(ProviderCommands.Has(typeof(PartlySwitchedCommand), CommandSwitches.ScalarThroughReader));
+		Assert.False(ProviderCommands.Has(typeof(PartlySwitchedCommand), CommandSwitches.ScalarThroughReader | (CommandSwitches)2));
+		Assert.False(ProviderCommands.Has(typeof(PartlySwitchedCommand), CommandSwitches.None));
 	}
 
 	class RegisteredCommand(DbConnection? connection, Func<DbDataReader> readerFactory)
+		: FakeDbCommand(connection, readerFactory);
+
+	sealed class PartlySwitchedCommand(DbConnection? connection, Func<DbDataReader> readerFactory)
 		: FakeDbCommand(connection, readerFactory);
 
 	sealed class SwitchedCommand(DbConnection? connection, Func<DbDataReader> readerFactory)
