@@ -50,6 +50,9 @@
 		<PackageReference Include="Microsoft.Data.SqlClient" />
 		<!-- Pkcs is pinned here as in the other projects (the reason is in Directory.Packages.props). -->
 		<PackageReference Include="System.Security.Cryptography.Pkcs" />
+		<!-- GHSA-jhxf-6qff-p2jg: patched versions over SqlClient's minimum (the reason is in Directory.Packages.props). A warning is an error here, so the vulnerable ones stop the build. -->
+		<PackageReference Include="System.Text.Json" Condition="'$(TargetFramework)' == 'net472'" />
+		<PackageReference Include="Microsoft.Bcl.Cryptography" Condition="'$(TargetFramework)' != 'net472'" />
 		<PackageReference Include="xunit.v3" />
 		<PackageReference Include="xunit.runner.visualstudio">
 			<PrivateAssets>all</PrivateAssets>

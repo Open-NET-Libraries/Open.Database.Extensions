@@ -27,6 +27,14 @@
 		<PackageReference Include="System.Security.Cryptography.Pkcs" />
 	</ItemGroup>
 
+	<!-- GHSA-jhxf-6qff-p2jg: patched versions over SqlClient's minimum (the reason is in Directory.Packages.props). -->
+	<ItemGroup Condition="'$(TargetFramework)' == 'net472'">
+		<PackageReference Include="System.Text.Json" />
+	</ItemGroup>
+	<ItemGroup Condition="'$(TargetFramework)' != 'net472'">
+		<PackageReference Include="Microsoft.Bcl.Cryptography" />
+	</ItemGroup>
+
 	<ItemGroup>
 	  <!-- PrivateAssets: Core's source generator and build targets reach this package's consumers too (NuGet keeps them back by default). -->
 	  <ProjectReference Include="..\Core\Open.Database.Extensions.Core.csproj" PrivateAssets="contentfiles" />

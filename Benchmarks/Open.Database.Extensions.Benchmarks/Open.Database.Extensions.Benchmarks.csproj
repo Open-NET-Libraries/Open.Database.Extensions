@@ -31,6 +31,8 @@
 		<PackageReference Include="Microsoft.Data.Sqlite" />
 		<PackageReference Include="Microsoft.Data.SqlClient" />
 		<PackageReference Include="System.Security.Cryptography.Pkcs" />
+		<!-- GHSA-jhxf-6qff-p2jg: the patched version over SqlClient's minimum (the reason is in Directory.Packages.props). -->
+		<PackageReference Include="Microsoft.Bcl.Cryptography" />
 	</ItemGroup>
 
 	<ItemGroup>
