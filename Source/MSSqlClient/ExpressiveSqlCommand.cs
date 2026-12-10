@@ -163,6 +163,9 @@ public class ExpressiveSqlCommand : ExpressiveDbCommandBase<SqlConnection, SqlCo
 	/// The failure of the lookup is annotated as in <see cref="GetProcedureParameterNames(SqlConnection, string)"/>, unless it is an <see cref="OperationCanceledException"/> or <paramref name="cancellationToken"/> has been canceled.
 	/// </remarks>
 	/// <inheritdoc />
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	protected override async ValueTask<ImmutableArray<string>> GetProcedureParameterNamesAsync(SqlConnection connection, string procedure, CancellationToken cancellationToken)
 	{
 		try

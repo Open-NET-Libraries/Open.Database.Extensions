@@ -139,6 +139,7 @@ static class ProcedureSchemaNames
 	/// <param name="procedure">The procedure name as given to the command.</param>
 	/// <include file="Mapped.docs.xml" path="docs/members[@name='token-call']/*" />
 	/// <returns>A task that represents the asynchronous operation; its result is the names in ordinal order, or an empty or default array when they are not known.</returns>
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	public static async ValueTask<ImmutableArray<string>> GetAsync(DbConnection connection, string procedure, CancellationToken cancellationToken)
 	{
 		if (Restrictions(procedure) is not { } restrictions) return default;
@@ -153,6 +154,7 @@ static class ProcedureSchemaNames
 	/// <param name="procedure">The procedure name as given to the command.</param>
 	/// <include file="Mapped.docs.xml" path="docs/members[@name='token-call']/*" />
 	/// <returns>A task that represents the asynchronous operation; its result is what was read.</returns>
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	public static async ValueTask<ProcedureRead> ReadAsync(DbConnection connection, string procedure, CancellationToken cancellationToken)
 	{
 		ProviderParamType? provider = ProviderParamTypes.Current;
@@ -163,6 +165,7 @@ static class ProcedureSchemaNames
 		return Parse(table, schemaGiven: restrictions[1] is not null, connection, provider);
 	}
 
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<DataTable?> TableAsync(DbConnection connection, string procedure, string?[] restrictions, CancellationToken cancellationToken)
 	{
 		try
