@@ -1,14 +1,43 @@
 # Release notes
 
-Version 11 is `11.1.1`; `Unions` is `11.1.2`. For moving a 10.x codebase, read [Coming from earlier versions](whats-new-11.md) first; this page lists each release.
+Version 11 is `11.1.2`. For moving a 10.x codebase, read [Coming from earlier versions](whats-new-11.md) first; this page lists each release.
 
 ## Version 11.1.2
 
-`Open.Database.Extensions.Unions` is `11.1.2`. No other package changes, and it needs Core 11.1.1 or later, as 11.1.1 did. Publish `Unions` only.
+Fewer allocations when a call waits, patched dependencies for SQL Server, and no public API changes. Every package is `11.1.2`: `Core`, `MSSqlClient`, `Channel`, `Dataflow`, `Unions` and the umbrella package `Open.Database.Extensions`, which is published again (its latest before this was `11.0.1`).
 
-**A chain allocates less.** An operator on the task of a `DbResult<T>` or a `DbTry<T>` that has not completed now allocates one state machine less: with a synchronous step, one in place of two; with an asynchronous step that waits, two in place of three. Measured on .NET 11 x64, that is 120 bytes less per operator. `Or`, `OrDefault`, `OrNull`, `OrThrow` and `Match`, which end a chain, allocate as before. No public API changes.
+Publish Core 11.1.2 first. Each of the other five asks for Core 11.1.2 or later, so none of them restores until that Core is on nuget.org. None of them depends on another, so they can follow in any order.
+
+Update these together:
+
+- **Any other package:** 11.1.2 brings Core 11.1.2 or later with it.
+- **Older packages beside Core 11.1.2:** `MSSqlClient` 11.1.1, `Channel` 11.1.0, `Dataflow` 11.1.0 and `Unions` 11.1.1 can stay, and do not get their own changes below. `Unions` 11.1.0 and earlier ask for one exact Core, so take `Unions` 11.1.2 with this Core.
+- **`Open.Database.Extensions`:** coming from 11.0.1, you also get the changes to Core of [11.1.0](#version-1110) and [11.1.1](#version-1111).
+
+**A call that waits allocates less.** On .NET 10 and later, the `async` methods in `Core`, `MSSqlClient`, `Channel` and `Dataflow` that return a `ValueTask` now all reuse their state instead of allocating it each time a call waits. The `netstandard` builds, which .NET Framework, .NET 8 and .NET 9 applications use, and the `net472` build of `MSSqlClient` are unchanged.
+
+The `MSSqlClient` helpers, measured on .NET 11 against a live SQL Server with one call at a time:
+
+| Helper | Bytes less per call |
+|---|---|
+| `ExecuteTransactionAsync` | 776 |
+| `ExecuteTransactionAsync<T>` | 544 |
+| `ExecuteTransactionConditionalAsync` | 520 |
+| `ExecuteTransactionConditionalAsync<T>` | 272 |
+| `ExecuteReaderAsync` | 200 to 224 |
+
+- **`Channel` and `Dataflow`:** with a stall timeout set, a row that waits for room in `ToChannelHoldingConnection` or `ToTargetBlockHoldingConnection` allocates about 146 and 149 bytes less.
+- **`Core`:** the methods changed here look up procedure parameter names and types, on a first call or when they are read again, so expect no saving on later calls.
+
+No difference in time was detected beyond noise. Concurrent calls and .NET 10 were not measured.
+
+**Await a returned `ValueTask` once, in every package.** On .NET 10 and later, code that awaits one twice, or reads its result before it completes, may have appeared to work until now and can now throw or get another call's result. To await it twice or share it, call `.AsTask()` once. Also, a failed `ValueTask` from these methods that is never awaited no longer raises `TaskScheduler.UnobservedTaskException`. For methods of your own around these calls, see [Your own async methods](memory-and-pooling.md#your-own-async-methods).
+
+**A chain allocates less (`Unions`).** An operator on the task of a `DbResult<T>` or a `DbTry<T>` that has not completed now allocates one state machine less: with a synchronous step, one in place of two; with an asynchronous step that waits, two in place of three. Measured on .NET 11 x64, that is 120 bytes less per operator. `Or`, `OrDefault`, `OrNull`, `OrThrow` and `Match`, which end a chain, allocate as before.
 
 A step may run on the thread that completed its input, as `DbOption` steps already do; don't rely on the thread a step runs on.
+
+**Patched dependencies of `MSSqlClient`.** `Microsoft.Data.SqlClient` 8.0.0 asks for 10.0.15 of `Microsoft.Bcl.Cryptography` and `System.Text.Json`, which the advisory [GHSA-jhxf-6qff-p2jg](https://github.com/advisories/GHSA-jhxf-6qff-p2jg) (High) covers. `MSSqlClient` 11.1.2 asks for 11.0.1: of `Microsoft.Bcl.Cryptography` on `net10.0` and `net11.0`, and of `System.Text.Json` on `net472`. A project that references one of these directly at a lower version, even the patched 10.0.16, has to move that reference up to 11.0.1; until then NuGet reports a package downgrade (NU1605).
 
 ## Version 11.1.1
 

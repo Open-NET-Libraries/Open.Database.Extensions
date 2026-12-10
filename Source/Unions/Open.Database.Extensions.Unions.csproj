@@ -4,9 +4,6 @@
 		<Description>Add .Try() to a query, scalar or write, and the terminal gives a C# union you switch on instead of throwing. The union has only the cases that can happen: the value, None (no row) and the exception that was thrown. Includes Open.Database.Extensions.Core.</Description>
 		<PackageTags>ado.net;sql;database;union;result;error-handling;async;data-access</PackageTags>
 
-		<!-- Patched on its own, ahead of the shared version of Source/Directory.Build.props. -->
-		<VersionPrefix>11.1.2</VersionPrefix>
-
 		<!-- C# unions need .NET 11: one target, instead of the four of Source/Directory.Build.props. -->
 		<TargetFrameworks>net11.0</TargetFrameworks>
 
