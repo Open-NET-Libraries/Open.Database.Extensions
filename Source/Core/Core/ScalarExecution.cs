@@ -32,7 +32,8 @@ internal static class ScalarExecution
 	{
 		// A plain using on every target, on purpose. Only SqlCommand is registered to come here (ScalarThroughReader), and SqlDataReader (8.0.0)
 		// does not override DisposeAsync: await using would run the same synchronous Dispose, and add 48 bytes to each call that has to wait
-		// (measured on .NET 10 and 11; ScalarExecutionTests fails if they come back).
+		// (measured on .NET 10 and 11). ScalarExecutionTests fails if this allocates more than the same steps written by hand with a plain using
+		// (AScalarThatWaitsAllocatesNoMoreThanByHand), or if SqlDataReader gets a DisposeAsync of its own (SqlDataReaderHasNoDisposeAsyncOfItsOwn).
 #pragma warning disable RCS1261 // Resource can be disposed asynchronously
 		// ReSharper disable once UseAwaitUsing
 		using DbDataReader reader = await command
