@@ -1,9 +1,9 @@
 namespace Open.Database.Extensions.Unions.Tests;
 
-// Many chains at once, each with a number of its own: a state machine that is shared by two calls would give one the number of the other.
+// Many chains at once, each with a number of its own: no chain may get the number of another.
 [Collection("Allocation")]
 [ExcludeFromCodeCoverage]
-public static class PooledConcurrencyTests
+public static class ChainConcurrencyTests
 {
 	const int Workers = 64;
 	const int ChainsEach = 2_000;
@@ -175,7 +175,7 @@ public static class PooledConcurrencyTests
 				}
 			});
 
-	// The reads of the synthetic provider suspend, so the terminal's pooled task is the input of the chain.
+	// The reads of the synthetic provider suspend, so the input of each chain is the task of a terminal that is still reading.
 	[Fact(Timeout = 120_000)]
 	public static async Task EveryChainOverASuspendedReadGetsItsOwnRows()
 		=> await Task.WhenAll(Enumerable

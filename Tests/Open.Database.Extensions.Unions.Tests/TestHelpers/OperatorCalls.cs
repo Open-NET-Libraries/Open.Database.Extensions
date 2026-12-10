@@ -61,13 +61,9 @@ public enum Step
 /// <param name="InputReads">How often the library took the result of the task it was given.</param>
 [ExcludeFromCodeCoverage]
 public sealed record Outcome(
-	bool ThrewAtCall,
-	bool DoneAtCall,
-	string Status,
-	string Result,
-	Exception? Error,
-	string Calls,
-	int InputReads,
+	bool ThrewAtCall, bool DoneAtCall,
+	string Status, string Result, Exception? Error,
+	string Calls, int InputReads,
 	OperatorCalls.Script Script)
 {
 	/// <summary>

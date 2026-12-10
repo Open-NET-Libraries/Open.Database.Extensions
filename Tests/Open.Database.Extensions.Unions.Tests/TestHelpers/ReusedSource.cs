@@ -3,7 +3,7 @@ using System.Threading.Tasks.Sources;
 namespace Open.Database.Extensions.Unions.Tests;
 
 /// <summary>
-/// The source of a task that behaves as a pooled one does: taking the result resets it, so a second read throws.
+/// The source of a task whose result can be taken once: taking it resets the source, so a second read throws.
 /// It counts the reads, so a test can say that the library reads each task it is given once.
 /// </summary>
 [ExcludeFromCodeCoverage]

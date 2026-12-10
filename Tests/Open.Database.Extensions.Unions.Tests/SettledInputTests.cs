@@ -125,7 +125,7 @@ public static class SettledInputTests
 		}
 	}
 
-	// ---- an input that is itself a pooled task of the library: the task of a suspended terminal ----
+	// ---- an input that is the task of the library itself: that of a suspended terminal ----
 
 	static CancellationToken Ct => TestContext.Current.CancellationToken;
 
