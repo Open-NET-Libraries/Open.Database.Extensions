@@ -19,6 +19,8 @@
 		<PackageReference Include="Microsoft.Data.Sqlite" />
 		<!-- The LocalDB tests (output parameters, return codes and the cancellation of SqlClient need a real server): the same package the SQL Server adapter of Core uses. -->
 		<PackageReference Include="Microsoft.Data.SqlClient" />
+		<!-- GHSA-jhxf-6qff-p2jg: the patched version over SqlClient's minimum (the reason is in Directory.Packages.props). -->
+		<PackageReference Include="Microsoft.Bcl.Cryptography" />
 		<PackageReference Include="xunit.v3" />
 		<PackageReference Include="xunit.runner.visualstudio">
 			<PrivateAssets>all</PrivateAssets>
