@@ -12,6 +12,12 @@ public sealed class ReusedSource<T> : IValueTaskSource<T>, IValueTaskSource
 	ManualResetValueTaskSourceCore<T> _core
 		= new() { RunContinuationsAsynchronously = true };
 
+	/// <summary>Set to <see langword="false"/>, what awaits the task runs on the thread that completes the source.</summary>
+	public bool RunContinuationsAsynchronously
+	{
+		init => _core.RunContinuationsAsynchronously = value;
+	}
+
 	public int Reads { get; private set; }
 
 	public ValueTask<T> Task => new(this, _core.Version);
