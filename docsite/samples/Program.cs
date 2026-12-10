@@ -50,6 +50,9 @@ using (var copy = new MemoryStream())
 
 (long count, int updated) = await ExpressiveCommands.ScalarAndNonQueryAsync(factory, CancellationToken.None);
 Check(count == 3 && updated == 3, "scalar and non-query");
+WrappedPostQueries wrapped = new(factory);
+Check((await wrapped.ByAuthorAsync(42, CancellationToken.None)).Select(static p => p.Id).SequenceEqual([1, 2, 3]), "a method that hands the ValueTask on returns the posts");
+Check(await wrapped.TitlesAsync(42, CancellationToken.None) == "Post 1, Post 2, Post 3", "a pooled async method of your own works on the result");
 Check(await ExpressiveCommands.ConvertedScalarAsync(factory, CancellationToken.None) == 5, "ExecuteScalar with a conversion");
 Check(await ExpressiveCommands.ScalarReadAsInt(factory, CancellationToken.None) == 5, "ExecuteScalarAsync<int> reads a SQLite bigint as int");
 Check(factory.Command("select count(*) from posts").ExecuteScalar<int>() == 5, "ExecuteScalar<int> over a SQLite integer converts, as Map<int>() does");

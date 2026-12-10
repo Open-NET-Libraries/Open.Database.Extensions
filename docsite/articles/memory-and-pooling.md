@@ -1,6 +1,6 @@
 # Memory and pooling
 
-What a call allocates, which pool the arrays come from, what is cleared, your own pool, and when the clear happens.
+What a call allocates, your own async methods around it, which pool the arrays come from, what is cleared, your own pool, and when the clear happens.
 
 ## What a call allocates
 
@@ -28,6 +28,26 @@ When the provider has to wait, each async method that waits needs its state kept
 - **The `netstandard2.0` and `netstandard2.1` builds,** which .NET Framework, .NET 8 and .NET 9 applications use, allocate it each time a call waits.
 
 On SQL Server, SqlClient's `ExecuteScalarAsync` allocates more than reading the same value through a reader. With the `Open.Database.Extensions.MSSqlClient` package [switched on](parameters.md#when-it-starts), ODX's `ExecuteScalarAsync` reads it that way for a `SqlCommand`: 336 bytes less per call (measured on .NET 11, x64, SqlClient 8.0.0), with the same value and the same exception. Without the package, or on another provider, the call is the provider's own `ExecuteScalarAsync`. SqlClient's [diagnostic events differ](release-notes.md#version-1111).
+
+## Your own async methods
+
+A terminal such as `ToArrayAsync` returns a [`ValueTask`](https://learn.microsoft.com/en-us/dotnet/api/system.threading.tasks.valuetask-1), and a method of your own around it either hands that on or awaits it.
+
+**Await it once**, and do not read `.Result` or call `.GetAwaiter().GetResult()` on it before it has completed. To keep it, or to await it more than once, call `.AsTask()` once and use the `Task`, [as for every `ValueTask` ODX returns](mapping.md#terminals).
+
+**Hand it on when nothing happens after the call.** Return it without `async`: the method then has no state of its own to keep, which costs less than pooling it.
+
+[!code-csharp[](../samples/OwnAsync.cs#own_async_pass_through)]
+
+Keep `async` when something has to happen around the call: a `using`, a `try`, or work on the result. Without `async`, a `using` disposes while the call may still be running, and a `catch` does not see a failure that arrives later.
+
+**A method that stays `async` on a hot path** (a retry, logging or mapping around the call) can pool its state. On .NET 6 or later (C# 10), [`AsyncMethodBuilder`](https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/proposals/csharp-10.0/async-method-builders) with [`PoolingAsyncValueTaskMethodBuilder<TResult>`](https://learn.microsoft.com/en-us/dotnet/api/system.runtime.compilerservices.poolingasyncvaluetaskmethodbuilder-1), both in `System.Runtime.CompilerServices`, reuses that state, as ODX does in its `net10.0` and `net11.0` builds. For a method that returns `ValueTask` with no result, name `PoolingAsyncValueTaskMethodBuilder`.
+
+[!code-csharp[](../samples/OwnAsync.cs#own_async_pooled)]
+
+- The attribute goes on each method: C# has no class or assembly switch for it.
+- Pooling is not always faster, so measure with it and without.
+- The method's own `ValueTask` is then pooled too, so its callers consume it once, as above.
 
 ## Pooled memory
 
