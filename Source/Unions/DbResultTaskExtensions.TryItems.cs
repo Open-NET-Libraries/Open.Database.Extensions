@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace Open.Database.Extensions;
 
 public static partial class DbResultTaskExtensions
@@ -25,6 +27,7 @@ public static partial class DbResultTaskExtensions
 			: SelectAwaited(task, map);
 	}
 
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<DbTry<List<U>>> SelectAwaited<T, U>(
 		ValueTask<DbTry<List<T>>> task,
 		Func<T, U> map)
@@ -50,6 +53,7 @@ public static partial class DbResultTaskExtensions
 			: WhereAwaited(task, test);
 	}
 
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<DbTry<List<T>>> WhereAwaited<T>(
 		ValueTask<DbTry<List<T>>> task,
 		Func<T, bool> test)
@@ -76,6 +80,7 @@ public static partial class DbResultTaskExtensions
 			: SelectAwaited(task, map);
 	}
 
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<DbTry<U[]>> SelectAwaited<T, U>(
 		ValueTask<DbTry<T[]>> task,
 		Func<T, U> map)
@@ -101,6 +106,7 @@ public static partial class DbResultTaskExtensions
 			: WhereAwaited(task, test);
 	}
 
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<DbTry<T[]>> WhereAwaited<T>(
 		ValueTask<DbTry<T[]>> task,
 		Func<T, bool> test)
@@ -127,6 +133,7 @@ public static partial class DbResultTaskExtensions
 			: SelectAwaited(task, map);
 	}
 
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<DbTry<List<U>>> SelectAwaited<T, U>(
 		ValueTask<DbTry<List<T>>> task,
 		Func<T, ValueTask<U>> map)
@@ -153,6 +160,7 @@ public static partial class DbResultTaskExtensions
 			: WhereAwaited(task, test);
 	}
 
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<DbTry<List<T>>> WhereAwaited<T>(
 		ValueTask<DbTry<List<T>>> task,
 		Func<T, ValueTask<bool>> test)
@@ -180,6 +188,7 @@ public static partial class DbResultTaskExtensions
 			: SelectAwaited(task, map);
 	}
 
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<DbTry<U[]>> SelectAwaited<T, U>(
 		ValueTask<DbTry<T[]>> task,
 		Func<T, ValueTask<U>> map)
@@ -206,6 +215,7 @@ public static partial class DbResultTaskExtensions
 			: WhereAwaited(task, test);
 	}
 
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<DbTry<T[]>> WhereAwaited<T>(
 		ValueTask<DbTry<T[]>> task,
 		Func<T, ValueTask<bool>> test)

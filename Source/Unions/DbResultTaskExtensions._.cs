@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace Open.Database.Extensions;
 
 /// <summary>
@@ -53,6 +55,7 @@ public static partial class DbResultTaskExtensions
 			: ThenAsync(task, map);
 	}
 
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<DbResult<U>> ThenAsync<T, U>(
 		ValueTask<DbResult<T>> task,
 		Func<T, U> map)
@@ -82,6 +85,7 @@ public static partial class DbResultTaskExtensions
 			: ThenAsync(task, next);
 	}
 
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<DbResult<U>> ThenAsync<T, U>(
 		ValueTask<DbResult<T>> task,
 		Func<T, DbResult<U>> next)
@@ -120,6 +124,7 @@ public static partial class DbResultTaskExtensions
 			: ThenAsync(task, next);
 	}
 
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<DbResult<U>> ThenAsync<T, U>(
 		ValueTask<DbResult<T>> task,
 		Func<T, ValueTask<DbResult<U>>> next)
@@ -151,6 +156,7 @@ public static partial class DbResultTaskExtensions
 			: ThenAsync(task, map);
 	}
 
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<DbResult<U>> ThenAsync<T, U>(
 		ValueTask<DbResult<T>> task,
 		Func<T, ValueTask<U>> map)
@@ -187,6 +193,7 @@ public static partial class DbResultTaskExtensions
 			: OnlyIfAsync(task, test);
 	}
 
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<DbResult<T>> OnlyIfAsync<T>(
 		ValueTask<DbResult<T>> task,
 		Func<T, bool> test)
@@ -230,6 +237,7 @@ public static partial class DbResultTaskExtensions
 		}
 	}
 
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<DbOption<T>> CatchAsync<T>(
 		ValueTask<DbResult<T>> task,
 		Func<Exception, T> recover)
@@ -263,6 +271,7 @@ public static partial class DbResultTaskExtensions
 			: CatchAsync(task, recover);
 	}
 
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<DbResult<T>> CatchAsync<T, TException>(
 		ValueTask<DbResult<T>> task,
 		Func<TException, T> recover)
@@ -292,6 +301,7 @@ public static partial class DbResultTaskExtensions
 			: OnSuccessAsync(task, action);
 	}
 
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<DbResult<T>> OnSuccessAsync<T>(
 		ValueTask<DbResult<T>> task,
 		Action<T> action)
@@ -321,6 +331,7 @@ public static partial class DbResultTaskExtensions
 			: OnSuccessAsync(task, state, action);
 	}
 
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<DbResult<T>> OnSuccessAsync<T, TState>(
 		ValueTask<DbResult<T>> task,
 		TState state,
@@ -350,6 +361,7 @@ public static partial class DbResultTaskExtensions
 			: OnNoneAsync(task, action);
 	}
 
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<DbResult<T>> OnNoneAsync<T>(
 		ValueTask<DbResult<T>> task,
 		Action action)
@@ -379,6 +391,7 @@ public static partial class DbResultTaskExtensions
 			: OnNoneAsync(task, state, action);
 	}
 
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<DbResult<T>> OnNoneAsync<T, TState>(
 		ValueTask<DbResult<T>> task,
 		TState state,
@@ -406,6 +419,7 @@ public static partial class DbResultTaskExtensions
 			: OnFailureAsync(task, action);
 	}
 
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<DbResult<T>> OnFailureAsync<T>(
 		ValueTask<DbResult<T>> task,
 		Action<Exception> action)
@@ -442,6 +456,7 @@ public static partial class DbResultTaskExtensions
 			: OnFailureAsync(task, state, action);
 	}
 
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<DbResult<T>> OnFailureAsync<T, TState>(
 		ValueTask<DbResult<T>> task,
 		TState state,
@@ -471,6 +486,7 @@ public static partial class DbResultTaskExtensions
 			: OnSuccessAsync(task, action);
 	}
 
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<DbResult<T>> OnSuccessAsync<T>(
 		ValueTask<DbResult<T>> task,
 		Func<T, ValueTask> action)
@@ -502,6 +518,7 @@ public static partial class DbResultTaskExtensions
 			: OnSuccessAsync(task, state, action);
 	}
 
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<DbResult<T>> OnSuccessAsync<T, TState>(
 		ValueTask<DbResult<T>> task,
 		TState state,
@@ -533,6 +550,7 @@ public static partial class DbResultTaskExtensions
 			: OnNoneAsync(task, action);
 	}
 
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<DbResult<T>> OnNoneAsync<T>(
 		ValueTask<DbResult<T>> task,
 		Func<ValueTask> action)
@@ -564,6 +582,7 @@ public static partial class DbResultTaskExtensions
 			: OnNoneAsync(task, state, action);
 	}
 
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<DbResult<T>> OnNoneAsync<T, TState>(
 		ValueTask<DbResult<T>> task,
 		TState state,
@@ -595,6 +614,7 @@ public static partial class DbResultTaskExtensions
 			: OnFailureAsync(task, action);
 	}
 
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<DbResult<T>> OnFailureAsync<T>(
 		ValueTask<DbResult<T>> task,
 		Func<Exception, ValueTask> action)
@@ -626,6 +646,7 @@ public static partial class DbResultTaskExtensions
 			: OnFailureAsync(task, state, action);
 	}
 
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<DbResult<T>> OnFailureAsync<T, TState>(
 		ValueTask<DbResult<T>> task,
 		TState state,
@@ -657,6 +678,7 @@ public static partial class DbResultTaskExtensions
 			: OrElseAsync(task, next);
 	}
 
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<DbResult<T>> OrElseAsync<T>(
 		ValueTask<DbResult<T>> task,
 		Func<DbResult<T>> next)
@@ -683,6 +705,7 @@ public static partial class DbResultTaskExtensions
 			: OrElseAsync(task, next);
 	}
 
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<DbResult<T>> OrElseAsync<T>(
 		ValueTask<DbResult<T>> task,
 		Func<Exception, DbResult<T>> next)
@@ -717,6 +740,7 @@ public static partial class DbResultTaskExtensions
 			: OrElseAsync(task, next);
 	}
 
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<DbResult<T>> OrElseAsync<T>(
 		ValueTask<DbResult<T>> task,
 		Func<ValueTask<DbResult<T>>> next)

@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace Open.Database.Extensions;
 
 static partial class DbResultOps
@@ -162,6 +164,7 @@ static partial class DbResultOps
 		}
 	}
 
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<TOut> SelectRest<TOut, T, U>(
 		List<T> list,
 		List<U> to,
@@ -226,6 +229,7 @@ static partial class DbResultOps
 		}
 	}
 
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<TOut> WhereRest<TOut, T>(
 		List<T> list,
 		List<T> to,
@@ -294,6 +298,7 @@ static partial class DbResultOps
 		}
 	}
 
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<TOut> SelectRest<TOut, T, U>(
 		T[] array,
 		U[] to,
@@ -359,6 +364,7 @@ static partial class DbResultOps
 		}
 	}
 
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<TOut> WhereRest<TOut, T>(
 		T[] array,
 		T[] kept,

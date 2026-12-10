@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace Open.Database.Extensions;
 
 public static partial class DbResultTaskExtensions
@@ -34,6 +36,7 @@ public static partial class DbResultTaskExtensions
 		}
 	}
 
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<DbOption<T>> OnSuccessAwaited<T>(
 		ValueTask<DbOption<T>> task,
 		Action<T> action)
@@ -72,6 +75,7 @@ public static partial class DbResultTaskExtensions
 		}
 	}
 
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<DbOption<T>> OnSuccessAwaited<T, TState>(
 		ValueTask<DbOption<T>> task,
 		TState state,
@@ -108,6 +112,7 @@ public static partial class DbResultTaskExtensions
 		}
 	}
 
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<DbOption<T>> OnSuccessAwaited<T>(
 		ValueTask<DbOption<T>> task,
 		Func<T, ValueTask> action)
@@ -147,6 +152,7 @@ public static partial class DbResultTaskExtensions
 		}
 	}
 
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<DbOption<T>> OnSuccessAwaited<T, TState>(
 		ValueTask<DbOption<T>> task,
 		TState state,
@@ -184,6 +190,7 @@ public static partial class DbResultTaskExtensions
 		}
 	}
 
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<DbOption<T>> OnNoneAwaited<T>(
 		ValueTask<DbOption<T>> task,
 		Action action)
@@ -222,6 +229,7 @@ public static partial class DbResultTaskExtensions
 		}
 	}
 
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<DbOption<T>> OnNoneAwaited<T, TState>(
 		ValueTask<DbOption<T>> task,
 		TState state,
@@ -258,6 +266,7 @@ public static partial class DbResultTaskExtensions
 		}
 	}
 
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<DbOption<T>> OnNoneAwaited<T>(
 		ValueTask<DbOption<T>> task,
 		Func<ValueTask> action)
@@ -297,6 +306,7 @@ public static partial class DbResultTaskExtensions
 		}
 	}
 
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<DbOption<T>> OnNoneAwaited<T, TState>(
 		ValueTask<DbOption<T>> task,
 		TState state,
@@ -334,6 +344,7 @@ public static partial class DbResultTaskExtensions
 		}
 	}
 
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<DbOption<T>> OnlyIfAwaited<T>(
 		ValueTask<DbOption<T>> task,
 		Func<T, bool> test)

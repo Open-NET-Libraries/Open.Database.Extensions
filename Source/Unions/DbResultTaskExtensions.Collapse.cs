@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace Open.Database.Extensions;
 
 [System.Diagnostics.CodeAnalysis.SuppressMessage("Roslynator", "RCS1229:Use async/await when necessary")]
@@ -32,6 +34,7 @@ public static partial class DbResultTaskExtensions
 		}
 	}
 
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<T?> OrDefaultAsync<T>(ValueTask<DbResult<T>> task)
 		=> DbResultOps.OrDefault(await task.ConfigureAwait(false));
 
@@ -60,6 +63,7 @@ public static partial class DbResultTaskExtensions
 		}
 	}
 
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<T?> OrNullAsync<T>(ValueTask<DbResult<T>> task)
 		where T : struct
 		=> DbResultOps.OrNull(await task.ConfigureAwait(false));
@@ -91,6 +95,7 @@ public static partial class DbResultTaskExtensions
 		}
 	}
 
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<T> OrAsync<T>(
 		ValueTask<DbResult<T>> task,
 		T fallback)
@@ -128,6 +133,7 @@ public static partial class DbResultTaskExtensions
 		}
 	}
 
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<T> OrAsync<T>(
 		ValueTask<DbResult<T>> task,
 		Func<T> fallback)
@@ -159,6 +165,7 @@ public static partial class DbResultTaskExtensions
 		}
 	}
 
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<T> OrThrowAsync<T>(ValueTask<DbResult<T>> task)
 		=> DbResultOps.OrThrow(await task.ConfigureAwait(false));
 
@@ -192,6 +199,7 @@ public static partial class DbResultTaskExtensions
 		}
 	}
 
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<T> OrThrowAsync<T>(
 		ValueTask<DbResult<T>> task,
 		Func<Exception> none)
@@ -231,6 +239,7 @@ public static partial class DbResultTaskExtensions
 		}
 	}
 
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<T> OrThrowAsync<T, TState>(
 		ValueTask<DbResult<T>> task,
 		TState state,
@@ -274,6 +283,7 @@ public static partial class DbResultTaskExtensions
 		}
 	}
 
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<TResult> MatchAsync<T, TResult>(
 		ValueTask<DbResult<T>> task,
 		Func<T, TResult> value,
@@ -331,6 +341,7 @@ public static partial class DbResultTaskExtensions
 		}
 	}
 
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<TResult> MatchAsync<T, TResult>(
 		ValueTask<DbResult<T>> task,
 		Func<T, TResult> value,

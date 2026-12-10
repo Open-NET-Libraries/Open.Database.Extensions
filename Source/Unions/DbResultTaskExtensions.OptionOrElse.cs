@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace Open.Database.Extensions;
 
 public static partial class DbResultTaskExtensions
@@ -34,6 +36,7 @@ public static partial class DbResultTaskExtensions
 		}
 	}
 
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<T> OrElseAwaited<T>(
 		ValueTask<DbOption<T>> task,
 		Func<T> next)
@@ -69,6 +72,7 @@ public static partial class DbResultTaskExtensions
 		}
 	}
 
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<DbOption<T>> OrElseAwaited<T>(
 		ValueTask<DbOption<T>> task,
 		Func<DbOption<T>> next)
@@ -94,6 +98,7 @@ public static partial class DbResultTaskExtensions
 			: OrElseAwaited(task, next);
 	}
 
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<DbTry<T>> OrElseAwaited<T>(
 		ValueTask<DbOption<T>> task,
 		Func<DbTry<T>> next)
@@ -119,6 +124,7 @@ public static partial class DbResultTaskExtensions
 			: OrElseAwaited(task, next);
 	}
 
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<DbResult<T>> OrElseAwaited<T>(
 		ValueTask<DbOption<T>> task,
 		Func<DbResult<T>> next)
@@ -154,6 +160,7 @@ public static partial class DbResultTaskExtensions
 		}
 	}
 
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<DbOption<T>> OrElseAwaited<T>(
 		ValueTask<DbOption<T>> task,
 		Func<ValueTask<DbOption<T>>> next)
@@ -180,6 +187,7 @@ public static partial class DbResultTaskExtensions
 			: OrElseAwaited(task, next);
 	}
 
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<DbTry<T>> OrElseAwaited<T>(
 		ValueTask<DbOption<T>> task,
 		Func<ValueTask<DbTry<T>>> next)
@@ -206,6 +214,7 @@ public static partial class DbResultTaskExtensions
 			: OrElseAwaited(task, next);
 	}
 
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<DbResult<T>> OrElseAwaited<T>(
 		ValueTask<DbOption<T>> task,
 		Func<ValueTask<DbResult<T>>> next)
