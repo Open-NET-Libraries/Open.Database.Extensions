@@ -100,7 +100,6 @@ static partial class DbResultOps
 		}
 	}
 
-	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<TOut> MapAwaited<TOut, U>(ValueTask<U> step)
 		where TOut : struct, IResultShape<TOut, U>
 	{
@@ -422,7 +421,6 @@ static partial class DbResultOps
 		return AwaitedStep<TOut, T>(result, step);
 	}
 
-	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<TOut> AwaitedStep<TOut, T>(DbResult<T> result, ValueTask step)
 		where TOut : struct, IResultShape<TOut, T>
 	{
@@ -518,8 +516,6 @@ static partial class DbResultOps
 	}
 
 	// ---- Tasks ----
-	// Every async method behind the operators uses the pooling builder, as TryRun.Await does and for its reason: a step that waits takes its state machine from the runtime's small cache.
-	// It relies on the ordinary rule that a ValueTask is awaited once.
 
 	// A result's task that has completed is taken at once. Any other (and one that faulted) is awaited, and what it threw becomes the failure case, except a cancellation.
 	static ValueTask<TOut> SettleAs<TOut, TIn, T>(ValueTask<TIn> task)
@@ -529,7 +525,6 @@ static partial class DbResultOps
 			? new(TOut.Wrap(task.Result.Core))
 			: SettledAs<TOut, TIn, T>(task);
 
-	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<TOut> SettledAs<TOut, TIn, T>(ValueTask<TIn> task)
 		where TOut : struct, IResultShape<TOut, T>
 		where TIn : struct, IResultShape<TIn, T>

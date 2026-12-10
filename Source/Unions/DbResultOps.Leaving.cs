@@ -1,5 +1,3 @@
-using System.Runtime.CompilerServices;
-
 namespace Open.Database.Extensions;
 
 static partial class DbResultOps
@@ -38,7 +36,6 @@ static partial class DbResultOps
 			: MapLeaving<TOut, U>(step);
 	}
 
-	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<TOut> MapLeaving<TOut, U>(ValueTask<U> step)
 		where TOut : struct, IResultShape<TOut, U>
 		=> TOut.Wrap(new DbResult<U>(await step.ConfigureAwait(false)));
@@ -154,7 +151,6 @@ static partial class DbResultOps
 		return AwaitedStepLeaving<TOut, T>(result, step);
 	}
 
-	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<TOut> AwaitedStepLeaving<TOut, T>(DbResult<T> result, ValueTask step)
 		where TOut : struct, IResultShape<TOut, T>
 	{

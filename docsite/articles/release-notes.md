@@ -6,9 +6,7 @@ Version 11 is `11.1.1`; `Unions` is `11.1.2`. For moving a 10.x codebase, read [
 
 `Open.Database.Extensions.Unions` is `11.1.2`. No other package changes, and it needs Core 11.1.1 or later, as 11.1.1 did. Publish `Unions` only.
 
-**A chain allocates less.** When a step waits, the operators of `Unions` now reuse their state machines, and an operator on the task of a `DbResult<T>` or a `DbTry<T>` no longer adds a second one for its input. The reuse is bounded, so with many calls in flight the saving is smaller. No public API changes.
-
-Await a chain's result once, and never read `.Result` or `.GetAwaiter().GetResult()` before it completes or after awaiting it, as for any `ValueTask`.
+**A chain allocates less.** An operator on the task of a `DbResult<T>` or a `DbTry<T>` that has not completed now allocates one state machine less: with a synchronous step, one in place of two; with an asynchronous step that waits, two in place of three. `Or`, `OrDefault`, `OrNull`, `OrThrow` and `Match`, which end a chain, allocate as before. No public API changes.
 
 ## Version 11.1.1
 

@@ -1,5 +1,3 @@
-using System.Runtime.CompilerServices;
-
 namespace Open.Database.Extensions;
 
 public static partial class DbResultTaskExtensions
@@ -28,7 +26,6 @@ public static partial class DbResultTaskExtensions
 			: ThenAwaited(task, map);
 	}
 
-	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<DbTry<U>> ThenAwaited<T, U>(
 		ValueTask<DbTry<T>> task,
 		Func<T, U> map)
@@ -56,7 +53,6 @@ public static partial class DbResultTaskExtensions
 			: ThenAwaited(task, map);
 	}
 
-	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<DbTry<U>> ThenAwaited<T, U>(
 		ValueTask<DbTry<T>> task,
 		Func<T, ValueTask<U>> map)
@@ -85,7 +81,6 @@ public static partial class DbResultTaskExtensions
 			: ThenAwaited(task, next);
 	}
 
-	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<DbTry<U>> ThenAwaited<T, U>(
 		ValueTask<DbTry<T>> task,
 		Func<T, DbTry<U>> next)
@@ -113,7 +108,6 @@ public static partial class DbResultTaskExtensions
 			: ThenAwaited(task, next);
 	}
 
-	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<DbResult<U>> ThenAwaited<T, U>(
 		ValueTask<DbTry<T>> task,
 		Func<T, DbResult<U>> next)
@@ -141,7 +135,6 @@ public static partial class DbResultTaskExtensions
 			: ThenAwaited(task, next);
 	}
 
-	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<DbResult<U>> ThenAwaited<T, U>(
 		ValueTask<DbTry<T>> task,
 		Func<T, DbOption<U>> next)
@@ -169,7 +162,6 @@ public static partial class DbResultTaskExtensions
 			: ThenAwaited(task, next);
 	}
 
-	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<DbTry<U>> ThenAwaited<T, U>(
 		ValueTask<DbTry<T>> task,
 		Func<T, ValueTask<DbTry<U>>> next)
@@ -198,7 +190,6 @@ public static partial class DbResultTaskExtensions
 			: ThenAwaited(task, next);
 	}
 
-	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<DbResult<U>> ThenAwaited<T, U>(
 		ValueTask<DbTry<T>> task,
 		Func<T, ValueTask<DbResult<U>>> next)
@@ -227,7 +218,6 @@ public static partial class DbResultTaskExtensions
 			: ThenAwaited(task, next);
 	}
 
-	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 	static async ValueTask<DbResult<U>> ThenAwaited<T, U>(
 		ValueTask<DbTry<T>> task,
 		Func<T, ValueTask<DbOption<U>>> next)
