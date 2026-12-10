@@ -31,6 +31,9 @@ public static partial class SqlTransactionExtensions
 	/// <include file="MSSqlClient.docs.xml" path="docs/members[@name='tx-async-para']/*" />
 	/// </remarks>
 	/// <exception cref="ArgumentNullException"><paramref name="connection"/> or <paramref name="conditionalAction"/> is <see langword="null"/>. The exception is reported through the returned task.</exception>
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	public static async ValueTask<(bool Commit, T Value)> ExecuteTransactionConditionalAsync<T>(
 		this SqlConnection connection,
 		Func<SqlTransaction, CancellationToken, ValueTask<(bool Commit, T Value)>> conditionalAction,
@@ -130,6 +133,9 @@ public static partial class SqlTransactionExtensions
 	/// <include file="MSSqlClient.docs.xml" path="docs/members[@name='tx-async-para']/*" />
 	/// </remarks>
 	/// <exception cref="ArgumentNullException"><paramref name="connection"/> or <paramref name="conditionalAction"/> is <see langword="null"/>. The exception is reported through the returned task.</exception>
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	public static async ValueTask<bool> ExecuteTransactionConditionalAsync(
 		this SqlConnection connection,
 		Func<SqlTransaction, ValueTask<bool>> conditionalAction,
@@ -141,7 +147,10 @@ public static partial class SqlTransactionExtensions
 
 		return (await connection
 			.ExecuteTransactionConditionalAsync(
-				async t => (await conditionalAction(t).ConfigureAwait(false), true),
+#if NET6_0_OR_GREATER
+				[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
+				async ValueTask<(bool Commit, bool Value)> (t) => (await conditionalAction(t).ConfigureAwait(false), true),
 				isolationLevel, cancellationToken)
 			.ConfigureAwait(false)).Commit;
 	}
@@ -161,6 +170,9 @@ public static partial class SqlTransactionExtensions
 	/// <include file="MSSqlClient.docs.xml" path="docs/members[@name='tx-async-para']/*" />
 	/// </remarks>
 	/// <exception cref="ArgumentNullException"><paramref name="connection"/> or <paramref name="action"/> is <see langword="null"/>. The exception is reported through the returned task.</exception>
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	public static async ValueTask<T> ExecuteTransactionAsync<T>(
 		this SqlConnection connection,
 		Func<SqlTransaction, ValueTask<T>> action,
@@ -172,7 +184,10 @@ public static partial class SqlTransactionExtensions
 
 		return (await connection
 			.ExecuteTransactionConditionalAsync(
-				async t => (true, await action(t).ConfigureAwait(false)),
+#if NET6_0_OR_GREATER
+				[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
+				async ValueTask<(bool Commit, T Value)> (t) => (true, await action(t).ConfigureAwait(false)),
 				isolationLevel, cancellationToken)
 			.ConfigureAwait(false)).Value;
 	}
@@ -188,6 +203,9 @@ public static partial class SqlTransactionExtensions
 	/// <include file="MSSqlClient.docs.xml" path="docs/members[@name='tx-async-para']/*" />
 	/// </remarks>
 	/// <exception cref="ArgumentNullException"><paramref name="connection"/> or <paramref name="action"/> is <see langword="null"/>. The exception is reported through the returned task.</exception>
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder))]
+#endif
 	public static async ValueTask ExecuteTransactionAsync(
 		this SqlConnection connection,
 		Func<SqlTransaction, ValueTask> action,
@@ -199,7 +217,10 @@ public static partial class SqlTransactionExtensions
 
 		await connection
 			.ExecuteTransactionAsync(
-				async c => { await action(c).ConfigureAwait(false); return true; },
+#if NET6_0_OR_GREATER
+				[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
+				async ValueTask<bool> (c) => { await action(c).ConfigureAwait(false); return true; },
 				isolationLevel, cancellationToken)
 			.ConfigureAwait(false);
 	}

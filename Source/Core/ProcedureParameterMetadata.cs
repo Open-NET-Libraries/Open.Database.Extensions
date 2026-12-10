@@ -73,6 +73,9 @@ static class ProcedureParameterMetadata
 	/// <param name="names">The procedure's set; its names are not empty.</param>
 	/// <include file="Mapped.docs.xml" path="docs/members[@name='token-call']/*" />
 	/// <returns>A task that represents the asynchronous operation.</returns>
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder))]
+#endif
 	public static async ValueTask EnsureAsync(
 		object connection, string procedure,
 		NameSet names, CancellationToken cancellationToken)

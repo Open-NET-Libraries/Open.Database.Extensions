@@ -27,6 +27,9 @@ public static partial class SqlCommandExtensions
 	// lambda that calls it, so there is no closure.
 	// The null checks are here, inside the async method,
 	// so a null is still reported through the returned task.
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder))]
+#endif
 	static async ValueTask ExecuteReaderCoreAsync<TArg>(
 		SqlCommand command,
 		TArg arg,
@@ -48,6 +51,9 @@ public static partial class SqlCommandExtensions
 		await handle(reader, arg).ConfigureAwait(false);
 	}
 
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	static async ValueTask<TResult> ExecuteReaderCoreAsync<TArg, TResult>(
 		SqlCommand command,
 		TArg arg,

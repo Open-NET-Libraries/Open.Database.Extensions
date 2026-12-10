@@ -1,5 +1,8 @@
 using Open.Database.Extensions.Core;
 using System.Diagnostics;
+#if NET6_0_OR_GREATER
+using System.Runtime.CompilerServices;
+#endif
 
 namespace Open.Database.Extensions;
 
@@ -22,6 +25,9 @@ internal static class BlockPump
 	/// </param>
 	/// <include file="../Core/Mapped.docs.xml" path="docs/members[@name='token-pass']/*" />
 	/// <returns>The number of rows the target accepted.</returns>
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	public static async ValueTask<long> Run<T, TSource>(
 		TSource source,
 		ITargetBlock<T> target,
@@ -112,6 +118,9 @@ internal readonly struct ChunkSource<T>(
 	IAsyncEnumerable<ReadOnlyMemory<T>> chunks)
 	: IPumpSource<T>
 {
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	public async ValueTask<long> WriteAsync(
 		ITargetBlock<T> target,
 		CancellationToken cancellationToken)
@@ -163,6 +172,9 @@ internal readonly struct ChunkSource<T>(
 internal readonly struct RowSource<T>(IAsyncEnumerable<T> rows)
 	: IPumpSource<T>
 {
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	public async ValueTask<long> WriteAsync(
 		ITargetBlock<T> target,
 		CancellationToken cancellationToken)
@@ -204,6 +216,9 @@ internal readonly struct RowSource<T>(IAsyncEnumerable<T> rows)
 		return count;
 	}
 
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	static async ValueTask<bool> SendAsync(
 		ITargetBlock<T> target,
 		T row,
