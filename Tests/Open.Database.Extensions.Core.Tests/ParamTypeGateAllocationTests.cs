@@ -11,11 +11,14 @@ public static class ParamTypeGateAllocationTests
 #if !DEBUG
 	const string Value = "value";
 
-	// AddParams sends the member's name as the parameter's name: it must stay "data". Nothing reads it in C#.
+	// AddParams sends the member's name as the parameter's name. Nothing reads the member in C#.
 	// ReSharper disable once NotAccessedPositionalProperty.Local
 	sealed record Args(string _);
 
 	static readonly Args Values = new(Value);
+
+	// The parameter's name when it comes from Values: taken from the member, so the two cannot differ.
+	const string Member = nameof(Args._);
 
 	static string Proc()
 		=> ParameterNameHarness.NewProcedure();
@@ -24,11 +27,11 @@ public static class ParamTypeGateAllocationTests
 		=> Proc()["dbo.".Length..];
 
 	// A row the provider knows nothing of, and one it answers with a type and a size.
-	static FactServer Declined()
-		=> new(new FactRow("@data", "unknown"), new FactRow("@other", "unknown"));
+	static FactServer Declined(string name = "data")
+		=> new(new FactRow("@" + name, "unknown"), new FactRow("@other", "unknown"));
 
-	static FactServer Answered()
-		=> new(FactRow.Of("@data", DbType.String, 20), new FactRow("@other", "unknown"));
+	static FactServer Answered(string name = "data")
+		=> new(FactRow.Of("@" + name, DbType.String, 20), new FactRow("@other", "unknown"));
 
 	// Bytes per call: after a warm-up, the smallest of five rounds of 2,000 calls.
 	static long BytesPerCall(Action call)
@@ -57,13 +60,14 @@ public static class ParamTypeGateAllocationTests
 		DbNonQuery definition,
 		Func<DbNonQuery, FactConnection, BoundCall<NonQueryKind>> call,
 		DbType? type,
-		int size)
+		int size,
+		string name = "data")
 	{
 		FactConnection connection = server.Connect();
 		long bytes = BytesPerCall(() => call(definition, connection).Run());
 
-		Assert.Equal(type, server.Sent("data").Type);
-		Assert.Equal(size, server.Sent("data").Size);
+		Assert.Equal(type, server.Sent(name).Type);
+		Assert.Equal(size, server.Sent(name).Size);
 		Assert.Equal(1, server.Reads);
 		return bytes;
 	}
@@ -127,8 +131,9 @@ public static class ParamTypeGateAllocationTests
 			? static (d, c) => d.Using(c).AddParam(data)
 			: static (d, c) => d.Using(c).AddParams(Values);
 
-		long plain = Measure(Declined(), DbNonQuery.Procedure(Proc()), call, null, 0);
-		long given = Measure(Answered(), DbNonQuery.Procedure(Proc()), call, DbType.String, 20);
+		string name = derived ? nameof(data) : Member;
+		long plain = Measure(Declined(name), DbNonQuery.Procedure(Proc()), call, null, 0, name);
+		long given = Measure(Answered(name), DbNonQuery.Procedure(Proc()), call, DbType.String, 20, name);
 
 		Same(plain, given);
 #endif
@@ -142,10 +147,10 @@ public static class ParamTypeGateAllocationTests
 #else
 		using var provider = new ProviderScope(new FactProvider());
 		static DbNonQuery Definition()
-			=> DbNonQuery.Procedure(Proc()).ParamType("data", DbType.String);
+			=> DbNonQuery.Procedure(Proc()).ParamType(Member, DbType.String);
 
-		long unfilled = Measure(Declined(), Definition(), static (d, c) => d.Using(c).AddParams(Values), DbType.String, 0);
-		long filled = Measure(Answered(), Definition(), static (d, c) => d.Using(c).AddParams(Values), DbType.String, 20);
+		long unfilled = Measure(Declined(Member), Definition(), static (d, c) => d.Using(c).AddParams(Values), DbType.String, 0, Member);
+		long filled = Measure(Answered(Member), Definition(), static (d, c) => d.Using(c).AddParams(Values), DbType.String, 20, Member);
 
 		Same(unfilled, filled);
 #endif

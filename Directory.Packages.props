@@ -13,6 +13,9 @@
 		<PackageVersion Include="Microsoft.Data.SqlClient" Version="8.0.0" />
 		<!-- MSSqlClient and every project that uses SqlClient pin Pkcs themselves. SqlClient 7.1.1 brought Pkcs 9.0.18 (NU1902/NU1903 advisories); SqlClient 8.0.0 depends on Pkcs 10.0.15, which has none, so the pin no longer fixes a vulnerability. It stays so that these projects take the newest Pkcs, not SqlClient's minimum. -->
 		<PackageVersion Include="System.Security.Cryptography.Pkcs" Version="11.0.1" />
+		<!-- GHSA-jhxf-6qff-p2jg (High): SqlClient 8.0.0 asks for 10.0.15 of these two, which is vulnerable; 10.0.16 and 11.0.1 are patched. Projects that would otherwise resolve 10.0.15 reference them directly: Microsoft.Bcl.Cryptography on net10.0 and later, System.Text.Json on net472. Remove them when SqlClient asks for a patched version. -->
+		<PackageVersion Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
+		<PackageVersion Include="System.Text.Json" Version="11.0.1" />
 		<PackageVersion Include="Microsoft.Bcl.AsyncInterfaces" Version="11.0.1" />
 		<PackageVersion Include="System.Memory" Version="4.6.3" />
 		<PackageVersion Include="System.Threading.Tasks.Extensions" Version="4.6.3" />
