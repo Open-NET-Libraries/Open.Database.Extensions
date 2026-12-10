@@ -118,7 +118,7 @@ What removes a case:
 - `OnlyIf` can make `None`, so on a `DbTry<T>` it gives a `DbResult<T>` (the type widens). On a `DbOption<T>` it stays one.
 - `OrElse(ex => value)` keeps the failure case: the function can return another exception. For a value in place of every failure, use `Catch`, which removes the case.
 
-Operators run on each result type and on the `ValueTask` of it that a terminal returns, so a chain awaits once, at the end. Await a chain's result once, and never read `.Result` or `.GetAwaiter().GetResult()` before it completes or after awaiting it, as for any `ValueTask`. To use the result twice, await it into a result and use that.
+Operators run on each result type and on the `ValueTask` of it that a terminal returns, so a chain awaits once, at the end. Await a chain's result once (analyzer CA2012 flags a second `await`), and never read `.Result` or `.GetAwaiter().GetResult()` before it completes or after awaiting it, as for any `ValueTask`. To use the result twice, await it into a result and use that.
 
 ## Operators
 

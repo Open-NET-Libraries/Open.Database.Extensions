@@ -3,7 +3,7 @@ using System.Runtime.CompilerServices;
 
 namespace Open.Database.Extensions.Unions.Tests;
 
-// An operator added without the pooling builder allocates a state machine on every call that waits, and no other test says so.
+// An async ValueTask method added without the pooling builder allocates a state machine on every call that waits, and no other test says so.
 [ExcludeFromCodeCoverage]
 public static class PooledBuilderTests
 {
@@ -14,26 +14,44 @@ public static class PooledBuilderTests
 	const int KnownAsyncMethods = 120;
 
 	[Fact]
-	public static void EveryAsyncMethod_UsesThePoolingBuilder()
+	public static void EveryAsyncValueTaskMethod_UsesThePoolingBuilder()
 	{
+		// Every type, nested and compiler-generated ones included, so local functions and lambdas count too.
 		MethodInfo[] methods = typeof(DbResult<>).Assembly
 			.GetTypes()
 			.SelectMany(type => type.GetMethods(Declared))
-			.Where(method => method.IsDefined(typeof(AsyncStateMachineAttribute), false))
+			.Where(method => method.IsDefined(typeof(AsyncStateMachineAttribute), false)
+				&& PoolingBuilderFor(method.ReturnType) is not null)
 			.ToArray();
 
 		Assert.True(
 			methods.Length >= KnownAsyncMethods,
-			$"Found {methods.Length} async methods, expected at least {KnownAsyncMethods}. Fix the search, or lower the count if methods were removed.");
+			$"Found {methods.Length} async ValueTask methods, expected at least {KnownAsyncMethods}. Fix the search, or lower the count if methods were removed.");
 
 		string[] unpooled = methods
 			.Where(method => method.GetCustomAttribute<AsyncMethodBuilderAttribute>()?.BuilderType
-				!= typeof(PoolingAsyncValueTaskMethodBuilder<>))
-			.Select(method => $"{method.DeclaringType!.Name}.{method.Name}")
+				!= PoolingBuilderFor(method.ReturnType))
+			.Select(method => $"[AsyncMethodBuilder(typeof({PoolingBuilderNameFor(method.ReturnType)}))] on {method.DeclaringType!.Name}.{method.Name}")
 			.ToArray();
 
 		Assert.True(
 			unpooled.Length == 0,
-			$"Add [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))] to: {string.Join(", ", unpooled)}");
+			$"Add the attribute: {string.Join("; ", unpooled)}");
 	}
+
+	// The builder an async method of this return type takes; null for a return type that is not a ValueTask.
+	static Type? PoolingBuilderFor(Type returnType)
+	{
+		if (returnType == typeof(ValueTask))
+			return typeof(PoolingAsyncValueTaskMethodBuilder);
+
+		return returnType.IsGenericType && returnType.GetGenericTypeDefinition() == typeof(ValueTask<>)
+			? typeof(PoolingAsyncValueTaskMethodBuilder<>)
+			: null;
+	}
+
+	static string PoolingBuilderNameFor(Type returnType)
+		=> returnType.IsGenericType
+			? $"{nameof(PoolingAsyncValueTaskMethodBuilder)}<>"
+			: nameof(PoolingAsyncValueTaskMethodBuilder);
 }
