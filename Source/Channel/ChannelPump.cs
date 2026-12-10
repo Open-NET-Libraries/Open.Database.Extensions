@@ -1,6 +1,8 @@
 using Open.Database.Extensions.Core;
 using System.Diagnostics;
+#if NET6_0_OR_GREATER
 using System.Runtime.CompilerServices;
+#endif
 
 namespace Open.Database.Extensions;
 

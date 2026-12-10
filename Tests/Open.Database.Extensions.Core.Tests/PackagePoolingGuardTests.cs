@@ -28,9 +28,7 @@ public static class PackagePoolingGuardTests
 		=> PoolingGuardTests.AssertPools(
 			typeof(mssql::Open.Database.Extensions.ExpressiveSqlCommand).Assembly, [],
 			[
-				"ExpressiveSqlCommand.GetProcedureParameterNamesAsync",
-				"SqlCommandExtensions.ExecuteReaderCoreAsync",
-				"SqlTransactionExtensions.ExecuteTransactionConditionalAsync",
-				"SqlTransactionExtensions.ExecuteTransactionAsync",
+				"ExpressiveSqlCommand.GetProcedureParameterNamesAsync", "SqlCommandExtensions.ExecuteReaderCoreAsync",
+				"SqlTransactionExtensions.ExecuteTransactionConditionalAsync", "SqlTransactionExtensions.ExecuteTransactionAsync",
 			]);
 }
