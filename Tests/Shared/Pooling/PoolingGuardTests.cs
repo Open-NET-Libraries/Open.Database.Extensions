@@ -9,11 +9,12 @@ using Xunit;
 
 namespace Open.Database.Extensions.Tests;
 
-// On .NET 6 and later, an async method of a published package that returns a ValueTask reuses its state machine (PoolingAsyncValueTaskMethodBuilder),
-// so a call that suspends does not have to allocate one. The attribute works only on each method or lambda itself, so this is what stops a new one
-// from being added without it.
+// On .NET 6 and later, an async method of Core, MSSqlClient, Channel or Dataflow that returns a ValueTask reuses its state machine
+// (PoolingAsyncValueTaskMethodBuilder), so a call that suspends does not have to allocate one. The attribute works only on each method or lambda itself,
+// so this is what stops a new one from being added without it.
 // Compiled into the Core tests (net11.0) and the LegacyCompiler tests (its net10.0 leg), so both builds of Core are checked.
-// The Core tests also run the same check on the other packages (PackagePoolingGuardTests).
+// The Core tests also run the same check on MSSqlClient, Channel and Dataflow (PackagePoolingGuardTests).
+// Unions is not covered: its chain operators deliberately do not pool (see ChainBuilderTests in its tests).
 public static class PoolingGuardTests
 {
 	// Type.Member, where the member of a lambda or a local function is the method that declares it. Each entry stands for exactly one method.

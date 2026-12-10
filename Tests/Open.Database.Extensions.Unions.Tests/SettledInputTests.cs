@@ -138,7 +138,7 @@ public static class SettledInputTests
 			.Rows(3, suspends: true, refillMicroseconds: 1, gate: new TaskCompletionSource().Task)
 			.Try()
 			.ToListAsync(source.Token)
-			.Then(rows => ++calls)
+			.Then(_ => ++calls)
 			.OnSuccess(_ => calls++);
 		Assert.False(chain.IsCompleted);
 

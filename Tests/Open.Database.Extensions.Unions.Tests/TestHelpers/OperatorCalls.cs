@@ -176,11 +176,13 @@ public static class OperatorCalls
 		=> TakesATask(method) ? [Input.Completed, Input.Suspended] : [Input.Plain];
 
 	/// <summary>Calls the operator once and says what it did.</summary>
+	/// <param name="completeOn">Where a suspended input is completed. What awaits it then runs on that thread; without it, on the thread pool.</param>
 	public static async Task<Outcome> Run(
 		MethodInfo method,
 		Given given,
 		Input form,
-		Step step)
+		Step step,
+		Func<Action, Task>? completeOn = null)
 	{
 		Script script = new(step);
 		ParameterInfo[] parameters = method.GetParameters();
@@ -202,7 +204,7 @@ public static class OperatorCalls
 		}
 		else
 		{
-			source = (ISource)Activator.CreateInstance(typeof(Source<>).MakeGenericType(givenType))!;
+			source = (ISource)Activator.CreateInstance(typeof(Source<>).MakeGenericType(givenType), [completeOn is null])!;
 			arguments[0] = source.Task;
 		}
 
@@ -249,7 +251,14 @@ public static class OperatorCalls
 
 		if (form == Input.Suspended)
 		{
-			Complete();
+			if (completeOn is null)
+			{
+				Complete();
+			}
+			else
+			{
+				await completeOn(Complete).ConfigureAwait(false);
+			}
 		}
 
 		string status;
@@ -321,9 +330,9 @@ public static class OperatorCalls
 		void Fail(Exception error);
 	}
 
-	sealed class Source<T> : ISource
+	sealed class Source<T>(bool runContinuationsAsynchronously) : ISource
 	{
-		readonly ReusedSource<T> _source = new();
+		readonly ReusedSource<T> _source = new() { RunContinuationsAsynchronously = runContinuationsAsynchronously };
 
 		public int Reads => _source.Reads;
 
