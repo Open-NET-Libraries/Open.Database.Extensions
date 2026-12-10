@@ -1,7 +1,7 @@
 namespace Open.Database.Extensions.Unions.Tests;
 
 // A long chain, built in a loop, completes one operator from inside the one before it.
-// The task of an async method moves on to a pool thread when little stack is left; a source that does not (a pooled one, for one) overflows.
+// The task of an async method moves on to a thread-pool thread when little stack is left; a source that runs the next operator inline without that check overflows.
 // A StackOverflow cannot be caught and ends the test process: a failure here shows as a crashed run, "Stack overflow." with these operators in its trace, not as a failed test.
 //
 // The canceled and the faulted chains are shorter: each operator rethrows the same exception, whose stack trace grows with each one, so the cost is quadratic.
