@@ -1,6 +1,14 @@
 # Release notes
 
-Version 11 is `11.1.1`. For moving a 10.x codebase, read [Coming from earlier versions](whats-new-11.md) first; this page lists each release.
+Version 11 is `11.1.1`; `Unions` is `11.1.2`. For moving a 10.x codebase, read [Coming from earlier versions](whats-new-11.md) first; this page lists each release.
+
+## Version 11.1.2
+
+`Open.Database.Extensions.Unions` is `11.1.2`. No other package changes, and it needs Core 11.1.1 or later, as 11.1.1 did. Publish `Unions` only.
+
+**A chain allocates less.** An operator on the task of a `DbResult<T>` or a `DbTry<T>` that has not completed now allocates one state machine less: with a synchronous step, one in place of two; with an asynchronous step that waits, two in place of three. Measured on .NET 11 x64, that is 120 bytes less per operator. `Or`, `OrDefault`, `OrNull`, `OrThrow` and `Match`, which end a chain, allocate as before. No public API changes.
+
+A step may run on the thread that completed its input, as `DbOption` steps already do; don't rely on the thread a step runs on.
 
 ## Version 11.1.1
 

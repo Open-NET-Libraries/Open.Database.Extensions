@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace Open.Database.Extensions;
 
 /// <summary>
@@ -538,9 +540,47 @@ static partial class DbResultOps
 	}
 
 	// The source of a chain that can fail: what its task threw becomes the failure case. A DbOption's task cannot fail into a case, and is awaited as it is.
-	public static ValueTask<DbResult<T>> Settled<T>(ValueTask<DbResult<T>> task)
-		=> SettledAs<DbResult<T>, DbResult<T>, T>(task);
+	// An awaitable rather than a task: the operator's own method awaits the input, so settling it adds no state machine.
+	public static SettledAwaitable<DbResult<T>, T> Settled<T>(ValueTask<DbResult<T>> task)
+		=> new(task);
 
-	public static ValueTask<DbResult<T>> Settled<T>(ValueTask<DbTry<T>> task)
-		=> SettledAs<DbResult<T>, DbTry<T>, T>(task);
+	public static SettledAwaitable<DbTry<T>, T> Settled<T>(ValueTask<DbTry<T>> task)
+		=> new(task);
+
+	public readonly struct SettledAwaitable<TIn, T>(ValueTask<TIn> task)
+		where TIn : struct, IResultShape<TIn, T>
+	{
+		public SettledAwaiter<TIn, T> ConfigureAwait(bool continueOnCapturedContext)
+			=> new(task.ConfigureAwait(continueOnCapturedContext).GetAwaiter());
+	}
+
+	public readonly struct SettledAwaiter<TIn, T>(
+		ConfiguredValueTaskAwaitable<TIn>.ConfiguredValueTaskAwaiter awaiter)
+		: ICriticalNotifyCompletion
+		where TIn : struct, IResultShape<TIn, T>
+	{
+		public bool IsCompleted
+			=> awaiter.IsCompleted;
+
+		public SettledAwaiter<TIn, T> GetAwaiter()
+			=> this;
+
+		public void OnCompleted(Action continuation)
+			=> awaiter.OnCompleted(continuation);
+
+		public void UnsafeOnCompleted(Action continuation)
+			=> awaiter.UnsafeOnCompleted(continuation);
+
+		public DbResult<T> GetResult()
+		{
+			try
+			{
+				return awaiter.GetResult().Core;
+			}
+			catch (Exception ex) when (TryRun.IsCase(ex))
+			{
+				return new DbResult<T>(ex);
+			}
+		}
+	}
 }
