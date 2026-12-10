@@ -146,6 +146,9 @@ static partial class DbQueryRunner
 	}
 
 	/// <summary>Asynchronously checks again a set that lacks a declared name. See <see cref="Confirm"/>.</summary>
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	static async ValueTask<NameSet> ConfirmAsync(
 		NameSet names,
 		string missing,
@@ -233,6 +236,9 @@ static partial class DbQueryRunner
 			: new(kept);
 	}
 
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	static async ValueTask<NameSet?> ReadNamesAsync(
 		object owner,
 		ProcedureKey key,
@@ -255,6 +261,9 @@ static partial class DbQueryRunner
 		&& ProviderParamTypes.Current is not null
 		&& !InCallerTransaction(source);
 
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	static async ValueTask<NameSet?> ReadTypesAsync(
 		NameSet kept,
 		DbQuery definition,
@@ -290,6 +299,9 @@ static partial class DbQueryRunner
 		}
 	}
 
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	static async ValueTask<NameSet?> ReadAgainAsync(
 		NameSet old,
 		DbQuery definition,
@@ -357,6 +369,9 @@ static partial class DbQueryRunner
 		definition.MarkNamesAsked();
 	}
 
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder))]
+#endif
 	static async ValueTask CheckWrittenNamesAsync(
 		DbQuery definition,
 		object source,

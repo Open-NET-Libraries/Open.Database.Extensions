@@ -884,6 +884,9 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 				: null);
 	}
 
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	async ValueTask<NameSet?> ReadNamesAsync(
 		TConnection connection,
 		ProcedureKey key,
@@ -945,6 +948,9 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 			? ResolveDerivedNamesAndMetadataAsync(connection, cancellationToken)
 			: ResolveDerivedNamesAsync(connection, cancellationToken);
 
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	async ValueTask<NameSet?> ReadNamesAndMetadataAsync(
 		TConnection connection,
 		ProcedureKey key,
@@ -959,6 +965,9 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 			: names;
 	}
 
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	async ValueTask<NameSet?> NamesWithMetadataAsync(
 		TConnection connection,
 		NameSet names,

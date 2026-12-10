@@ -1,5 +1,8 @@
 using Open.Database.Extensions.Core;
 using System.Diagnostics;
+#if NET6_0_OR_GREATER
+using System.Runtime.CompilerServices;
+#endif
 
 namespace Open.Database.Extensions;
 
@@ -20,6 +23,9 @@ internal static class ChannelPump
 	/// </param>
 	/// <include file="../Core/Mapped.docs.xml" path="docs/members[@name='token-pass']/*" />
 	/// <returns>The number of rows handed to the writer.</returns>
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	public static async ValueTask<long> Run<T, TSource>(
 		TSource source,
 		ChannelWriter<T> writer,
@@ -91,6 +97,9 @@ internal static class ChannelPump
 			: AsyncEnumerators.CloseAsync(rows);
 	}
 
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	static async ValueTask<IAsyncEnumerator<TItem>?> OpenAsync<TItem>(
 		IAsyncEnumerator<TItem> rows,
 		ValueTask<bool> wait)
@@ -167,6 +176,9 @@ internal readonly struct ChunkSource<T>(
 	IAsyncEnumerable<ReadOnlyMemory<T>> chunks)
 	: IPumpSource<T>
 {
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	public async ValueTask<long> WriteAsync(
 		ChannelWriter<T> writer,
 		CancellationToken cancellationToken)
@@ -221,6 +233,9 @@ internal readonly struct RowSource<T>(IAsyncEnumerable<T> rows)
 	// The stall timeout is Core's: this source only learns of an expiry
 	// while it waits for room, because a loop that is not pulling cannot
 	// see it in MoveNextAsync.
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	public async ValueTask<long> WriteAsync(
 		ChannelWriter<T> writer,
 		CancellationToken cancellationToken)
@@ -267,6 +282,9 @@ internal readonly struct RowSource<T>(IAsyncEnumerable<T> rows)
 		return count;
 	}
 
+#if NET6_0_OR_GREATER
+	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
 	static async ValueTask<bool> WaitAsync(
 		ChannelWriter<T> writer,
 		IStallSignal signal,
