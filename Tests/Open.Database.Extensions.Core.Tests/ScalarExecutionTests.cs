@@ -3,6 +3,8 @@ using Microsoft.Data.Sqlite;
 using Open.Database.Extensions.Core;
 using System.Collections;
 using System.Data.Common;
+using System.Reflection;
+using System.Runtime.ExceptionServices;
 
 namespace Open.Database.Extensions.Tests;
 
@@ -194,6 +196,105 @@ public static class ScalarExecutionTests
 		=> ScalarExecution.ReadAsync(
 			new FakeDbCommand(new SqliteConnection(), () => reader),
 			token ?? Token);
+
+	// ReadAsync disposes with a plain using because SqlDataReader has nothing of its own to do asynchronously.
+	// The interface map also finds a DisposeAsync that is implemented again rather than overridden.
+	[Fact]
+	public static void SqlDataReaderHasNoDisposeAsyncOfItsOwn()
+	{
+		MethodInfo disposal = typeof(SqlDataReader)
+			.GetInterfaceMap(typeof(IAsyncDisposable))
+			.TargetMethods
+			.Single();
+
+		Assert.True(
+			disposal.DeclaringType == typeof(DbDataReader),
+			"SqlClient now has real async disposal: revisit ScalarExecution.ReadAsync.");
+	}
+
+	// A call that has to wait keeps its locals on the heap, so what ReadAsync holds is part of what it allocates.
+	// An await using there would dispose the same way (SqlDataReader has no DisposeAsync of its own) and hold more.
+	[Fact]
+	public static async Task AScalarThatWaitsAllocatesNoMoreThanByHand()
+		// On the thread pool, with no synchronization context: the call resumes inside SetResult, on the counted thread.
+		=> await Task.Run(
+			static () =>
+			{
+				long byHand = BytesPerWaitingCall(static command => ByHand(command, Token));
+				long actual = BytesPerWaitingCall(static command => ScalarExecution.ReadAsync(command, Token));
+
+				// Within one 8 B word counts as the same.
+				Assert.True(actual < byHand + 8, $"{actual} B a call; by hand, {byHand} B.");
+			},
+			Token);
+
+	// The steps of ReadAsync, written out with a plain using.
+	static async Task<object?> ByHand(DbCommand command, CancellationToken cancellationToken)
+	{
+#pragma warning disable RCS1261 // Resource can be disposed asynchronously
+		// ReSharper disable once UseAwaitUsing
+		using DbDataReader reader = await command
+			.ExecuteReaderAsync(cancellationToken)
+			.ConfigureAwait(false);
+#pragma warning restore RCS1261
+
+		object? value = null;
+		ExceptionDispatchInfo? unreadable = null;
+		if (await reader.ReadAsync(cancellationToken).ConfigureAwait(false)
+			&& reader.FieldCount > 0)
+		{
+			try
+			{
+				value = reader.GetValue(0);
+			}
+			catch (Exception ex)
+			{
+				unreadable = ExceptionDispatchInfo.Capture(ex);
+			}
+		}
+
+		while (await reader.NextResultAsync(cancellationToken).ConfigureAwait(false))
+		{
+		}
+
+		unreadable?.Throw();
+		return value;
+	}
+
+	// After a round that warms up, the smallest of five counted ones.
+	static long BytesPerWaitingCall(Func<DbCommand, Task<object?>> scalar)
+	{
+		const int calls = 1000;
+		var command = new WaitingCommand();
+		long best = long.MaxValue;
+		for (int round = 0; round < 6; round++)
+		{
+			long before = GC.GetAllocatedBytesForCurrentThread();
+			for (int i = 0; i < calls; i++)
+			{
+				command.Open = new();
+				Task<object?> call = scalar(command);
+				Assert.False(call.IsCompleted);
+				command.Open.SetResult(new ScriptedReader());
+				Assert.True(call.IsCompletedSuccessfully);
+			}
+
+			if (round != 0)
+				best = Math.Min(best, (GC.GetAllocatedBytesForCurrentThread() - before) / calls);
+		}
+
+		return best;
+	}
+
+	// Its reader arrives when the test says so.
+	sealed class WaitingCommand()
+		: FakeDbCommand(null, static () => throw new NotSupportedException())
+	{
+		public TaskCompletionSource<DbDataReader> Open { get; set; } = null!;
+
+		protected override Task<DbDataReader> ExecuteDbDataReaderAsync(CommandBehavior behavior, CancellationToken cancellationToken)
+			=> Open.Task;
+	}
 
 	sealed class ScriptedReader : DbDataReader
 	{
