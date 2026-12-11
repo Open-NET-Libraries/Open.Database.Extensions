@@ -19,8 +19,8 @@ A definition (`DbQuery`, `DbNonQuery`) holds no connection: each call gives it o
 - [A write](articles/expressive-commands.md#writes-and-scalars): `DbNonQuery.Text(sql)`, then `ExecuteNonQueryAsync(ct)`.
 - [A stored procedure](articles/parameters.md): `DbQuery.Procedure("[dbo].[Name]")` for rows or a value, `DbNonQuery.Procedure(...)` for a write.
 - [A result instead of an exception](articles/unions.md): `.Try()` before the terminal (`Unions` package, .NET 11).
-- [One large value as a stream](articles/expressive-commands.md#sequential-access-for-very-large-values): `factory.Command(sql).SequentialAccess().ExecuteReaderAsync(...)`, copying from `reader.GetStream(n)`.
-- [Many rows to write](articles/transactions.md): ODX has no bulk write. Call a `DbNonQuery` once per row inside a transaction, or use your provider's bulk copy (SQL Server: `SqlBulkCopy`).
+- [One large value as a stream](articles/expressive-commands.md#sequential-access-for-very-large-values): `factory.Command(sql).SequentialAccess().ExecuteReaderAsync(...)`, copying from `reader.GetStream(n)` (binary) or `reader.GetTextReader(n)` (text). To deserialize JSON from SQL Server: [A large JSON column](articles/large-json.md).
+- [Many rows, one write](articles/reader-and-command-helpers.md#many-rows-one-write): `transaction.CreateTextCommand(sql)` and `AddParameter` once, then `.Value` and `ExecuteNonQueryAsync` for each row; the caller commits.
 
 ## At a glance
 

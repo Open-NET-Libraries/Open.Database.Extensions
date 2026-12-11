@@ -8,4 +8,18 @@ The reader helpers that take a token (`ForEach`, `ForEachAsync`, `IterateWhile`,
 
 [!code-csharp[](../samples/ReaderCancellation.cs#reader_cancellation)]
 
+## Many rows, one write
+
+To write many rows with the same statement, make one command with `CreateTextCommand`, add each parameter once with `AddParameter`, then set `.Value` and execute for each row, inside one transaction. The caller commits:
+
+[!code-csharp[](../samples/ManyRows.cs#many_rows)]
+
+[!code-csharp[](../samples/ManyRows.cs#many_rows_use)]
+
+- **A `null` is yours to convert.** Neither `AddParameter` nor `.Value` turns it into `DBNull.Value`, as `AddParam` on a query does: write `?? DBNull.Value`.
+- **`AddParameter` gives a `DateTime` the type `DbType.DateTime`,** which SQL Server rounds. For a `datetime2` column, set the parameter's `DbType` to `DbType.DateTime2`.
+- **With SQLite, write the parameter names with `@`,** as in the SQL (`@id`, not `id`). A bare name works, but allocated more on each row.
+
+In one test with three parameters, this allocated about the same per row as hand-written ADO.NET with one reused command. A stored `DbNonQuery` called once per row is also correct, and allocated about 700 B more per row on SQLite and 1.6 KB more on SQL Server. That is mostly the provider's cost of a new command for each row; about 48 B of it is ODX's own.
+
 See the [API reference](xref:Open.Database.Extensions) for the full list.
