@@ -26,18 +26,18 @@ The `MSSqlClient` helpers, measured on .NET 11 against a live SQL Server with on
 | `ExecuteTransactionConditionalAsync<T>` | 272 |
 | `ExecuteReaderAsync` | 200 to 224 |
 
-- **`Channel` and `Dataflow`:** with a stall timeout set, a row that waits for room in `ToChannelHoldingConnection` or `ToTargetBlockHoldingConnection` allocates about 146 and 149 bytes less.
+- **`Channel` and `Dataflow`:** a row that waits for room allocates about 146 bytes less in `ToChannelHoldingConnection` and 149 less in `ToTargetBlockHoldingConnection` (the same setup, with a stall timeout set).
 - **`Core`:** the methods changed here look up procedure parameter names and types, on a first call or when they are read again, so expect no saving on later calls.
 
 No difference in time was detected beyond noise. Concurrent calls and .NET 10 were not measured.
 
-**Await a returned `ValueTask` once, in every package.** On .NET 10 and later, code that awaits one twice, or reads its result before it completes, may have appeared to work until now and can now throw or get another call's result. To await it twice or share it, call `.AsTask()` once. Also, a failed `ValueTask` from these methods that is never awaited no longer raises `TaskScheduler.UnobservedTaskException`. For methods of your own around these calls, see [Your own async methods](memory-and-pooling.md#your-own-async-methods).
+**Await a returned `ValueTask` once, in every package.** On .NET 10 and later, code that awaits one twice, or reads its result before it completes, may have appeared to work until now and can now throw or get another call's result. To await it twice or share it, call `.AsTask()` once. Also, a failed `ValueTask` from a method pooled in this release that is never awaited no longer raises `TaskScheduler.UnobservedTaskException`. For methods of your own around these calls, see [Your own async methods](memory-and-pooling.md#your-own-async-methods).
 
 **A chain allocates less (`Unions`).** An operator on the task of a `DbResult<T>` or a `DbTry<T>` that has not completed now allocates one state machine less: with a synchronous step, one in place of two; with an asynchronous step that waits, two in place of three. Measured on .NET 11 x64, that is 120 bytes less per operator. `Or`, `OrDefault`, `OrNull`, `OrThrow` and `Match`, which end a chain, allocate as before.
 
 A step may run on the thread that completed its input, as `DbOption` steps already do; don't rely on the thread a step runs on.
 
-**Patched dependencies of `MSSqlClient`.** `Microsoft.Data.SqlClient` 8.0.0 asks for 10.0.15 of `Microsoft.Bcl.Cryptography` and `System.Text.Json`, which the advisory [GHSA-jhxf-6qff-p2jg](https://github.com/advisories/GHSA-jhxf-6qff-p2jg) (High) covers. `MSSqlClient` 11.1.2 asks for 11.0.1: of `Microsoft.Bcl.Cryptography` on `net10.0` and `net11.0`, and of `System.Text.Json` on `net472`. A project that references one of these directly at a lower version, even the patched 10.0.16, has to move that reference up to 11.0.1; until then NuGet reports a package downgrade (NU1605).
+**Patched dependencies of `MSSqlClient`.** `Microsoft.Data.SqlClient` 8.0.0 asks for 10.0.15 of `Microsoft.Bcl.Cryptography` and `System.Text.Json`, which the advisory [GHSA-jhxf-6qff-p2jg](https://github.com/advisories/GHSA-jhxf-6qff-p2jg) (High) covers. `MSSqlClient` 11.1.2 asks for 11.0.1: of `Microsoft.Bcl.Cryptography` on `net10.0` and `net11.0`, and of `System.Text.Json` on `net472`. A project that references one of these directly at a lower version, even the patched 10.0.16, has to move that reference up to 11.0.1; until then restore fails with a package downgrade (NU1605, an error by default).
 
 ## Version 11.1.1
 
