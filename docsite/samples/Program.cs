@@ -1,4 +1,5 @@
 using System.Data;
+using System.Text.Json;
 using Microsoft.Data.SqlClient;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -649,6 +650,58 @@ await using (LittleCodeSqlServer? sqlServer = await LittleCodeSqlServer.TryStart
 			&& HowLittleCode.Fingerprint(await HowLittleCode.SearchPostsEfAsync(serverEf, searchAuthor, searchTitle, littleCodeToken)) == expectedSearch
 			&& HowLittleCode.Fingerprint(await HowLittleCode.SearchPostsAdoAsync(serverConnectionString, searchAuthor, searchTitle, littleCodeToken)) == expectedSearch,
 			"how little code, task 4 (SQL Server): the stored procedure with two parameters returns the same row in all four");
+
+		// A large JSON column: the helper, the UTF-8 route, and why FOR JSON is wrapped.
+		await using (LargeJsonSqlServer jsonFunction = await LargeJsonSqlServer.StartAsync(littleCodeToken))
+		{
+			var jsonFactory = new SqlConnectionFactory(serverConnectionString);
+			string expectedBody = string.Concat(Enumerable.Repeat(LargeJsonSqlServer.BodyPart, LargeJsonSqlServer.BodyRepeats));
+			Post? fromJson = await JsonColumnUse.PostAsync(jsonFactory, 7, littleCodeToken);
+			Check(
+				fromJson is { Id: 7, Author: 42, Title: "Post 1" } && fromJson.Body == expectedBody,
+				"a large JSON column is deserialized whole, past the first buffer");
+			Check(
+				await JsonColumnUse.PostAsync(jsonFactory, 0, littleCodeToken) is null
+				&& await jsonFactory
+					.Command("select 1 where 1 = 0")
+					.ReadJsonAsync<Post>(JsonSerializerOptions.Web, littleCodeToken) is null,
+				"a large JSON column: NULL and no row give default");
+			Check(
+				await ThrowsAsync<JsonException>(async () => await jsonFactory
+					.Command("select cast(N'' as nvarchar(max))")
+					.ReadJsonAsync<Post>(JsonSerializerOptions.Web, littleCodeToken)),
+				"a large JSON column: an empty string is not JSON and throws JsonException");
+
+			Post? fromUtf8 = await jsonFactory
+				.Command("select cast(cast(dbo.PostJson(@id) collate Latin1_General_100_BIN2_UTF8 as varchar(max)) as varbinary(max))")
+				.AddParam("id", 7)
+				.ExecuteReaderAsync(
+					async ValueTask<Post?> (reader) =>
+					{
+						if (!await reader.ReadAsync(littleCodeToken)) return null;
+						await using Stream utf8 = reader.GetStream(0);
+						return await JsonSerializer.DeserializeAsync<Post>(utf8, JsonSerializerOptions.Web, littleCodeToken);
+					},
+					CommandBehavior.SequentialAccess,
+					littleCodeToken);
+			Check(fromUtf8?.Body == expectedBody, "a large JSON column read asynchronously as UTF-8 bytes gives the same text");
+
+			int forJsonRows = await jsonFactory
+				.Command("select replicate(cast(N'x' as nvarchar(max)), 10000) as Body for json path")
+				.ExecuteReaderAsync(
+					async ValueTask<int> (reader) =>
+					{
+						int rows = 0;
+						while (await reader.ReadAsync(littleCodeToken)) rows++;
+						return rows;
+					},
+					cancellationToken: littleCodeToken);
+			Check(forJsonRows > 1, "FOR JSON on its own comes back split over several rows");
+			string? fromVariable = await jsonFactory
+				.Command("declare @doc nvarchar(max) = (select replicate(cast(N'x' as nvarchar(max)), 10000) as Body for json path); select @doc")
+				.ExecuteScalarAsync<string>(littleCodeToken);
+			Check(fromVariable?.Length > 10000, "FOR JSON assigned to a variable comes back as one value");
+		}
 
 		// What a canceled query throws: SqlClient's own exception from Core, OperationCanceledException from .Try().
 		// The query is still running when the token is canceled.
