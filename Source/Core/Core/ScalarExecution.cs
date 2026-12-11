@@ -30,15 +30,16 @@ internal static class ScalarExecution
 	/// <inheritdoc cref="ExecuteAsync"/>
 	public static async Task<object?> ReadAsync(DbCommand command, CancellationToken cancellationToken)
 	{
-		// Disposed synchronously, as SqlClient does: netstandard2.0 has nothing else, and nothing is left to read by then.
-		DbDataReader reader = await command
+		// A plain using on every target, on purpose. Only SqlCommand is registered to come here (ScalarThroughReader), and SqlDataReader (8.0.0)
+		// does not override DisposeAsync: await using would run the same synchronous Dispose, and add 48 bytes to each call that has to wait
+		// (measured on .NET 10 and 11). ScalarExecutionTests fails if this allocates more than the same steps written by hand with a plain using
+		// (AScalarThatWaitsAllocatesNoMoreThanByHand), or if SqlDataReader gets a DisposeAsync of its own (SqlDataReaderHasNoDisposeAsyncOfItsOwn).
+#pragma warning disable RCS1261 // Resource can be disposed asynchronously
+		// ReSharper disable once UseAwaitUsing
+		using DbDataReader reader = await command
 			.ExecuteReaderAsync(cancellationToken)
 			.ConfigureAwait(false);
-#if NETSTANDARD2_0
-		using var _ = reader;
-#else
-		await using var _ = reader.ConfigureAwait(false);
-#endif
+#pragma warning restore RCS1261
 
 		object? value = null;
 		// A value the provider cannot give is thrown after the rest is read: an error found there is thrown instead.
