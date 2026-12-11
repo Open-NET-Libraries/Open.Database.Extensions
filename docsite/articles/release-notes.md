@@ -134,7 +134,7 @@ A result now has only the cases that can happen. A call that cannot give no row 
 
 ### Cancellation, a reminder
 
-This is 11.0.1 behaviour and has not changed. When the terminal's token is canceled while the call runs, a provider exception raised by that cancellation (a `SqlException`, for example) is not a failure case and is not thrown as itself: the call throws an `OperationCanceledException` that carries it as `InnerException`. A `catch (SqlException)` or a `SqlException` arm that used to see it will not; catch `OperationCanceledException`.
+This is 11.0.1 behaviour and has not changed: when the terminal's token is canceled while the call runs, the call throws `OperationCanceledException` with the provider's exception inside, so a `catch (SqlException)` or a `SqlException` arm that used to see it will not. See [Cancellation](unions.md#cancellation).
 
 ### Migrating from 11.0.1
 

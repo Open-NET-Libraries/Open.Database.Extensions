@@ -1,4 +1,5 @@
 using System.Data;
+using System.Text.Json;
 using Microsoft.Data.SqlClient;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -415,6 +416,25 @@ int[][] ways =
 	[.. (await WaysTyped.ByAuthorAsync(factory, 42, CancellationToken.None)).Select(static p => p.Id)],
 ];
 Check(ways.All(static ids => ids.SequenceEqual([1, 2, 3])), "every way to run the query returns posts 1-3");
+Check(
+	(await WaysRuntime.ByIdsAsync(factory, [4, 2], CancellationToken.None)).Select(static p => p.Id).SequenceEqual([2, 4])
+	&& (await WaysRuntime.ByIdsAsync(factory, [], CancellationToken.None)).Count == 0,
+	"SQL text built at run time returns the posts asked for");
+
+// Several calls on one connection: one is made, opened once, and disposed with the scope.
+int made = 0, opened = 0, disposed = 0;
+var counting = new DbConnectionFactory<SqliteConnection>(() =>
+{
+	made++;
+	var created = new SqliteConnection(Db.ConnectionString);
+	created.StateChange += (_, e) => { if (e.CurrentState == ConnectionState.Open) opened++; };
+	created.Disposed += (_, _) => disposed++;
+	return created;
+});
+(List<Post> scopedPosts, int scopedTotal) = await SeveralCalls.ByAuthorAsync(counting, 42, CancellationToken.None);
+Check(
+	scopedPosts.Count == 3 && scopedTotal == 5 && made == 1 && opened == 1 && disposed == 1,
+	"two calls inside a connection scope share one connection, which the scope disposes");
 Check((await AllocationSelector.ByAuthorAsync(factory, 42, CancellationToken.None)).Select(static p => p.Id).SequenceEqual([1, 2, 3]), "a selector definition reads the same posts");
 // A database that cannot be opened: SQLite refuses a read-only file that is not there.
 DbConnectionFactory<SqliteConnection> unopenable = new(static () => new SqliteConnection("Data Source=no-such-folder/none.db;Mode=ReadOnly"));
@@ -630,6 +650,97 @@ await using (LittleCodeSqlServer? sqlServer = await LittleCodeSqlServer.TryStart
 			&& HowLittleCode.Fingerprint(await HowLittleCode.SearchPostsEfAsync(serverEf, searchAuthor, searchTitle, littleCodeToken)) == expectedSearch
 			&& HowLittleCode.Fingerprint(await HowLittleCode.SearchPostsAdoAsync(serverConnectionString, searchAuthor, searchTitle, littleCodeToken)) == expectedSearch,
 			"how little code, task 4 (SQL Server): the stored procedure with two parameters returns the same row in all four");
+
+		// A large JSON column: the helper, the UTF-8 route, and why FOR JSON is wrapped.
+		await using (LargeJsonSqlServer jsonFunction = await LargeJsonSqlServer.StartAsync(littleCodeToken))
+		{
+			var jsonFactory = new SqlConnectionFactory(serverConnectionString);
+			string expectedBody = string.Concat(Enumerable.Repeat(LargeJsonSqlServer.BodyPart, LargeJsonSqlServer.BodyRepeats));
+			Post? fromJson = await JsonColumnUse.PostAsync(jsonFactory, 7, littleCodeToken);
+			Check(
+				fromJson is { Id: 7, Author: 42, Title: "Post 1" } && fromJson.Body == expectedBody,
+				"a large JSON column is deserialized whole, past the first buffer");
+			Check(
+				await JsonColumnUse.PostAsync(jsonFactory, 0, littleCodeToken) is null
+				&& await jsonFactory
+					.Command("select 1 where 1 = 0")
+					.ReadJsonAsync<Post>(JsonSerializerOptions.Web, littleCodeToken) is null,
+				"a large JSON column: NULL and no row give default");
+			Check(
+				await ThrowsAsync<JsonException>(async () => await jsonFactory
+					.Command("select cast(N'' as nvarchar(max))")
+					.ReadJsonAsync<Post>(JsonSerializerOptions.Web, littleCodeToken)),
+				"a large JSON column: an empty string is not JSON and throws JsonException");
+
+			Post? fromUtf8 = await jsonFactory
+				.Command("select cast(cast(dbo.PostJson(@id) collate Latin1_General_100_BIN2_UTF8 as varchar(max)) as varbinary(max))")
+				.AddParam("id", 7)
+				.ExecuteReaderAsync(
+					async ValueTask<Post?> (reader) =>
+					{
+						if (!await reader.ReadAsync(littleCodeToken)) return null;
+						await using Stream utf8 = reader.GetStream(0);
+						return await JsonSerializer.DeserializeAsync<Post>(utf8, JsonSerializerOptions.Web, littleCodeToken);
+					},
+					CommandBehavior.SequentialAccess,
+					littleCodeToken);
+			Check(fromUtf8?.Body == expectedBody, "a large JSON column read asynchronously as UTF-8 bytes gives the same text");
+
+			int forJsonRows = await jsonFactory
+				.Command("select replicate(cast(N'x' as nvarchar(max)), 10000) as Body for json path")
+				.ExecuteReaderAsync(
+					async ValueTask<int> (reader) =>
+					{
+						int rows = 0;
+						while (await reader.ReadAsync(littleCodeToken)) rows++;
+						return rows;
+					},
+					cancellationToken: littleCodeToken);
+			Check(forJsonRows > 1, "FOR JSON on its own comes back split over several rows");
+			string? fromVariable = await jsonFactory
+				.Command("declare @doc nvarchar(max) = (select replicate(cast(N'x' as nvarchar(max)), 10000) as Body for json path); select @doc")
+				.ExecuteScalarAsync<string>(littleCodeToken);
+			Check(fromVariable?.Length > 10000, "FOR JSON assigned to a variable comes back as one value");
+		}
+
+		// What a canceled query throws: SqlClient's own exception from Core, OperationCanceledException from .Try().
+		// The query is still running when the token is canceled.
+		MappedQuery<Post> slowPosts
+			= DbQuery.Text("waitfor delay '00:00:30'; select 1 as Id, 42 as Author, N'Post 1' as Title")
+				.Map<Post>()
+				.Using(new SqlConnectionFactory(serverConnectionString));
+		TimeSpan cancelAfter = TimeSpan.FromSeconds(2);
+		using (CancellationTokenSource cancel = new(cancelAfter))
+		{
+			Check(
+				await ThrowsAsync<SqlException>(async () => await slowPosts.ToListAsync(cancel.Token)),
+				"Core on SqlClient: a cancel while the command runs is a SqlException");
+		}
+
+		using (CancellationTokenSource cancel = new(cancelAfter))
+		{
+			OperationCanceledException? canceled = null;
+			try
+			{
+				await slowPosts.Try().ToListAsync(cancel.Token);
+			}
+			catch (OperationCanceledException ex)
+			{
+				canceled = ex;
+			}
+
+			Check(
+				canceled?.InnerException is SqlException,
+				".Try(): the same cancel is an OperationCanceledException that keeps the SqlException");
+		}
+
+		using (CancellationTokenSource cancel = new())
+		{
+			cancel.Cancel();
+			Check(
+				await ThrowsAsync<OperationCanceledException>(async () => await slowPosts.ToListAsync(cancel.Token)),
+				"Core: a token already canceled is an OperationCanceledException");
+		}
 
 		// Output parameters: each sample runs against procedures created in tempdb.
 		// Set before OutputParameters is first used: its Blog reads it once.

@@ -142,7 +142,13 @@ The blocking forms (the same names without `Async`) are in the `Open.Database.Ex
 
 The `Async` terminals honor the command's cancellation token (`UseCancellationToken(token)`); `ExecuteNonQueryAsync` and `ExecuteScalarAsync` are on `ExpressiveDbCommand` and `ExpressiveSqlCommand`. `SetTimeout(seconds)` sets the command timeout. The default is 60 seconds. On SQL Server the lookup of a stored procedure's parameter names uses the same timeout. A failed lookup throws the provider's own exception (a `SqlException` stays a `SqlException`, so a retry policy still sees it), with the procedure's name in `Exception.Data["Procedure"]`.
 
-`UseCancellationToken(token)` sets a token for the command. A token passed to an async terminal such as `ToListAsync(token)` is combined with it, and either one cancels the call. The `Async` terminals of the command itself (`ExecuteNonQueryAsync`, `ExecuteScalarAsync`, `ExecuteReaderAsync`, `ExecuteReturnAsync`, `ExecuteOutputAsync`, `ExecuteOutputDecimalAsync`) take a `CancellationToken` too, and it is combined with this one. The call then stops with `OperationCanceledException`, except that a provider may report a cancellation that arrives while the command is executing as its own exception (SQL Server's `SqlException`, "Operation cancelled by user"); the library does not translate it. The token covers opening the connection, looking up stored-procedure parameter names, executing the command and reading the rows.
+`UseCancellationToken(token)` sets a token for the command. A token passed to an async terminal such as `ToListAsync(token)` is combined with it, and either one cancels the call. The `Async` terminals of the command itself (`ExecuteNonQueryAsync`, `ExecuteScalarAsync`, `ExecuteReaderAsync`, `ExecuteReturnAsync`, `ExecuteOutputAsync`, `ExecuteOutputDecimalAsync`) take a `CancellationToken` too, and it is combined with this one. The token covers opening the connection, looking up stored-procedure parameter names, executing the command and reading the rows.
+
+### Cancellation
+
+Cancellation propagates: code that runs a query does not catch it. The code that canceled handles it.
+
+Core does not translate a cancel. It reaches you as the provider's own exception (SqlClient's `SqlException`, "Operation cancelled by user") or as `OperationCanceledException`, depending on the terminal and on when the cancel arrives. So the code that canceled checks its token, not the type of the exception. [`.Try()`](unions.md#cancellation) (the `Unions` package) differs: it always throws `OperationCanceledException`, with the provider's error, when there is one, as `InnerException`.
 
 ### Sequential access, for very large values
 
@@ -154,6 +160,7 @@ The library reads with the default access mode, in which SqlClient reads a whole
 - It is also on every mapped view and definition: `command.Map<T>().SequentialAccess()`.
 - A selector given to `Map` must read the columns in ascending order, or the provider throws. `Map<T>()`, `AsObjectArrays()` and `AsDictionaryRows()` read in column order, so they work with it.
 - With [`AsyncReads()`](async-reads.md) and a very large value, add `SequentialAccess()`: without it, SqlClient read one 100 MB value [far more slowly](benchmarks/slow-links-and-large-values.md#one-100-mb-value) with `ReadAsync`.
+- To deserialize a large JSON column without making a string, see [A large JSON column](large-json.md).
 
 ### Which scalar form
 

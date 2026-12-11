@@ -30,6 +30,7 @@
 - name: Topics
   items:
   - href: async-reads.md
+  - href: large-json.md
   - href: who-owns-the-connection.md
   - href: memory-and-pooling.md
   - href: correct-by-default.md
