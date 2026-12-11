@@ -26,6 +26,7 @@ public static class SqlParamExtensions
 	/// <paramref name="name"/> is empty or white space, is not a parameter of the command text, or already has a type.
 	/// </exception>
 	/// <exception cref="ArgumentOutOfRangeException"><paramref name="size"/> is below -1.</exception>
+	/// <seealso href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/parameters.html#give-a-parameter-its-type">Give a parameter its type</seealso>
 	public static DbQuery ParamType(
 		this DbQuery definition,
 		string name,
@@ -63,6 +64,7 @@ public static class SqlParamExtensions
 	/// <exception cref="ArgumentException"><paramref name="name"/> is empty or white space.</exception>
 	/// <exception cref="ArgumentOutOfRangeException"><paramref name="size"/> is below -1.</exception>
 	/// <exception cref="ParamException">A string or binary value is longer than <paramref name="size"/>.</exception>
+	/// <seealso href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/parameters.html#sqldbtype">SqlDbType</seealso>
 	public static DbQueryCall AddParam<TValue>(
 		this DbQueryUsing call,
 		string name,

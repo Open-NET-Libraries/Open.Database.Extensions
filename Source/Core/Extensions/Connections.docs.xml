@@ -88,6 +88,7 @@
 
   <members name="returns-scope">
     <returns>The connection, and the state it was in before it was opened.</returns>
+    <seealso href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/who-owns-the-connection.html#connection-scopes">Connection scopes</seealso>
   </members>
 
   <members name="cancel-open">
@@ -195,6 +196,7 @@
       If opening the connection throws, it is disposed before the exception
       propagates.
     </remarks>
+    <seealso href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/who-owns-the-connection.html#connection-factories">Connection factories</seealso>
   </members>
 
   <members name="open-given-back">
@@ -212,6 +214,7 @@
       Exceptions thrown by the action propagate after the connection has been
       disposed.
     </remarks>
+    <seealso href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/who-owns-the-connection.html#connection-factories">Connection factories</seealso>
   </members>
 
   <members name="using-given-back">
@@ -279,6 +282,7 @@
       The connection to execute on. It is opened only if it is closed, closed
       again afterwards if the command opened it, and never disposed.
     </param>
+    <seealso href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/expressive-commands.html#building-a-command-where-you-need-it">Building a command where you need it</seealso>
   </members>
 
   <members name="src-transaction">
@@ -286,6 +290,7 @@
       The transaction to execute in. The command runs on the transaction's
       <see cref="IDbTransaction.Connection"/>.
     </param>
+    <seealso href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/transactions.html">Transactions</seealso>
   </members>
 
   <members name="src-factory">
@@ -293,6 +298,7 @@
       The factory that creates the connections. Each execution creates a
       connection, opens it if needed, and disposes it when finished.
     </param>
+    <seealso href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/expressive-commands.html#building-a-command-where-you-need-it">Building a command where you need it</seealso>
   </members>
 
   <members name="src-pool">
@@ -300,6 +306,7 @@
       The pool to take connections from. Each execution takes one, opens it if
       needed, and gives it back when finished.
     </param>
+    <seealso href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/expressive-commands.html#building-a-command-where-you-need-it">Building a command where you need it</seealso>
   </members>
 
   <members name="src-func">
@@ -307,6 +314,7 @@
       The function that creates the connections. Each execution invokes it,
       opens the connection if needed, and disposes it when finished.
     </param>
+    <seealso href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/expressive-commands.html#building-a-command-where-you-need-it">Building a command where you need it</seealso>
   </members>
 
   <!-- CreateCommand -->

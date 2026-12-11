@@ -27,6 +27,9 @@ public static partial class DataflowExtensions
 	/// To put the rows into a pipeline you built, use
 	/// <see cref="ToTargetBlock{T}(IMappedQuery{T}, ITargetBlock{T}, CancellationToken)"/>.
 	/// </para>
+	/// <para>
+	/// <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/channels-and-dataflow.html#dataflow">Dataflow</see>.
+	/// </para>
 	/// </remarks>
 	/// <typeparam name="T">The type of each row.</typeparam>
 	/// <param name="source">The mapped query to read.</param>

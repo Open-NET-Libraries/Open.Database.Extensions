@@ -55,12 +55,14 @@
     <param name="command">
       The <see cref="IDbCommand"/> to generate a reader from.
     </param>
+    <seealso href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/reader-and-command-helpers.html">Reader and command helpers</seealso>
   </members>
 
   <members name="dbCommand">
     <param name="command">
       The <see cref="DbCommand"/> to generate a reader from.
     </param>
+    <seealso href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/reader-and-command-helpers.html">Reader and command helpers</seealso>
   </members>
 
   <members name="behavior">
