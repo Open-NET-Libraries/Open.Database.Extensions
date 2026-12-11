@@ -142,17 +142,13 @@ The blocking forms (the same names without `Async`) are in the `Open.Database.Ex
 
 The `Async` terminals honor the command's cancellation token (`UseCancellationToken(token)`); `ExecuteNonQueryAsync` and `ExecuteScalarAsync` are on `ExpressiveDbCommand` and `ExpressiveSqlCommand`. `SetTimeout(seconds)` sets the command timeout. The default is 60 seconds. On SQL Server the lookup of a stored procedure's parameter names uses the same timeout. A failed lookup throws the provider's own exception (a `SqlException` stays a `SqlException`, so a retry policy still sees it), with the procedure's name in `Exception.Data["Procedure"]`.
 
-`UseCancellationToken(token)` sets a token for the command. A token passed to an async terminal such as `ToListAsync(token)` is combined with it, and either one cancels the call. The `Async` terminals of the command itself (`ExecuteNonQueryAsync`, `ExecuteScalarAsync`, `ExecuteReaderAsync`, `ExecuteReturnAsync`, `ExecuteOutputAsync`, `ExecuteOutputDecimalAsync`) take a `CancellationToken` too, and it is combined with this one. The call then stops with `OperationCanceledException`, except that a provider may report a cancellation that arrives while the command is executing as its own exception (SQL Server's `SqlException`, "Operation cancelled by user"); the library does not translate it. The token covers opening the connection, looking up stored-procedure parameter names, executing the command and reading the rows.
+`UseCancellationToken(token)` sets a token for the command. A token passed to an async terminal such as `ToListAsync(token)` is combined with it, and either one cancels the call. The `Async` terminals of the command itself (`ExecuteNonQueryAsync`, `ExecuteScalarAsync`, `ExecuteReaderAsync`, `ExecuteReturnAsync`, `ExecuteOutputAsync`, `ExecuteOutputDecimalAsync`) take a `CancellationToken` too, and it is combined with this one. The token covers opening the connection, looking up stored-procedure parameter names, executing the command and reading the rows.
 
-### Catching a cancel
+### Cancellation
 
-Core does not translate a provider's exception: you see what plain ADO.NET code would see. With SQL Server, a canceled token can therefore end in either of two exceptions. A token already canceled before the call, and some cancels during it, throw `OperationCanceledException`; a cancel while the command runs usually throws SqlClient's `SqlException`. Catch both, and only when your token is canceled:
+Cancellation propagates: do not catch it in data code. The code that canceled handles it.
 
-[!code-csharp[](../samples/CancellationSqlServer.cs#cancel_catch)]
-
-This holds for definitions and commands alike. The filter cannot tell a cancel from another failure that happens as the token is canceled: log the exception if that matters.
-
-With [`.Try()`](unions.md#cancellation) (the `Unions` package) a cancel is never one of the result's cases. It is thrown as `OperationCanceledException`, with the provider's exception, when there is one, as `InnerException`, so the first `catch` is enough.
+Core reports a provider's cancel as the provider raised it: with SqlClient, a cancel while the command runs is a `SqlException` ("Operation cancelled by user"). A token already canceled before the call throws `OperationCanceledException`. [`.Try()`](unions.md#cancellation) (the `Unions` package) throws `OperationCanceledException`, with the provider's error as `InnerException`.
 
 ### Sequential access, for very large values
 

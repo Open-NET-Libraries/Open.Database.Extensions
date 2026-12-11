@@ -75,6 +75,6 @@ Such text is not remembered from call to call, so any number of different texts 
 ## Declared maps and local definitions
 
 - Declare a `RowMap<T>` only when a plain `Map<T>()` is not enough, such as for [a column named differently](mapping.md#columns-named-differently). A declared map [does not read faster](benchmarks/map-cost.md) than `Map<T>()`; declaring it once avoids building it on every call.
-- A definition built inside a method keeps nothing for the next call: its SQL text is parsed again each time. It also allocates more on every call, on the order of 1 KB: about 800 bytes in one application's measurement, and about 1.4 KB more than a stored definition in a test with SQLite and one parameter. Whether that cost is acceptable is your choice. The shared map is still reused, and so are a procedure's parameter names, unless the name has no schema and the factory, pool or connection is new, as in step 2.
+- A definition built inside a method keeps nothing for the next call: its SQL text is parsed again each time. It also allocates more on every call (about 1 KB; it varies with the provider and the parameters). Whether that cost is acceptable is your choice. The shared map is still reused, and so are a procedure's parameter names, unless the name has no schema and the factory, pool or connection is new, as in step 2.
 
 See also [Generated readers](generated-readers.md) and [Benchmarks](performance.md).

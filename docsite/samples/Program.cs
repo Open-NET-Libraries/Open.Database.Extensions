@@ -650,16 +650,13 @@ await using (LittleCodeSqlServer? sqlServer = await LittleCodeSqlServer.TryStart
 			&& HowLittleCode.Fingerprint(await HowLittleCode.SearchPostsAdoAsync(serverConnectionString, searchAuthor, searchTitle, littleCodeToken)) == expectedSearch,
 			"how little code, task 4 (SQL Server): the stored procedure with two parameters returns the same row in all four");
 
-		// Catching a cancel: SqlClient's own exception from Core, OperationCanceledException from .Try().
-		MappedQuery<Post> slowPosts = CancellationSqlServer.SlowPosts.Using(new SqlConnectionFactory(serverConnectionString));
+		// What a canceled query throws: SqlClient's own exception from Core, OperationCanceledException from .Try().
+		// The query is still running when the token is canceled.
+		MappedQuery<Post> slowPosts
+			= DbQuery.Text("waitfor delay '00:00:30'; select 1 as Id, 42 as Author, N'Post 1' as Title")
+				.Map<Post>()
+				.Using(new SqlConnectionFactory(serverConnectionString));
 		TimeSpan cancelAfter = TimeSpan.FromSeconds(2);
-		using (CancellationTokenSource cancel = new(cancelAfter))
-		{
-			Check(
-				await CancellationSqlServer.ListOrNullIfCanceledAsync(slowPosts, cancel.Token) is null,
-				"the two catches handle a canceled query");
-		}
-
 		using (CancellationTokenSource cancel = new(cancelAfter))
 		{
 			Check(
