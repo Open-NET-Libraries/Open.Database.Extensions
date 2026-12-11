@@ -146,9 +146,9 @@ The `Async` terminals honor the command's cancellation token (`UseCancellationTo
 
 ### Cancellation
 
-Cancellation propagates: do not catch it in data code. The code that canceled handles it.
+Cancellation propagates: code that runs a query does not catch it. The code that canceled handles it.
 
-Core reports a provider's cancel as the provider raised it: with SqlClient, a cancel while the command runs is a `SqlException` ("Operation cancelled by user"). A token already canceled before the call throws `OperationCanceledException`. [`.Try()`](unions.md#cancellation) (the `Unions` package) throws `OperationCanceledException`, with the provider's error as `InnerException`.
+Core does not translate a cancel. It reaches you as the provider's own exception (SqlClient's `SqlException`, "Operation cancelled by user") or as `OperationCanceledException`, depending on the terminal and on when the cancel arrives. So the code that canceled checks its token, not the type of the exception. [`.Try()`](unions.md#cancellation) (the `Unions` package) differs: it always throws `OperationCanceledException`, with the provider's error, when there is one, as `InnerException`.
 
 ### Sequential access, for very large values
 
@@ -160,29 +160,7 @@ The library reads with the default access mode, in which SqlClient reads a whole
 - It is also on every mapped view and definition: `command.Map<T>().SequentialAccess()`.
 - A selector given to `Map` must read the columns in ascending order, or the provider throws. `Map<T>()`, `AsObjectArrays()` and `AsDictionaryRows()` read in column order, so they work with it.
 - With [`AsyncReads()`](async-reads.md) and a very large value, add `SequentialAccess()`: without it, SqlClient read one 100 MB value [far more slowly](benchmarks/slow-links-and-large-values.md#one-100-mb-value) with `ReadAsync`.
-
-### A large JSON column
-
-To deserialize one JSON document that SQL Server returns as `nvarchar(max)`, you can read its characters into a pooled buffer and hand them to the serializer, so no string is made. This is a helper of your own over `ExecuteReaderAsync`; it needs the `MSSqlClient` package, and the library itself has no JSON dependency.
-
-[!code-csharp[](../samples/LargeJson.cs#json_column)]
-
-[!code-csharp[](../samples/LargeJson.cs#json_column_use)]
-
-In one test on .NET 11 and SQL Server 2022, per call:
-
-| Document | This helper | `ReadAsync` and a string |
-|---|---:|---:|
-| about 4,000 characters | about 17.5 KB | about 42 KB |
-| about 8,000 characters | about 30 KB | about 97 KB |
-
-The saving is smaller if you already read with `SequentialAccess()` or `Map<string>()`: with `Map<string>()`, about 47 KB at 8,000 characters.
-
-- `GetChars` is synchronous: if the rest of the value has not arrived, it holds a thread while it waits, and it takes no cancellation token.
-- The buffers go back to the pool as they are. For sensitive documents, pass `clearArray: true` to both `Return` calls.
-- It reads one value in one row. `FOR JSON` on its own comes back split over several rows, and only the first would be read: wrap it in a scalar function, or assign it to a variable and select that.
-- `NULL` or no row gives `default`. An empty string is not JSON: it throws `JsonException`.
-- To stay asynchronous (SQL Server 2019 or later), select `CAST(CAST(doc COLLATE Latin1_General_100_BIN2_UTF8 AS varchar(max)) AS varbinary(max))`, and pass `GetStream(0)`, with `SequentialAccess`, to `JsonSerializer.DeserializeAsync`.
+- To deserialize a large JSON column without making a string, see [A large JSON column](large-json.md).
 
 ### Which scalar form
 

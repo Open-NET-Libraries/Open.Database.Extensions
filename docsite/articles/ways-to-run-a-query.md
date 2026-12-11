@@ -70,7 +70,7 @@ A definition holds one fixed text: define fixed SQL once, in a `static readonly`
 
 [!code-csharp[](../samples/WaysToRun.cs#ways_runtime)]
 
-Such text is not remembered from call to call, so any number of different texts adds nothing to what the library keeps.
+The library does not keep such text from one call to the next.
 
 ## Declared maps and local definitions
 

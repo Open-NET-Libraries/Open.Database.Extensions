@@ -1,4 +1,4 @@
-// "Expressive commands": a large JSON column.
+// The "A large JSON column" article.
 // Program.cs runs it when SQL Server LocalDB can be reached.
 #region json_column
 #nullable enable
@@ -16,6 +16,7 @@ public static class JsonColumn
 {
 	// Deserializes column 0 of the first row without making a string.
 	// No row, or NULL, gives default. Needs the MSSqlClient package.
+	// The reads see only this token, not the one of UseCancellationToken.
 	public static ValueTask<T?> ReadJsonAsync<T>(
 		this ExpressiveSqlCommand command,
 		JsonSerializerOptions options,
