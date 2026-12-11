@@ -4,6 +4,8 @@
 
 You write the SQL. Open.Database.Extensions (ODX) writes the ADO.NET around it: the connection, the parameters, the read loop, the mapping to your types and the disposal. It works with any ADO.NET provider and holds a connection open only while a query needs it.
 
+Moving hand-written ADO.NET code over? [Moving from ADO.NET](https://open-net-libraries.github.io/Open.Database.Extensions/articles/moving-from-ado.html) shows one query both ways.
+
 ```sh
 dotnet add package Open.Database.Extensions.Core
 dotnet add package Microsoft.Data.Sqlite   # your provider; SQLite is used below
@@ -59,6 +61,22 @@ Post[] posts = await connectionFactory
 
 Already have a connection or a transaction? Pass it to `Using(...)`, or start from it with `connection.Command("...")`. The call opens a connection only if it is closed, and closes only what it opened.
 
+## Task index
+
+A definition (`DbQuery`, `DbNonQuery`) holds no connection: each call gives it one with `.Using(...)`, from a factory, a pool, a connection or a transaction.
+
+- [Rows of your type from one query](https://open-net-libraries.github.io/Open.Database.Extensions/articles/ways-to-run-a-query.html#4-map-the-definition-too): `DbQuery.Text(sql).Map<T>()` in a `static readonly` field, then `.Using(factory)`, the values and `ToListAsync(ct)`.
+- [Several calls on one connection](https://open-net-libraries.github.io/Open.Database.Extensions/articles/who-owns-the-connection.html#several-calls-on-one-connection): `factory.EnsureOpenScopeAsync(ct)`, then `.Using(scope.Connection)` on each call.
+- [A transaction](https://open-net-libraries.github.io/Open.Database.Extensions/articles/transactions.html): `connection.ExecuteTransactionAsync(async transaction => ..., ct)`; inside, `.Using(transaction)` or `transaction.Command(sql)`.
+- [A `DbCommand` you already have](https://open-net-libraries.github.io/Open.Database.Extensions/articles/mapping.html#mapping-a-reader-or-a-command-you-already-have): `command.Map<T>().ToListAsync(ct)`.
+- [SQL text built at run time](https://open-net-libraries.github.io/Open.Database.Extensions/articles/ways-to-run-a-query.html#sql-text-built-at-run-time): `factory.Command(sql)`, with `AddParam` for each value.
+- [One value](https://open-net-libraries.github.io/Open.Database.Extensions/articles/expressive-commands.html#which-scalar-form): `DbQuery.Text(sql).Scalar<T>()`, then `ExecuteScalarAsync(ct)`.
+- [A write](https://open-net-libraries.github.io/Open.Database.Extensions/articles/expressive-commands.html#writes-and-scalars): `DbNonQuery.Text(sql)`, then `ExecuteNonQueryAsync(ct)`.
+- [A stored procedure](https://open-net-libraries.github.io/Open.Database.Extensions/articles/parameters.html): `DbQuery.Procedure("[dbo].[Name]")` for rows or a value, `DbNonQuery.Procedure(...)` for a write.
+- [A result instead of an exception](https://open-net-libraries.github.io/Open.Database.Extensions/articles/unions.html): `.Try()` before the terminal (`Unions` package, .NET 11).
+- [One large value as a stream](https://open-net-libraries.github.io/Open.Database.Extensions/articles/expressive-commands.html#sequential-access-for-very-large-values): `factory.Command(sql).SequentialAccess().ExecuteReaderAsync(...)`, copying from `reader.GetStream(n)`.
+- [Many rows to write](https://open-net-libraries.github.io/Open.Database.Extensions/articles/transactions.html): ODX has no bulk write. Call a `DbNonQuery` once per row inside a transaction, or use your provider's bulk copy (SQL Server: `SqlBulkCopy`).
+
 ## What else it does
 
 - **Writes and single values** run the same way: `DbNonQuery.Text("...")` with `ExecuteNonQueryAsync`, and `DbQuery.Text("...").Scalar<T>()`. See [Writes and scalars](https://open-net-libraries.github.io/Open.Database.Extensions/articles/expressive-commands.html#writes-and-scalars).
@@ -73,14 +91,19 @@ Already have a connection or a transaction? Pass it to `Using(...)`, or start fr
 - **`AddParams(source)` sends an object's public members** that the SQL or the procedure declares (every member, when the names are not known). Pass an object you trust, and add a value only the server should decide with `AddParam("name", value)`.
 - **Trimming and native AOT:** the library is not marked trimmable and native AOT is not supported in 11.0. A trimmed app keeps a few types: see [Trimming and native AOT](https://open-net-libraries.github.io/Open.Database.Extensions/articles/mapping.html#trimming-and-native-aot).
 
-## Using it well (for people and coding agents)
+## For coding agents
 
-- **Define once, in a `static readonly` field,** and map it there: `DbQuery.Text("...").Map<Post>()`, or `.Scalar<T>()` for one value. A definition built on each call is [built again each time](https://open-net-libraries.github.io/Open.Database.Extensions/articles/ways-to-run-a-query.html).
+The library's own rules. The [task index](https://open-net-libraries.github.io/Open.Database.Extensions/index.html#task-index) says which call does which job.
+
+- **Define once, in a `static readonly` field,** and map it there: `DbQuery.Text("...").Map<Post>()`, or `.Scalar<T>()` for one value. A definition built on each call is [built again each time](https://open-net-libraries.github.io/Open.Database.Extensions/articles/ways-to-run-a-query.html#declared-maps-and-local-definitions).
+- **Await a `ValueTask` once.** A method of your own that only hands a call on returns it without `async`; an `async` one [keeps its own state](https://open-net-libraries.github.io/Open.Database.Extensions/articles/memory-and-pooling.html#your-own-async-methods) each time the call waits.
+- **Let cancellation propagate.** Pass the token to the terminal and [do not catch it in data code](https://open-net-libraries.github.io/Open.Database.Extensions/articles/expressive-commands.html#cancellation).
+- **For an expected database failure,** put `.Try()` from the [Unions package](https://open-net-libraries.github.io/Open.Database.Extensions/articles/unions.html) (.NET 11) before the terminal and `switch` on the result. For a retry, such as after a deadlock, write a loop around the call: the library has none.
+- **Compose how a query runs, not its SQL.** The source, the parameters, `Skip`, `Take` and the terminal are calls; ODX does not rewrite your SQL, and `Skip` and `Take` apply as rows are read. Values go in as parameters, never into the text.
+- **A connection or transaction you hold is supported:** pass it to `Using(...)`. ODX does not dispose it.
 - **Call a stored procedure with `DbQuery.Procedure("[dbo].[Name]")`,** not `Text("EXEC ...")`. With the MSSqlClient package, a call on a `SqlConnection` (not a wrapper of one) that takes a name from its argument (`AddParam(title)`) or uses `AddParams` gets the [declared types and sizes](https://open-net-libraries.github.io/Open.Database.Extensions/articles/parameters.html#the-procedures-declarations) from SQL Server, so state none; in a transaction, a value longer than the declared size is left to the database. A call that writes every name sends only what you state.
 - **State a fixed type or size once, on the definition:** `ParamType("title", DbType.AnsiString, 100)`. A longer value [throws `ParamException`](https://open-net-libraries.github.io/Open.Database.Extensions/articles/parameters.html#a-size-you-state-is-checked); to cut a value, cut it yourself.
-- **Call the terminal directly** (`ExecuteScalarAsync`, `ToArrayAsync`) and await its `ValueTask` once. A method of your own that only hands the call on returns it without `async`; an `async` one [keeps its own state](https://open-net-libraries.github.io/Open.Database.Extensions/articles/memory-and-pooling.html#your-own-async-methods) each time the call waits.
-- **For a result instead of an exception,** end with `.Try()` from the [Unions package](https://open-net-libraries.github.io/Open.Database.Extensions/articles/unions.html) (.NET 11). For a retry, such as after a deadlock, write a loop around the call: the library has none.
-- **Measure against hand-written ADO.NET** with the same provider version. [What a call allocates](https://open-net-libraries.github.io/Open.Database.Extensions/articles/memory-and-pooling.html#what-a-call-allocates) says what the library adds.
+- **Measure against hand-written ADO.NET** with the same provider version: [what a call allocates](https://open-net-libraries.github.io/Open.Database.Extensions/articles/memory-and-pooling.html#what-a-call-allocates) says what the library adds.
 
 Every documentation page, one line each: [llms.txt](https://open-net-libraries.github.io/Open.Database.Extensions/llms.txt).
 

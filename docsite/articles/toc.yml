@@ -35,6 +35,7 @@
   - href: correct-by-default.md
   - href: streaming-safely.md
   - href: stop-early.md
+  - href: enforcing-patterns.md
 - href: performance.md
   items:
   - href: benchmarks/library-comparison.md
