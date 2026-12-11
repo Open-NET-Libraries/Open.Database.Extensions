@@ -6,6 +6,24 @@ title: Open.Database.Extensions (ODX)
 
 Extensions on the standard ADO.NET types that make everyday database work short to write and robust by default.
 
+## Task index
+
+A definition (`DbQuery`, `DbNonQuery`) holds no connection: each call gives it one with `.Using(...)`, from a factory, a pool, a connection or a transaction.
+
+- [Rows of your type from one query](articles/ways-to-run-a-query.md#4-map-the-definition-too): `DbQuery.Text(sql).Map<T>()` in a `static readonly` field, then `.Using(factory)`, `AddParam` for each value and `ToListAsync(ct)`.
+- [Several calls on one connection](articles/who-owns-the-connection.md#several-calls-on-one-connection): `await using var scope = await factory.EnsureOpenScopeAsync(ct)`, then `.Using(scope.Connection)` on each call.
+- [A transaction](articles/transactions.md): `connection.ExecuteTransactionAsync(async transaction => ..., ct)`; inside, `.Using(transaction)` or `transaction.Command(sql)`.
+- [A `DbCommand` you already have](articles/mapping.md#mapping-a-reader-or-a-command-you-already-have): `command.Map<T>().ToListAsync(ct)`.
+- [SQL text built at run time](articles/ways-to-run-a-query.md#sql-text-built-at-run-time): `factory.Command(sql)`, with `AddParam` for each value.
+- [One value](articles/expressive-commands.md#which-scalar-form): `DbQuery.Text(sql).Scalar<T>()`, then `ExecuteScalarAsync(ct)`.
+- [A write](articles/expressive-commands.md#writes-and-scalars): `DbNonQuery.Text(sql)`, then `ExecuteNonQueryAsync(ct)`.
+- [A stored procedure](articles/parameters.md): `DbQuery.Procedure("[dbo].[Name]")` for rows or a value, `DbNonQuery.Procedure(...)` for a write.
+- [A result instead of an exception](articles/unions.md): `.Try()` before the terminal (`Unions` package, .NET 11).
+- [One large value as a stream](articles/expressive-commands.md#sequential-access-for-very-large-values): `factory.Command(sql).SequentialAccess().ExecuteReaderAsync(...)`, copying from `reader.GetStream(n)` (binary) or `reader.GetTextReader(n)` (text). To deserialize JSON from SQL Server: [A large JSON column](articles/large-json.md).
+- [Many rows, one write](articles/reader-and-command-helpers.md#many-rows-one-write): `transaction.CreateTextCommand(sql)` and `AddParameter` once, then `.Value` and `ExecuteNonQueryAsync` for each row; the caller commits.
+
+## At a glance
+
 ![The features of ODX v11, one slide at a time.](images/feature-slideshow.svg)
 
 [Presentation](presentation/index.html): a slide deck on why to use ODX, with speaker notes.

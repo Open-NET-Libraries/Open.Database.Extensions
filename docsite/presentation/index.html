@@ -1591,7 +1591,7 @@ pre.cs.un-add { margin: 0; padding: 7px 14px; font-size: 17px; }
     <p>It is a C# union of exactly these three cases, so the compiler knows when the <code>switch</code> is complete and warns when an arm is missing. In a chain, <code>OnSuccess</code>, <code>OnNone</code> and <code>OnFailure</code> each look at one case and pass the result on.</p>
     <p>A canceled token still throws, and so does a mistake in the call itself; neither is ever a case. A call without <code>.Try()</code> behaves as before.</p>
     <p>If asked: a <code>default</code> result, one that was never assigned, is a failure, never an empty success.</p>
-    <p>It is opt-in: a separate package, <code>Open.Database.Extensions.Unions</code> 11.0.1, for .NET 11 and C# 15. Core does not include it, and whoever uses Core without it sees no difference.</p>
+    <p>It is opt-in: a separate package, <code>Open.Database.Extensions.Unions</code> 11.1.2, for .NET 11 and C# 15. Core does not include it, and whoever uses Core without it sees no difference.</p>
   </aside>
 <script>
 // R: the deck cannot restart animations that have finished, so this slide restarts its own.
