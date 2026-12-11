@@ -227,6 +227,7 @@ public sealed partial class DbQuery : IEquatable<DbQuery>
 	/// <exception cref="ArgumentException">
 	/// <paramref name="sql"/> is empty or white space.
 	/// </exception>
+	/// <seealso href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/expressive-commands.html#defining-a-query-once">Defining a query once</seealso>
 	// The @name markers of the text are found once, here.
 	public static DbQuery Text(string sql)
 		=> new(
@@ -244,6 +245,7 @@ public sealed partial class DbQuery : IEquatable<DbQuery>
 	/// <exception cref="ArgumentException">
 	/// <paramref name="name"/> is empty or white space.
 	/// </exception>
+	/// <seealso href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/expressive-commands.html#defining-a-query-once">Defining a query once</seealso>
 	public static DbQuery Procedure(string name)
 		=> new(
 			Checked(name, nameof(name)),

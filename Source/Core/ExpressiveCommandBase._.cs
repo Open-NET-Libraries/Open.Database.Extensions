@@ -382,6 +382,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// </remarks>
 	/// <exception cref="ArgumentNullException"><paramref name="name"/> is <see langword="null"/>.</exception>
 	/// <exception cref="ArgumentException"><paramref name="name"/> is empty or white space.</exception>
+	/// <seealso href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/parameters.html">Parameters</seealso>
 	public TThis AddParam(string name, object? value, TDbType type)
 		=> AddParam(new(name, value, type));
 
@@ -512,6 +513,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// <exception cref="InvalidOperationException">
 	/// When the command executes: the name matches no parameter, matches two at one tier, or collides with another argument.
 	/// </exception>
+	/// <seealso href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/parameters.html#name-a-parameter-from-its-argument">Name a parameter from its argument</seealso>
 	[OverloadResolutionPriority(-1)]
 	public TThis AddParam<T>(T value, [CallerArgumentExpression(nameof(value))] string? expression = null)
 		=> AddDerivedParam(value, expression, typeof(T));
@@ -546,6 +548,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// <param name="source">The object to read the values from.</param>
 	/// <returns>This instance for use in method chaining.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="source"/> is <see langword="null"/>.</exception>
+	/// <seealso href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/parameters.html">Parameters</seealso>
 	public TThis AddParams<T>(T source)
 		where T : notnull
 	{

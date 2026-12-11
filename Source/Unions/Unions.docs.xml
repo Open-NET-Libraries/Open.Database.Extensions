@@ -20,12 +20,14 @@
     <exception cref="System.InvalidOperationException">
       The query is a <see langword="default"/> value, which is bound to nothing: it was not created by <c>Map&lt;T&gt;()</c>. This is thrown by the terminal, not turned into a failure.
     </exception>
+    <seealso href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/unions.html#terminals">Unions: terminals</seealso>
   </members>
 
   <members name="default-call">
     <exception cref="System.InvalidOperationException">
       The call is a <see langword="default"/> value, which is bound to nothing. This is thrown by the terminal, not turned into a failure.
     </exception>
+    <seealso href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/unions.html#terminals">Unions: terminals</seealso>
   </members>
 
   <members name="delegate-guard">

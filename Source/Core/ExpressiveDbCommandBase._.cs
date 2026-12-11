@@ -119,6 +119,7 @@ public abstract partial class ExpressiveDbCommandBase<TConnection, TCommand, TRe
 	/// It changes nothing on a synchronous terminal. The same call is available on the mapped views (<see cref="MappedQuery{T}.AsyncReads"/>), in any order with <c>Skip</c>, <c>Take</c> and <c>SingleResult</c>.
 	/// </remarks>
 	/// <returns>The same command.</returns>
+	/// <seealso href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/async-reads.html#asyncreads-why-it-exists">AsyncReads(): why it exists</seealso>
 	// Read is the lightest path, also for large values; a selector map on one very large value reads slower and uses more memory with ReadAsync.
 	public TThis AsyncReads()
 	{
@@ -144,6 +145,7 @@ public abstract partial class ExpressiveDbCommandBase<TConnection, TCommand, TRe
 	/// A task that represents the asynchronous operation; its result is the
 	/// number of rows affected, as the provider reports it.
 	/// </returns>
+	/// <seealso href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/expressive-commands.html#terminals">Terminals</seealso>
 	public ValueTask<int> ExecuteNonQueryAsync(
 		CancellationToken cancellationToken = default)
 		=> ExecuteCombinedAsync(
@@ -157,6 +159,7 @@ public abstract partial class ExpressiveDbCommandBase<TConnection, TCommand, TRe
 	/// </summary>
 	/// <inheritdoc cref="Synchronous.SyncExpressiveExtensions.ExecuteScalar(IExecuteCommand)"/>
 	/// <include file="Commands.docs.xml" path="docs/members[@name='token']/*" />
+	/// <seealso href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/expressive-commands.html#which-scalar-form">Which scalar form</seealso>
 	public ValueTask<object?> ExecuteScalarAsync(
 		CancellationToken cancellationToken = default)
 		=> ExecuteCombinedAsync(
@@ -176,6 +179,7 @@ public abstract partial class ExpressiveDbCommandBase<TConnection, TCommand, TRe
 	/// A task that represents the asynchronous operation; its result is the
 	/// value returned from the transform.
 	/// </returns>
+	/// <seealso href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/expressive-commands.html#which-scalar-form">Which scalar form</seealso>
 #if NET6_0_OR_GREATER
 	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
 #endif

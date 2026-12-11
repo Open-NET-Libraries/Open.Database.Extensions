@@ -34,12 +34,14 @@
       It is used together with the command's own token
       (see <see cref="ExpressiveCommandBase{TConnection, TCommand, TReader, TDbType, TThis}.UseCancellationToken(CancellationToken)"/>); either one cancels.
     </param>
+    <seealso href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/expressive-commands.html#terminals">Terminals</seealso>
   </members>
 
   <members name="noBehavior">
     <para>
       This overload has no <c>behavior</c> parameter: to pass both a behavior
       and a token, use the overload that takes the behavior and then the token.
+      See <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/expressive-commands.html#terminals">Terminals</see>.
     </para>
   </members>
 
@@ -48,6 +50,7 @@
       <see langword="true"/> to add the parameter; otherwise,
       <see langword="false"/>.
     </param>
+    <seealso href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/parameters.html">Parameters</seealso>
   </members>
 
   <members name="ctorCommon">
