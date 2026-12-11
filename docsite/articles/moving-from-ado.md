@@ -20,3 +20,4 @@ You can move one query at a time: the [reader and command helpers](reader-and-co
 - **Stored-procedure parameter names.** A name derived from an argument is looked up in the procedure once and kept. Names you write yourself [skip the read](parameters.md#parameter-names-are-read-once).
 - **Types and sizes.** [Give a parameter its type](parameters.md#give-a-parameter-its-type) on the definition. A value longer than a size you state throws, where ADO.NET cuts it.
 - **Allocation.** [What a call allocates](memory-and-pooling.md#what-a-call-allocates) beyond hand-written ADO.NET, and which row reading allocates least.
+- **A team's rule.** To have the compiler warn where new code opens a connection or builds a command by hand: [Enforcing ODX patterns in a team](enforcing-patterns.md).

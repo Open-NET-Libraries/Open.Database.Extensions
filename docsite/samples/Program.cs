@@ -481,6 +481,12 @@ using (var closedConnection = new SqliteConnection(connectionString))
 connection.ExecuteTransaction(tx => tx.Command("select 1").ExecuteScalar());
 Check(connection.State == ConnectionState.Open, "ExecuteTransaction leaves an open connection open");
 Check(await Transactions.Async(factory, CancellationToken.None) == 1, "ExecuteTransactionAsync commits when the action returns");
+await ManyRows.InsertAllAsync(factory, [new(200, "A", "x"), new(201, "B", null), new(202, "C", "z")], CancellationToken.None);
+Check(
+	factory.Command("select count(*) from posts where id between 200 and 202").ExecuteScalar<int>() == 3
+	&& factory.Command("select count(*) from posts where id = 201 and body is null and title = 'B'").ExecuteScalar<int>() == 1,
+	"one command writes many rows in one transaction, and a null is sent as NULL");
+await factory.Command("delete from posts where id between 200 and 202").ExecuteNonQueryAsync(CancellationToken.None);
 using (CancellationTokenSource cancelledInAction = new())
 {
 	bool cancelled = false;
