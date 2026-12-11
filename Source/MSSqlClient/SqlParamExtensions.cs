@@ -64,7 +64,7 @@ public static class SqlParamExtensions
 	/// <exception cref="ArgumentException"><paramref name="name"/> is empty or white space.</exception>
 	/// <exception cref="ArgumentOutOfRangeException"><paramref name="size"/> is below -1.</exception>
 	/// <exception cref="ParamException">A string or binary value is longer than <paramref name="size"/>.</exception>
-	/// <seealso href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/parameters.html#sql-server">Parameters: SQL Server</seealso>
+	/// <seealso href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/parameters.html#sqldbtype">SqlDbType</seealso>
 	public static DbQueryCall AddParam<TValue>(
 		this DbQueryUsing call,
 		string name,

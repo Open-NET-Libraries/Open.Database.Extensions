@@ -72,7 +72,7 @@
       The transaction to execute in. The command runs on the transaction's
       <see cref="IDbTransaction.Connection"/>.
     </param>
-    <seealso href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/expressive-commands.html#building-a-command-where-you-need-it">Building a command where you need it</seealso>
+    <seealso href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/transactions.html">Transactions</seealso>
   </members>
 
   <members name="src-factory">
@@ -235,7 +235,6 @@
     <param name="secondsTimeout">
       The number of seconds to wait before the command times out. The default is 60 seconds.
     </param>
-    <seealso href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/ways-to-run-a-query.html#1-reader-and-command-helpers">Reader and command helpers</seealso>
   </members>
 
   <members name="create-text">
@@ -287,7 +286,6 @@
 
   <members name="param-target">
     <param name="target">The command to add the parameter to.</param>
-    <seealso href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/ways-to-run-a-query.html#1-reader-and-command-helpers">Reader and command helpers</seealso>
   </members>
 
   <members name="param-name">

@@ -217,7 +217,6 @@
 
   <members name="param-target">
     <param name="target">The command to add the parameter to.</param>
-    <seealso href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/ways-to-run-a-query.html#1-reader-and-command-helpers">Reader and command helpers</seealso>
   </members>
 
   <members name="param-name">

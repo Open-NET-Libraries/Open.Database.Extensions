@@ -41,7 +41,6 @@
     <para>
       This overload has no <c>behavior</c> parameter: to pass both a behavior
       and a token, use the overload that takes the behavior and then the token.
-      See <see href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/expressive-commands.html#terminals">Terminals</see>.
     </para>
   </members>
 
@@ -50,7 +49,7 @@
       <see langword="true"/> to add the parameter; otherwise,
       <see langword="false"/>.
     </param>
-    <seealso href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/parameters.html">Parameters</seealso>
+    <seealso href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/parameters.html#name-a-parameter-yourself">Name a parameter yourself</seealso>
   </members>
 
   <members name="ctorCommon">

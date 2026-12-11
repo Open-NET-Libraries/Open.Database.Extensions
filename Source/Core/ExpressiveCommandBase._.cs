@@ -382,7 +382,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// </remarks>
 	/// <exception cref="ArgumentNullException"><paramref name="name"/> is <see langword="null"/>.</exception>
 	/// <exception cref="ArgumentException"><paramref name="name"/> is empty or white space.</exception>
-	/// <seealso href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/parameters.html">Parameters</seealso>
+	/// <seealso href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/parameters.html#name-a-parameter-yourself">Name a parameter yourself</seealso>
 	public TThis AddParam(string name, object? value, TDbType type)
 		=> AddParam(new(name, value, type));
 
@@ -522,7 +522,8 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	/// Conditionally adds an input parameter whose name is taken from the argument expression. See <see cref="AddParam{T}(T, string?)"/>.
 	/// </summary>
 	/// <typeparam name="T">The type of the value.</typeparam>
-	/// <include file="Commands.docs.xml" path="docs/members[@name='condition']/*" />
+	/// <include file="Commands.docs.xml" path="docs/members[@name='condition']/param" />
+	/// <seealso href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/parameters.html#name-a-parameter-from-its-argument">Name a parameter from its argument</seealso>
 	/// <param name="value">The value of the parameter.</param>
 	/// <param name="expression">The text of the argument, supplied by the compiler. Do not pass it.</param>
 	/// <returns>This instance for use in method chaining.</returns>
