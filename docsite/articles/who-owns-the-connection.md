@@ -83,3 +83,13 @@ var open = scope.Connection;
 The scope keeps the type of the connection (a `SqlConnection` stays a `SqlConnection`), and deconstructs into the connection and the state it was found in: `var (sql, was) = scope;`. A connection that was broken is closed and opened again, so a scope that closes it closes it again afterwards; the broken state is not restored.
 
 Dispose the value you were given exactly once, and do not copy it: a second dispose of a copy disposes a factory's connection again, gives a pool's connection back again, or closes a connection that someone opened in between. Deconstruct a scope you hold, never the call itself: `var (c, s) = connection.EnsureOpenScope();` drops the scope, and the connection it opened stays open. A `default` scope holds nothing: disposing it does nothing, and reading `Connection` (or deconstructing it) throws `InvalidOperationException`.
+
+## Several calls on one connection
+
+A call given a factory creates, opens and disposes a connection of its own. To run several calls on one connection, take a scope from the factory, give each call `scope.Connection`, and let the scope dispose it at the end:
+
+[!code-csharp[](../samples/SeveralCalls.cs#several_calls)]
+
+- An ad hoc command starts from the same connection: `scope.Connection.Command(sql)`.
+- Await each call before starting the next: a connection is not for concurrent use.
+- A scope is not a transaction. For one, see [Transactions](transactions.md).

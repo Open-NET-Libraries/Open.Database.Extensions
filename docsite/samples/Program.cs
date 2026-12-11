@@ -415,6 +415,25 @@ int[][] ways =
 	[.. (await WaysTyped.ByAuthorAsync(factory, 42, CancellationToken.None)).Select(static p => p.Id)],
 ];
 Check(ways.All(static ids => ids.SequenceEqual([1, 2, 3])), "every way to run the query returns posts 1-3");
+Check(
+	(await WaysRuntime.ByIdsAsync(factory, [4, 2], CancellationToken.None)).Select(static p => p.Id).SequenceEqual([2, 4])
+	&& (await WaysRuntime.ByIdsAsync(factory, [], CancellationToken.None)).Count == 0,
+	"SQL text built at run time returns the posts asked for");
+
+// Several calls on one connection: one is made, opened once, and disposed with the scope.
+int made = 0, opened = 0, disposed = 0;
+var counting = new DbConnectionFactory<SqliteConnection>(() =>
+{
+	made++;
+	var created = new SqliteConnection(Db.ConnectionString);
+	created.StateChange += (_, e) => { if (e.CurrentState == ConnectionState.Open) opened++; };
+	created.Disposed += (_, _) => disposed++;
+	return created;
+});
+(List<Post> scopedPosts, int scopedTotal) = await SeveralCalls.ByAuthorAsync(counting, 42, CancellationToken.None);
+Check(
+	scopedPosts.Count == 3 && scopedTotal == 5 && made == 1 && opened == 1 && disposed == 1,
+	"two calls inside a connection scope share one connection, which the scope disposes");
 Check((await AllocationSelector.ByAuthorAsync(factory, 42, CancellationToken.None)).Select(static p => p.Id).SequenceEqual([1, 2, 3]), "a selector definition reads the same posts");
 // A database that cannot be opened: SQLite refuses a read-only file that is not there.
 DbConnectionFactory<SqliteConnection> unopenable = new(static () => new SqliteConnection("Data Source=no-such-folder/none.db;Mode=ReadOnly"));
@@ -630,6 +649,48 @@ await using (LittleCodeSqlServer? sqlServer = await LittleCodeSqlServer.TryStart
 			&& HowLittleCode.Fingerprint(await HowLittleCode.SearchPostsEfAsync(serverEf, searchAuthor, searchTitle, littleCodeToken)) == expectedSearch
 			&& HowLittleCode.Fingerprint(await HowLittleCode.SearchPostsAdoAsync(serverConnectionString, searchAuthor, searchTitle, littleCodeToken)) == expectedSearch,
 			"how little code, task 4 (SQL Server): the stored procedure with two parameters returns the same row in all four");
+
+		// Catching a cancel: SqlClient's own exception from Core, OperationCanceledException from .Try().
+		MappedQuery<Post> slowPosts = CancellationSqlServer.SlowPosts.Using(new SqlConnectionFactory(serverConnectionString));
+		TimeSpan cancelAfter = TimeSpan.FromSeconds(2);
+		using (CancellationTokenSource cancel = new(cancelAfter))
+		{
+			Check(
+				await CancellationSqlServer.ListOrNullIfCanceledAsync(slowPosts, cancel.Token) is null,
+				"the two catches handle a canceled query");
+		}
+
+		using (CancellationTokenSource cancel = new(cancelAfter))
+		{
+			Check(
+				await ThrowsAsync<SqlException>(async () => await slowPosts.ToListAsync(cancel.Token)),
+				"Core on SqlClient: a cancel while the command runs is a SqlException");
+		}
+
+		using (CancellationTokenSource cancel = new(cancelAfter))
+		{
+			OperationCanceledException? canceled = null;
+			try
+			{
+				await slowPosts.Try().ToListAsync(cancel.Token);
+			}
+			catch (OperationCanceledException ex)
+			{
+				canceled = ex;
+			}
+
+			Check(
+				canceled?.InnerException is SqlException,
+				".Try(): the same cancel is an OperationCanceledException that keeps the SqlException");
+		}
+
+		using (CancellationTokenSource cancel = new())
+		{
+			cancel.Cancel();
+			Check(
+				await ThrowsAsync<OperationCanceledException>(async () => await slowPosts.ToListAsync(cancel.Token)),
+				"Core: a token already canceled is an OperationCanceledException");
+		}
 
 		// Output parameters: each sample runs against procedures created in tempdb.
 		// Set before OutputParameters is first used: its Blog reads it once.

@@ -64,9 +64,17 @@ To have the compiler check the values, declare their type with `Params<TParams>(
 
 See [Map the definition too](expressive-commands.md#map-the-definition-too).
 
+## SQL text built at run time
+
+A definition holds one fixed text: define fixed SQL once, in a `static readonly` field. Text that is put together at run time goes to a command, `factory.Command(sql)` or `connection.Command(sql)`:
+
+[!code-csharp[](../samples/WaysToRun.cs#ways_runtime)]
+
+Such text is not remembered from call to call, so any number of different texts adds nothing to what the library keeps.
+
 ## Declared maps and local definitions
 
 - Declare a `RowMap<T>` only when a plain `Map<T>()` is not enough, such as for [a column named differently](mapping.md#columns-named-differently). A declared map [does not read faster](benchmarks/map-cost.md) than `Map<T>()`; declaring it once avoids building it on every call.
-- A definition built inside a method keeps nothing for the next call: its SQL text is parsed again each time. Whether that cost is acceptable is your choice. The shared map is still reused, and so are a procedure's parameter names, unless the name has no schema and the factory, pool or connection is new, as in step 2.
+- A definition built inside a method keeps nothing for the next call: its SQL text is parsed again each time. It also allocates more on every call, on the order of 1 KB: about 800 bytes in one application's measurement, and about 1.4 KB more than a stored definition in a test with SQLite and one parameter. Whether that cost is acceptable is your choice. The shared map is still reused, and so are a procedure's parameter names, unless the name has no schema and the factory, pool or connection is new, as in step 2.
 
 See also [Generated readers](generated-readers.md) and [Benchmarks](performance.md).

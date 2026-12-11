@@ -41,6 +41,33 @@ public static class WaysCommand
 	#endregion
 }
 
+public static class WaysRuntime
+{
+	#region ways_runtime
+	public static ValueTask<List<Post>> ByIdsAsync(
+		IDbConnectionFactory<SqliteConnection> connectionFactory,
+		int[] ids,
+		CancellationToken cancellationToken)
+	{
+		if (ids.Length == 0) return new([]);
+
+		// One marker for each id, so the text changes with the count.
+		// Only the names go into the text; the values are parameters.
+		string[] names = [.. ids.Select(static (_, i) => "id" + i)];
+		var command = connectionFactory.Command(
+			"select * from posts where id in (@" +
+			string.Join(", @", names) +
+			") order by id");
+
+		for (int i = 0; i < ids.Length; i++)
+			command.AddParam(names[i], ids[i]);
+
+		return command.Map<Post>()
+			.ToListAsync(cancellationToken);
+	}
+	#endregion
+}
+
 public static class WaysDefinition
 {
 	#region ways_definition

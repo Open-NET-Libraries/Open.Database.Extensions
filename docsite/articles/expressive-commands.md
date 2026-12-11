@@ -144,6 +144,16 @@ The `Async` terminals honor the command's cancellation token (`UseCancellationTo
 
 `UseCancellationToken(token)` sets a token for the command. A token passed to an async terminal such as `ToListAsync(token)` is combined with it, and either one cancels the call. The `Async` terminals of the command itself (`ExecuteNonQueryAsync`, `ExecuteScalarAsync`, `ExecuteReaderAsync`, `ExecuteReturnAsync`, `ExecuteOutputAsync`, `ExecuteOutputDecimalAsync`) take a `CancellationToken` too, and it is combined with this one. The call then stops with `OperationCanceledException`, except that a provider may report a cancellation that arrives while the command is executing as its own exception (SQL Server's `SqlException`, "Operation cancelled by user"); the library does not translate it. The token covers opening the connection, looking up stored-procedure parameter names, executing the command and reading the rows.
 
+### Catching a cancel
+
+Core does not translate a provider's exception, as plain ADO.NET code would see it, so with SQL Server a canceled token can end in either of two exceptions. A token already canceled before the call, and some cancels during it, throw `OperationCanceledException`; a cancel while the command runs usually throws SqlClient's `SqlException`. Catch both, and only when your token is canceled:
+
+[!code-csharp[](../samples/CancellationSqlServer.cs#cancel_catch)]
+
+This holds for definitions and commands alike. The filter cannot tell a cancel from another failure that happens as the token is canceled: log the exception if that matters.
+
+With [`.Try()`](unions.md#cancellation) (the `Unions` package) a cancel is never one of the result's cases. It is thrown as `OperationCanceledException`, with the provider's exception, when there is one, as `InnerException`, so the first `catch` is enough.
+
 ### Sequential access, for very large values
 
 The library reads with the default access mode, in which SqlClient reads a whole row into memory before your code reads it. `SequentialAccess()` asks for `CommandBehavior.SequentialAccess` instead: the provider streams the row, and each column can be read once, in ascending order. Use it for very large text or binary values, above all one value copied as a stream:
