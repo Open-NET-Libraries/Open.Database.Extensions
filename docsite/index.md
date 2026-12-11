@@ -10,8 +10,8 @@ Extensions on the standard ADO.NET types that make everyday database work short 
 
 A definition (`DbQuery`, `DbNonQuery`) holds no connection: each call gives it one with `.Using(...)`, from a factory, a pool, a connection or a transaction.
 
-- [Rows of your type from one query](articles/ways-to-run-a-query.md#4-map-the-definition-too): `DbQuery.Text(sql).Map<T>()` in a `static readonly` field, then `.Using(factory)`, the values and `ToListAsync(ct)`.
-- [Several calls on one connection](articles/who-owns-the-connection.md#several-calls-on-one-connection): `factory.EnsureOpenScopeAsync(ct)`, then `.Using(scope.Connection)` on each call.
+- [Rows of your type from one query](articles/ways-to-run-a-query.md#4-map-the-definition-too): `DbQuery.Text(sql).Map<T>()` in a `static readonly` field, then `.Using(factory)`, `AddParam` for each value and `ToListAsync(ct)`.
+- [Several calls on one connection](articles/who-owns-the-connection.md#several-calls-on-one-connection): `await using var scope = await factory.EnsureOpenScopeAsync(ct)`, then `.Using(scope.Connection)` on each call.
 - [A transaction](articles/transactions.md): `connection.ExecuteTransactionAsync(async transaction => ..., ct)`; inside, `.Using(transaction)` or `transaction.Command(sql)`.
 - [A `DbCommand` you already have](articles/mapping.md#mapping-a-reader-or-a-command-you-already-have): `command.Map<T>().ToListAsync(ct)`.
 - [SQL text built at run time](articles/ways-to-run-a-query.md#sql-text-built-at-run-time): `factory.Command(sql)`, with `AddParam` for each value.

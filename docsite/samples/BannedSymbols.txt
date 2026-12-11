@@ -30,6 +30,11 @@ M:Microsoft.Data.SqlClient.SqlConnection.BeginTransaction(System.String);Use Exe
 M:Microsoft.Data.SqlClient.SqlConnection.BeginTransaction(System.Data.IsolationLevel,System.String);Use ExecuteTransactionAsync(...), which commits or rolls back
 
 // Commands: let ODX build them.
-M:System.Data.IDbConnection.CreateCommand;Use connection.Command(sql), or DbQuery or DbNonQuery with Using(connection)
-M:System.Data.Common.DbConnection.CreateCommand;Use connection.Command(sql), or DbQuery or DbNonQuery with Using(connection)
-M:Microsoft.Data.SqlClient.SqlConnection.CreateCommand;Use connection.Command(sql), or DbQuery or DbNonQuery with Using(connection)
+M:System.Data.IDbConnection.CreateCommand;Use connection.Command(sql), or DbQuery or DbNonQuery with Using(connection). In a transaction, use transaction.Command(sql) or Using(transaction)
+M:System.Data.Common.DbConnection.CreateCommand;Use connection.Command(sql), or DbQuery or DbNonQuery with Using(connection). In a transaction, use transaction.Command(sql) or Using(transaction)
+M:Microsoft.Data.SqlClient.SqlConnection.CreateCommand;Use connection.Command(sql), or DbQuery or DbNonQuery with Using(connection). In a transaction, use transaction.Command(sql) or Using(transaction)
+M:Microsoft.Data.SqlClient.SqlCommand.#ctor;Use connection.Command(sql), or DbQuery or DbNonQuery with Using(connection). In a transaction, use transaction.Command(sql) or Using(transaction)
+M:Microsoft.Data.SqlClient.SqlCommand.#ctor(System.String);Use connection.Command(sql), or DbQuery or DbNonQuery with Using(connection). In a transaction, use transaction.Command(sql) or Using(transaction)
+M:Microsoft.Data.SqlClient.SqlCommand.#ctor(System.String,Microsoft.Data.SqlClient.SqlConnection);Use connection.Command(sql), or DbQuery or DbNonQuery with Using(connection). In a transaction, use transaction.Command(sql) or Using(transaction)
+M:Microsoft.Data.SqlClient.SqlCommand.#ctor(System.String,Microsoft.Data.SqlClient.SqlConnection,Microsoft.Data.SqlClient.SqlTransaction);Use connection.Command(sql), or DbQuery or DbNonQuery with Using(connection). In a transaction, use transaction.Command(sql) or Using(transaction)
+M:Microsoft.Data.SqlClient.SqlCommand.#ctor(System.String,Microsoft.Data.SqlClient.SqlConnection,Microsoft.Data.SqlClient.SqlTransaction,Microsoft.Data.SqlClient.SqlCommandColumnEncryptionSetting);Use connection.Command(sql), or DbQuery or DbNonQuery with Using(connection). In a transaction, use transaction.Command(sql) or Using(transaction)
