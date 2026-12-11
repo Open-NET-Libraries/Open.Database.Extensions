@@ -146,7 +146,7 @@ The `Async` terminals honor the command's cancellation token (`UseCancellationTo
 
 ### Catching a cancel
 
-Core does not translate a provider's exception, as plain ADO.NET code would see it, so with SQL Server a canceled token can end in either of two exceptions. A token already canceled before the call, and some cancels during it, throw `OperationCanceledException`; a cancel while the command runs usually throws SqlClient's `SqlException`. Catch both, and only when your token is canceled:
+Core does not translate a provider's exception: you see what plain ADO.NET code would see. With SQL Server, a canceled token can therefore end in either of two exceptions. A token already canceled before the call, and some cancels during it, throw `OperationCanceledException`; a cancel while the command runs usually throws SqlClient's `SqlException`. Catch both, and only when your token is canceled:
 
 [!code-csharp[](../samples/CancellationSqlServer.cs#cancel_catch)]
 
