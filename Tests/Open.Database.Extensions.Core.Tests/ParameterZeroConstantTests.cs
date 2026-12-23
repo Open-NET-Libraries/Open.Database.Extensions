@@ -60,11 +60,11 @@ public static class ParameterZeroConstantTests
 	[Fact]
 	public static void AddParam_VariablesAndOtherShapes_AreSentAsAValue()
 	{
-		float single = 1.5f;
-		double number = 1.5;
-		decimal money = 1.5m;
-		uint unsigned = 1;
-		ulong big = 1;
+		const float single = 1.5f;
+		const double number = 1.5;
+		const decimal money = 1.5m;
+		const uint unsigned = 1;
+		const ulong big = 1;
 
 		Sends(single, NewCommand().AddParam("x", single));
 		Sends(number, NewCommand().AddParam("x", number));
@@ -83,8 +83,8 @@ public static class ParameterZeroConstantTests
 	[Fact]
 	public static void AddParam_ByteAndShort_KeepTheirType()
 	{
-		byte tiny = 1;
-		short small = 1;
+		const byte tiny = 1;
+		const short small = 1;
 
 		Sends(tiny, NewCommand().AddParam("x", (byte?)tiny));
 		Sends(tiny, NewCommand().AddParam("x", tiny));
@@ -109,11 +109,11 @@ public static class ParameterZeroConstantTests
 	public static void AddParam_NumberTypes_ArriveAsTheirTypeOnSqlServer()
 	{
 		LocalDbFixture.SkipUnlessAvailable();
-		byte tiny = 1;
-		short small = 1;
-		sbyte signed = 1;
-		ushort unsignedSmall = 1;
-		uint unsigned = 1;
+		const byte tiny = 1;
+		const short small = 1;
+		const sbyte signed = 1;
+		const ushort unsignedSmall = 1;
+		const uint unsigned = 1;
 
 		using SqlConnection connection = LocalDbFixture.Create();
 		connection.Open();

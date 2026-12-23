@@ -1,8 +1,7 @@
 extern alias mssql;
-
-using ExpressiveSqlCommand = mssql::Open.Database.Extensions.ExpressiveSqlCommand;
 using Microsoft.Data.SqlClient;
 using Microsoft.Data.Sqlite;
+using ExpressiveSqlCommand = mssql::Open.Database.Extensions.ExpressiveSqlCommand;
 
 namespace Open.Database.Extensions.Tests;
 
@@ -133,7 +132,7 @@ public static class NumberParameterTests
 		LocalDbFixture.SkipUnlessAvailable();
 		await using SqlConnection connection = LocalDbFixture.Create();
 		await connection.OpenAsync(Token);
-		using SqlCommand raw = connection.CreateCommand();
+		await using SqlCommand raw = connection.CreateCommand();
 		raw.CommandText = TypeAndValue;
 		raw.AddParameter("@x", 5ul);
 

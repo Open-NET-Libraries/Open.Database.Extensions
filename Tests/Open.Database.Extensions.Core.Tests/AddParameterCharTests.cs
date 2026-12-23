@@ -63,8 +63,8 @@ public static class AddParameterCharTests
 		using var command = new SqliteCommand();
 		char? nullable = 'x';
 		char? none = null;
-		byte small = 8;
-		ushort unsigned = 9;
+		const byte small = 8;
+		const ushort unsigned = 9;
 
 		Check(command.AddParameter("@int", 5), DbType.Int32, 5);
 		Check(command.AddParameter("@short", (short)6), DbType.Int16, (short)6);

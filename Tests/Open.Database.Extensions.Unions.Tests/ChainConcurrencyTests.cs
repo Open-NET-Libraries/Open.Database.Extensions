@@ -29,7 +29,7 @@ public static class ChainConcurrencyTests
 	{
 		for (int i = 0; i < ChainsEach; i++)
 		{
-			int id = (worker * ChainsEach) + i + 1;
+			int id = worker * ChainsEach + i + 1;
 			Task chain = (id % 4) switch
 			{
 				0 => SyncSteps(id),
@@ -106,7 +106,7 @@ public static class ChainConcurrencyTests
 				.OnlyIf(static x => x > 0)
 				.OnSuccess(static _ => { })
 				.Then(static x => $"{x + 1}"),
-			result => Check(id, result, $"{(id * 2L) + 1}"));
+			result => Check(id, result, $"{id * 2L + 1}"));
 
 	// Four operators on the task of a DbTry, each with a function that suspends.
 	static Task SuspendingSteps(int id)
@@ -117,7 +117,7 @@ public static class ChainConcurrencyTests
 				.OnSuccess(static async _ => await Task.Yield())
 				.Then(static async x => new DbTry<long>(await Later(x).ConfigureAwait(false) * 3L))
 				.Then(static x => x - 1),
-			result => Check(id, result, ((id + 1) * 3L) - 1));
+			result => Check(id, result, (id + 1) * 3L - 1));
 
 	// The operators of a DbOption, which await their input directly, and a collapse at the end.
 	static Task OptionChain(int id)
@@ -154,7 +154,7 @@ public static class ChainConcurrencyTests
 			{
 				DbResult<int[]> items = await Source<DbResult<int[]>>(id, static v => new([v, v + 1, v + 2]))
 					.SelectAsync(static x => Later(x))
-					.WhereAsync(static async x => (await Later(x).ConfigureAwait(false)) % 2 == 0)
+					.WhereAsync(static async x => await Later(x).ConfigureAwait(false) % 2 == 0)
 					.Select(static x => x * 10)
 					.ConfigureAwait(false);
 
@@ -185,7 +185,7 @@ public static class ChainConcurrencyTests
 				MappedQuery<SynPost> query = Synthetic.Rows(5, suspends: true, refillMicroseconds: 5);
 				for (int i = 0; i < 50; i++)
 				{
-					int id = (worker * 100) + i;
+					int id = worker * 100 + i;
 					DbResult<(int, int)> result = await query
 						.Try()
 						.ToListAsync(Ct)

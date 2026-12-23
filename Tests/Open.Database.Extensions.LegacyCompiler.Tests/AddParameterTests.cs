@@ -14,7 +14,7 @@ namespace Open.Database.Extensions.LegacyCompiler.Tests
 		[Fact]
 		public static void AChar_BindsTheCharOverload()
 		{
-			char c = 'c';
+			const char c = 'c';
 
 			Assert.Equal(typeof(char), ValueType(cmd => cmd.AddParameter("@a", c)));
 			Assert.Equal(typeof(char), ValueType(cmd => cmd.AddParameter("@a", 'c')));
@@ -23,10 +23,10 @@ namespace Open.Database.Extensions.LegacyCompiler.Tests
 		[Fact]
 		public static void OtherArguments_KeepTheirOverload()
 		{
-			int i = 5;
-			short s = 6;
-			byte b = 7;
-			string text = "a";
+			const int i = 5;
+			const short s = 6;
+			const byte b = 7;
+			const string text = "a";
 			char? nullable = 'c';
 
 			Assert.Equal(typeof(int), ValueType(cmd => cmd.AddParameter("@a", i)));
