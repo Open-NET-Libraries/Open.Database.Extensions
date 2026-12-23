@@ -4,9 +4,9 @@ Version 11 is `11.2.0`. For moving a 10.x codebase, read [Coming from earlier ve
 
 ## Version 11.2.0
 
-`AddParam` on a command now sends a `byte` or a `short` as itself, `AddParameter` sends a `char` as a character, and adding up to three parameters to SQL text built at run time allocates less. What some calls send changes once you recompile: read the next section first.
+`AddParam` on a command now sends a `byte` or a `short` as itself, and `AddParameter` a `byte`, a `float` or a `char`. An `sbyte`, a `ushort` or a `uint` can be sent to SQL Server in every way of adding a parameter. Adding up to three parameters to SQL text built at run time allocates less. What some calls send changes once you recompile: read the next section first.
 
-Every package is `11.2.0`: `Core`, `MSSqlClient`, `Channel`, `Dataflow`, `Unions` and the umbrella package `Open.Database.Extensions`. The changes are all in `Core`; the others have none of their own beyond asking for Core 11.2.0 or later. The 11.1.2 versions of `MSSqlClient`, `Channel`, `Dataflow` and `Unions` also work beside Core 11.2.0.
+Every package is `11.2.0`: `Core`, `MSSqlClient`, `Channel`, `Dataflow`, `Unions` and the umbrella package `Open.Database.Extensions`. The changes are in `Core` and `MSSqlClient`; the others have none of their own beyond asking for Core 11.2.0 or later. The 11.1.2 versions of `MSSqlClient`, `Channel`, `Dataflow` and `Unions` also work beside Core 11.2.0, but [the unsigned numbers](#sbyte-ushort-and-uint-on-sql-server) need `MSSqlClient` 11.2.0.
 
 The umbrella package was last published at `11.0.1`, so with it you also get the changes to Core of [11.1.0](#version-1110), [11.1.1](#version-1111) and [11.1.2](#version-1112).
 
@@ -19,11 +19,14 @@ An assembly that is not recompiled keeps sending what it did.
 1. **`AddParam(name, value)` on a command sends a `byte` as a `byte` and a `short` as a `short`.** Both were sent as an `int`. On SQL Server they arrive as `tinyint` and `smallint`. `AddParamIf` does the same. The definitions (`DbQuery`, `DbNonQuery`), `AddParam(value)` without a name, and a `byte?` or `short?` already did this.
    - **Check SQL that calculates with two such parameters.** SQL Server works in the type of the operands, so `@a - @b` with two `tinyint` values fails with an arithmetic overflow when the result is below 0 or above 255; two `smallint` values fail outside the `short` range. As `int` they did not.
    - To send an `int` as before, cast it: `AddParam("x", (int)value)`.
-2. **`AddParameter(name, value)` on an `IDbCommand` sends a `char` as a character.** It was sent as its number: `'x'` as 120. `AddParam` already sent the character. To send the number, cast it: `AddParameter("@a", (int)c)`.
+2. **`AddParameter(name, value)` on an `IDbCommand` sends a `char` as a character, a `byte` as a `byte` and a `float` as a `float`.** The `char` was sent as its number (`'x'` as 120), the `byte` as a `short` and the `float` as a `double`. `AddParam` already sent the character and the `float`.
+   - On SQL Server the `byte` arrives as `tinyint` and the `float` as `real`. The note on calculating with two `tinyint` values applies here too.
+   - A calculation between two `real` values is done in single precision. Comparing one with a column gives the same result as before.
+   - To send what was sent before, cast it: `AddParameter("@a", (int)c)`, `(short)b` or `(double)f`.
 3. **A type of your own that converts implicitly to a number or a character** can be sent differently, or need a cast.
    - `AddParam(name, value)`: one that converts to `decimal`, `double` or another of the types listed below is now converted. It was passed as the object itself, which SqlClient refuses. One that converts to `int` is still sent as the `int`.
    - `AddParam(name, value)`: one that converts to two unrelated types, such as `double` and `decimal`, no longer compiles, because the call is ambiguous (CS0121). Cast it to the one you mean.
-   - `AddParameter(name, value)`: one that converts to `char` is now sent as the character.
+   - `AddParameter(name, value)`: one that converts to `char`, `byte` or `float` is now sent as that type.
 
 ### New overloads
 
@@ -32,7 +35,21 @@ An assembly that is not recompiled keeps sending what it did.
 - **A constant zero of any of these types compiles.** `AddParam("x", 0m)`, `0d` and `(short)0` were ambiguous (CS0121), because a constant zero also converts to an enum such as `DbType`. That includes the `(byte)0` listed as ambiguous on the SQL Server command [under the 11.0 release candidates](#changes-since-rc16).
 - **`Core` still converts an `sbyte` or a `ushort` to an `int`, and a `uint` to a `long`,** because SqlClient refuses those types. It refuses a `ulong` too, which is sent as itself, as before.
 
-`AddParameter(name, value)` has a new overload for `char`.
+`AddParameter(name, value)` has a new overload for each of `char`, `byte`, `float` and `ulong`. A `ulong` did not compile (CS0121); it is now sent as itself, which SqlClient refuses.
+
+### sbyte, ushort and uint on SQL Server
+
+**With the `MSSqlClient` package, an `sbyte` or a `ushort` is sent as an `int`, and a `uint` as a `bigint`, however you add it to a command or a definition of this library.** SqlClient refuses these types, so only `AddParam(name, value)` on a command and `AddParameter` worked. `AddParam(value)`, `AddParams(object)`, the definitions (`DbQuery`, `DbNonQuery`) and a nullable value threw when the call ran.
+
+- It also applies to an enum based on one of them, a `NULL` of one of them, and an output parameter read into one.
+- When you state a type, on the call or with `ParamType`, that type is used.
+- Other providers are given the number itself, as before: some have unsigned types.
+- `AddParameter` on an `IDbCommand` is unchanged for these types: C# widens the value (an `sbyte` to a `short`), and a nullable, an enum or an `object` is still sent as it is, which SqlClient refuses.
+- A `ulong` is still refused. No integer type of SQL Server holds every value of it: cast it to `decimal`, or to `long` if it fits.
+
+### Message for more than one row
+
+`Single`, `SingleOrDefault` and their asynchronous forms, given more than one row, now say what to do about it. The message still starts with "Sequence contains more than one element", but no longer ends there.
 
 ### SQL text built at run time
 

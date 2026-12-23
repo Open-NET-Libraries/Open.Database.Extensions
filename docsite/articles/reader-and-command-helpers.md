@@ -26,7 +26,7 @@ Define a query or a write first: a `DbQuery` or a `DbNonQuery` in a static field
 
 `command.AddParameter(name, value)` creates a parameter, adds it to the command and returns it, so you can set its `Value` again later. The name and the value are used as given.
 
-- **The type of the value picks the overload.** `string`, `short`, `int`, `long`, `double`, `decimal`, `Guid`, `DateTime` and `DateTimeOffset` set the matching `DbType` (a `null` literal is taken as a `string`). C# widens a smaller number to the nearest of these: a `byte` is sent as a `short`, a `float` as a `double`. A `char` is sent as a character; to send its number, cast it to `int`. For a `bool`, a `byte[]` or a nullable value type such as `int?`, the provider infers the type.
+- **The type of the value picks the overload.** `string`, `byte`, `short`, `int`, `long`, `float`, `double`, `decimal`, `Guid`, `DateTime` and `DateTimeOffset` set the matching `DbType` (a `null` literal is taken as a `string`). C# widens an `sbyte` to a `short`, a `ushort` to an `int` and a `uint` to a `long`. A `char` is sent as a character; to send its number, cast it to `int`. For a `bool`, a `ulong`, a `byte[]` or a nullable value type such as `int?`, the provider infers the type.
 - **To say the type yourself,** pass it, with a direction if it is not an input: `AddParameter(name, value, DbType.AnsiString)`.
 - **For a parameter without a value,** such as an output, use `AddParameterType(name, type, direction)`; for the return value of a stored procedure, `AddReturnParameter`.
 - **On a `SqlCommand`,** the `MSSqlClient` package also has `AddParameter` and `AddParameterType` overloads that take a `SqlDbType`.
