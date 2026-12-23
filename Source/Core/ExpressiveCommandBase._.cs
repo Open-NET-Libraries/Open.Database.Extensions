@@ -696,7 +696,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		=> condition ? AddParam(name, value, type) : (TThis)this;
 
 	// A constant zero converts to any enum, so without an overload of its own type 0d, 0m or (short)0 is ambiguous with the throwing enum overloads below.
-	// Each of these sends what a variable of its type was sent as before it existed: byte and short go as an int, uint as a long, the others as themselves.
+	// Each is sent as its own type, except sbyte, ushort and uint: SQL Server has no such types, so they go as an int or a long, as they did before these existed.
 	/// <inheritdoc cref="AddParam(string, object)"/>
 	public TThis AddParam(string name, float value)
 		=> AddParam(new(name, value, null));
@@ -711,7 +711,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 
 	/// <inheritdoc cref="AddParam(string, object)"/>
 	public TThis AddParam(string name, byte value)
-		=> AddParam(new(name, (int)value, null));
+		=> AddParam(new(name, value, null));
 
 	/// <inheritdoc cref="AddParam(string, object)"/>
 	public TThis AddParam(string name, sbyte value)
@@ -719,7 +719,7 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 
 	/// <inheritdoc cref="AddParam(string, object)"/>
 	public TThis AddParam(string name, short value)
-		=> AddParam(new(name, (int)value, null));
+		=> AddParam(new(name, value, null));
 
 	/// <inheritdoc cref="AddParam(string, object)"/>
 	public TThis AddParam(string name, ushort value)

@@ -1,7 +1,7 @@
 namespace Open.Database.Extensions.Tests;
 
 // A constant zero converts to any enum, so without an overload of its own type a 0d or (short)0 was ambiguous with the throwing AddParam(name, ParameterDirection) and AddParam(name, DbType).
-// These assert that it is a value, and that the value is sent as the same type a variable of that type was sent as before.
+// These assert that it is a value, sent as the same type a variable of that type is sent as.
 public static class ParameterZeroConstantTests
 {
 	sealed class NoConnections : IDbConnectionFactory
@@ -27,9 +27,9 @@ public static class ParameterZeroConstantTests
 		Sends(0f, NewCommand().AddParam("x", 0f));
 		Sends(0d, NewCommand().AddParam("x", 0d));
 		Sends(0m, NewCommand().AddParam("x", 0m));
-		Sends(0, NewCommand().AddParam("x", (byte)0));
+		Sends((byte)0, NewCommand().AddParam("x", (byte)0));
 		Sends(0, NewCommand().AddParam("x", (sbyte)0));
-		Sends(0, NewCommand().AddParam("x", (short)0));
+		Sends((short)0, NewCommand().AddParam("x", (short)0));
 		Sends(0, NewCommand().AddParam("x", (ushort)0));
 		Sends(0L, NewCommand().AddParam("x", 0u));
 		Sends(0UL, NewCommand().AddParam("x", 0UL));
@@ -41,9 +41,9 @@ public static class ParameterZeroConstantTests
 		Sends(0f, NewCommand().AddParamIf(true, "x", 0f));
 		Sends(0d, NewCommand().AddParamIf(true, "x", 0d));
 		Sends(0m, NewCommand().AddParamIf(true, "x", 0m));
-		Sends(0, NewCommand().AddParamIf(true, "x", (byte)0));
+		Sends((byte)0, NewCommand().AddParamIf(true, "x", (byte)0));
 		Sends(0, NewCommand().AddParamIf(true, "x", (sbyte)0));
-		Sends(0, NewCommand().AddParamIf(true, "x", (short)0));
+		Sends((short)0, NewCommand().AddParamIf(true, "x", (short)0));
 		Sends(0, NewCommand().AddParamIf(true, "x", (ushort)0));
 		Sends(0L, NewCommand().AddParamIf(true, "x", 0u));
 		Sends(0UL, NewCommand().AddParamIf(true, "x", 0UL));
@@ -51,7 +51,7 @@ public static class ParameterZeroConstantTests
 	}
 
 	[Fact]
-	public static void AddParam_VariablesAndOtherShapes_AreSentAsBefore()
+	public static void AddParam_VariablesAndOtherShapes_AreSentAsTheirType()
 	{
 		float single = 1.5f;
 		double number = 1.5;
@@ -64,8 +64,8 @@ public static class ParameterZeroConstantTests
 		Sends(single, NewCommand().AddParam("x", single));
 		Sends(number, NewCommand().AddParam("x", number));
 		Sends(money, NewCommand().AddParam("x", money));
-		Sends(1, NewCommand().AddParam("x", tiny));
-		Sends(1, NewCommand().AddParam("x", small));
+		Sends(tiny, NewCommand().AddParam("x", tiny));
+		Sends(small, NewCommand().AddParam("x", small));
 		Sends(1L, NewCommand().AddParam("x", unsigned));
 		Sends(big, NewCommand().AddParam("x", big));
 		Sends(0, NewCommand().AddParam("x", 0));
@@ -76,4 +76,29 @@ public static class ParameterZeroConstantTests
 		Assert.Equal(DBNull.Value, Assert.Single(NewCommand().AddParam("x", null).Params).Value);
 		Assert.Equal(DBNull.Value, Assert.Single(NewCommand().AddParam("x", (double?)null).Params).Value);
 	}
+
+	[Fact]
+	public static void AddParam_ByteAndShort_AreSentAsANullableOneIs()
+	{
+		byte tiny = 1;
+		short small = 1;
+
+		Sends(tiny, NewCommand().AddParam("x", (byte?)tiny));
+		Sends(tiny, NewCommand().AddParam("x", tiny));
+		Sends(tiny, NewCommand().AddParamIf(true, "x", tiny));
+		Sends(small, NewCommand().AddParam("x", (short?)small));
+		Sends(small, NewCommand().AddParam("x", small));
+		Sends(small, NewCommand().AddParamIf(true, "x", small));
+	}
+
+	readonly struct WrappedId(int value)
+	{
+		public static implicit operator int(WrappedId id) => id.Value;
+
+		int Value { get; } = value;
+	}
+
+	[Fact]
+	public static void AddParam_ATypeThatConvertsToInt_IsStillSentAsTheInt()
+		=> Sends(5, NewCommand().AddParam("x", new WrappedId(5)));
 }
