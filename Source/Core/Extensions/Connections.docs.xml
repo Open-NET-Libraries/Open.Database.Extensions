@@ -206,6 +206,7 @@
       If opening the connection throws, it is given back before the exception
       propagates.
     </remarks>
+    <seealso href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/who-owns-the-connection.html#connection-pools">Connection pools</seealso>
   </members>
 
   <members name="using-disposed">
@@ -223,6 +224,7 @@
       Exceptions thrown by the action propagate after the connection has been
       given back to the pool.
     </remarks>
+    <seealso href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/who-owns-the-connection.html#connection-pools">Connection pools</seealso>
   </members>
 
   <!-- EnsureOpenScope -->
@@ -321,10 +323,12 @@
 
   <members name="create-connection">
     <param name="connection">The connection to create the command from.</param>
+    <seealso href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/reader-and-command-helpers.html#making-a-command-yourself">Making a command yourself</seealso>
   </members>
 
   <members name="create-transaction">
     <param name="transaction">The transaction to create the command from.</param>
+    <seealso href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/reader-and-command-helpers.html#making-a-command-yourself">Making a command yourself</seealso>
   </members>
 
   <members name="transaction-no-connection">

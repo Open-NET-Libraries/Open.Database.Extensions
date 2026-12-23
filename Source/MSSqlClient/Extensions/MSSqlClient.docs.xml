@@ -219,10 +219,12 @@
 
   <members name="create-connection">
     <param name="connection">The connection to create the command from.</param>
+    <seealso href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/reader-and-command-helpers.html#making-a-command-yourself">Making a command yourself</seealso>
   </members>
 
   <members name="create-transaction">
     <param name="transaction">The transaction to create the command from.</param>
+    <seealso href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/reader-and-command-helpers.html#making-a-command-yourself">Making a command yourself</seealso>
   </members>
 
   <members name="transaction-no-connection">

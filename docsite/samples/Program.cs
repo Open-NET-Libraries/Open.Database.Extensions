@@ -487,6 +487,23 @@ Check(
 	&& factory.Command("select count(*) from posts where id = 201 and body is null and title = 'B'").ExecuteScalar<int>() == 1,
 	"one command writes many rows in one transaction, and a null is sent as NULL");
 await factory.Command("delete from posts where id between 200 and 202").ExecuteNonQueryAsync(CancellationToken.None);
+Check(await AdoHelpers.CountAsync(connection, 7, CancellationToken.None) == 2 && connection.State == ConnectionState.Open, "own command counts; an open connection stays open");
+using (SqliteConnection closed = factory.Create())
+	Check(await AdoHelpers.CountAsync(closed, 7, CancellationToken.None) == 2 && closed.State == ConnectionState.Closed, "own command: a closed connection is closed again");
+Check(await AdoHelpers.CountWithOpenAsync(factory.AsPool(), 7, CancellationToken.None) == 2, "pool OpenAsync");
+Check(await AdoHelpers.CountWithUsingAsync(factory.AsPool(), 7, CancellationToken.None) == 2, "pool UsingAsync");
+using (System.Data.Common.DbCommand unnamed = connection.CreateTextCommand("select 1"))
+{
+	string? noText = null;
+	int? maybe = 1;
+	Check(unnamed.CommandTimeout == 60
+		&& unnamed.AddParameter("@a", null).DbType == DbType.String
+		&& unnamed.AddParameter("@b", noText).DbType == DbType.String
+		&& unnamed.AddParameter("@c", 1L).DbType == DbType.Int64
+		&& unnamed.AddParameter("@d", DateTime.UtcNow).DbType == DbType.DateTime
+		&& unnamed.AddParameter("plain", (object?)maybe).ParameterName == "plain",
+		"AddParameter: types by overload, name as given, 60 second timeout");
+}
 using (CancellationTokenSource cancelledInAction = new())
 {
 	bool cancelled = false;
