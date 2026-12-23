@@ -1,19 +1,59 @@
 # Release notes
 
-Version 11 is `11.1.2`. For moving a 10.x codebase, read [Coming from earlier versions](whats-new-11.md) first; this page lists each release.
+Version 11 is `11.2.0`. For moving a 10.x codebase, read [Coming from earlier versions](whats-new-11.md) first; this page lists each release.
+
+## Version 11.2.0
+
+`AddParam` on a command now sends a `byte` or a `short` as itself, `AddParameter` sends a `char` as a character, and a command whose SQL text is built at run time allocates less. What some calls send changes once you recompile: read the next section first.
+
+Every package is `11.2.0`: `Core`, `MSSqlClient`, `Channel`, `Dataflow`, `Unions` and the umbrella package `Open.Database.Extensions`. The changes are all in `Core`; the others have none of their own beyond asking for Core 11.2.0 or later. The 11.1.2 versions of `MSSqlClient`, `Channel`, `Dataflow` and `Unions` also work beside Core 11.2.0.
+
+The umbrella package was last published at `11.0.1`, so with it you also get the changes to Core of [11.1.0](#version-1110), [11.1.1](#version-1111) and [11.1.2](#version-1112).
+
+Publish Core 11.2.0 first. None of the other five restores until that Core is on nuget.org, and none of them depends on another, so they can follow in any order.
+
+### What is sent differently after recompiling
+
+An assembly that is not recompiled keeps sending what it did.
+
+1. **`AddParam(name, value)` on a command sends a `byte` as a `byte` and a `short` as a `short`.** Both were sent as an `int`. On SQL Server they arrive as `tinyint` and `smallint`. `AddParamIf` does the same. The definitions (`DbQuery`, `DbNonQuery`), `AddParam(value)` without a name, and a `byte?` or `short?` already did this.
+   - **Check SQL that calculates with two such parameters.** SQL Server works in the type of the operands, so `@a - @b` with two `tinyint` values fails with an arithmetic overflow when the result is below 0 or above 255; two `smallint` values fail outside the `short` range. As `int` they did not.
+   - To send an `int` as before, cast it: `AddParam("x", (int)value)`.
+2. **`AddParameter(name, value)` on an `IDbCommand` sends a `char` as a character.** It was sent as its number: `'x'` as 120. `AddParam` already sent the character. To send the number, cast it: `AddParameter("@a", (int)c)`.
+3. **A type of your own that converts implicitly to a number or a character** can be sent differently.
+   - `AddParam(name, value)`: one that converts to `decimal`, `double` or another of the types listed below is now converted. It was passed as the object itself, which SqlClient refuses. One that converts to `int` is still sent as the `int`.
+   - `AddParam(name, value)`: one that converts to two unrelated types, such as `double` and `decimal`, no longer compiles (CS0121). Cast it to the one you mean.
+   - `AddParameter(name, value)`: one that converts to `char` is now sent as the character.
+
+### New overloads
+
+`AddParam(name, value)` and `AddParamIf(condition, name, value)` on a command have an overload for each of `float`, `double`, `decimal`, `byte`, `sbyte`, `short`, `ushort`, `uint` and `ulong`.
+
+- **A constant zero of any of these types compiles.** `AddParam("x", 0m)`, `0d` and `(short)0` were ambiguous (CS0121), because a constant zero also converts to an enum such as `DbType`. That includes the `(byte)0` that version 11.0.0 listed as ambiguous on the SQL Server command.
+- **`sbyte` and `ushort` are still sent as an `int`, and `uint` as a `long`,** because SqlClient refuses those types. It refuses a `ulong` too, which is sent as itself, as before.
+
+`AddParameter(name, value)` has a new overload for `char`.
+
+### SQL text built at run time
+
+**A command whose text is not a literal allocates less when it adds parameters.** With one to four `@name` markers in the text, each written once, it now allocates what the same text does as a literal: 144 bytes less per call with one parameter, 96 with two and 48 with three. Measured on .NET 11 and .NET 10 with in-memory SQLite.
+
+- The text is read once more to count its markers, up to the fourth. The time that takes was not measured.
+- A command given more parameters than its text has markers can allocate more than before: 192 bytes with one marker and three parameters.
+
+**The dependencies of the packages** are the same as in 11.1.2.
 
 ## Version 11.1.2
 
-Fewer allocations when a call waits, patched dependencies for SQL Server, and no public API changes, but on .NET 10 and later code that awaits a `ValueTask` twice can now fail (see the await-once note below). Every package is `11.1.2`: `Core`, `MSSqlClient`, `Channel`, `Dataflow`, `Unions` and the umbrella package `Open.Database.Extensions`, which is published again (its latest before this was `11.0.1`).
+Fewer allocations when a call waits, patched dependencies for SQL Server, and no public API changes, but on .NET 10 and later code that awaits a `ValueTask` twice can now fail (see the await-once note below). Every package is `11.1.2`: `Core`, `MSSqlClient`, `Channel`, `Dataflow` and `Unions`. The umbrella package `Open.Database.Extensions` was not published at 11.1.2; its latest before 11.2.0 is `11.0.1`.
 
-Publish Core 11.1.2 first. Each of the other five asks for Core 11.1.2 or later, so none of them restores until that Core is on nuget.org. None of them depends on another, so they can follow in any order.
+Publish Core 11.1.2 first. Each of the other four asks for Core 11.1.2 or later, so none of them restores until that Core is on nuget.org. None of them depends on another, so they can follow in any order.
 
 Update these together:
 
 - **Update every package of this library that your project references to 11.1.2.** Each of them brings Core 11.1.2 or later with it.
 - **`MSSqlClient` above all:** 11.1.1 brings versions of two dependencies that a security advisory covers (see below).
 - **If one has to wait:** `Channel` 11.1.0, `Dataflow` 11.1.0 and `Unions` 11.1.1 work beside Core 11.1.2, without their own changes below. `Unions` 11.1.0 and earlier ask for one exact Core, so update `Unions` when you update Core.
-- **`Open.Database.Extensions`** brings only Core with it, not `MSSqlClient` or `Unions`. Coming from 11.0.1, you also get the changes to Core of [11.1.0](#version-1110) and [11.1.1](#version-1111).
 
 **A call that waits allocates less.** On .NET 10 and later, the `async` methods in `Core`, `MSSqlClient`, `Channel` and `Dataflow` that return a `ValueTask` now all reuse their state instead of allocating it each time a call waits. The code of the `netstandard` builds, which .NET Framework, .NET 8 and .NET 9 applications use, and of the `net472` build of `MSSqlClient` is unchanged.
 
