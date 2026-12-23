@@ -7,7 +7,10 @@ namespace Open.Database.Extensions;
 /// A text that is an interned string (a literal or a <see langword="const"/>) is read once into a
 /// <see cref="NameSet"/> remembered by the text object (weakly: the entry goes when the string is released).
 /// Any other text, such as one put together at run time, is scanned for each argument on every run and nothing about it is remembered.
-/// There are as many interned texts as the code has literals, while a run-time text is a new string on every call; the scan allocates nothing, so such a text costs no more than a literal one, and no table gains an entry per call or holds a text.
+/// There are as many interned texts as the code has literals, while a run-time text is a new string on every call; so no table gains an entry per call or holds a text.
+/// Scanning such a text takes time on every run, but the scan allocates nothing.
+/// The list of parameters is sized from the markers (see <see cref="CountMarkers"/>): up to four, each written once, it is the size a literal's is.
+/// Past that, or with a marker written twice, the two lists can differ in size.
 /// </remarks>
 static class TextNameCache
 {
@@ -32,6 +35,27 @@ static class TextNameCache
 			: ReferenceEquals(string.IsInterned(text), text)
 				? ByReference.GetValue(text, static t => new NameSet(SqlTextParameters.Parse(t)))
 				: null;
+
+	// What a List<T> takes on its first growth: a count that stops here never makes a list larger than one that was not sized.
+	const int MostCounted = 4;
+
+	/// <summary>
+	/// Counts the markers of a text that has no remembered set, to size its list of parameters; stops at four.
+	/// </summary>
+	/// <remarks>
+	/// A marker written twice counts twice: telling them apart would compare each with all before it.
+	/// </remarks>
+	/// <param name="text">The SQL text.</param>
+	/// <returns>The count, from 0 to 4.</returns>
+	public static int CountMarkers(string text)
+	{
+		// Allocates nothing.
+		int position = 0, count = 0;
+		while (count < MostCounted && SqlTextParameters.NextMarker(text, ref position, out _, out _))
+			count++;
+
+		return count;
+	}
 
 	/// <summary>Determines whether the text has at least one marker (otherwise its parameter names are not known).</summary>
 	/// <param name="text">The SQL text.</param>
