@@ -696,76 +696,130 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 		=> condition ? AddParam(name, value, type) : (TThis)this;
 
 	// A constant zero converts to any enum, so without an overload of its own type 0d, 0m or (short)0 is ambiguous with the throwing enum overloads below.
-	// Each is sent as its own type, except sbyte, ushort and uint: SQL Server has no such types, so they go as an int or a long, as they did before these existed.
-	/// <inheritdoc cref="AddParam(string, object)"/>
+	// Each is sent as its own type, except sbyte, ushort and uint: Microsoft.Data.SqlClient refuses those, so they go as an int or a long, as they did before these existed.
+	/// <summary>
+	/// Adds a parameter with a <see cref="float"/> value.
+	/// </summary>
+	/// <inheritdoc cref="AddParam(string, object)" path="/*[not(self::summary) and not(self::remarks)]"/>
 	public TThis AddParam(string name, float value)
 		=> AddParam(new(name, value, null));
 
-	/// <inheritdoc cref="AddParam(string, object)"/>
+	/// <summary>
+	/// Adds a parameter with a <see cref="double"/> value.
+	/// </summary>
+	/// <inheritdoc cref="AddParam(string, object)" path="/*[not(self::summary) and not(self::remarks)]"/>
 	public TThis AddParam(string name, double value)
 		=> AddParam(new(name, value, null));
 
-	/// <inheritdoc cref="AddParam(string, object)"/>
+	/// <summary>
+	/// Adds a parameter with a <see cref="decimal"/> value.
+	/// </summary>
+	/// <inheritdoc cref="AddParam(string, object)" path="/*[not(self::summary) and not(self::remarks)]"/>
 	public TThis AddParam(string name, decimal value)
 		=> AddParam(new(name, value, null));
 
-	/// <inheritdoc cref="AddParam(string, object)"/>
+	/// <summary>
+	/// Adds a parameter with a <see cref="byte"/> value.
+	/// </summary>
+	/// <inheritdoc cref="AddParam(string, object)" path="/*[not(self::summary) and not(self::remarks)]"/>
 	public TThis AddParam(string name, byte value)
 		=> AddParam(new(name, value, null));
 
-	/// <inheritdoc cref="AddParam(string, object)"/>
+	/// <summary>
+	/// Adds a parameter with an <see cref="sbyte"/> value, sent as an <see cref="int"/>.
+	/// </summary>
+	/// <inheritdoc cref="AddParam(string, object)" path="/*[not(self::summary) and not(self::remarks)]"/>
 	public TThis AddParam(string name, sbyte value)
 		=> AddParam(new(name, (int)value, null));
 
-	/// <inheritdoc cref="AddParam(string, object)"/>
+	/// <summary>
+	/// Adds a parameter with a <see cref="short"/> value.
+	/// </summary>
+	/// <inheritdoc cref="AddParam(string, object)" path="/*[not(self::summary) and not(self::remarks)]"/>
 	public TThis AddParam(string name, short value)
 		=> AddParam(new(name, value, null));
 
-	/// <inheritdoc cref="AddParam(string, object)"/>
+	/// <summary>
+	/// Adds a parameter with a <see cref="ushort"/> value, sent as an <see cref="int"/>.
+	/// </summary>
+	/// <inheritdoc cref="AddParam(string, object)" path="/*[not(self::summary) and not(self::remarks)]"/>
 	public TThis AddParam(string name, ushort value)
 		=> AddParam(new(name, (int)value, null));
 
-	/// <inheritdoc cref="AddParam(string, object)"/>
+	/// <summary>
+	/// Adds a parameter with a <see cref="uint"/> value, sent as a <see cref="long"/>.
+	/// </summary>
+	/// <inheritdoc cref="AddParam(string, object)" path="/*[not(self::summary) and not(self::remarks)]"/>
 	public TThis AddParam(string name, uint value)
 		=> AddParam(new(name, (long)value, null));
 
-	/// <inheritdoc cref="AddParam(string, object)"/>
+	/// <summary>
+	/// Adds a parameter with a <see cref="ulong"/> value.
+	/// </summary>
+	/// <inheritdoc cref="AddParam(string, object)" path="/*[not(self::summary) and not(self::remarks)]"/>
 	public TThis AddParam(string name, ulong value)
 		=> AddParam(new(name, value, null));
 
-	/// <inheritdoc cref="AddParamIf(bool, string, object)"/>
+	/// <summary>
+	/// Conditionally adds a parameter with a <see cref="float"/> value.
+	/// </summary>
+	/// <inheritdoc cref="AddParamIf(bool, string, object)" path="/*[not(self::summary) and not(self::remarks)]"/>
 	public TThis AddParamIf(bool condition, string name, float value)
 		=> condition ? AddParam(name, value) : (TThis)this;
 
-	/// <inheritdoc cref="AddParamIf(bool, string, object)"/>
+	/// <summary>
+	/// Conditionally adds a parameter with a <see cref="double"/> value.
+	/// </summary>
+	/// <inheritdoc cref="AddParamIf(bool, string, object)" path="/*[not(self::summary) and not(self::remarks)]"/>
 	public TThis AddParamIf(bool condition, string name, double value)
 		=> condition ? AddParam(name, value) : (TThis)this;
 
-	/// <inheritdoc cref="AddParamIf(bool, string, object)"/>
+	/// <summary>
+	/// Conditionally adds a parameter with a <see cref="decimal"/> value.
+	/// </summary>
+	/// <inheritdoc cref="AddParamIf(bool, string, object)" path="/*[not(self::summary) and not(self::remarks)]"/>
 	public TThis AddParamIf(bool condition, string name, decimal value)
 		=> condition ? AddParam(name, value) : (TThis)this;
 
-	/// <inheritdoc cref="AddParamIf(bool, string, object)"/>
+	/// <summary>
+	/// Conditionally adds a parameter with a <see cref="byte"/> value.
+	/// </summary>
+	/// <inheritdoc cref="AddParamIf(bool, string, object)" path="/*[not(self::summary) and not(self::remarks)]"/>
 	public TThis AddParamIf(bool condition, string name, byte value)
 		=> condition ? AddParam(name, value) : (TThis)this;
 
-	/// <inheritdoc cref="AddParamIf(bool, string, object)"/>
+	/// <summary>
+	/// Conditionally adds a parameter with an <see cref="sbyte"/> value, sent as an <see cref="int"/>.
+	/// </summary>
+	/// <inheritdoc cref="AddParamIf(bool, string, object)" path="/*[not(self::summary) and not(self::remarks)]"/>
 	public TThis AddParamIf(bool condition, string name, sbyte value)
 		=> condition ? AddParam(name, value) : (TThis)this;
 
-	/// <inheritdoc cref="AddParamIf(bool, string, object)"/>
+	/// <summary>
+	/// Conditionally adds a parameter with a <see cref="short"/> value.
+	/// </summary>
+	/// <inheritdoc cref="AddParamIf(bool, string, object)" path="/*[not(self::summary) and not(self::remarks)]"/>
 	public TThis AddParamIf(bool condition, string name, short value)
 		=> condition ? AddParam(name, value) : (TThis)this;
 
-	/// <inheritdoc cref="AddParamIf(bool, string, object)"/>
+	/// <summary>
+	/// Conditionally adds a parameter with a <see cref="ushort"/> value, sent as an <see cref="int"/>.
+	/// </summary>
+	/// <inheritdoc cref="AddParamIf(bool, string, object)" path="/*[not(self::summary) and not(self::remarks)]"/>
 	public TThis AddParamIf(bool condition, string name, ushort value)
 		=> condition ? AddParam(name, value) : (TThis)this;
 
-	/// <inheritdoc cref="AddParamIf(bool, string, object)"/>
+	/// <summary>
+	/// Conditionally adds a parameter with a <see cref="uint"/> value, sent as a <see cref="long"/>.
+	/// </summary>
+	/// <inheritdoc cref="AddParamIf(bool, string, object)" path="/*[not(self::summary) and not(self::remarks)]"/>
 	public TThis AddParamIf(bool condition, string name, uint value)
 		=> condition ? AddParam(name, value) : (TThis)this;
 
-	/// <inheritdoc cref="AddParamIf(bool, string, object)"/>
+	/// <summary>
+	/// Conditionally adds a parameter with a <see cref="ulong"/> value.
+	/// </summary>
+	/// <inheritdoc cref="AddParamIf(bool, string, object)" path="/*[not(self::summary) and not(self::remarks)]"/>
 	public TThis AddParamIf(bool condition, string name, ulong value)
 		=> condition ? AddParam(name, value) : (TThis)this;
 

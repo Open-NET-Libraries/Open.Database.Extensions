@@ -1,4 +1,11 @@
+extern alias mssql;
+
+using Microsoft.Data.SqlClient;
+using ExpressiveSqlCommand = mssql::Open.Database.Extensions.ExpressiveSqlCommand;
+
 namespace Open.Database.Extensions.Tests;
+
+#nullable enable
 
 // A constant zero converts to any enum, so without an overload of its own type a 0d or (short)0 was ambiguous with the throwing AddParam(name, ParameterDirection) and AddParam(name, DbType).
 // These assert that it is a value, sent as the same type a variable of that type is sent as.
@@ -51,21 +58,17 @@ public static class ParameterZeroConstantTests
 	}
 
 	[Fact]
-	public static void AddParam_VariablesAndOtherShapes_AreSentAsTheirType()
+	public static void AddParam_VariablesAndOtherShapes_AreSentAsAValue()
 	{
 		float single = 1.5f;
 		double number = 1.5;
 		decimal money = 1.5m;
-		byte tiny = 1;
-		short small = 1;
 		uint unsigned = 1;
 		ulong big = 1;
 
 		Sends(single, NewCommand().AddParam("x", single));
 		Sends(number, NewCommand().AddParam("x", number));
 		Sends(money, NewCommand().AddParam("x", money));
-		Sends(tiny, NewCommand().AddParam("x", tiny));
-		Sends(small, NewCommand().AddParam("x", small));
 		Sends(1L, NewCommand().AddParam("x", unsigned));
 		Sends(big, NewCommand().AddParam("x", big));
 		Sends(0, NewCommand().AddParam("x", 0));
@@ -78,7 +81,7 @@ public static class ParameterZeroConstantTests
 	}
 
 	[Fact]
-	public static void AddParam_ByteAndShort_AreSentAsANullableOneIs()
+	public static void AddParam_ByteAndShort_KeepTheirType()
 	{
 		byte tiny = 1;
 		short small = 1;
@@ -101,4 +104,34 @@ public static class ParameterZeroConstantTests
 	[Fact]
 	public static void AddParam_ATypeThatConvertsToInt_IsStillSentAsTheInt()
 		=> Sends(5, NewCommand().AddParam("x", new WrappedId(5)));
+
+	[Fact]
+	public static void AddParam_NumberTypes_ArriveAsTheirTypeOnSqlServer()
+	{
+		LocalDbFixture.SkipUnlessAvailable();
+		byte tiny = 1;
+		short small = 1;
+		sbyte signed = 1;
+		ushort unsignedSmall = 1;
+		uint unsigned = 1;
+
+		using SqlConnection connection = LocalDbFixture.Create();
+		connection.Open();
+
+		Assert.Equal("tinyint", TypeOf(Query().AddParam("x", tiny)));
+		Assert.Equal("tinyint", TypeOf(Query().AddParam("x", (byte)0)));
+		Assert.Equal("smallint", TypeOf(Query().AddParam("x", small)));
+		Assert.Equal("smallint", TypeOf(Query().AddParam("x", (short)0)));
+		Assert.Equal("int", TypeOf(Query().AddParam("x", signed)));
+		Assert.Equal("int", TypeOf(Query().AddParam("x", unsignedSmall)));
+		Assert.Equal("bigint", TypeOf(Query().AddParam("x", unsigned)));
+		Assert.Equal("real", TypeOf(Query().AddParam("x", 0f)));
+		Assert.Equal("float", TypeOf(Query().AddParam("x", 0d)));
+		Assert.Equal("decimal", TypeOf(Query().AddParam("x", 0m)));
+
+		ExpressiveSqlCommand Query()
+			=> new(connection, CommandType.Text, "select cast(sql_variant_property(@x, 'BaseType') as nvarchar(128))");
+
+		static object? TypeOf(ExpressiveSqlCommand query) => query.ExecuteScalar();
+	}
 }
