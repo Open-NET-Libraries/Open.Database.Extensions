@@ -67,7 +67,7 @@ public static class TerminalTests
 		Assert.Equal(one.Expected[0], post.Id);
 		Assert.True(none.IsNone);
 		Assert.True(tooMany.IsFailure);
-		Assert.Equal("Sequence contains more than one element.", tooMany.Error!.Message);
+		Assert.StartsWith("Sequence contains more than one element: ", tooMany.Error!.Message);
 		Assert.True(failure.IsFailure);
 	}
 

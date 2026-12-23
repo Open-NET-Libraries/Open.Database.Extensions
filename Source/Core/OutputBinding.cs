@@ -372,7 +372,7 @@ static class OutputBinding
 						+ $"Give the value under the name the provider keeps ({ParameterNameMessages.AddParamWithName}), "
 						+ "or do not give it a value so it is sent as an output only.");
 				parameter.Direction = ParameterDirection.InputOutput;
-				if (!typed) parameter.DbType = wire.Type;
+				if (!typed) parameter.DbType = WiderNumbers.DbTypeOf(wire.Type, command.GetType());
 				wire.Apply(parameter);
 				parameters[i] = parameter;
 				continue;
@@ -381,7 +381,7 @@ static class OutputBinding
 			IDbDataParameter output = command.CreateParameter();
 			output.ParameterName = name;
 			output.Direction = ParameterDirection.Output;
-			output.DbType = wire.Type;
+			output.DbType = WiderNumbers.DbTypeOf(wire.Type, command.GetType());
 			wire.Apply(output);
 			command.Parameters.Add(output);
 			parameters[i] = output;
