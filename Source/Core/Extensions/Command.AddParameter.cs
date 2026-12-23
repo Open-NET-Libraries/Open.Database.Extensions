@@ -93,7 +93,7 @@ public static partial class CommandExtensions
 
 	/// <summary>
 	/// Adds a parameter with a <see cref="ulong"/> value to the command.
-	/// No database type is set: the provider infers it from the value. SQL Server has no unsigned 64-bit type and its provider throws; cast the value to <see cref="decimal"/> or <see cref="long"/> there.
+	/// No database type is set: the provider infers it from the value. SQL Server has no unsigned 64-bit type and its provider throws; cast the value to <see cref="decimal"/> there, or to <see cref="long"/> if it fits.
 	/// </summary>
 	/// <inheritdoc cref="AddParameter(IDbCommand, string, int)"/>
 	// Without this overload the call is ambiguous: a ulong converts to float, double and decimal alike.
