@@ -21,7 +21,7 @@ An assembly that is not recompiled keeps sending what it did.
    - To send an `int` as before, cast it: `AddParam("x", (int)value)`.
 2. **`AddParameter(name, value)` on an `IDbCommand` sends a `char` as a character, a `byte` as a `byte` and a `float` as a `float`.** The `char` was sent as its number (`'x'` as 120), the `byte` as a `short` and the `float` as a `double`. `AddParam` already sent the character and the `float`.
    - On SQL Server the `byte` arrives as `tinyint` and the `float` as `real`. The note on calculating with two `tinyint` values applies here too.
-   - A calculation between two `real` values is done in single precision. Comparing one with a column gives the same result as before.
+   - A calculation with a `real` is done in single precision, unless the other value is a `float(53)`. Comparing one with a `real` or a `float(53)` column gives the same result as before.
    - To send what was sent before, cast it: `AddParameter("@a", (int)c)`, `(short)b` or `(double)f`.
 3. **A type of your own that converts implicitly to a number or a character** can be sent differently, or need a cast.
    - `AddParam(name, value)`: one that converts to `decimal`, `double` or another of the types listed below is now converted. It was passed as the object itself, which SqlClient refuses. One that converts to `int` is still sent as the `int`.
@@ -35,16 +35,16 @@ An assembly that is not recompiled keeps sending what it did.
 - **A constant zero of any of these types compiles.** `AddParam("x", 0m)`, `0d` and `(short)0` were ambiguous (CS0121), because a constant zero also converts to an enum such as `DbType`. That includes the `(byte)0` listed as ambiguous on the SQL Server command [under the 11.0 release candidates](#changes-since-rc16).
 - **`Core` still converts an `sbyte` or a `ushort` to an `int`, and a `uint` to a `long`,** because SqlClient refuses those types. It refuses a `ulong` too, which is sent as itself, as before.
 
-`AddParameter(name, value)` has a new overload for each of `char`, `byte`, `float` and `ulong`. A `ulong` did not compile (CS0121); it is now sent as itself, which SqlClient refuses.
+`AddParameter(name, value)` has a new overload for each of `char`, `byte`, `float` and `ulong`. A `ulong` did not compile (CS0121); it now does, and SqlClient refuses it when the command runs.
 
 ### sbyte, ushort and uint on SQL Server
 
-**With the `MSSqlClient` package, an `sbyte` or a `ushort` is sent as an `int`, and a `uint` as a `bigint`, however you add it to a command or a definition of this library.** SqlClient refuses these types, so only `AddParam(name, value)` on a command and `AddParameter` worked. `AddParam(value)`, `AddParams(object)`, the definitions (`DbQuery`, `DbNonQuery`) and a nullable value threw when the call ran.
+**With the `MSSqlClient` package, an `sbyte` or a `ushort` is sent as an `int`, and a `uint` as a `bigint`, by every form of `AddParam` and `AddParams`, on a command or a definition.** SqlClient refuses these types, so only `AddParam(name, value)` on a command and `AddParameter` worked. `AddParam(value)`, `AddParams(object)`, the definitions (`DbQuery`, `DbNonQuery`) and a nullable value threw when the call ran.
 
 - It also applies to an enum based on one of them, a `NULL` of one of them, and an output parameter read into one.
 - When you state a type, on the call or with `ParamType`, that type is used.
 - Other providers are given the number itself, as before: some have unsigned types.
-- `AddParameter` on an `IDbCommand` is unchanged for these types: C# widens the value (an `sbyte` to a `short`), and a nullable, an enum or an `object` is still sent as it is, which SqlClient refuses.
+- `AddParameter` on an `IDbCommand` does not do this, as before: C# widens the value (an `sbyte` to a `short`), and a nullable, an enum or an `object` is still sent as it is, which SqlClient refuses.
 - A `ulong` is still refused. No integer type of SQL Server holds every value of it: cast it to `decimal`, or to `long` if it fits.
 
 ### Message for more than one row
