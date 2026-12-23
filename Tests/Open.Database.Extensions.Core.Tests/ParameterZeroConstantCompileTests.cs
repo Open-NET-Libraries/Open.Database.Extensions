@@ -5,11 +5,10 @@ using Microsoft.CodeAnalysis.CSharp;
 
 namespace Open.Database.Extensions.Tests;
 
-// A constant zero of type byte on the SQL Server command used to bind to the
-// direction overload. The release notes say it is now an ambiguous call
-// (CS0121), and what to pass instead; this compiles the three shapes.
+// A constant zero converts to any enum. These compile calls on the SQL Server command: a constant zero is a value,
+// and a database type or a direction given alone still binds to the overload that is a compile error.
 [ExcludeFromCodeCoverage]
-public static class ParameterByteZeroCompileTests
+public static class ParameterZeroConstantCompileTests
 {
 	static readonly Lazy<MetadataReference[]> References = new(static () =>
 	{
@@ -33,7 +32,7 @@ public static class ParameterByteZeroCompileTests
 			+ "static class Probe\n{\n"
 			+ "\tstatic void M(ExpressiveSqlCommand c) { " + body + " }\n}\n";
 		var compilation = CSharpCompilation.Create(
-			"ByteZeroProbe",
+			"ZeroConstantProbe",
 			[CSharpSyntaxTree.ParseText(
 				source,
 				new CSharpParseOptions(LanguageVersion.Preview))],
@@ -51,9 +50,31 @@ public static class ParameterByteZeroCompileTests
 			.Select(static d => d.Id)];
 	}
 
-	[Fact]
-	public static void ConstantByteZero_WithoutAType_IsAnAmbiguousCall()
-		=> Assert.Equal(["CS0121"], ErrorIds("c.AddParam(\"x\", (byte)0);"));
+	[Theory]
+	[InlineData("0f")]
+	[InlineData("0d")]
+	[InlineData("0m")]
+	[InlineData("(byte)0")]
+	[InlineData("(sbyte)0")]
+	[InlineData("(short)0")]
+	[InlineData("(ushort)0")]
+	[InlineData("0u")]
+	[InlineData("0UL")]
+	public static void AConstantZero_Compiles(string zero)
+	{
+		Assert.Empty(ErrorIds($"c.AddParam(\"x\", {zero});"));
+		Assert.Empty(ErrorIds($"c.AddParamIf(true, \"x\", {zero});"));
+	}
+
+	[Theory]
+	[InlineData("DbType.Int32", "SqlDbType.Int")]
+	[InlineData("ParameterDirection.Output", "ParameterDirection.Output")]
+	public static void AnEnumGivenAlone_IsStillRefused(string onCommand, string onSqlCommand)
+	{
+		// CS0619: the obsolete-as-error overload was chosen.
+		Assert.Equal(["CS0619"], ErrorIds($"ExpressiveCommand o = null!; o.AddParam(\"x\", {onCommand});"));
+		Assert.Equal(["CS0619"], ErrorIds($"c.AddParam(\"x\", {onSqlCommand});"));
+	}
 
 	[Fact]
 	public static void AByteVariable_OrAGivenType_Compiles()

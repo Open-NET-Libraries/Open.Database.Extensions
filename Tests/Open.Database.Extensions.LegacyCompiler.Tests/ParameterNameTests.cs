@@ -72,6 +72,23 @@ namespace Open.Database.Extensions.LegacyCompiler.Tests
 			Assert.Equal("author=ann", Sent(NewCommand().AddParamIf(true, "author", o)));
 		}
 
+		// A constant zero also converts to any enum; it must stay a value at every language version.
+		[Fact]
+		public static void AddParam_ConstantZero_IsAValue()
+		{
+			Assert.Equal("author=0", Sent(NewCommand().AddParam("author", 0d)));
+			Assert.Equal("author=0", Sent(NewCommand().AddParam("author", 0f)));
+			Assert.Equal("author=0", Sent(NewCommand().AddParam("author", 0m)));
+			Assert.Equal("author=0", Sent(NewCommand().AddParam("author", (byte)0)));
+			Assert.Equal("author=0", Sent(NewCommand().AddParam("author", (sbyte)0)));
+			Assert.Equal("author=0", Sent(NewCommand().AddParam("author", (short)0)));
+			Assert.Equal("author=0", Sent(NewCommand().AddParam("author", (ushort)0)));
+			Assert.Equal("author=0", Sent(NewCommand().AddParam("author", 0u)));
+			Assert.Equal("author=0", Sent(NewCommand().AddParam("author", 0UL)));
+			Assert.Equal("author=0", Sent(NewCommand().AddParamIf(true, "author", 0d)));
+			Assert.Equal("author=0", Sent(NewCommand().AddParamIf(true, "author", (short)0)));
+		}
+
 		// ---- naming from the argument still works where the compiler supplies the text ----
 		// A compiler that fills [CallerArgumentExpression] does so whatever the language version, so these hold on every target here.
 

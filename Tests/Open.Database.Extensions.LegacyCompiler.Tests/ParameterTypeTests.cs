@@ -124,7 +124,7 @@ namespace Open.Database.Extensions.LegacyCompiler.Tests
 
 			Assert.Equal(5, Assert.IsType<int>(New().AddParam("x", 5).Params[0].Value));
 			Assert.Equal(5, Assert.IsType<int>(New().AddParam("x", i).Params[0].Value));
-			Assert.Equal(7, Assert.IsType<int>(New().AddParam("x", sh).Params[0].Value));
+			Assert.Equal((short)7, Assert.IsType<short>(New().AddParam("x", sh).Params[0].Value));
 			Assert.Equal(5, Assert.IsType<int>(New().AddParamIf(true, "x", i).Params[0].Value));
 			Assert.Equal(6L, Assert.IsType<long>(New().AddParam("x", 6L).Params[0].Value));
 		}
