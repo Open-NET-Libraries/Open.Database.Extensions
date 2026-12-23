@@ -24,3 +24,21 @@ Open.Database.Extensions.PendingCall<TKind>.AddParam<TValue>(string! name, TValu
 Open.Database.Extensions.ScalarDbQuery<T>.AddParam<TValue>(string! name, TValue value, System.Data.DbType type, int size = 0, byte? precision = null, byte? scale = null) -> Open.Database.Extensions.PendingCall<Open.Database.Extensions.ScalarKind<T>>
 Open.Database.Extensions.UnboundCall<T>.AddParam<TValue>(string! name, TValue value, System.Data.DbType type, int size = 0, byte? precision = null, byte? scale = null) -> Open.Database.Extensions.UnboundCall<T>
 static Open.Database.Extensions.MappedDbQueryExtensions.AddParam<T, TValue>(this Open.Database.Extensions.MappedQuery<T> query, string! name, TValue value, System.Data.DbType type, int size = 0, byte? precision = null, byte? scale = null) -> Open.Database.Extensions.MappedQuery<T>
+Open.Database.Extensions.ExpressiveCommandBase<TConnection, TCommand, TReader, TDbType, TThis>.AddParam(string! name, float value) -> TThis!
+Open.Database.Extensions.ExpressiveCommandBase<TConnection, TCommand, TReader, TDbType, TThis>.AddParam(string! name, double value) -> TThis!
+Open.Database.Extensions.ExpressiveCommandBase<TConnection, TCommand, TReader, TDbType, TThis>.AddParam(string! name, decimal value) -> TThis!
+Open.Database.Extensions.ExpressiveCommandBase<TConnection, TCommand, TReader, TDbType, TThis>.AddParam(string! name, byte value) -> TThis!
+Open.Database.Extensions.ExpressiveCommandBase<TConnection, TCommand, TReader, TDbType, TThis>.AddParam(string! name, sbyte value) -> TThis!
+Open.Database.Extensions.ExpressiveCommandBase<TConnection, TCommand, TReader, TDbType, TThis>.AddParam(string! name, short value) -> TThis!
+Open.Database.Extensions.ExpressiveCommandBase<TConnection, TCommand, TReader, TDbType, TThis>.AddParam(string! name, ushort value) -> TThis!
+Open.Database.Extensions.ExpressiveCommandBase<TConnection, TCommand, TReader, TDbType, TThis>.AddParam(string! name, uint value) -> TThis!
+Open.Database.Extensions.ExpressiveCommandBase<TConnection, TCommand, TReader, TDbType, TThis>.AddParam(string! name, ulong value) -> TThis!
+Open.Database.Extensions.ExpressiveCommandBase<TConnection, TCommand, TReader, TDbType, TThis>.AddParamIf(bool condition, string! name, float value) -> TThis!
+Open.Database.Extensions.ExpressiveCommandBase<TConnection, TCommand, TReader, TDbType, TThis>.AddParamIf(bool condition, string! name, double value) -> TThis!
+Open.Database.Extensions.ExpressiveCommandBase<TConnection, TCommand, TReader, TDbType, TThis>.AddParamIf(bool condition, string! name, decimal value) -> TThis!
+Open.Database.Extensions.ExpressiveCommandBase<TConnection, TCommand, TReader, TDbType, TThis>.AddParamIf(bool condition, string! name, byte value) -> TThis!
+Open.Database.Extensions.ExpressiveCommandBase<TConnection, TCommand, TReader, TDbType, TThis>.AddParamIf(bool condition, string! name, sbyte value) -> TThis!
+Open.Database.Extensions.ExpressiveCommandBase<TConnection, TCommand, TReader, TDbType, TThis>.AddParamIf(bool condition, string! name, short value) -> TThis!
+Open.Database.Extensions.ExpressiveCommandBase<TConnection, TCommand, TReader, TDbType, TThis>.AddParamIf(bool condition, string! name, ushort value) -> TThis!
+Open.Database.Extensions.ExpressiveCommandBase<TConnection, TCommand, TReader, TDbType, TThis>.AddParamIf(bool condition, string! name, uint value) -> TThis!
+Open.Database.Extensions.ExpressiveCommandBase<TConnection, TCommand, TReader, TDbType, TThis>.AddParamIf(bool condition, string! name, ulong value) -> TThis!

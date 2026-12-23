@@ -35,7 +35,7 @@ public static partial class ParamTypeGateOverloadTests
 		Add("String, T?, SqlDbType?", (ExpressiveSqlCommand c, int? ni) => c.AddParam("ni", ni));
 		Add("String, T?, SqlDbType", (ExpressiveSqlCommand c, int? ni) => c.AddParam("ni", ni, SqlDbType.Int));
 		Add("String, Object, SqlDbType", (ExpressiveSqlCommand c, decimal m) => c.AddParam("m", m, SqlDbType.Decimal));
-		Add("String, Object", (ExpressiveSqlCommand c, decimal m) => c.AddParam("m", m));
+		Add("String, Decimal", (ExpressiveSqlCommand c, decimal m) => c.AddParam("m", m));
 		Add("String, Object, SqlDbType", (ExpressiveSqlCommand c, object? o) => c.AddParam("o", o, SqlDbType.Variant));
 		Add("String, Object, SqlDbType", (ExpressiveSqlCommand c, byte[]? b) => c.AddParam("b", b, SqlDbType.VarBinary));
 		Add("String, Object, SqlDbType", (ExpressiveSqlCommand c, DateTimeOffset at) => c.AddParam("at", at, SqlDbType.DateTimeOffset));
@@ -88,7 +88,7 @@ public static partial class ParamTypeGateOverloadTests
 		AddIf("String, T?", (ExpressiveSqlCommand c, int? ni) => c.AddParamIf(true, "ni", ni));
 		AddIf("String, T?, SqlDbType", (ExpressiveSqlCommand c, int? ni) => c.AddParamIf(true, "ni", ni, SqlDbType.Int));
 		AddIf("String, Object, SqlDbType", (ExpressiveSqlCommand c, decimal m) => c.AddParamIf(true, "m", m, SqlDbType.Decimal));
-		AddIf("String, Object", (ExpressiveSqlCommand c, decimal m) => c.AddParamIf(true, "m", m));
+		AddIf("String, Decimal", (ExpressiveSqlCommand c, decimal m) => c.AddParamIf(true, "m", m));
 		AddIf("String, Char, SqlDbType?", (ExpressiveSqlCommand c) => c.AddParamIf(true, "ch", 'c'));
 		AddIf("String, Char, SqlDbType", (ExpressiveSqlCommand c) => c.AddParamIf(true, "ch", 'c', SqlDbType.Char));
 		AddIf("String, Object", (ExpressiveSqlCommand c) => c.AddParamIf(true, "v", DbType.Int32));
