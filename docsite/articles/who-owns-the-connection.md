@@ -49,6 +49,16 @@ A connection factory creates connections without the caller knowing a connection
 
 Helpers on a factory: `Using` creates a connection, runs your action, and disposes the connection (it does not open it). `Open` does the same after making sure the connection is open. `Command` and `StoredProcedure` start an [expressive command](expressive-commands.md).
 
+## Connection pools
+
+An `IDbConnectionPool` or `IDbConnectionPool<TConnection>` lends connections: `Take` provides one and `Give` gets it back. You write the pool, or present a factory as one with `AsPool()`, which creates a connection for each `Take` and disposes it on `Give`. A [query you defined](expressive-commands.md#defining-a-query-once) takes a pool with `Using(pool)` and does the taking and giving back itself; that is the default. To work with the connection yourself:
+
+[!code-csharp[](../samples/AdoHelpers.cs#pool_open)]
+
+- `Open` and `OpenAsync` open the connection if it needs opening, and pass your action the state it was in before.
+- `Using` and `UsingAsync` do not open it.
+- All of them give the connection back when your action ends, also when it throws. They do not close it first: what `Give` does with an open connection is the pool's choice.
+
 ## Open late, close early
 
 Several helpers exist to keep the time a connection is open short:
