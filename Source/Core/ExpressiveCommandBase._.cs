@@ -1123,9 +1123,12 @@ public abstract partial class ExpressiveCommandBase<TConnection, TCommand, TRead
 	NameSet? WrittenNames()
 		=> _params is { Count: > 0 } ? TextNames() : null;
 
-	// The count of @names the text declares (one slot each), else the default growth.
+	// The size to start the list with: one slot for each @name of the text.
+	// A text that is not interned has no remembered set: see TextNameCache.CountMarkers.
 	int ScannedCount()
-		=> TextNames()?.Names.Length ?? 0;
+		=> Type == CommandType.Text && Command is { Length: > 0 } text
+			? TextNameCache.Get(text)?.Names.Length ?? TextNameCache.CountMarkers(text)
+			: 0;
 
 	TCommand PrepareWritten(TConnection connection)
 		=> WrittenNames() is { } text
