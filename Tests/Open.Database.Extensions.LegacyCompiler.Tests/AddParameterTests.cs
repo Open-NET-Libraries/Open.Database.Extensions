@@ -32,7 +32,11 @@ namespace Open.Database.Extensions.LegacyCompiler.Tests
 			Assert.Equal(typeof(int), ValueType(cmd => cmd.AddParameter("@a", i)));
 			Assert.Equal(typeof(int), ValueType(cmd => cmd.AddParameter("@a", 0)));
 			Assert.Equal(typeof(short), ValueType(cmd => cmd.AddParameter("@a", s)));
-			Assert.Equal(typeof(short), ValueType(cmd => cmd.AddParameter("@a", b)));
+			Assert.Equal(typeof(byte), ValueType(cmd => cmd.AddParameter("@a", b)));
+			Assert.Equal(typeof(float), ValueType(cmd => cmd.AddParameter("@a", 1.5f)));
+			Assert.Equal(typeof(double), ValueType(cmd => cmd.AddParameter("@a", 1.5d)));
+			Assert.Equal(typeof(long), ValueType(cmd => cmd.AddParameter("@a", 5u)));
+			Assert.Equal(typeof(ulong), ValueType(cmd => cmd.AddParameter("@a", 5ul)));
 			Assert.Equal(typeof(string), ValueType(cmd => cmd.AddParameter("@a", text)));
 			Assert.Equal(typeof(object), ValueType(cmd => cmd.AddParameter("@a", nullable)));
 		}

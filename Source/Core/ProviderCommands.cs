@@ -19,6 +19,9 @@ enum CommandSwitches
 
 	/// <summary>The provider never writes into the object it was given as a parameter's <c>Value</c>, so one box may be given to every call.</summary>
 	SharesBoxes = 2,
+
+	/// <summary>The provider refuses an <c>sbyte</c>, a <c>ushort</c> and a <c>uint</c>: each is sent as the larger type that holds every value of it.</summary>
+	WidensNumbers = 4,
 }
 
 /// <summary>

@@ -161,9 +161,9 @@ public class ExpressiveCommand : ExpressiveCommandBase<IDbConnection, IDbCommand
 	{
 		foreach (Param p in Params)
 		{
-			IDbDataParameter np = command.AddParameter(p.Name, p.Value);
+			IDbDataParameter np = command.AddParameter(p.Name, p.Type.HasValue ? p.Value : WiderNumbers.Value(p.Value, command.GetType()));
 			if (p.Type.HasValue) np.DbType = p.Type.Value;
-			else if (p.NullDbType is { } nullType) np.DbType = nullType; // a NULL carries no type, so give it the argument's
+			else if (p.NullDbType is { } nullType) np.DbType = WiderNumbers.DbTypeOf(nullType, command.GetType()); // a NULL carries no type, so give it the argument's
 			p.ApplyFacets(np);
 		}
 	}

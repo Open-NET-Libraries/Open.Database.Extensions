@@ -93,7 +93,7 @@ public static class PathTests
 			run.Rows(3, skip: 1).SingleAsync(Ct));
 
 		Assert.True(result.IsFailure);
-		Assert.Equal("Sequence contains more than one element.", result.Error!.Message);
+		Assert.StartsWith("Sequence contains more than one element: ", result.Error!.Message);
 	}
 
 	[Theory]
