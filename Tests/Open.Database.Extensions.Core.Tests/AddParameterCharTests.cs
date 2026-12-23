@@ -68,7 +68,9 @@ public static class AddParameterCharTests
 
 		Check(command.AddParameter("@int", 5), DbType.Int32, 5);
 		Check(command.AddParameter("@short", (short)6), DbType.Int16, (short)6);
-		Check(command.AddParameter("@byte", small), DbType.Int16, (short)8);
+		Check(command.AddParameter("@byte", small), DbType.Byte, small);
+		Check(command.AddParameter("@float", 1.5f), DbType.Single, 1.5f);
+		Check(command.AddParameter("@double", 2.5d), DbType.Double, 2.5d);
 		Check(command.AddParameter("@ushort", unsigned), DbType.Int32, 9);
 		Check(command.AddParameter("@long", 7L), DbType.Int64, 7L);
 		Check(command.AddParameter("@string", "a"), DbType.String, "a");

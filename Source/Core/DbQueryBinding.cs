@@ -232,8 +232,8 @@ static class DbQueryBinding
 			throw Collision(name, definition, names);
 		}
 
-		DbParameter parameter = Append(command, name, value, clrType);
 		ParamDeclaration? declaration = definition.DeclaredFor(name);
+		DbParameter parameter = Append(command, name, value, clrType, stated: typed is not null || declaration is not null);
 		ParamTypeRules.Apply(
 			parameter, name, value, clrType,
 			typed?.Spec, declaration?.Spec,
@@ -251,13 +251,15 @@ static class DbQueryBinding
 	/// <param name="name">The name of the parameter.</param>
 	/// <param name="value">The value of the parameter.</param>
 	/// <param name="clrType">The CLR type of the argument.</param>
+	/// <param name="stated">Whether the call or the definition states the type, so the provider converts the value itself.</param>
 	// A NULL carries no type, so it is sent with the type of its argument, as
 	// the command builders do.
 	static DbParameter Append(
 		DbCommand command,
 		string name,
 		object? value,
-		Type clrType)
+		Type clrType,
+		bool stated)
 	{
 		DbParameter parameter = command.CreateParameter();
 		parameter.ParameterName = name;
@@ -265,7 +267,7 @@ static class DbQueryBinding
 		{
 			parameter.Value = DBNull.Value;
 			if (ClrDbTypes.From(clrType) is { } nullType)
-				parameter.DbType = nullType;
+				parameter.DbType = WiderNumbers.DbTypeOf(nullType, command.GetType());
 		}
 		else
 		{
@@ -273,7 +275,7 @@ static class DbQueryBinding
 			// provider gets a box of its own, as it would from ADO.NET.
 			parameter.Value = SharedBoxes.IsShared(value) && !ProviderCommands.Has(command.GetType(), CommandSwitches.SharesBoxes)
 				? SharedBoxes.CopyOf(value)
-				: value;
+				: stated ? value : WiderNumbers.Value(value, command.GetType());
 		}
 
 		command.Parameters.Add(parameter);

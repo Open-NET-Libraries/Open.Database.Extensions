@@ -511,7 +511,9 @@ internal static class RowReader
 		}
 	}
 
-	static InvalidOperationException MoreThanOne() => new("Sequence contains more than one element.");
+	static InvalidOperationException MoreThanOne() => new(
+		"Sequence contains more than one element: the query returned more than one row. "
+		+ "Make the query return one row, or take the first one with First or FirstOrDefault (or their async forms).");
 
 	/// <summary>
 	/// Creates the exception the throwing terminals (<c>First</c>, <c>Single</c>) raise when the query returned no row.

@@ -117,12 +117,12 @@ public class ExpressiveSqlCommand : ExpressiveDbCommandBase<SqlConnection, SqlCo
 
 		foreach (Param p in Params)
 		{
-			SqlParameter np = command.Parameters.AddWithValue(p.Name, p.Value);
+			SqlParameter np = command.Parameters.AddWithValue(p.Name, p.Type.HasValue ? p.Value : WiderNumbers.Value(p.Value, typeof(SqlCommand)));
 
 			if (p.Type.HasValue)
 				np.SqlDbType = p.Type.Value;
 			else if (p.NullDbType is { } nullType)
-				np.DbType = nullType; // a NULL carries no type, so give it the argument's
+				np.DbType = WiderNumbers.DbTypeOf(nullType, typeof(SqlCommand)); // a NULL carries no type, so give it the argument's
 
 			p.ApplyFacets(np);
 		}

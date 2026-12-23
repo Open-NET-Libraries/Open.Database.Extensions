@@ -83,6 +83,35 @@ public static partial class CommandExtensions
 		short value) => AddParameter(target, name, value, DbType.Int16);
 
 	/// <summary>
+	/// Adds an 8-bit unsigned integer parameter (<see cref="DbType.Byte"/>) with the given name and value to the command.
+	/// </summary>
+	/// <inheritdoc cref="AddParameter(IDbCommand, string, int)"/>
+	public static IDbDataParameter AddParameter(
+		this IDbCommand target,
+		string name,
+		byte value) => AddParameter(target, name, value, DbType.Byte);
+
+	/// <summary>
+	/// Adds a parameter with a <see cref="ulong"/> value to the command.
+	/// No database type is set: the provider infers it from the value, or refuses the value, as SQL Server's does.
+	/// </summary>
+	/// <inheritdoc cref="AddParameter(IDbCommand, string, int)"/>
+	// Without this overload the call is ambiguous: a ulong converts to float, double and decimal alike.
+	public static IDbDataParameter AddParameter(
+		this IDbCommand target,
+		string name,
+		ulong value) => AddParameter(target, name, (object)value);
+
+	/// <summary>
+	/// Adds a single-precision floating point parameter (<see cref="DbType.Single"/>) with the given name and value to the command.
+	/// </summary>
+	/// <inheritdoc cref="AddParameter(IDbCommand, string, int)"/>
+	public static IDbDataParameter AddParameter(
+		this IDbCommand target,
+		string name,
+		float value) => AddParameter(target, name, value, DbType.Single);
+
+	/// <summary>
 	/// Adds a parameter with a <see cref="char"/> value to the command, sent as a character.
 	/// No database type is set: the provider infers it from the value.
 	/// </summary>
