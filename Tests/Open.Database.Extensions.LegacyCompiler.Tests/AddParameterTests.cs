@@ -1,0 +1,40 @@
+using System;
+using System.Data;
+using System.Linq.Expressions;
+using Xunit;
+
+namespace Open.Database.Extensions.LegacyCompiler.Tests
+{
+	// Which AddParameter overload an older compiler binds, read from the expression tree: no command is needed.
+	public static class AddParameterTests
+	{
+		static Type ValueType(Expression<Func<IDbCommand, IDbDataParameter>> call)
+			=> ((MethodCallExpression)call.Body).Method.GetParameters()[2].ParameterType;
+
+		[Fact]
+		public static void AChar_BindsTheCharOverload()
+		{
+			char c = 'c';
+
+			Assert.Equal(typeof(char), ValueType(cmd => cmd.AddParameter("@a", c)));
+			Assert.Equal(typeof(char), ValueType(cmd => cmd.AddParameter("@a", 'c')));
+		}
+
+		[Fact]
+		public static void OtherArguments_KeepTheirOverload()
+		{
+			int i = 5;
+			short s = 6;
+			byte b = 7;
+			string text = "a";
+			char? nullable = 'c';
+
+			Assert.Equal(typeof(int), ValueType(cmd => cmd.AddParameter("@a", i)));
+			Assert.Equal(typeof(int), ValueType(cmd => cmd.AddParameter("@a", 0)));
+			Assert.Equal(typeof(short), ValueType(cmd => cmd.AddParameter("@a", s)));
+			Assert.Equal(typeof(short), ValueType(cmd => cmd.AddParameter("@a", b)));
+			Assert.Equal(typeof(string), ValueType(cmd => cmd.AddParameter("@a", text)));
+			Assert.Equal(typeof(object), ValueType(cmd => cmd.AddParameter("@a", nullable)));
+		}
+	}
+}
