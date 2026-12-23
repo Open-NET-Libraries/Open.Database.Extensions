@@ -91,6 +91,21 @@ public static class NumberParameterTests
 	}
 
 	[Fact]
+	public static async Task ADelegateThatStatesNoType_DoesNotStopTheWidening()
+	{
+		LocalDbFixture.SkipUnlessAvailable();
+		await using SqlConnection connection = LocalDbFixture.Create();
+		await connection.OpenAsync(Token);
+		int calls = 0;
+		ScalarDbQuery<string?> query = DbQuery.Text(TypeAndValue)
+			.ParamType("x", _ => calls++)
+			.Scalar<string?>();
+
+		Assert.Equal("bigint:4294967295", await query.Using(connection).AddParam("x", uint.MaxValue).ExecuteScalarAsync(Token));
+		Assert.Equal(1, calls);
+	}
+
+	[Fact]
 	public static async Task UnsignedOutputs_AreRead()
 	{
 		LocalDbFixture.SkipUnlessAvailable();

@@ -4,7 +4,7 @@ namespace Open.Database.Extensions;
 
 /// <summary>
 /// Sends a number whose type a provider refuses (<see cref="sbyte"/>, <see cref="ushort"/> or <see cref="uint"/>, or an enum of one)
-/// as the larger type that holds every value of it: the types <c>AddParam(name, value)</c> on a command sends to any provider.
+/// as the larger type that holds every value of it: an <see cref="int"/> or a <see cref="long"/>, the same types that <c>AddParam(name, value)</c> on a command sends.
 /// </summary>
 /// <remarks>
 /// Only for the commands of a provider package that turned on <see cref="CommandSwitches.WidensNumbers"/>.

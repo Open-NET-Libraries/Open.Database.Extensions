@@ -233,7 +233,7 @@ static class DbQueryBinding
 		}
 
 		ParamDeclaration? declaration = definition.DeclaredFor(name);
-		DbParameter parameter = Append(command, name, value, clrType, stated: typed is not null || declaration is not null);
+		DbParameter parameter = Append(command, name, value, clrType, stated: typed is not null || declaration?.Spec is not null);
 		ParamTypeRules.Apply(
 			parameter, name, value, clrType,
 			typed?.Spec, declaration?.Spec,
