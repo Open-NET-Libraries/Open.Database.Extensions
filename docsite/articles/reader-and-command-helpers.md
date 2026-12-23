@@ -8,6 +8,31 @@ The reader helpers that take a token (`ForEach`, `ForEachAsync`, `IterateWhile`,
 
 [!code-csharp[](../samples/ReaderCancellation.cs#reader_cancellation)]
 
+## Making a command yourself
+
+Define a query or a write first: a `DbQuery` or a `DbNonQuery` in a static field is the default (see [Defining a query once](expressive-commands.md#defining-a-query-once)). It holds the SQL and the parameters, and looks after the command and the connection for you. The helpers below are the lower-level path, for when you need the `DbCommand` itself: to reuse one command across rows ([Many rows, one write](#many-rows-one-write)), or to work with code that is already written against ADO.NET.
+
+`CreateTextCommand(sql)`, `CreateStoredProcedureCommand(name)` and `CreateCommand(commandType, text)` make a command from a connection or a transaction, with its type, text and timeout set:
+
+[!code-csharp[](../samples/AdoHelpers.cs#own_command)]
+
+- **The command is yours to dispose,** and you run it with its own `Execute` methods.
+- **The connection is not opened for you.** Open it first, for example with a [connection scope](who-owns-the-connection.md#connection-scopes).
+- **From a transaction,** the command is made on the transaction's connection and has `Transaction` set. A transaction with no connection throws `InvalidOperationException`.
+- **The timeout is 60 seconds** unless you pass `secondsTimeout`.
+- **You get the type you started from:** an `IDbCommand` from the interfaces, a `DbCommand` from a `DbConnection` or a `DbTransaction`, and, with the `MSSqlClient` package, a `SqlCommand` from a `SqlConnection` or a `SqlTransaction`.
+
+## Adding parameters
+
+`command.AddParameter(name, value)` creates a parameter, adds it to the command and returns it, so you can set its `Value` again later. The name and the value are used as given.
+
+- **The type of the value picks the overload.** `string`, `short`, `int`, `long`, `double`, `decimal`, `Guid`, `DateTime` and `DateTimeOffset` set the matching `DbType` (a `null` literal is taken as a `string`). C# widens a smaller number to the nearest of these: a `byte` is sent as a `short`, a `float` as a `double`. For a `bool`, a `byte[]` or a nullable value type such as `int?`, the provider infers the type.
+- **To say the type yourself,** pass it, with a direction if it is not an input: `AddParameter(name, value, DbType.AnsiString)`.
+- **For a parameter without a value,** such as an output, use `AddParameterType(name, type, direction)`; for the return value of a stored procedure, `AddReturnParameter`.
+- **On a `SqlCommand`,** the `MSSqlClient` package also has `AddParameter` and `AddParameterType` overloads that take a `SqlDbType`.
+
+A `null`, a `DateTime` in a `datetime2` column and SQLite parameter names each need care: see the notes under [Many rows, one write](#many-rows-one-write).
+
 ## Many rows, one write
 
 To write many rows with the same statement, make one command with `CreateTextCommand`, add each parameter once with `AddParameter`, then set `.Value` and execute for each row, inside one transaction. The caller commits:

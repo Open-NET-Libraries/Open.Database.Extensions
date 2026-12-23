@@ -162,6 +162,7 @@ public static partial class ConnectionExtensions
 	/// <param name="connection">The connection to open.</param>
 	/// <returns>The connection and the state it was found in; <see cref="ConnectionScope{TConnection}.Dispose"/> closes it again if the scope opened it.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="connection"/> is <see langword="null"/>.</exception>
+	/// <seealso href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/who-owns-the-connection.html#connection-scopes">Connection scopes</seealso>
 	// The caller needs no try/finally: disposing the scope does the close.
 	public static ConnectionScope<TConnection> EnsureOpenScope<TConnection>(this TConnection connection)
 		where TConnection : IDbConnection
@@ -189,6 +190,7 @@ public static partial class ConnectionExtensions
 	/// <include file="Connections.docs.xml" path="docs/members[@name='cancel-open']/*" />
 	/// <returns>The connection and the state it was found in; <see cref="ConnectionScope{TConnection}.DisposeAsync"/> closes it again if the scope opened it.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="connection"/> is <see langword="null"/>. The exception is reported through the returned task.</exception>
+	/// <seealso href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/who-owns-the-connection.html#connection-scopes">Connection scopes</seealso>
 	// Opens with DbConnection.OpenAsync for a DbConnection. The scope's DisposeAsync uses CloseAsync where the target has it; netstandard2.0 closes synchronously.
 #if NET6_0_OR_GREATER
 	[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]

@@ -13,6 +13,7 @@ public static partial class SqlCommandExtensions
 	/// <include file="MSSqlClient.docs.xml" path="docs/members[@name='param-created']/*" />
 	/// <exception cref="ArgumentNullException"><paramref name="target"/> is <see langword="null"/>, or <paramref name="name"/> is <see langword="null"/> and <paramref name="direction"/> is not <see cref="ParameterDirection.ReturnValue"/>.</exception>
 	/// <include file="MSSqlClient.docs.xml" path="docs/members[@name='blank-name']/*" />
+	/// <seealso href="https://open-net-libraries.github.io/Open.Database.Extensions/articles/reader-and-command-helpers.html#adding-parameters">Adding parameters</seealso>
 	public static SqlParameter AddParameter(
 		this SqlCommand target,
 		string name,
