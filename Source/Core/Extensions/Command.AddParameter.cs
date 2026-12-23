@@ -80,6 +80,17 @@ public static partial class CommandExtensions
 		short value) => AddParameter(target, name, value, DbType.Int16);
 
 	/// <summary>
+	/// Adds a parameter with a <see cref="char"/> value to the command, sent as a character.
+	/// No database type is set: the provider infers it from the value.
+	/// </summary>
+	/// <inheritdoc cref="AddParameter(IDbCommand, string, int)"/>
+	// A char converts implicitly to int; without this overload 'c' would be sent as its code.
+	public static IDbDataParameter AddParameter(
+		this IDbCommand target,
+		string name,
+		char value) => AddParameter(target, name, (object)value);
+
+	/// <summary>
 	/// Adds a date and time parameter (<see cref="DbType.DateTime"/>) with the given name and value to the command.
 	/// </summary>
 	/// <inheritdoc cref="AddParameter(IDbCommand, string, int)"/>
